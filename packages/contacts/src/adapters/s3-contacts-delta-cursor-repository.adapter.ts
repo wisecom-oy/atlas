@@ -12,6 +12,8 @@ import type {
 import { injectable } from 'inversify';
 import { contacts_delta_cursor_key } from '@/services/shared/storage-keys';
 
+/** A full backup does not read the cursor and writes a new one, so `--full` repairs it (#991). */
+const FULL_BACKUP_REBUILDS = { rebuilt_by_full_backup: true } as const;
 /** Persists per-folder contact delta links as one encrypted JSON object per mailbox. */
 @injectable()
 export class S3ContactsDeltaCursorRepository implements ContactsDeltaCursorRepository {
@@ -21,6 +23,7 @@ export class S3ContactsDeltaCursorRepository implements ContactsDeltaCursorRepos
       ctx,
       contacts_delta_cursor_key(mailbox_id),
       key_cursor_names,
+      FULL_BACKUP_REBUILDS,
     );
   }
 
@@ -31,7 +34,7 @@ export class S3ContactsDeltaCursorRepository implements ContactsDeltaCursorRepos
       {
         key: contacts_delta_cursor_key(cursor.mailbox_id),
         label: 'contacts delta cursor',
-        reader_check: state_names_key_check(key_cursor_names),
+        reader_check: state_names_key_check(key_cursor_names, FULL_BACKUP_REBUILDS),
         write: 'overwrite',
         confirm_read_back: true,
         object_lock_policy: UNLOCKED_STATE_WRITE,

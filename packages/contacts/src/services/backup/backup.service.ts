@@ -125,7 +125,10 @@ export class ContactsBackupService implements ContactsBackupUseCase {
     options: ContactsBackupOptions,
     object_lock: ManifestObjectLockPolicy | undefined,
   ): Promise<ContactsBackupResult> {
-    const cursor = await this._cursors.load(ctx, mailbox_id);
+    // A full run ignores the stored links, so it does not read them: a damaged cursor then cannot
+    // stop the run that replaces it (#991).
+    const cursor =
+      options.force_full === true ? undefined : await this._cursors.load(ctx, mailbox_id);
     const latest = await this._manifests.find_latest_readable(ctx, mailbox_id);
     const previous = latest.manifest;
     const head_unreadable = latest.unreadable_keys.length > 0;
