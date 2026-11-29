@@ -38,7 +38,16 @@ Physical size is usually below logical size, because each unique file or message
 - noncurrent versions stay until they expire
 - legacy index objects and staging leftovers take space that no snapshot references
 
-A complete report includes `logical_bytes_referenced`, so you can compare the two figures in one place, and `logical_bytes_by_workload` splits it across Outlook, OneDrive, SharePoint, and Teams. Computing it reads the manifests, which needs the tenant's data key. A bucket with no backups, or a copy without the key, returns the physical report only.
+A complete report includes `logical_bytes_referenced`, so you can compare the two figures in one place, and `logical_bytes_by_workload` splits it across every workload. A workload without backups reports `0`. Computing it reads the snapshot summary indexes and the Teams snapshot indexes, which needs the tenant's data key. A bucket with no backups, or a copy without the key, returns the physical report only.
+
+How each workload's logical figure is counted follows how its snapshots are written:
+
+| Workload | Logical bytes | Why |
+| --- | --- | --- |
+| Outlook, OneDrive, SharePoint | Sum of every snapshot's size | Each manifest holds one run's changes, so every snapshot adds data no other snapshot counts |
+| Contacts, Calendar, Teams | Size of each mailbox's or team's newest snapshot | Each snapshot holds the whole mailbox or team, so summing them would count unchanged items once per backup |
+
+For Contacts and Calendar the newest snapshot leaves out items deleted before it was taken, which older snapshots still hold until a [prune](/operations/retention) removes them. A Teams snapshot keeps deleted messages, so its newest snapshot covers every message the team's backups hold. Atlas 7.3.0 and earlier summed every Teams snapshot, so a team that never changed seemed to grow with each backup, and left Contacts and Calendar out.
 
 ## Categories
 
