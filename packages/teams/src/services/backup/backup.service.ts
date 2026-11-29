@@ -1,4 +1,5 @@
-import { attach_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { apply_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
@@ -22,6 +23,7 @@ import type {
   TeamsIndexRepository,
   TenantContext,
   TenantContextFactory,
+  ManifestObjectLockPolicy,
 } from '@wisecom/atlas-types';
 import {
   OWNER_LEASE_TOKEN,
@@ -70,6 +72,8 @@ interface RunSettings {
   readonly checkpoint_ctx?: TenantContext | undefined;
   /** Damaged newer indexes the baseline skipped, filled once it loads, for the failure path. */
   readonly unreadable_keys: string[];
+  /** The retention the run applied, recorded on the index it writes. */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 @injectable()
@@ -123,18 +127,21 @@ export class TeamsBackupService implements TeamsBackupUseCase {
         tenant_ctx,
         { workload: 'teams', owner_id: normalized_team_id, operation: 'backup' },
         async (lease) => {
-          const ctx = await attach_run_retention(tenant_ctx, options.object_lock_request);
-          return run_with_abort_signal(options.abort_signal, () =>
+          const retention = await apply_run_retention(tenant_ctx, options.object_lock_request);
+          const result = await run_with_abort_signal(options.abort_signal, () =>
             run_stopping_on_graph_outage(options.abort_signal, () =>
               run_with_teams_request_stats(settings.stats, () =>
-                this.run_backup(ctx, lease, tenant_id, normalized_team_id, options, {
+                this.run_backup(retention.ctx, lease, tenant_id, normalized_team_id, options, {
                   ...settings,
                   // Checkpoints are short-lived and rewritten every page: never put them under the run's lock.
                   checkpoint_ctx: tenant_ctx,
+                  object_lock: retention.object_lock,
                 }),
               ),
             ),
           );
+          // Reported whenever the run applied a policy, also when it wrote no snapshot (#987).
+          return with_run_object_lock(result, retention.object_lock);
         },
       );
     } catch (err) {
@@ -233,6 +240,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
         channels,
         previous: baseline.previous,
         saves,
+        object_lock: settings.object_lock,
       },
     );
     finish_operation_progress(
