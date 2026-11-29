@@ -520,6 +520,14 @@ Channel messages hold personal data: what people wrote, who they addressed, and 
 - **Deleted messages stay in older snapshots.** Atlas does not remove a message from snapshots taken before it was deleted in Teams, and later snapshots carry the deleted message forward. Its blobs stay until `atlas teams delete --team` removes the team's data, or `atlas delete --purge` removes the tenant's. Deleting one snapshot removes only its manifest.
 - **Reused blobs keep their first retention.** An unchanged thread or file is not uploaded again, so it keeps the Object Lock retention set when it was first written. A later run does not extend it.
 
+## Reading stored items
+
+The SDK reads `contacts.readContact`, `contacts.readContactPhoto`, `calendar.readEvent`, `calendar.readEventAttachment`, `teams.readChannel`, and `teams.readHostedContent` return decrypted items to the host process. They need read access to the bucket and the passphrase, and no Microsoft Graph permission, so they work with the read-only credentials in [S3 permissions by command class](#s3-permissions-by-command-class). They write nothing and take no owner lease.
+
+- **The host decides who sees what.** Atlas has no notion of an end user. A backup portal that serves these reads must check that the signed-in user may see that mailbox or team before it calls them.
+- **Other people's data.** Events carry organizers, attendees, and bodies, and channel messages are other people's correspondence. Log the item IDs a host serves, not the payloads.
+- **Integrity first.** Each item is decrypted and checked against its recorded SHA-256 before it is returned. A damaged item rejects with `UnreadableObjectsError` naming its key and never returns partial bytes.
+
 ## Exports leave the encryption boundary
 
 `save` decrypts a snapshot into an archive anyone holding it can read. That is its purpose: the data must open without Atlas, the passphrase, or Microsoft 365. Nothing in the archive is encrypted.

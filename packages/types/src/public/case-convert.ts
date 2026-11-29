@@ -33,11 +33,12 @@ type Passthrough = Date | Buffer | AbortSignal | Writable | ((...args: never[]) 
 /**
  * Keys whose value is somebody else's data and is never touched at all.
  *
- * `message` holds the raw Graph JSON payload for a stored message. Renaming inside it would hand
- * back a message whose `@odata.etag` and `internetMessageHeaders` no longer match what Graph
- * returned or what the blob contains, which is data corruption rather than a rename.
+ * `message` holds the raw Graph JSON payload for a stored message, `contact` for a stored contact
+ * and `event` for a stored event. Renaming inside one would hand back an object whose keys no
+ * longer match what Graph returned or what the blob contains, which is data corruption rather than
+ * a rename.
  */
-export const OPAQUE_VALUE_KEYS = ['message'] as const;
+export const OPAQUE_VALUE_KEYS = ['message', 'contact', 'event'] as const;
 
 /**
  * Keys whose value is a map with data-derived or externally-meaningful keys. The map's own keys

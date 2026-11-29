@@ -1,11 +1,7 @@
-import type {
-  TeamsGraphResource,
-  TeamsHostedRef,
-  TeamsMessageRef,
-  TeamsThread,
-} from '@wisecom/atlas-types';
+import type { TeamsGraphResource, TeamsMessageRef, TeamsThread } from '@wisecom/atlas-types';
 import type { HostedOwner } from '@/services/backup/hosted-reference-scanner';
 import { error_message } from '@/services/shared/error-message';
+import { shown_message_version } from '@/services/shared/message-version';
 import { escape_html } from '@/services/save/html/escape-html';
 import { sanitize_message_html } from '@/services/save/html/sanitize-message-html';
 import { inline_hosted_images } from '@/services/save/html/hosted-image-inliner';
@@ -33,13 +29,6 @@ export interface SavedMessage {
 export interface SavedThread {
   readonly root: SavedMessage;
   readonly replies: SavedMessage[];
-}
-
-interface MessageSource {
-  readonly blob: { storage_key: string; checksum: string; size_bytes: number };
-  readonly hosted: Record<string, TeamsHostedRef>;
-  readonly hosted_missing: string[];
-  readonly kept_version: boolean;
 }
 
 /**
@@ -71,7 +60,7 @@ async function load_saved_message(
   owner: HostedOwner,
   ref: TeamsMessageRef,
 ): Promise<SavedMessage | undefined> {
-  const source = message_source(ref);
+  const source = shown_message_version(ref);
   let content: TeamsGraphResource;
   try {
     content = await read_message_content(context.ctx, source.blob);
@@ -93,23 +82,6 @@ async function load_saved_message(
     html: rendered.html,
     hosted: hosted.files,
     hosted_missing: hosted.missing,
-  };
-}
-
-/**
- * A deleted message shows the last live version kept before the deletion. Without one, the
- * tombstone itself is the only content there is. The kept version does not record the hosted
- * contents the backup missed, so none are listed for it.
- */
-function message_source(ref: TeamsMessageRef): MessageSource {
-  if (ref.deleted_at !== undefined && ref.kept !== undefined) {
-    return { blob: ref.kept, hosted: ref.kept.hosted, hosted_missing: [], kept_version: true };
-  }
-  return {
-    blob: ref,
-    hosted: ref.hosted,
-    hosted_missing: ref.hosted_missing ?? [],
-    kept_version: false,
   };
 }
 

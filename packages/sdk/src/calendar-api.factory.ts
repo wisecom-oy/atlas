@@ -130,6 +130,22 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
       const mailbox_id = await resolve_mailbox_id(mailbox);
       return camelize(await deletion.delete_snapshot(tenant_id, mailbox_id, snapshot_id));
     },
+    async readEvent(mailbox, snapshot_id, event_id) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(await catalog.read_event(tenant_id, mailbox_id, snapshot_id, event_id));
+    },
+    async readEventAttachment(mailbox, snapshot_id, event_id, attachment_id) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(
+        await catalog.read_event_attachment(
+          tenant_id,
+          mailbox_id,
+          snapshot_id,
+          event_id,
+          attachment_id,
+        ),
+      );
+    },
     async save(mailbox, options) {
       // Checked before the mailbox lookup, so a call without a snapshot fails at the boundary.
       const adapted = adapt_required_operation_options(options, 'calendar.save()');

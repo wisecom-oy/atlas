@@ -50,6 +50,16 @@ const STORED_BACKUP_READS: [string, Call][] = [
   ['outlook.saveMailbox', (c) => create_outlook_api(TENANT_ID, c).saveMailbox(EMAIL)],
   ['calendar.verify', (c) => create_calendar_api(TENANT_ID, c).verify(EMAIL, 's1')],
   ['contacts.listSnapshots', (c) => create_contacts_api(TENANT_ID, c).listSnapshots(EMAIL)],
+  ['contacts.readContact', (c) => create_contacts_api(TENANT_ID, c).readContact(EMAIL, 's1', 'c1')],
+  [
+    'contacts.readContactPhoto',
+    (c) => create_contacts_api(TENANT_ID, c).readContactPhoto(EMAIL, 's1', 'c1'),
+  ],
+  ['calendar.readEvent', (c) => create_calendar_api(TENANT_ID, c).readEvent(EMAIL, 's1', 'e1')],
+  [
+    'calendar.readEventAttachment',
+    (c) => create_calendar_api(TENANT_ID, c).readEventAttachment(EMAIL, 's1', 'e1', 'a1'),
+  ],
   [
     'contacts.save',
     (c) =>

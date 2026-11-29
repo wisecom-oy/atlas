@@ -5,6 +5,10 @@ import type {
   NoSnapshotReason,
   ObjectLockRequest,
 } from '@/ports/backup/use-case.port';
+import type {
+  CalendarStoredAttachment,
+  CalendarStoredEvent,
+} from '@/ports/calendar/stored-item.port';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
@@ -98,6 +102,33 @@ export interface CalendarCatalogUseCase {
     tenant_id: string,
     mailbox_id: string,
   ): Promise<CalendarSnapshotSummary[]>;
+
+  /**
+   * Reads one stored event of a snapshot. Reads storage only.
+   *
+   * @throws NotFoundError when the snapshot or the event in it does not exist.
+   * @throws UnreadableObjectsError naming the key when the stored event is damaged.
+   */
+  read_event(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+    event_id: string,
+  ): Promise<CalendarStoredEvent>;
+
+  /**
+   * Reads one captured file attachment of a stored event. Reads storage only.
+   *
+   * @throws NotFoundError when the snapshot, the event, or the attachment does not exist.
+   * @throws UnreadableObjectsError naming the key when the stored attachment is damaged.
+   */
+  read_event_attachment(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+    event_id: string,
+    attachment_id: string,
+  ): Promise<CalendarStoredAttachment>;
 }
 
 export interface CalendarVerificationUseCase {
