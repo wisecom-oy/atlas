@@ -6,6 +6,8 @@ import type {
   OneDriveManifestRepository,
   SharePointManifestRepository,
   TeamsIndexRepository,
+  ContactsManifestRepository,
+  CalendarManifestRepository,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { StorageUsageService } from '@/services/stats/storage-usage.service';
@@ -26,6 +28,8 @@ function service_on(bucket: string): { service: StorageUsageService; inventory: 
     {} as OneDriveManifestRepository,
     {} as SharePointManifestRepository,
     {} as TeamsIndexRepository,
+    {} as ContactsManifestRepository,
+    {} as CalendarManifestRepository,
     { s3_endpoint: 'https://s3.primary.example', s3_region: 'us-east-1' } as S3Config,
     { resolve: () => ({ name: bucket, configured: bucket !== `atlas-${TENANT}` }) },
   );
