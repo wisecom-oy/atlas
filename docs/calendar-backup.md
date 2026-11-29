@@ -317,7 +317,7 @@ if (run.snapshot) {
 | `backup().summary` | `calendarsScanned`, `calendarsSkipped`, `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `warnings`, `attachmentsSkipped`, `errors`, `healthy`, `unreadableKeys` |
 | `restore()`        | `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`                                                             |
 
-`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
+`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
 
 ## See also
 

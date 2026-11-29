@@ -936,6 +936,8 @@ await atlas.sharepoint.pruneSnapshots(siteId, { before: cutoff, signal: controll
 | `listSnapshots(teamId)`                | `atlas teams list-snapshots --team <id>`       | `{ indexes, unreadableKeys, unsupportedKeys }` for one team                         |
 | `status()`                             | `atlas teams status`                           | Newest snapshot of each team in the tenant                                          |
 | `delete(teamId, snapshotId?)`          | `atlas teams delete --team <id>`               | Delete all data of a team, or only one snapshot's index                             |
+| `readChannel(teamId, snapshotId, channelId, options?)` | None                           | One page of a channel's threads. See [Reading stored items](#reading-stored-items)  |
+| `readHostedContent(teamId, snapshotId, channelId, messageId, hostedContentId)` | None   | One captured inline image or file of a stored message                               |
 | `quarantine(storageKey)`               | `atlas teams quarantine --key <key>`           | Move an unreadable snapshot index aside                                             |
 
 ```ts
@@ -994,6 +996,8 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 | `listSnapshotSummaries(mailbox)`        | `atlas contacts list -m`      | Snapshots without entries                                                 |
 | `deleteMailboxData(mailbox)`            | `atlas contacts delete -m`    | Delete all contacts data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas contacts delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
+| `readContact(mailbox, snapshotId, contactId)` | None                    | One stored contact. See [Reading stored items](#reading-stored-items)     |
+| `readContactPhoto(mailbox, snapshotId, contactId)` | None               | The stored photo of one contact                                           |
 | `quarantine(storageKey)`                | `atlas contacts quarantine`   | Move an unreadable manifest aside                                         |
 
 ```ts
@@ -1021,6 +1025,8 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 | `listSnapshotSummaries(mailbox)`        | `atlas calendar list -m`      | Snapshots without entries                                                 |
 | `deleteMailboxData(mailbox)`            | `atlas calendar delete -m`    | Delete all calendar data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas calendar delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
+| `readEvent(mailbox, snapshotId, eventId)` | None                        | One stored event. See [Reading stored items](#reading-stored-items)       |
+| `readEventAttachment(mailbox, snapshotId, eventId, attachmentId)` | None | One captured file attachment of a stored event                           |
 | `quarantine(storageKey)`                | `atlas calendar quarantine`   | Move an unreadable manifest aside                                         |
 
 ```ts
@@ -1035,6 +1041,52 @@ if (!run.summary.healthy) console.warn(run.summary.warnings);
 - Restore never sends meeting invitations: restored events carry no attendees, and the attendee list is written into the event body. See [why attendees are not re-invited](/calendar-backup#why-attendees-are-not-re-invited).
 
 See [Calendar backup](/calendar-backup) for the storage layout and restore behaviour.
+
+## Reading stored items
+
+A host that shows users what a backup holds reads single items from a snapshot. Each read takes an ID from `listSnapshots` or the Teams snapshot index, reads storage only, makes no Microsoft Graph request, takes no owner lease, and writes nothing, so it works while Microsoft 365 is unavailable and with read-only storage credentials.
+
+```ts
+const [snapshot] = await atlas.calendar.listSnapshots('user@example.com');
+const entry = snapshot.entries[0];
+const { event, attachments } = await atlas.calendar.readEvent(
+  'user@example.com',
+  snapshot.snapshotId,
+  entry.eventId,
+);
+console.log(event.subject, event.start, event.end, event.attendees);
+
+// Every thread of a channel, 50 at a time
+let cursor: string | undefined;
+do {
+  const page = await atlas.teams.readChannel(teamId, snapshotId, channelId, { cursor });
+  for (const thread of page.threads) render(thread.root, thread.replies);
+  cursor = page.nextCursor;
+} while (cursor !== undefined);
+```
+
+| Method                                         | Returns                                                                                                              |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `contacts.readContact`                         | `snapshotId`, `contactId`, `folderId`, `folderPath`, `displayName`, `hasPhoto`, and `contact`                        |
+| `contacts.readContactPhoto`                    | `snapshotId`, `contactId`, `contentType` (judged from the bytes: JPEG, PNG, or GIF), and `content` as a `Buffer`     |
+| `calendar.readEvent`                           | `snapshotId`, `eventId`, `calendarId`, `calendarName`, `eventType`, `event`, and `attachments` (each `attachmentId`, `name`, `contentType`, `isInline`, `contentId`, `sizeBytes`) |
+| `calendar.readEventAttachment`                 | The attachment's fields, `snapshotId`, `eventId`, and `content` as a `Buffer`                                        |
+| `teams.readChannel`                            | `snapshotId`, `channelId`, `threads`, and `nextCursor` while more threads follow                                     |
+| `teams.readHostedContent`                      | `snapshotId`, `channelId`, `messageId`, `hostedContentId`, `contentType`, and `content` as a `Buffer`                |
+
+- **Stored payloads are returned as Graph wrote them.** `contact`, `event`, and each Teams `message` keep Microsoft Graph's own keys; only the fields Atlas adds around them are camelCase. A series master's `event` carries its `exceptionOccurrences` and `cancelledOccurrences`.
+- **Teams threads match `save`.** Each thread has `rootId`, `deletedAt`, `root`, and `replies`, oldest reply first. Each message has `id`, `deletedAt`, `keptVersion`, `message`, `hosted` (`id`, `contentType`), and `hostedMissing`, as in the `messages.json` that `save` writes. A deleted message returns its last kept version, or its tombstone when none was kept.
+- **Paging.** `readChannel` takes `limit`, 1 to 200 threads (default 50), and `cursor`, the `nextCursor` of the previous page. Threads come in a stable order by root message ID, which for Teams is the post time, so following the cursor returns every thread exactly once. A cursor is opaque and belongs to one snapshot and channel; passing it elsewhere, or a `limit` outside the range, rejects with `ConfigError` before storage is read.
+- **Bytes are verified before they are returned.** Photos, attachments, and hosted contents are decrypted whole and checked against their recorded SHA-256 first, so a `Buffer` is never handed out for an object that fails authentication. Objects are bounded by what Microsoft Graph lets a single item hold.
+
+| Situation                                                        | Error                                                                                                     |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| The snapshot, or the ID within it, does not exist                | `NotFoundError`. A photo the contact never had and a hosted content the backup never captured count too   |
+| The stored item is missing, fails AES-GCM authentication, or does not match its checksum | `UnreadableObjectsError` naming the key in `unreadableKeys`. Other items stay readable |
+| A damaged message on a `readChannel` page                        | `UnreadableObjectsError` naming its key, with the rest of the page, including `nextCursor`, in `partialResult`. A damaged root leaves out its thread, as `save` does |
+| A damaged Teams channel shard                                    | `UnreadableObjectsError` naming the shard key                                                             |
+
+The reads hand decrypted personal data to the host. See [Reading stored items](/security#reading-stored-items) in the security model.
 
 ## Tenant-wide methods
 

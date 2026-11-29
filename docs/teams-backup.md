@@ -514,7 +514,12 @@ if (run.snapshot) {
     console.error(`${check.failedStorageKeys.length} blobs failed verification`);
   }
 }
+
+// Show one channel of a snapshot, a page at a time, without exporting it
+const page = await atlas.teams.readChannel(teamId, '<snapshot-id>', '<channel-id>', { limit: 20 });
 ```
+
+`readChannel` returns threads as `save` writes them in `messages.json`, a page at a time, and `readHostedContent` returns one captured image or file. Both read storage only. See [Reading stored items](/reference/sdk#reading-stored-items).
 
 `backup` accepts `concurrency`, the number of channels backed up at once (1 to 16, default 4). The result's `summary` reports:
 
