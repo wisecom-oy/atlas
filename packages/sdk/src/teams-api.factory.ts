@@ -8,6 +8,7 @@ import type {
   TeamsDeletionUseCase,
   TeamsSaveUseCase,
   QuarantineUseCase,
+  SnapshotPruneUseCase,
 } from '@wisecom/atlas-types';
 import {
   TEAMS_BACKUP_USE_CASE_TOKEN,
@@ -17,11 +18,13 @@ import {
   TEAMS_DELETION_USE_CASE_TOKEN,
   TEAMS_SAVE_USE_CASE_TOKEN,
   TEAMS_QUARANTINE_USE_CASE_TOKEN,
+  TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import { with_camelized_outage_result } from '@/outage-partial-result';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
+import { adapt_prune_options } from '@/snapshot-prune-options';
 
 /** Builds the TeamsApi sub-namespace from the DI container. */
 export function create_teams_api(tenant_id: string, container: Container): TeamsApi {
@@ -32,6 +35,7 @@ export function create_teams_api(tenant_id: string, container: Container): Teams
   const deletion = container.get<TeamsDeletionUseCase>(TEAMS_DELETION_USE_CASE_TOKEN);
   const save = container.get<TeamsSaveUseCase>(TEAMS_SAVE_USE_CASE_TOKEN);
   const quarantine = container.get<QuarantineUseCase>(TEAMS_QUARANTINE_USE_CASE_TOKEN);
+  const prune = container.get<SnapshotPruneUseCase>(TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
 
   return {
     async backup(team_id, options) {
@@ -77,6 +81,10 @@ export function create_teams_api(tenant_id: string, container: Container): Teams
           adapt_required_operation_options(options, 'teams.save()'),
         ),
       );
+    },
+    async pruneSnapshots(team_id, options) {
+      const adapted = adapt_prune_options(options, 'teams.pruneSnapshots');
+      return camelize(await prune.prune_snapshots(tenant_id, team_id, adapted));
     },
     async quarantine(storage_key) {
       return camelize(await quarantine.quarantine_unreadable_object(tenant_id, storage_key));

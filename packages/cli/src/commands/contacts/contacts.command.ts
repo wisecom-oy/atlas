@@ -28,8 +28,13 @@ import {
   with_tenant,
   with_yes,
 } from '@/commands/shared/shared-options';
-import { CONTACTS_QUARANTINE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
+import {
+  CONTACTS_QUARANTINE_USE_CASE_TOKEN,
+  CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+} from '@wisecom/atlas-types';
 import { register_quarantine_command } from '@/commands/shared/quarantine.command';
+import { register_prune_command } from '@/commands/shared/prune.command';
+import { resolve_owner } from '@/commands/shared/owner-resolution';
 
 type ContainerFactory = () => Container;
 
@@ -49,6 +54,15 @@ export function register_contacts_command(program: Command, get_container: Conta
   register_contacts_verify(group, get_container);
   register_contacts_save(group, get_container);
   register_contacts_delete(group, get_container);
+  register_prune_command(group, get_container, {
+    workload: 'contacts',
+    owner_flag: MAILBOX_FLAG,
+    owner_option: 'mailbox',
+    owner_noun: 'mailbox',
+    token: CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+    resolve_owner: async (container, tenant_id, input) =>
+      (await resolve_owner(container, tenant_id, input)).object_id,
+  });
   register_quarantine_command(group, get_container, {
     workload: 'contacts',
     object_noun: 'manifest',

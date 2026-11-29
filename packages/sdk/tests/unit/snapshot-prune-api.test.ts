@@ -1,15 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Container } from 'inversify';
 import {
+  CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+  CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   ONEDRIVE_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+  TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
   type SnapshotPruneResult,
 } from '@wisecom/atlas-types';
+import { create_calendar_api } from '@/calendar-api.factory';
+import { create_contacts_api } from '@/contacts-api.factory';
 import { create_onedrive_api } from '@/onedrive-api.factory';
 import { create_outlook_api } from '@/outlook-api.factory';
 import { create_sharepoint_api } from '@/sharepoint-api.factory';
+import { create_teams_api } from '@/teams-api.factory';
 import { adapt_prune_options } from '@/snapshot-prune-options';
 
 const OWNER_ID = 'eeeeeeee-0000-4000-8000-000000000005';
@@ -42,6 +48,9 @@ function prune_container() {
     OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
     ONEDRIVE_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
     SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+    CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+    CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+    TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   ]);
   const any_port = new Proxy({}, { get: (_t, prop) => (prop === 'then' ? undefined : vi.fn()) });
   const container = {
@@ -80,6 +89,26 @@ describe('pruneSnapshots', () => {
     await create_sharepoint_api('t', container).pruneSnapshots(SITE_ID, { before });
 
     expect(prune.prune_snapshots.mock.calls.map((call) => call[1])).toEqual([OWNER_ID, SITE_ID]);
+  });
+
+  it('is on the Contacts, Calendar and Teams APIs too (#988)', async () => {
+    const { container, prune } = prune_container();
+    const before = new Date('2026-05-01T00:00:00Z');
+    const team_id = '00000000-0000-0000-0000-000000000042';
+
+    await create_contacts_api('t', container).pruneSnapshots(OWNER_ID, { before, dryRun: true });
+    await create_calendar_api('t', container).pruneSnapshots(OWNER_ID, { before });
+    await create_teams_api('t', container).pruneSnapshots(team_id, { before });
+
+    expect(prune.prune_snapshots.mock.calls.map((call) => call[1])).toEqual([
+      OWNER_ID,
+      OWNER_ID,
+      team_id,
+    ]);
+    expect(prune.prune_snapshots.mock.calls[0]?.[2]).toEqual({ before, dry_run: true });
+    await expect(
+      create_teams_api('t', container).pruneSnapshots(team_id, {} as never),
+    ).rejects.toThrow(/teams\.pruneSnapshots requires/);
   });
 
   it('turns a signal into the cancellation hooks the service polls', () => {
