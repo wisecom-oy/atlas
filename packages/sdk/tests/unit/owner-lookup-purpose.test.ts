@@ -50,6 +50,22 @@ const STORED_BACKUP_READS: [string, Call][] = [
   ['outlook.saveMailbox', (c) => create_outlook_api(TENANT_ID, c).saveMailbox(EMAIL)],
   ['calendar.verify', (c) => create_calendar_api(TENANT_ID, c).verify(EMAIL, 's1')],
   ['contacts.listSnapshots', (c) => create_contacts_api(TENANT_ID, c).listSnapshots(EMAIL)],
+  [
+    'contacts.save',
+    (c) =>
+      create_contacts_api(TENANT_ID, c).save(EMAIL, {
+        snapshotId: 's1',
+        output: new PassThrough(),
+      }),
+  ],
+  [
+    'calendar.save',
+    (c) =>
+      create_calendar_api(TENANT_ID, c).save(EMAIL, {
+        snapshotId: 's1',
+        output: new PassThrough(),
+      }),
+  ],
 ];
 
 const LIVE_DATA_CALLS: [string, Call][] = [

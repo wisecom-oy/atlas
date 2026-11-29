@@ -313,6 +313,7 @@ A failed authentication tag never looks like a successful empty result:
 | --- | --- |
 | Outlook attachment | An error on the restore result, counted in `attachment_error_count` |
 | Drive file in an export | An error and an integrity failure |
+| Contact, photo, event, or event attachment in a `contacts save` or `calendar save` archive | An error naming the item, an entry under `left_out` in the archive's index, and exit `2`. The object is not written |
 | Snapshot manifest | `UnreadableObjectsError` naming the path, raised by a read of that snapshot or of a chain that needs it, and reported by every listing that skips it. Only a genuinely absent object reads as absent. A storage outage stays a `StorageError` |
 | Version index | The same, from `list-versions`, `restore-version`, and `verify`. A scan of version watermarks logs it and captures those versions again |
 
@@ -518,6 +519,15 @@ Channel messages hold personal data: what people wrote, who they addressed, and 
 - **A compromised client secret.** The passphrase protects stored backups only. Anyone holding the client secret can call Microsoft Graph as the app and read live channel messages, replies, and member lists across the tenant. Rotate the secret on a schedule and limit who holds it.
 - **Deleted messages stay in older snapshots.** Atlas does not remove a message from snapshots taken before it was deleted in Teams, and later snapshots carry the deleted message forward. Its blobs stay until `atlas teams delete --team` removes the team's data, or `atlas delete --purge` removes the tenant's. Deleting one snapshot removes only its manifest.
 - **Reused blobs keep their first retention.** An unchanged thread or file is not uploaded again, so it keeps the Object Lock retention set when it was first written. A later run does not extend it.
+
+## Exports leave the encryption boundary
+
+`save` decrypts a snapshot into an archive anyone holding it can read. That is its purpose: the data must open without Atlas, the passphrase, or Microsoft 365. Nothing in the archive is encrypted.
+
+- **Who can export.** `save` needs read access to the bucket and the passphrase, nothing more. Read-only storage credentials are enough, and no Microsoft Graph permission is involved. Treat both as a grant to read every exported workload.
+- **What a Contacts or Calendar archive holds.** Every contact, with phone numbers, addresses, notes, and photos, or every event, with its body, location, organizer, and attendees. Organizers and attendees are other people, so an archive made for one person's data-subject request also carries personal data of third parties. Review it before you hand it over.
+- **Where it lands.** A file target is written under a random temporary name next to `--output` and renamed into place only when complete. On Windows the finished file is marked as downloaded from the internet, so opening an `.ics` or `.vcf` from it gets the usual warning. A stream target is never on local disk, which suits an SDK host that serves the archive directly to an authenticated user.
+- **Lifetime.** Atlas does not track or delete exports. Retention, Object Lock, and `delete` act on the bucket only, so an archive outlives the backup it came from. Delete exports once they have served their purpose.
 
 ## Storage request events
 

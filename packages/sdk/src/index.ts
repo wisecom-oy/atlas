@@ -85,6 +85,8 @@ export type {
   ContactsSdkSnapshotManifest,
   ContactsSdkSnapshotSummary,
   ContactsSdkDeletionResult,
+  ContactsSdkSaveOptions,
+  ContactsSdkSaveResult,
 } from '@wisecom/atlas-types';
 
 export type {
@@ -98,6 +100,8 @@ export type {
   CalendarSdkSnapshotManifest,
   CalendarSdkSnapshotSummary,
   CalendarSdkDeletionResult,
+  CalendarSdkSaveOptions,
+  CalendarSdkSaveResult,
 } from '@wisecom/atlas-types';
 
 export type {

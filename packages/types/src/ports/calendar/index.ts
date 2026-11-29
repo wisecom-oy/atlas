@@ -30,4 +30,7 @@ export type {
   CalendarSdkSnapshotManifest,
   CalendarSdkSnapshotSummary,
   CalendarSdkDeletionResult,
+  CalendarSdkSaveOptions,
+  CalendarSdkSaveResult,
 } from './api.port';
+export type { CalendarSaveUseCase, CalendarSaveOptions, CalendarSaveResult } from './save.port';

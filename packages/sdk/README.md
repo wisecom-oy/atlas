@@ -99,8 +99,8 @@ Upgrading from v6? See the [v7 migration guide](https://docs.atlas.wisecom.fi/mi
 | ------------------------- | ----------------------------------------------------------------------------- |
 | `atlas.outlook`           | Mailbox backup, restore, save, verification, catalog, deletion, and pruning   |
 | `atlas.onedrive`          | OneDrive backup, restore, file version restore, save, verification, deletion, and pruning |
-| `atlas.contacts`          | Contacts backup, restore, verification, and deletion                          |
-| `atlas.calendar`          | Calendar backup, restore, verification, and deletion                          |
+| `atlas.contacts`          | Contacts backup, restore, save as vCards, verification, and deletion          |
+| `atlas.calendar`          | Calendar backup, restore, save as iCalendar, verification, and deletion       |
 | `atlas.sharepoint`        | SharePoint site backup, restore, file version restore, save, verification, deletion, and pruning |
 | `atlas.teams`             | Teams channel backup, verification, export, snapshot catalog, and deletion    |
 | `atlas.keys`              | Re-wrap and purge data key wrappers across tenants that share the passphrase  |
