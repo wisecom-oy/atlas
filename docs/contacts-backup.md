@@ -88,6 +88,8 @@ atlas contacts backup -m user@example.com
 atlas contacts backup -m user@example.com --full
 ```
 
+With `--retention-days`, the snapshot manifest records the policy as `object_lock`: the requested mode and days, and the applied mode and retain-until date, and the snapshot summary index repeats the applied mode and retain-until date. See [Immutability](/operations/immutability).
+
 Atlas reads the default Contacts folder (`/contactFolders/contacts`) and walks its `childFolders`. Each folder keeps its own sync checkpoint (a Microsoft Graph delta link), stored encrypted at `contacts/_meta/{mailbox}/delta.json`, so later runs read only the contacts that changed. Requests carry `Prefer: IdType="ImmutableId"`, so contact IDs stay stable when a contact moves between folders. A run with no changes creates no snapshot.
 
 Contacts traffic counts against the Outlook throttling pool. Atlas stores four contacts of a folder at a time, matching the Exchange limit of four concurrent requests per mailbox. See [Graph rate limits](/operations/graph-rate-limits).

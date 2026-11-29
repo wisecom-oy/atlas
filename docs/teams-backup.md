@@ -109,6 +109,8 @@ atlas teams backup --all --concurrency 8
 atlas teams backup --team <team-id> --channel <channel-id>
 ```
 
+With `--retention-days`, the snapshot index records the policy as `object_lock`: the requested mode and days, and the applied mode and retain-until date. See [Immutability](/operations/immutability).
+
 With `--channel`, the other channels carry forward from the previous snapshot. With `--all`, the team listing is checked against the count Microsoft Graph reports for it. A listing that ends early stops the command with `ATLAS_LISTING_INCOMPLETE` and exit `2` before any team is backed up. More channels in flight raise throughput only until the team's request budget is reached; see [Pacing](#pacing).
 
 Each team runs independently and is reported when it finishes. A run that creates a snapshot prints these counters:
