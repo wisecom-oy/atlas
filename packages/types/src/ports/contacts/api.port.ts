@@ -10,6 +10,7 @@ import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
 import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TargetTenantOption } from '@/ports/atlas/tenant.port';
+import type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
 import type { ContactsSaveOptions, ContactsSaveResult } from '@/ports/contacts/save.port';
 import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
@@ -35,6 +36,8 @@ export type ContactsSdkVerificationResult = Camelize<VerificationResult>;
 export type ContactsSdkSnapshotManifest = Camelize<ContactsSnapshotManifest>;
 export type ContactsSdkSnapshotSummary = Camelize<ContactsSnapshotSummary>;
 export type ContactsSdkDeletionResult = Camelize<DeletionResult>;
+export type ContactsSdkStoredContact = Camelize<ContactsStoredContact>;
+export type ContactsSdkStoredPhoto = Camelize<ContactsStoredPhoto>;
 export type ContactsSdkSaveOptions = Camelize<
   Omit<ContactsSaveOptions, 'on_progress' | 'should_interrupt'>
 > &
@@ -55,6 +58,22 @@ export interface ContactsApi {
   listSnapshotSummaries(mailbox: string): Promise<ContactsSdkSnapshotSummary[]>;
   deleteMailboxData(mailbox: string): Promise<ContactsSdkDeletionResult>;
   deleteSnapshot(mailbox: string, snapshotId: string): Promise<ContactsSdkDeletionResult>;
+  /**
+   * Reads one stored contact of a snapshot, for an ID `listSnapshots` returned. Reads storage only
+   * and makes no Graph request. Rejects with `NotFoundError` for a contact the snapshot does not
+   * hold and `UnreadableObjectsError` for a damaged one.
+   */
+  readContact(
+    mailbox: string,
+    snapshotId: string,
+    contactId: string,
+  ): Promise<ContactsSdkStoredContact>;
+  /** Reads a stored contact's photo. Rejects with `NotFoundError` when it has none. */
+  readContactPhoto(
+    mailbox: string,
+    snapshotId: string,
+    contactId: string,
+  ): Promise<ContactsSdkStoredPhoto>;
   /**
    * Exports one snapshot as a zip: one vCard per contact with its photo, the stored JSON, and `contacts.json`.
    * Reads storage only and makes no Graph request.

@@ -10,6 +10,10 @@ import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
 import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TargetTenantOption } from '@/ports/atlas/tenant.port';
+import type {
+  CalendarStoredAttachment,
+  CalendarStoredEvent,
+} from '@/ports/calendar/stored-item.port';
 import type { CalendarSaveOptions, CalendarSaveResult } from '@/ports/calendar/save.port';
 import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
@@ -35,6 +39,8 @@ export type CalendarSdkVerificationResult = Camelize<VerificationResult>;
 export type CalendarSdkSnapshotManifest = Camelize<CalendarSnapshotManifest>;
 export type CalendarSdkSnapshotSummary = Camelize<CalendarSnapshotSummary>;
 export type CalendarSdkDeletionResult = Camelize<DeletionResult>;
+export type CalendarSdkStoredEvent = Camelize<CalendarStoredEvent>;
+export type CalendarSdkStoredAttachment = Camelize<CalendarStoredAttachment>;
 export type CalendarSdkSaveOptions = Camelize<
   Omit<CalendarSaveOptions, 'on_progress' | 'should_interrupt'>
 > &
@@ -55,6 +61,19 @@ export interface CalendarApi {
   listSnapshotSummaries(mailbox: string): Promise<CalendarSdkSnapshotSummary[]>;
   deleteMailboxData(mailbox: string): Promise<CalendarSdkDeletionResult>;
   deleteSnapshot(mailbox: string, snapshotId: string): Promise<CalendarSdkDeletionResult>;
+  /**
+   * Reads one stored event of a snapshot, for an ID `listSnapshots` returned. Reads storage only
+   * and makes no Graph request. Rejects with `NotFoundError` for an event the snapshot does not
+   * hold and `UnreadableObjectsError` for a damaged one.
+   */
+  readEvent(mailbox: string, snapshotId: string, eventId: string): Promise<CalendarSdkStoredEvent>;
+  /** Reads one captured file attachment of a stored event, with its bytes. */
+  readEventAttachment(
+    mailbox: string,
+    snapshotId: string,
+    eventId: string,
+    attachmentId: string,
+  ): Promise<CalendarSdkStoredAttachment>;
   /**
    * Exports one snapshot as a zip: one iCalendar file per calendar, the stored JSON, attachments, and `calendar.json`.
    * Reads storage only and makes no Graph request.

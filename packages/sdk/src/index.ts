@@ -85,6 +85,8 @@ export type {
   ContactsSdkSnapshotManifest,
   ContactsSdkSnapshotSummary,
   ContactsSdkDeletionResult,
+  ContactsSdkStoredContact,
+  ContactsSdkStoredPhoto,
   ContactsSdkSaveOptions,
   ContactsSdkSaveResult,
 } from '@wisecom/atlas-types';
@@ -100,6 +102,8 @@ export type {
   CalendarSdkSnapshotManifest,
   CalendarSdkSnapshotSummary,
   CalendarSdkDeletionResult,
+  CalendarSdkStoredEvent,
+  CalendarSdkStoredAttachment,
   CalendarSdkSaveOptions,
   CalendarSdkSaveResult,
 } from '@wisecom/atlas-types';
@@ -134,6 +138,9 @@ export type {
   TeamsSdkVerificationResult,
   TeamsSdkSaveOptions,
   TeamsSdkSaveResult,
+  TeamsSdkChannelPageOptions,
+  TeamsSdkChannelPage,
+  TeamsSdkStoredHostedContent,
   TeamsSdkSnapshotIndex,
   TeamsSdkSnapshotListing,
   TeamsSdkTeamStatus,

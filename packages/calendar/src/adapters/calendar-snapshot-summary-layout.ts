@@ -1,5 +1,9 @@
 import { read_full_snapshot_manifest } from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-store';
 import {
+  parse_stored_object_lock,
+  summarize_manifest_object_lock,
+} from '@wisecom/atlas-core/services/shared/manifest-object-lock';
+import {
   optional_string,
   stored_count,
   type SnapshotSummaryLayout,
@@ -37,6 +41,7 @@ export function summarize_calendar_manifest(
   manifest: CalendarSnapshotManifest,
   manifest_key: string,
 ): CalendarSnapshotSummary {
+  const object_lock = summarize_manifest_object_lock(manifest.object_lock);
   return {
     snapshot_id: manifest.snapshot_id,
     created_at: new Date(manifest.created_at),
@@ -45,16 +50,20 @@ export function summarize_calendar_manifest(
     total_size_bytes: manifest.total_size_bytes,
     mailbox_id: manifest.mailbox_id,
     total_events: manifest.total_events,
+    ...(object_lock ? { object_lock } : {}),
   };
 }
 
-/** Reads a stored calendar row's mailbox and count fields; undefined when any is malformed. */
+/** Reads a stored calendar row's mailbox, count and lock fields; undefined when any is malformed. */
 function parse_calendar_summary(
   row: Readonly<Record<string, unknown>>,
   common: SnapshotSummary,
 ): CalendarSnapshotSummary | undefined {
   const mailbox_id = optional_string(row, 'mailbox_id');
   const total_events = stored_count(row, 'total_events');
+  const object_lock = parse_stored_object_lock(row.object_lock);
   if (typeof mailbox_id !== 'string' || total_events === undefined) return undefined;
-  return { ...common, mailbox_id, total_events };
+  // A malformed stored policy drops the row, so the reader falls back to the manifest.
+  if (object_lock === null) return undefined;
+  return { ...common, mailbox_id, total_events, ...(object_lock ? { object_lock } : {}) };
 }

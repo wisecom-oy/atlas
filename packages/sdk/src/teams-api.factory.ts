@@ -21,6 +21,7 @@ import {
   TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import { with_camelized_outage_result } from '@/outage-partial-result';
+import { with_camelized_partial_result } from '@/partial-listing';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
@@ -85,6 +86,28 @@ export function create_teams_api(tenant_id: string, container: Container): Teams
     async pruneSnapshots(team_id, options) {
       const adapted = adapt_prune_options(options, 'teams.pruneSnapshots');
       return camelize(await prune.prune_snapshots(tenant_id, team_id, adapted));
+    },
+    async readChannel(team_id, snapshot_id, channel_id, options) {
+      return camelize(
+        await with_camelized_partial_result(() =>
+          catalog.read_channel_page(tenant_id, team_id, snapshot_id, channel_id, {
+            cursor: options?.cursor,
+            limit: options?.limit,
+          }),
+        ),
+      );
+    },
+    async readHostedContent(team_id, snapshot_id, channel_id, message_id, hosted_content_id) {
+      return camelize(
+        await catalog.read_hosted_content(
+          tenant_id,
+          team_id,
+          snapshot_id,
+          channel_id,
+          message_id,
+          hosted_content_id,
+        ),
+      );
     },
     async quarantine(storage_key) {
       return camelize(await quarantine.quarantine_unreadable_object(tenant_id, storage_key));

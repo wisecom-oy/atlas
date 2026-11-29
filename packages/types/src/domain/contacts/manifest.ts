@@ -1,4 +1,5 @@
 import type { NotFoundStreak } from '@/domain/shared/failed-item';
+import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
 
 /** A contact folder as captured in a snapshot. `path` is the display-name chain below the default Contacts folder; the default folder itself has an empty path. */
 export interface ContactFolderRecord {
@@ -52,6 +53,12 @@ export interface ContactsSnapshotManifest {
   readonly total_size_bytes: number;
   readonly folders: readonly ContactFolderRecord[];
   readonly entries: readonly ContactManifestEntry[];
+  /**
+   * The Object Lock retention the run stamped on the objects it wrote: the mode and days it
+   * requested, and the mode and retain-until instant it applied. Absent when the run requested
+   * none, and on manifests written by 7.3.0 or earlier, which readers treat as "not recorded" (#987).
+   */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 /** Per-folder Graph contact delta links, persisted between runs. */

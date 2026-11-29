@@ -135,6 +135,16 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
       const mailbox_id = await resolve_mailbox_id(mailbox);
       return camelize(await deletion.delete_snapshot(tenant_id, mailbox_id, snapshot_id));
     },
+    async readContact(mailbox, snapshot_id, contact_id) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(await catalog.read_contact(tenant_id, mailbox_id, snapshot_id, contact_id));
+    },
+    async readContactPhoto(mailbox, snapshot_id, contact_id) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(
+        await catalog.read_contact_photo(tenant_id, mailbox_id, snapshot_id, contact_id),
+      );
+    },
     async save(mailbox, options) {
       // Checked before the mailbox lookup, so a call without a snapshot fails at the boundary.
       const adapted = adapt_required_operation_options(options, 'contacts.save()');

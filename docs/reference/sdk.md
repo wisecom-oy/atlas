@@ -939,6 +939,8 @@ await atlas.teams.pruneSnapshots(teamId, { before: cutoff, dryRun: true });
 | `status()`                             | `atlas teams status`                           | Newest snapshot of each team in the tenant                                          |
 | `delete(teamId, snapshotId?)`          | `atlas teams delete --team <id>`               | Delete all data of a team, or only one snapshot's index                             |
 | `pruneSnapshots(teamId, options)`      | `atlas teams prune --team <id>`                | Remove snapshots older than a cut-off and the shards and messages only they referenced. See [Pruning old snapshots](#pruning-old-snapshots) |
+| `readChannel(teamId, snapshotId, channelId, options?)` | None                           | One page of a channel's threads. See [Reading stored items](#reading-stored-items)  |
+| `readHostedContent(teamId, snapshotId, channelId, messageId, hostedContentId)` | None   | One captured inline image or file of a stored message                               |
 | `quarantine(storageKey)`               | `atlas teams quarantine --key <key>`           | Move an unreadable snapshot index aside                                             |
 
 ```ts
@@ -966,6 +968,7 @@ The instance `tenantId` must be a GUID, not a domain, or `backup` throws `Config
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `teamId`, `snapshot`, `interrupted` | The team, its new snapshot index or `undefined`, and whether the run was cancelled                                            |
 | `graphCost`                     | Microsoft Graph requests, counted in the `teams` pool                                                                             |
+| `objectLock`                    | The Object Lock policy the run applied, `{ requested, effective }`, also when it wrote no snapshot. Absent without `objectLockRequest` |
 | `summary.channelsScanned`, `channelsFullRead` | Channels read, and channels read in full                                                                            |
 | `summary.threadsChanged`, `messagesStored`, `messagesDeduplicated`, `hostedContentStored`, `threadsDeleted` | Run counters                                          |
 | `summary.cursorUpdated`, `snapshotCreated`, `noSnapshotReason` | As on [drive backup](#drive-backup)                                                                |
@@ -997,6 +1000,8 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 | `listSnapshotSummaries(mailbox)`        | `atlas contacts list -m`      | Snapshots without entries                                                 |
 | `deleteMailboxData(mailbox)`            | `atlas contacts delete -m`    | Delete all contacts data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas contacts delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
+| `readContact(mailbox, snapshotId, contactId)` | None                    | One stored contact. See [Reading stored items](#reading-stored-items)     |
+| `readContactPhoto(mailbox, snapshotId, contactId)` | None               | The stored photo of one contact                                           |
 | `save(mailbox, options)`                | `atlas contacts save -m`      | Export one snapshot as a zip of vCards. Reads storage only                |
 | `pruneSnapshots(mailbox, options)`      | `atlas contacts prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas contacts quarantine`   | Move an unreadable manifest aside                                         |
@@ -1006,7 +1011,7 @@ const run = await atlas.contacts.backup('user@example.com');
 await atlas.contacts.restore('user@example.com', { snapshotId: run.snapshot!.snapshotId });
 ```
 
-- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `healthy`, and `unreadableKeys`.
+- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock). The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `healthy`, and `unreadableKeys`.
 - `restore` options: `snapshotId` (required), `targetMailboxId` to restore into another mailbox, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, and `interrupted`. A contact the target already holds is skipped.
 - A target folder whose contacts cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - `verify` takes `fast` and returns the same fields as [`outlook.verify`](#outlook-verify).
@@ -1027,6 +1032,8 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 | `listSnapshotSummaries(mailbox)`        | `atlas calendar list -m`      | Snapshots without entries                                                 |
 | `deleteMailboxData(mailbox)`            | `atlas calendar delete -m`    | Delete all calendar data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas calendar delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
+| `readEvent(mailbox, snapshotId, eventId)` | None                        | One stored event. See [Reading stored items](#reading-stored-items)       |
+| `readEventAttachment(mailbox, snapshotId, eventId, attachmentId)` | None | One captured file attachment of a stored event                           |
 | `save(mailbox, options)`                | `atlas calendar save -m`      | Export one snapshot as a zip of iCalendar files. Reads storage only       |
 | `pruneSnapshots(mailbox, options)`      | `atlas calendar prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas calendar quarantine`   | Move an unreadable manifest aside                                         |
@@ -1036,7 +1043,7 @@ const run = await atlas.calendar.backup('user@example.com');
 if (!run.summary.healthy) console.warn(run.summary.warnings);
 ```
 
-- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`.
+- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock).
 - The backup `summary` has `calendarsScanned`, `calendarsSkipped` (read-only calendars such as Birthdays), `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason` when no snapshot was written, `warnings` (for example item and reference attachments that are not captured), `attachmentsSkipped` (attachments the stored events carry but the backup does not capture), `errors`, `healthy`, and `unreadableKeys`. `healthy` is `false` when any event failed or `attachmentsSkipped` is above zero.
 - `restore` options: `snapshotId` (required), `targetMailboxId`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, and `interrupted`. An event the target already holds is skipped.
 - A target calendar whose events cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
@@ -1044,6 +1051,52 @@ if (!run.summary.healthy) console.warn(run.summary.warnings);
 - `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings` (what the `.ics` files could not express; the stored JSON holds it), `errors` (one line per event or attachment left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Calendar backup](/calendar-backup#save) for the archive layout.
 
 See [Calendar backup](/calendar-backup) for the storage layout and restore behaviour.
+
+## Reading stored items
+
+A host that shows users what a backup holds reads single items from a snapshot. Each read takes an ID from `listSnapshots` or the Teams snapshot index, reads storage only, makes no Microsoft Graph request, takes no owner lease, and writes nothing, so it works while Microsoft 365 is unavailable and with read-only storage credentials.
+
+```ts
+const [snapshot] = await atlas.calendar.listSnapshots('user@example.com');
+const entry = snapshot.entries[0];
+const { event, attachments } = await atlas.calendar.readEvent(
+  'user@example.com',
+  snapshot.snapshotId,
+  entry.eventId,
+);
+console.log(event.subject, event.start, event.end, event.attendees);
+
+// Every thread of a channel, 50 at a time
+let cursor: string | undefined;
+do {
+  const page = await atlas.teams.readChannel(teamId, snapshotId, channelId, { cursor });
+  for (const thread of page.threads) render(thread.root, thread.replies);
+  cursor = page.nextCursor;
+} while (cursor !== undefined);
+```
+
+| Method                                         | Returns                                                                                                              |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `contacts.readContact`                         | `snapshotId`, `contactId`, `folderId`, `folderPath`, `displayName`, `hasPhoto`, and `contact`                        |
+| `contacts.readContactPhoto`                    | `snapshotId`, `contactId`, `contentType` (judged from the bytes: JPEG, PNG, or GIF), and `content` as a `Buffer`     |
+| `calendar.readEvent`                           | `snapshotId`, `eventId`, `calendarId`, `calendarName`, `eventType`, `event`, and `attachments` (each `attachmentId`, `name`, `contentType`, `isInline`, `contentId`, `sizeBytes`) |
+| `calendar.readEventAttachment`                 | The attachment's fields, `snapshotId`, `eventId`, and `content` as a `Buffer`                                        |
+| `teams.readChannel`                            | `snapshotId`, `channelId`, `threads`, and `nextCursor` while more threads follow                                     |
+| `teams.readHostedContent`                      | `snapshotId`, `channelId`, `messageId`, `hostedContentId`, `contentType`, and `content` as a `Buffer`                |
+
+- **Stored payloads are returned as Graph wrote them.** `contact`, `event`, and each Teams `message` keep Microsoft Graph's own keys; only the fields Atlas adds around them are camelCase. A series master's `event` carries its `exceptionOccurrences` and `cancelledOccurrences`.
+- **Teams threads match `save`.** Each thread has `rootId`, `deletedAt`, `root`, and `replies`, oldest reply first. Each message has `id`, `deletedAt`, `keptVersion`, `message`, `hosted` (`id`, `contentType`), and `hostedMissing`, as in the `messages.json` that `save` writes. A deleted message returns its last kept version, or its tombstone when none was kept.
+- **Paging.** `readChannel` takes `limit`, 1 to 200 threads (default 50), and `cursor`, the `nextCursor` of the previous page. Threads come in a stable order by root message ID, which for Teams is the post time, so following the cursor returns every thread exactly once. A cursor is opaque and belongs to one snapshot and channel; passing it elsewhere, or a `limit` outside the range, rejects with `ConfigError` before storage is read.
+- **Bytes are verified before they are returned.** Photos, attachments, and hosted contents are decrypted whole and checked against their recorded SHA-256 first, so a `Buffer` is never handed out for an object that fails authentication. Objects are bounded by what Microsoft Graph lets a single item hold.
+
+| Situation                                                        | Error                                                                                                     |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| The snapshot, or the ID within it, does not exist                | `NotFoundError`. A photo the contact never had and a hosted content the backup never captured count too   |
+| The stored item is missing, fails AES-GCM authentication, or does not match its checksum | `UnreadableObjectsError` naming the key in `unreadableKeys`. Other items stay readable |
+| A damaged message on a `readChannel` page                        | `UnreadableObjectsError` naming its key, with the rest of the page, including `nextCursor`, in `partialResult`. A damaged root leaves out its thread, as `save` does |
+| A damaged Teams channel shard                                    | `UnreadableObjectsError` naming the shard key                                                             |
+
+The reads hand decrypted personal data to the host. See [Reading stored items](/security#reading-stored-items) in the security model.
 
 ## Tenant-wide methods
 
@@ -1229,7 +1282,7 @@ const newest = snapshots[0]; // { snapshotId, createdAt, manifestKey, entryCount
 | `ownerId` / `siteId` / `mailboxId` | all                           | The owner                                                              |
 | `objectCount`                      | Outlook                       | Messages in the snapshot's chain, after recorded removals              |
 | `totalObjects`, `removedCount`     | Outlook                       | Message high-water mark, and message IDs the run recorded removed      |
-| `objectLock`                       | Outlook, OneDrive, SharePoint | Effective Object Lock mode and `retainUntil`, when set                 |
+| `objectLock`                       | All                           | Effective Object Lock mode and `retainUntil`, when set                 |
 | `mailboxPurpose`, `aggregates`     | Outlook                       | Mailbox purpose, and per-folder totals when recorded                   |
 | `totalFiles`                       | OneDrive, SharePoint          | The manifest's `totalFiles`                                            |
 | `totalContacts` / `totalEvents`    | Contacts / Calendar           | Items in the snapshot                                                  |
@@ -1439,7 +1492,7 @@ await atlas.onedrive.backup('owner-id', {
 
 - The policy is stamped on each backup object the call writes and applies to that call only. It is not a bucket setting: the bucket's default retention is never set or changed, so the request does not affect other calls, other owners, or other workloads, and concurrent calls with different policies each lock exactly what they wrote.
 - Run state is written without the lock, because every run replaces it: delta cursors, Teams read checkpoints, snapshot summary indexes, Outlook `latest.json` and snapshot pointers, owner leases, and the staging uploads of large drive files. See [What Object Lock covers](/operations/immutability#what-object-lock-covers).
-- Outlook, OneDrive, and SharePoint record the policy as `objectLock: { requested, effective }` on each snapshot manifest, and the effective half as `objectLock` on each [snapshot summary](#snapshot-summaries). The backup result carries it as `manifest.objectLock` for Outlook, and as `objectLock` for OneDrive and SharePoint. A snapshot without the field was written without retention, or by a release that did not record it: OneDrive and SharePoint before 7.3.0. The record is for display and audit. The storage backend enforces the lock.
+- Every workload records the policy as `objectLock: { requested, effective }` on each snapshot manifest or Teams snapshot index, and every workload except Teams, which has no summary index, repeats the effective half as `objectLock` on each [snapshot summary](#snapshot-summaries). The backup result carries it as `manifest.objectLock` for Outlook, and as `objectLock` for the other workloads, set whenever the run requested retention, also when it wrote no snapshot. A snapshot without the field was written without retention, or by a release that did not record it: OneDrive and SharePoint before 7.3.0, Contacts, Calendar, and Teams with 7.3.0 or earlier. The record is for display and audit. The storage backend enforces the lock.
 - If a policy is requested and the bucket has versioning or Object Lock disabled, or does not support the mode, the write throws (`ObjectLockVersioningDisabledError`, `ObjectLockUnsupportedError`, `ObjectLockModeRejectedError`) instead of storing unprotected data.
 
 ::: danger

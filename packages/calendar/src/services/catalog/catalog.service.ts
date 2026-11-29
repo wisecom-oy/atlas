@@ -6,14 +6,23 @@ import type {
   CalendarManifestRepository,
   CalendarSnapshotManifest,
   CalendarSnapshotSummary,
+  CalendarStoredAttachment,
+  CalendarStoredEvent,
+  TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import {
   CALENDAR_MANIFEST_REPOSITORY_TOKEN,
+  NotFoundError,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
+import {
+  find_event_entry,
+  read_stored_attachment,
+  read_stored_event,
+} from '@/services/catalog/stored-event-read';
 
-/** Lists a mailbox's calendar snapshots from the manifest repository. */
+/** Lists a mailbox's calendar snapshots and reads stored events, from storage only. */
 @injectable()
 export class CalendarCatalogService implements CalendarCatalogUseCase {
   constructor(
@@ -58,6 +67,53 @@ export class CalendarCatalogService implements CalendarCatalogUseCase {
     try {
       const listing = await this._manifests.list_snapshot_summaries(tenant_ctx, mailbox);
       return return_or_raise_partial(listing.unreadable_keys, listing.summaries);
+    } finally {
+      tenant_ctx.destroy();
+    }
+  }
+
+  /** Reads one stored event of a snapshot. */
+  async read_event(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+    event_id: string,
+  ): Promise<CalendarStoredEvent> {
+    return this.with_snapshot(tenant_id, mailbox_id, snapshot_id, (ctx, manifest) =>
+      read_stored_event(ctx, manifest, find_event_entry(manifest, event_id)),
+    );
+  }
+
+  /** Reads one captured file attachment of a stored event. */
+  async read_event_attachment(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+    event_id: string,
+    attachment_id: string,
+  ): Promise<CalendarStoredAttachment> {
+    return this.with_snapshot(tenant_id, mailbox_id, snapshot_id, (ctx, manifest) =>
+      read_stored_attachment(ctx, manifest, find_event_entry(manifest, event_id), attachment_id),
+    );
+  }
+
+  /** Runs a read against one snapshot's manifest, on a read-only context it closes afterwards. */
+  private async with_snapshot<T>(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+    read: (ctx: TenantContext, manifest: CalendarSnapshotManifest) => Promise<T>,
+  ): Promise<T> {
+    const mailbox = normalize_owner_id(mailbox_id);
+    const tenant_ctx = await this._tenant_factory.create_readonly(tenant_id);
+    try {
+      const manifest = await this._manifests.find_by_snapshot(tenant_ctx, mailbox, snapshot_id);
+      if (manifest === undefined) {
+        throw new NotFoundError(
+          `Calendar snapshot ${snapshot_id} not found for mailbox ${mailbox}`,
+        );
+      }
+      return await read(tenant_ctx, manifest);
     } finally {
       tenant_ctx.destroy();
     }

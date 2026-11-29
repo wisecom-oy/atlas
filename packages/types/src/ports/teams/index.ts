@@ -48,4 +48,15 @@ export type {
   TeamsSdkTeamStatus,
   TeamsSdkTeam,
   TeamsSdkDeletionResult,
+  TeamsSdkChannelPageOptions,
+  TeamsSdkChannelPage,
+  TeamsSdkStoredHostedContent,
 } from './api.port';
+export type {
+  TeamsChannelPageOptions,
+  TeamsChannelPage,
+  TeamsStoredThread,
+  TeamsStoredMessage,
+  TeamsStoredHostedInfo,
+  TeamsStoredHostedContent,
+} from './stored-item.port';
