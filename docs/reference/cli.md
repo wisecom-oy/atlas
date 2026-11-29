@@ -120,7 +120,7 @@ These rules apply to Outlook, Contacts, Calendar, OneDrive, and SharePoint. Team
 
 #### Stopping a run
 
-The first Ctrl+C is a soft interrupt. It covers every backup, every restore including `restore-version`, and `atlas outlook save`. A backup's soft stop begins when it starts to look up the mailbox, drive owner, site, or the teams of `--all`, so a Ctrl+C during that lookup also exits `2`, before the run takes a lease. A restore or save starts its soft stop after the owner lookup and any confirmation prompt. A Ctrl+C during that lookup ends the command at once with `130`, and one at a prompt exits `1`. Neither writes anything.
+The first Ctrl+C is a soft interrupt. It covers every backup, every restore including `restore-version`, `atlas outlook save`, `atlas contacts save`, and `atlas calendar save`. A backup's soft stop begins when it starts to look up the mailbox, drive owner, site, or the teams of `--all`, so a Ctrl+C during that lookup also exits `2`, before the run takes a lease. A restore or save starts its soft stop after the owner lookup and any confirmation prompt. A Ctrl+C during that lookup ends the command at once with `130`, and one at a prompt exits `1`. Neither writes anything.
 
 
 - The Graph request in flight and any retry backoff or throttle wait end at once, including a `Retry-After` wait of up to an hour, and the command exits `2`.
@@ -781,7 +781,7 @@ A drive delta cursor written before Atlas 7.0 records no snapshot. Until a 7.0 o
 
 ## atlas contacts
 
-Back up, restore, list, verify, and delete personal Outlook contacts per mailbox. Contacts are stored under the `contacts/` prefix of the tenant bucket (see [Contacts backup](/contacts-backup)).
+Back up, restore, list, verify, export, and delete personal Outlook contacts per mailbox. Contacts are stored under the `contacts/` prefix of the tenant bucket (see [Contacts backup](/contacts-backup)).
 
 ```bash
 atlas contacts backup -m user@example.com
@@ -791,6 +791,7 @@ atlas contacts restore -m user@example.com -s ct-snap-123 --target other@example
 atlas contacts list -m user@example.com
 atlas contacts verify -m user@example.com -s ct-snap-123
 atlas contacts verify -m user@example.com -s ct-snap-123 --fast
+atlas contacts save -m <object-id> -s ct-snap-123 --output contacts.zip
 atlas contacts delete -m user@example.com
 atlas contacts delete -m user@example.com -s ct-snap-123
 atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.json
@@ -799,12 +800,13 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 | Option                                       | Commands                                      | Description                                                                                                   |
 | -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `-m, --mailbox <email or id>`                | all except quarantine                         | Mailbox by email or Entra object ID (required)                                                                |
-| `-s, --snapshot <id>`                        | restore, verify (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                              |
+| `-s, --snapshot <id>`                        | restore, verify, save (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                        |
 | `-T, --target <email or id>`                 | restore                                       | Target mailbox, defaults to the source mailbox                                                                |
 | `--full`                                     | backup                                        | Ignore saved sync checkpoints and read every contact                                                          |
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
-| `-y, --yes`                                  | delete                                        | Skip the confirmation prompt                                                                                  |
+| `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
+| `-y, --yes`                                  | delete, save                                  | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
 | `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
 | `--target-profile <name>`                    | restore                                       | Tenant profile for the writes. Requires `-T`                                                                  |
 | `--key <storage-key>`                        | quarantine (required)                         | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes) |
@@ -814,11 +816,12 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 - **A target folder that cannot be listed** after retries fails each of its contacts with the listing error and is not listed again in the run. Other folders restore, exit `2`.
 - **Ctrl+C** lets a contact, folder, or photo write already sent finish, counts it, then stops with exit `2`. A second Ctrl+C exits `130` at once.
 - **`verify`** exits `1` when a check fails and `2` when interrupted. A full `verify` checks every object and lists each damaged one; other storage errors stop the run, as for [`atlas outlook verify`](#atlas-outlook-verify).
+- **`save`** writes one snapshot as a zip of vCard 3.0 files, one per contact with its photo embedded, plus each contact's stored JSON and photo file. It reads storage only and makes no Graph calls; pass `-m` as an object ID to skip the mailbox lookup too. A contact or photo that cannot be read is listed and named under `left_out` in the archive's `contacts.json`, and the run exits `2`. Ctrl+C stops after the current contact, still writes the archive with `"complete": false`, and exits `2`. See [Contacts backup](/contacts-backup#save) for the layout.
 - **`delete -s`** removes the snapshot's manifest and the mailbox's delta cursor. The other snapshots stay whole, and the next backup reads every folder in full, so it captures again every change the deleted snapshot held. `delete -m` removes the cursor with the rest of the mailbox's data. A cursor left behind is resumed only while the snapshot it was saved with is still the newest readable one.
 
 ## atlas calendar
 
-Back up, restore, list, verify, and delete Outlook calendars per mailbox. Calendars are stored under the `calendar/` prefix of the tenant bucket (see [Calendar backup](/calendar-backup)).
+Back up, restore, list, verify, export, and delete Outlook calendars per mailbox. Calendars are stored under the `calendar/` prefix of the tenant bucket (see [Calendar backup](/calendar-backup)).
 
 ```bash
 atlas calendar backup -m user@example.com
@@ -828,6 +831,7 @@ atlas calendar restore -m user@example.com -s cal-snap-123 --target other@exampl
 atlas calendar list -m user@example.com
 atlas calendar verify -m user@example.com -s cal-snap-123
 atlas calendar verify -m user@example.com -s cal-snap-123 --fast
+atlas calendar save -m <object-id> -s cal-snap-123 --output calendar.zip
 atlas calendar delete -m user@example.com
 atlas calendar delete -m user@example.com -s cal-snap-123
 atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.json
@@ -836,12 +840,13 @@ atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.js
 | Option                                       | Commands                                      | Description                                                                                                   |
 | -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `-m, --mailbox <email or id>`                | all except quarantine                         | Mailbox by email or Entra object ID (required)                                                                |
-| `-s, --snapshot <id>`                        | restore, verify (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                              |
+| `-s, --snapshot <id>`                        | restore, verify, save (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                        |
 | `-T, --target <email or id>`                 | restore                                       | Target mailbox, defaults to the source mailbox                                                                |
 | `--full`                                     | backup                                        | Ignore saved sync checkpoints and re-read every calendar                                                      |
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
-| `-y, --yes`                                  | delete                                        | Skip the confirmation prompt                                                                                  |
+| `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
+| `-y, --yes`                                  | delete, save                                  | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
 | `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
 | `--target-profile <name>`                    | restore                                       | Tenant profile for the writes. Requires `-T`                                                                  |
 | `--key <storage-key>`                        | quarantine (required)                         | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes) |
@@ -852,6 +857,7 @@ atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.js
 - **A target calendar that cannot be listed** after retries fails each of its events with the listing error and is not listed again in the run. Other calendars restore, exit `2`.
 - **Ctrl+C** lets an event or calendar write already sent finish, counts it, then stops with exit `2`. A second Ctrl+C exits `130` at once.
 - **`verify`** exits `1` when a check fails and `2` when interrupted. A full `verify` checks every object and lists each damaged one; other storage errors stop the run, as for [`atlas outlook verify`](#atlas-outlook-verify).
+- **`save`** writes one snapshot as a zip with one iCalendar file per calendar, each event's stored JSON, and captured file attachments. Recurring series carry `RRULE`, `EXDATE`, and a `RECURRENCE-ID` event per changed occurrence. It reads storage only and makes no Graph calls; pass `-m` as an object ID to skip the mailbox lookup too. What the `.ics` cannot express is printed as a warning and does not change the exit code. An event or attachment that cannot be read is listed and named under `left_out` in `calendar.json`, and the run exits `2`. Ctrl+C stops after the current event, still writes the archive with `"complete": false`, and exits `2`. See [Calendar backup](/calendar-backup#save) for the layout.
 - **`delete -s`** removes the snapshot's manifest and the mailbox's delta cursor. The other snapshots stay whole, and the next backup reads every calendar in full, so it captures again every change the deleted snapshot held. `delete -m` removes the cursor with the rest of the mailbox's data. A cursor left behind is resumed only while the snapshot it was saved with is still the newest readable one.
 
 ## atlas onedrive
