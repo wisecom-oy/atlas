@@ -29,6 +29,7 @@ import type {
   SnapshotPruneTarget,
 } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
 import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/snapshot-prune-run';
+import { summarize_manifest_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
 import { TeamContentReferenceScan } from '@/services/retention/team-content-references';
 import { TEAMS_KEYS, teams_shard_prefix_for } from '@/services/shared/storage-keys';
 import { normalize_team_id } from '@/services/shared/team-id';
@@ -106,13 +107,18 @@ export class TeamsSnapshotPruneService implements SnapshotPruneUseCase {
   ): Promise<ReadableSnapshotSummaries<RetainableSnapshotSummary>> {
     const listing = await this._indexes.list_by_team(ctx, team);
     return {
-      summaries: listing.indexes.map((index) => ({
-        snapshot_id: index.snapshot_id,
-        created_at: index.created_at,
-        manifest_key: TEAMS_KEYS.manifest_key(team, index.snapshot_id),
-        entry_count: index.channels.length,
-        total_size_bytes: index.totals.size_bytes,
-      })),
+      summaries: listing.indexes.map((index) => {
+        // The applied retention lets a dry run predict what Object Lock keeps (#987).
+        const object_lock = summarize_manifest_object_lock(index.object_lock);
+        return {
+          snapshot_id: index.snapshot_id,
+          created_at: index.created_at,
+          manifest_key: TEAMS_KEYS.manifest_key(team, index.snapshot_id),
+          entry_count: index.channels.length,
+          total_size_bytes: index.totals.size_bytes,
+          ...(object_lock ? { object_lock } : {}),
+        };
+      }),
       unreadable_keys: [...listing.unreadable_keys, ...listing.unsupported_keys],
     };
   }

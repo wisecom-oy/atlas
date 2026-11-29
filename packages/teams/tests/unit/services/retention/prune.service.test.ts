@@ -128,6 +128,32 @@ describe('TeamsSnapshotPruneService', () => {
     expect(await exists(rig, reply_1.storage_key)).toBe(true);
   });
 
+  it('predicts in a dry run that Object Lock keeps an old index and what it references', async () => {
+    const rig = teams_prune_rig();
+    const root = await message_blob(rig.ctx, 'root');
+    const locked_reply = await message_blob(rig.ctx, 'locked-reply');
+    await save_snapshot(
+      rig,
+      1,
+      { r1: { root, replies: { p1: locked_reply } } },
+      {
+        requested: { mode: 'GOVERNANCE', retention_days: 3650 },
+        effective: { mode: 'GOVERNANCE', retain_until: '2099-01-01T00:00:00.000Z' },
+      },
+    );
+    await save_snapshot(rig, 2, { r1: { root, replies: {} } });
+
+    const result = await rig.service.prune_snapshots('tenant-1', TEAM, {
+      before: day(2),
+      dry_run: true,
+    });
+
+    expect(result.removed_snapshot_ids).toEqual([]);
+    expect(result.retained_manifest_keys).toHaveLength(1);
+    // The retained index still names its shard, so neither it nor the reply counts as removable.
+    expect(result.deleted_objects).toBe(0);
+  });
+
   it('keeps the newest snapshot whatever the cut-off', async () => {
     const rig = teams_prune_rig();
     const { root, reply_2, shard_2 } = await two_snapshots(rig);

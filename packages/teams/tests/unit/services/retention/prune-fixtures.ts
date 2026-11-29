@@ -73,6 +73,7 @@ export async function save_snapshot(
   rig: TeamsPruneRig,
   n: number,
   threads: Record<string, TeamsThread>,
+  object_lock?: TeamsSnapshotIndex['object_lock'],
 ): Promise<string> {
   const shard = {
     format_version: 1,
@@ -106,6 +107,7 @@ export async function save_snapshot(
       },
     ],
     totals: { thread_count: 1, message_count: 1, size_bytes: 0 },
+    ...(object_lock ? { object_lock } : {}),
   };
   await rig.indexes.save(rig.ctx, index);
   return stored.storage_key;
