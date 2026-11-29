@@ -205,6 +205,7 @@ export {
   StorageError,
   ConfigError,
   UnreadableObjectsError,
+  UnreadableStateError,
   SnapshotNotNewestError,
   StoredObjectConflictError,
   RefusedWriteError,
