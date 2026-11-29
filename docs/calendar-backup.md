@@ -117,6 +117,8 @@ atlas calendar backup -m user@example.com
 atlas calendar backup -m user@example.com --full
 ```
 
+With `--retention-days`, the snapshot manifest records the policy as `object_lock`: the requested mode and days, and the applied mode and retain-until date, and the snapshot summary index repeats the applied mode and retain-until date. See [Immutability](/operations/immutability).
+
 Atlas lists the mailbox's calendars, default calendar first. Each calendar keeps its own sync checkpoint (a Microsoft Graph `events/delta` link), stored encrypted at `calendar/_meta/{mailbox}/delta.json`, so the next run reads only what changed. A run that changes nothing writes no snapshot, and `summary.snapshot_created` is `false`.
 
 Calendar traffic counts against the Outlook throttling pool, the same pool mail uses. See [Graph rate limits](/operations/graph-rate-limits).

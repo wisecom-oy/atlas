@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type {
   HeldOwnerLease,
+  ManifestObjectLockPolicy,
   NoSnapshotReason,
   TeamsChannelCheckpointRepository,
   TeamsChannelCursorRepository,
@@ -50,6 +51,8 @@ export interface SnapshotPersistInput {
   /** The latest readable index, if any. Detects a run that changed nothing. */
   readonly previous: TeamsSnapshotIndex | undefined;
   readonly saves: readonly ChannelSave[];
+  /** The retention the run applied, recorded on the index it writes. */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 /** The index written by a run, or the reason none was written. */
@@ -104,6 +107,7 @@ export async function persist_team_snapshot(
       team: input.team,
       members: input.members,
       channels: input.channels,
+      object_lock: input.object_lock,
     });
     ports.lease.assert_held();
     await ports.indexes.save(ctx, index);

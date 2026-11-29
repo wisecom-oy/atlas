@@ -3,7 +3,8 @@ import {
   begin_operation_progress,
   finish_operation_progress,
 } from '@wisecom/atlas-core/services/shared/operation-progress';
-import { attach_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { apply_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
 import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/cancellable-run';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
 import { cursor_describes_head } from '@wisecom/atlas-core/services/shared/delta-cursor-binding';
@@ -21,6 +22,7 @@ import type {
   ContactsSnapshotManifest,
   GraphContactFolder,
   HeldOwnerLease,
+  ManifestObjectLockPolicy,
   OwnerLeasePort,
   TenantContext,
   TenantContextFactory,
@@ -92,12 +94,22 @@ export class ContactsBackupService implements ContactsBackupUseCase {
         tenant_ctx,
         { workload: 'contacts', owner_id: mailbox, operation: 'backup' },
         async (lease) => {
-          const ctx = await attach_run_retention(tenant_ctx, options.object_lock_request);
-          return run_cancellable_backup(
+          const retention = await apply_run_retention(tenant_ctx, options.object_lock_request);
+          const result = await run_cancellable_backup(
             options,
-            () => this.run_backup(ctx, lease, tenant_id, mailbox, options),
+            () =>
+              this.run_backup(
+                retention.ctx,
+                lease,
+                tenant_id,
+                mailbox,
+                options,
+                retention.object_lock,
+              ),
             cancelled,
           );
+          // Reported whenever the run applied a policy, also when it wrote no snapshot (#987).
+          return with_run_object_lock(result, retention.object_lock);
         },
       );
     } finally {
@@ -111,6 +123,7 @@ export class ContactsBackupService implements ContactsBackupUseCase {
     tenant_id: string,
     mailbox_id: string,
     options: ContactsBackupOptions,
+    object_lock: ManifestObjectLockPolicy | undefined,
   ): Promise<ContactsBackupResult> {
     const cursor = await this._cursors.load(ctx, mailbox_id);
     const latest = await this._manifests.find_latest_readable(ctx, mailbox_id);
@@ -142,6 +155,7 @@ export class ContactsBackupService implements ContactsBackupUseCase {
       unreadable_keys: latest.unreadable_keys,
       loop,
       options,
+      object_lock,
     });
   }
 
@@ -186,6 +200,7 @@ export class ContactsBackupService implements ContactsBackupUseCase {
             created_at,
             folders: folder_records,
             entries: loop.entries,
+            object_lock: run.object_lock,
           })
         : undefined;
     if (snapshot !== undefined) {
@@ -241,6 +256,8 @@ interface PersistInput {
   readonly unreadable_keys: readonly string[];
   readonly loop: FolderLoopOutcome;
   readonly options: ContactsBackupOptions;
+  /** The retention the run applied, recorded on the manifest it writes. */
+  readonly object_lock: ManifestObjectLockPolicy | undefined;
 }
 
 /**

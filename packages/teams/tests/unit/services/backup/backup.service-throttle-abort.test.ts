@@ -15,7 +15,7 @@ import { TEAM_ID, TENANT_ID } from './backup-service-harness';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 vi.mock('@wisecom/atlas-core/services/shared/run-object-lock', () => ({
-  attach_run_retention: vi.fn(async (ctx: unknown) => ctx),
+  apply_run_retention: vi.fn(async (ctx: unknown) => ({ ctx })),
 }));
 
 /** A Graph 429 as the SDK delivers it: a fetch `Headers` object carrying Retry-After. */

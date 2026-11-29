@@ -3,6 +3,7 @@ import type {
   ContactFolderRecord,
   ContactManifestEntry,
   ContactsSnapshotManifest,
+  ManifestObjectLockPolicy,
 } from '@wisecom/atlas-types';
 
 /** Counts of contacts added or changed, and of contacts that disappeared, between two states. */
@@ -59,6 +60,8 @@ export function build_snapshot_manifest(input: {
   readonly created_at: Date;
   readonly folders: readonly ContactFolderRecord[];
   readonly entries: readonly ContactManifestEntry[];
+  /** The retention the run applied; recorded only when it applied one. */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }): ContactsSnapshotManifest {
   const total_size_bytes = input.entries.reduce(
     (sum, entry) => sum + entry.size_bytes + (entry.photo_size_bytes ?? 0),
@@ -74,5 +77,6 @@ export function build_snapshot_manifest(input: {
     total_size_bytes,
     folders: [...input.folders],
     entries: [...input.entries],
+    ...(input.object_lock ? { object_lock: input.object_lock } : {}),
   };
 }

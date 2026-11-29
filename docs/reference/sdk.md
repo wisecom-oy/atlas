@@ -965,6 +965,7 @@ The instance `tenantId` must be a GUID, not a domain, or `backup` throws `Config
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `teamId`, `snapshot`, `interrupted` | The team, its new snapshot index or `undefined`, and whether the run was cancelled                                            |
 | `graphCost`                     | Microsoft Graph requests, counted in the `teams` pool                                                                             |
+| `objectLock`                    | The Object Lock policy the run applied, `{ requested, effective }`, also when it wrote no snapshot. Absent without `objectLockRequest` |
 | `summary.channelsScanned`, `channelsFullRead` | Channels read, and channels read in full                                                                            |
 | `summary.threadsChanged`, `messagesStored`, `messagesDeduplicated`, `hostedContentStored`, `threadsDeleted` | Run counters                                          |
 | `summary.cursorUpdated`, `snapshotCreated`, `noSnapshotReason` | As on [drive backup](#drive-backup)                                                                |
@@ -1006,7 +1007,7 @@ const run = await atlas.contacts.backup('user@example.com');
 await atlas.contacts.restore('user@example.com', { snapshotId: run.snapshot!.snapshotId });
 ```
 
-- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `healthy`, and `unreadableKeys`.
+- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock). The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `healthy`, and `unreadableKeys`.
 - `restore` options: `snapshotId` (required), `targetMailboxId` to restore into another mailbox, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, and `interrupted`. A contact the target already holds is skipped.
 - A target folder whose contacts cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - `verify` takes `fast` and returns the same fields as [`outlook.verify`](#outlook-verify).
@@ -1037,7 +1038,7 @@ const run = await atlas.calendar.backup('user@example.com');
 if (!run.summary.healthy) console.warn(run.summary.warnings);
 ```
 
-- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`.
+- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock).
 - The backup `summary` has `calendarsScanned`, `calendarsSkipped` (read-only calendars such as Birthdays), `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason` when no snapshot was written, `warnings` (for example item and reference attachments that are not captured), `attachmentsSkipped` (attachments the stored events carry but the backup does not capture), `errors`, `healthy`, and `unreadableKeys`. `healthy` is `false` when any event failed or `attachmentsSkipped` is above zero.
 - `restore` options: `snapshotId` (required), `targetMailboxId`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, and `interrupted`. An event the target already holds is skipped.
 - A target calendar whose events cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
@@ -1276,7 +1277,7 @@ const newest = snapshots[0]; // { snapshotId, createdAt, manifestKey, entryCount
 | `ownerId` / `siteId` / `mailboxId` | all                           | The owner                                                              |
 | `objectCount`                      | Outlook                       | Messages in the snapshot's chain, after recorded removals              |
 | `totalObjects`, `removedCount`     | Outlook                       | Message high-water mark, and message IDs the run recorded removed      |
-| `objectLock`                       | Outlook, OneDrive, SharePoint | Effective Object Lock mode and `retainUntil`, when set                 |
+| `objectLock`                       | All                           | Effective Object Lock mode and `retainUntil`, when set                 |
 | `mailboxPurpose`, `aggregates`     | Outlook                       | Mailbox purpose, and per-folder totals when recorded                   |
 | `totalFiles`                       | OneDrive, SharePoint          | The manifest's `totalFiles`                                            |
 | `totalContacts` / `totalEvents`    | Contacts / Calendar           | Items in the snapshot                                                  |
@@ -1486,7 +1487,7 @@ await atlas.onedrive.backup('owner-id', {
 
 - The policy is stamped on each backup object the call writes and applies to that call only. It is not a bucket setting: the bucket's default retention is never set or changed, so the request does not affect other calls, other owners, or other workloads, and concurrent calls with different policies each lock exactly what they wrote.
 - Run state is written without the lock, because every run replaces it: delta cursors, Teams read checkpoints, snapshot summary indexes, Outlook `latest.json` and snapshot pointers, owner leases, and the staging uploads of large drive files. See [What Object Lock covers](/operations/immutability#what-object-lock-covers).
-- Outlook, OneDrive, and SharePoint record the policy as `objectLock: { requested, effective }` on each snapshot manifest, and the effective half as `objectLock` on each [snapshot summary](#snapshot-summaries). The backup result carries it as `manifest.objectLock` for Outlook, and as `objectLock` for OneDrive and SharePoint. A snapshot without the field was written without retention, or by a release that did not record it: OneDrive and SharePoint before 7.3.0. The record is for display and audit. The storage backend enforces the lock.
+- Every workload records the policy as `objectLock: { requested, effective }` on each snapshot manifest or Teams snapshot index, and every workload except Teams, which has no summary index, repeats the effective half as `objectLock` on each [snapshot summary](#snapshot-summaries). The backup result carries it as `manifest.objectLock` for Outlook, and as `objectLock` for the other workloads, set whenever the run requested retention, also when it wrote no snapshot. A snapshot without the field was written without retention, or by a release that did not record it: OneDrive and SharePoint before 7.3.0, Contacts, Calendar, and Teams with 7.3.0 or earlier. The record is for display and audit. The storage backend enforces the lock.
 - If a policy is requested and the bucket has versioning or Object Lock disabled, or does not support the mode, the write throws (`ObjectLockVersioningDisabledError`, `ObjectLockUnsupportedError`, `ObjectLockModeRejectedError`) instead of storing unprotected data.
 
 ::: danger
