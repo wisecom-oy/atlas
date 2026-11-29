@@ -17,12 +17,22 @@ export function calendar_mailbox_segment(mailbox_id: string): string {
 
 /** Encrypted event JSON, named by its keyed content name (HMAC, issue #446). */
 export function calendar_data_key(mailbox_id: string, content_name: string): string {
-  return `calendar/data/${calendar_mailbox_segment(mailbox_id)}/${safe_segment(content_name, 'Content name')}`;
+  return `${calendar_data_prefix(mailbox_id)}${safe_segment(content_name, 'Content name')}`;
+}
+
+/** Prefix holding every event JSON object of a mailbox. */
+export function calendar_data_prefix(mailbox_id: string): string {
+  return `calendar/data/${calendar_mailbox_segment(mailbox_id)}/`;
 }
 
 /** Encrypted event attachment bytes, named by their keyed content name (HMAC, issue #446). */
 export function calendar_attachment_key(mailbox_id: string, content_name: string): string {
-  return `calendar/attachments/${calendar_mailbox_segment(mailbox_id)}/${safe_segment(content_name, 'Content name')}`;
+  return `${calendar_attachment_prefix(mailbox_id)}${safe_segment(content_name, 'Content name')}`;
+}
+
+/** Prefix holding every event attachments object of a mailbox. */
+export function calendar_attachment_prefix(mailbox_id: string): string {
+  return `calendar/attachments/${calendar_mailbox_segment(mailbox_id)}/`;
 }
 
 /** Snapshot manifest object for one snapshot. */
