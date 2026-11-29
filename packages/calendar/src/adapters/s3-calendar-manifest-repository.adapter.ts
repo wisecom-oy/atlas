@@ -6,7 +6,10 @@ import {
   save_full_snapshot_manifest,
 } from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-store';
 import { forget_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary-pruner';
-import { list_snapshot_summaries } from '@wisecom/atlas-core/services/shared/snapshot-summary-reader';
+import {
+  list_snapshot_summaries,
+  list_tenant_snapshot_summaries,
+} from '@wisecom/atlas-core/services/shared/snapshot-summary-reader';
 import { record_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary-writer';
 import type {
   CalendarManifestRepository,
@@ -72,6 +75,13 @@ export class S3CalendarManifestRepository implements CalendarManifestRepository 
     mailbox_id: string,
   ): Promise<ReadableSnapshotSummaries<CalendarSnapshotSummary>> {
     return list_snapshot_summaries(ctx, CALENDAR_SUMMARY_LAYOUT, mailbox_id);
+  }
+
+  /** Lists every mailbox's snapshots from their summary indexes. */
+  async list_all_snapshot_summaries(
+    ctx: TenantContext,
+  ): Promise<ReadableSnapshotSummaries<CalendarSnapshotSummary>> {
+    return list_tenant_snapshot_summaries(ctx, CALENDAR_SUMMARY_LAYOUT);
   }
 
   /** Loads one snapshot's manifest, or undefined when it does not exist; raises when damaged. */
