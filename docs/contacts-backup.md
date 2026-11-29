@@ -18,6 +18,9 @@ atlas contacts verify -m user@example.com -s ct-snap-1735689600000-a1b2c3
 
 # Restore a snapshot into another mailbox
 atlas contacts restore -m user@example.com -s ct-snap-1735689600000-a1b2c3 -T other@example.com
+
+# Export a snapshot as vCards, without Microsoft 365
+atlas contacts save -m <object-id> -s ct-snap-1735689600000-a1b2c3 --output contacts.zip
 ```
 
 `-m` accepts an email address or a Microsoft Entra ID object ID. `backup` prints the ID of each snapshot it creates.
@@ -45,11 +48,11 @@ Not backed up:
 
 ## Permissions and licensing
 
-| Operation            | Microsoft Graph application permission         |
-| -------------------- | ---------------------------------------------- |
-| Backup               | `Contacts.Read`                                |
-| Restore              | `Contacts.ReadWrite`                           |
-| List, verify, delete | None: these read and write backup storage only |
+| Operation                  | Microsoft Graph application permission         |
+| -------------------------- | ---------------------------------------------- |
+| Backup                     | `Contacts.Read`                                |
+| Restore                    | `Contacts.ReadWrite`                           |
+| List, verify, save, delete | None: these read and write backup storage only |
 
 Passing a mailbox as an email address looks it up to an Entra object ID first, which needs `User.Read.All`. Passing the object ID skips that lookup. Mail-only app registrations have neither contacts permission, so add them before the first contacts run. See [Azure AD setup](/azure-ad-setup).
 
@@ -143,6 +146,44 @@ atlas contacts verify -m user@example.com -s ct-snap-123 --fast
 
 A full check lists each damaged object: one the bucket reports as absent, ciphertext that fails authentication, or a checksum mismatch. It exits `1` when a check fails and `2` when interrupted. Any other storage error stops the run.
 
+### save
+
+Writes one snapshot as a zip archive that opens without Atlas: a vCard per contact with its photo, and the contact as Microsoft Graph returned it. `save` reads storage only and makes no Microsoft Graph request, so it works while Microsoft 365 is unavailable, after the mailbox is gone, and with read-only storage credentials.
+
+```bash
+atlas contacts save -m <object-id> -s ct-snap-123 --output contacts.zip
+```
+
+| Flag                          | Description                                 | Default                                  |
+| ----------------------------- | ------------------------------------------- | ---------------------------------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                     | Required                                 |
+| `-s, --snapshot <id>`         | Snapshot to save                            | Required                                 |
+| `--output <path>`             | Zip file to write                           | `contacts-<snapshot-id>-<timestamp>.zip` |
+| `-y, --yes`                   | Overwrite an existing output without asking | `false`                                  |
+| `-t, --tenant <id>`           | Tenant identifier                           | Config default                           |
+
+Pass the mailbox as its object ID to keep the run off Microsoft Graph entirely. An email address is looked up first, as for `list` and `verify`.
+
+The archive layout:
+
+```text
+contacts.json                       snapshot, folders, every contact with its files, and what is missing
+folders/<folder>/<contact>.vcf      vCard 3.0, photo embedded
+folders/<folder>/<contact>.json     the contact as Microsoft Graph returned it
+folders/<folder>/<contact>.jpg      the photo, when the contact has one
+```
+
+Folder and file names are the display name, letters and digits only, followed by 8 hex characters of the SHA-256 of the item ID, so two contacts with one name never share a file.
+
+- **vCard 3.0** is the version Outlook, Apple Contacts, Google Contacts, and Android import. A single file opens with a double click. For a tool that imports one file, such as Google Contacts, join a folder first: `cat folders/<folder>/*.vcf > all.vcf`. Properties vCard has no place for, such as children and Yomi names, are in the JSON only.
+- **Damaged objects are named, not dropped.** A contact or photo that is missing, fails AES-GCM authentication, or does not match its recorded SHA-256 is listed on stderr and under `left_out` in `contacts.json`, and the run exits `2`. A contact whose photo is damaged is still written, without the photo.
+- **`complete` in `contacts.json`** is `true` only when nothing was left out and the run was not interrupted. Ctrl+C stops after the current contact and still writes the archive, with `"interrupted": true` and the count of contacts not reached. It exits `2`.
+- **Overwriting.** If `--output` names an existing file, Atlas asks before it reads storage. `-y` overwrites without asking, as for [`atlas teams save`](/teams-backup#save).
+
+::: warning The archive is not encrypted
+It holds every contact of the snapshot in clear text. Store and transfer it as you would the mailbox itself, and delete it when it has served its purpose. See [Exports leave the encryption boundary](/security#exports-leave-the-encryption-boundary).
+:::
+
 ### delete
 
 | Flag                          | Description                                     | Default        |
@@ -224,6 +265,7 @@ The failed contact's folder keeps its old sync checkpoint, or none if Microsoft 
 - A photo-only change can wait until the contact changes.
 - Restore never overwrites or deletes a contact, so it cannot roll a contact back to an earlier version in place.
 - Throttling follows the Outlook pool, four concurrent requests per mailbox.
+- `save` writes vCard 3.0. Contact groups are not in the archive, because they are not in the backup.
 
 ## SDK usage
 
@@ -253,6 +295,12 @@ if (run.snapshot) {
     targetMailboxId: 'other@example.com',
   });
   console.log(`Restored ${restored.contactsRestored}, skipped ${restored.contactsSkipped}`);
+
+  const saved = await atlas.contacts.save('user@example.com', {
+    snapshotId: run.snapshot.snapshotId,
+    outputPath: 'contacts.zip',
+  });
+  if (saved.errors.length > 0) console.error(saved.errors);
 }
 ```
 
@@ -260,6 +308,7 @@ if (run.snapshot) {
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | `backup().summary` | `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `healthy`, `unreadableKeys` |
 | `restore()`        | `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`                                |
+| `save()`           | `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors`, `outputPath`, `totalBytes`, `interrupted`             |
 
 `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
 

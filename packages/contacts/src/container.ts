@@ -3,6 +3,7 @@ import type { Container } from 'inversify';
 import type { ThrottleCoordinator } from '@wisecom/atlas-types';
 import {
   CONTACTS_QUARANTINE_USE_CASE_TOKEN,
+  CONTACTS_SAVE_USE_CASE_TOKEN,
   CONTACTS_BACKUP_USE_CASE_TOKEN,
   CONTACTS_CATALOG_USE_CASE_TOKEN,
   CONTACTS_CONNECTOR_TOKEN,
@@ -24,6 +25,7 @@ import { ContactsDeletionService } from '@/services/deletion/deletion.service';
 import { ContactsRestoreService } from '@/services/restore/restore.service';
 import { ContactsVerificationService } from '@/services/verification/verification.service';
 import { ContactsQuarantineService } from '@/services/quarantine/quarantine.service';
+import { ContactsSaveService } from '@/services/save/save.service';
 
 /** Registers contacts DI bindings. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first. */
 export function bind_contacts(container: Container): void {
@@ -77,4 +79,5 @@ export function bind_contacts(container: Container): void {
     .bind(CONTACTS_QUARANTINE_USE_CASE_TOKEN)
     .to(ContactsQuarantineService)
     .inSingletonScope();
+  container.bind(CONTACTS_SAVE_USE_CASE_TOKEN).to(ContactsSaveService).inSingletonScope();
 }

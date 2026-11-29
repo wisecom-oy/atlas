@@ -14,6 +14,7 @@ import type {
   CalendarStoredAttachment,
   CalendarStoredEvent,
 } from '@/ports/calendar/stored-item.port';
+import type { CalendarSaveOptions, CalendarSaveResult } from '@/ports/calendar/save.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
 
@@ -39,6 +40,11 @@ export type CalendarSdkSnapshotSummary = Camelize<CalendarSnapshotSummary>;
 export type CalendarSdkDeletionResult = Camelize<DeletionResult>;
 export type CalendarSdkStoredEvent = Camelize<CalendarStoredEvent>;
 export type CalendarSdkStoredAttachment = Camelize<CalendarStoredAttachment>;
+export type CalendarSdkSaveOptions = Camelize<
+  Omit<CalendarSaveOptions, 'on_progress' | 'should_interrupt'>
+> &
+  SdkOperationOptions;
+export type CalendarSdkSaveResult = Camelize<CalendarSaveResult>;
 
 /** Mailbox arguments accept an Entra object ID or a mail address. */
 export interface CalendarApi {
@@ -67,6 +73,11 @@ export interface CalendarApi {
     eventId: string,
     attachmentId: string,
   ): Promise<CalendarSdkStoredAttachment>;
+  /**
+   * Exports one snapshot as a zip: one iCalendar file per calendar, the stored JSON, attachments, and `calendar.json`.
+   * Reads storage only and makes no Graph request.
+   */
+  save(mailbox: string, options: CalendarSdkSaveOptions): Promise<CalendarSdkSaveResult>;
   /**
    * Moves an unreadable snapshot manifest to `_quarantine/{storageKey}` so listings, status and
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.

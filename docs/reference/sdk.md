@@ -998,6 +998,7 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas contacts delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
 | `readContact(mailbox, snapshotId, contactId)` | None                    | One stored contact. See [Reading stored items](#reading-stored-items)     |
 | `readContactPhoto(mailbox, snapshotId, contactId)` | None               | The stored photo of one contact                                           |
+| `save(mailbox, options)`                | `atlas contacts save -m`      | Export one snapshot as a zip of vCards. Reads storage only                |
 | `quarantine(storageKey)`                | `atlas contacts quarantine`   | Move an unreadable manifest aside                                         |
 
 ```ts
@@ -1009,6 +1010,7 @@ await atlas.contacts.restore('user@example.com', { snapshotId: run.snapshot!.sna
 - `restore` options: `snapshotId` (required), `targetMailboxId` to restore into another mailbox, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, and `interrupted`. A contact the target already holds is skipped.
 - A target folder whose contacts cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - `verify` takes `fast` and returns the same fields as [`outlook.verify`](#outlook-verify).
+- `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors` (one line per contact or photo left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Contacts backup](/contacts-backup#save) for the archive layout.
 
 See [Contacts backup](/contacts-backup) for the storage layout and restore behaviour.
 
@@ -1027,6 +1029,7 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas calendar delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
 | `readEvent(mailbox, snapshotId, eventId)` | None                        | One stored event. See [Reading stored items](#reading-stored-items)       |
 | `readEventAttachment(mailbox, snapshotId, eventId, attachmentId)` | None | One captured file attachment of a stored event                           |
+| `save(mailbox, options)`                | `atlas calendar save -m`      | Export one snapshot as a zip of iCalendar files. Reads storage only       |
 | `quarantine(storageKey)`                | `atlas calendar quarantine`   | Move an unreadable manifest aside                                         |
 
 ```ts
@@ -1039,6 +1042,7 @@ if (!run.summary.healthy) console.warn(run.summary.warnings);
 - `restore` options: `snapshotId` (required), `targetMailboxId`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, and `interrupted`. An event the target already holds is skipped.
 - A target calendar whose events cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - Restore never sends meeting invitations: restored events carry no attendees, and the attendee list is written into the event body. See [why attendees are not re-invited](/calendar-backup#why-attendees-are-not-re-invited).
+- `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings` (what the `.ics` files could not express; the stored JSON holds it), `errors` (one line per event or attachment left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Calendar backup](/calendar-backup#save) for the archive layout.
 
 See [Calendar backup](/calendar-backup) for the storage layout and restore behaviour.
 
@@ -1426,9 +1430,11 @@ app.get('/export/:snapshotId', async (req, res) => {
 });
 ```
 
-The drive workloads take the same option:
+The drive, Contacts, and Calendar workloads take the same option:
 
 ```ts
+await atlas.contacts.save('user@example.com', { snapshotId, output: res });
+await atlas.calendar.save('user@example.com', { snapshotId, output: res });
 await atlas.onedrive.save('user@example.com', { snapshotId, output: res });
 await atlas.sharepoint.save('https://contoso.sharepoint.com/sites/Engineering', {
   snapshotId,

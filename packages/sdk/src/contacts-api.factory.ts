@@ -9,6 +9,7 @@ import type {
   ContactsCatalogUseCase,
   ContactsDeletionUseCase,
   ContactsRestoreUseCase,
+  ContactsSaveUseCase,
   ContactsSdkRestoreOptions,
   ContactsVerificationUseCase,
   UserIdentityResolver,
@@ -18,11 +19,12 @@ import {
   CONTACTS_CATALOG_USE_CASE_TOKEN,
   CONTACTS_DELETION_USE_CASE_TOKEN,
   CONTACTS_RESTORE_USE_CASE_TOKEN,
+  CONTACTS_SAVE_USE_CASE_TOKEN,
   CONTACTS_VERIFICATION_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
-import { adapt_operation_options } from '@/operation-options';
+import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
 import { resolve_owner_object_id } from '@/owner-resolution';
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
 
@@ -35,6 +37,7 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
     CONTACTS_VERIFICATION_USE_CASE_TOKEN,
   );
   const deletion = container.get<ContactsDeletionUseCase>(CONTACTS_DELETION_USE_CASE_TOKEN);
+  const save = container.get<ContactsSaveUseCase>(CONTACTS_SAVE_USE_CASE_TOKEN);
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
   const resolve_mailbox_id = (mailbox: string) =>
@@ -136,6 +139,12 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
       return camelize(
         await catalog.read_contact_photo(tenant_id, mailbox_id, snapshot_id, contact_id),
       );
+    },
+    async save(mailbox, options) {
+      // Checked before the mailbox lookup, so a call without a snapshot fails at the boundary.
+      const adapted = adapt_required_operation_options(options, 'contacts.save()');
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(await save.save_snapshot(tenant_id, mailbox_id, adapted));
     },
     async quarantine(storage_key) {
       return camelize(await quarantine.quarantine_unreadable_object(tenant_id, storage_key));

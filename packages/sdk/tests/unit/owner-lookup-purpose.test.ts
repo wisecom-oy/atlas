@@ -60,6 +60,22 @@ const STORED_BACKUP_READS: [string, Call][] = [
     'calendar.readEventAttachment',
     (c) => create_calendar_api(TENANT_ID, c).readEventAttachment(EMAIL, 's1', 'e1', 'a1'),
   ],
+  [
+    'contacts.save',
+    (c) =>
+      create_contacts_api(TENANT_ID, c).save(EMAIL, {
+        snapshotId: 's1',
+        output: new PassThrough(),
+      }),
+  ],
+  [
+    'calendar.save',
+    (c) =>
+      create_calendar_api(TENANT_ID, c).save(EMAIL, {
+        snapshotId: 's1',
+        output: new PassThrough(),
+      }),
+  ],
 ];
 
 const LIVE_DATA_CALLS: [string, Call][] = [

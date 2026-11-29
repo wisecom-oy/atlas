@@ -30,5 +30,8 @@ export type {
   ContactsSdkDeletionResult,
   ContactsSdkStoredContact,
   ContactsSdkStoredPhoto,
+  ContactsSdkSaveOptions,
+  ContactsSdkSaveResult,
 } from './api.port';
 export type { ContactsStoredContact, ContactsStoredPhoto } from './stored-item.port';
+export type { ContactsSaveUseCase, ContactsSaveOptions, ContactsSaveResult } from './save.port';

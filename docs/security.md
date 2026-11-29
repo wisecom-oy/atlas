@@ -313,6 +313,7 @@ A failed authentication tag never looks like a successful empty result:
 | --- | --- |
 | Outlook attachment | An error on the restore result, counted in `attachment_error_count` |
 | Drive file in an export | An error and an integrity failure |
+| Contact, photo, event, or event attachment in a `contacts save` or `calendar save` archive | An error naming the item, an entry under `left_out` in the archive's index, and exit `2`. The object is not written |
 | Snapshot manifest | `UnreadableObjectsError` naming the path, raised by a read of that snapshot or of a chain that needs it, and reported by every listing that skips it. Only a genuinely absent object reads as absent. A storage outage stays a `StorageError` |
 | Version index | The same, from `list-versions`, `restore-version`, and `verify`. A scan of version watermarks logs it and captures those versions again |
 
@@ -526,6 +527,15 @@ The SDK reads `contacts.readContact`, `contacts.readContactPhoto`, `calendar.rea
 - **The host decides who sees what.** Atlas has no notion of an end user. A backup portal that serves these reads must check that the signed-in user may see that mailbox or team before it calls them.
 - **Other people's data.** Events carry organizers, attendees, and bodies, and channel messages are other people's correspondence. Log the item IDs a host serves, not the payloads.
 - **Integrity first.** Each item is decrypted and checked against its recorded SHA-256 before it is returned. A damaged item rejects with `UnreadableObjectsError` naming its key and never returns partial bytes.
+
+## Exports leave the encryption boundary
+
+`save` decrypts a snapshot into an archive anyone holding it can read. That is its purpose: the data must open without Atlas, the passphrase, or Microsoft 365. Nothing in the archive is encrypted.
+
+- **Who can export.** `save` needs read access to the bucket and the passphrase, nothing more. Read-only storage credentials are enough, and no Microsoft Graph permission is involved. Treat both as a grant to read every exported workload.
+- **What a Contacts or Calendar archive holds.** Every contact, with phone numbers, addresses, notes, and photos, or every event, with its body, location, organizer, and attendees. Organizers and attendees are other people, so an archive made for one person's data-subject request also carries personal data of third parties. Review it before you hand it over.
+- **Where it lands.** A file target is written under a random temporary name next to `--output` and renamed into place only when complete. On Windows the finished file is marked as downloaded from the internet, so opening an `.ics` or `.vcf` from it gets the usual warning. A stream target is never on local disk, which suits an SDK host that serves the archive directly to an authenticated user.
+- **Lifetime.** Atlas does not track or delete exports. Retention, Object Lock, and `delete` act on the bucket only, so an archive outlives the backup it came from. Delete exports once they have served their purpose.
 
 ## Storage request events
 
