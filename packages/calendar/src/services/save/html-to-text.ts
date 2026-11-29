@@ -12,7 +12,8 @@ function decode_entity(entity: string, body: string): string {
     return code_point(Number.parseInt(body.slice(2), 16)) ?? entity;
   }
   if (body.startsWith('#')) return code_point(Number.parseInt(body.slice(1), 10)) ?? entity;
-  return NAMED_ENTITIES[body.toLowerCase()] ?? entity;
+  const name = body.toLowerCase();
+  return Object.hasOwn(NAMED_ENTITIES, name) ? (NAMED_ENTITIES[name] ?? entity) : entity;
 }
 
 function code_point(value: number): string | undefined {
@@ -27,14 +28,28 @@ function code_point(value: number): string | undefined {
  * only ever written as an escaped text value, never interpreted as markup.
  */
 export function html_to_text(html: string): string {
-  return html
-    .replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|tr|h[1-6]|table)\s*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
+  return strip_markup(html)
     .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (entity, body: string) => decode_entity(entity, body))
     .replace(/\r\n?/g, '\n')
     .replace(/[ \t ]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/**
+ * Drops every tag, repeating until nothing changes, so a tag split by another one, such as
+ * `<scr<b>ipt>`, cannot reassemble into markup once the inner one is removed.
+ */
+function strip_markup(html: string): string {
+  let text = html;
+  let previous: string;
+  do {
+    previous = text;
+    text = text
+      .replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|tr|h[1-6]|table)\s*>/gi, '\n')
+      .replace(/<[^>]*>/g, '');
+  } while (text !== previous);
+  return text;
 }
