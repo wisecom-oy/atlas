@@ -28,4 +28,7 @@ export type {
   ContactsSdkSnapshotManifest,
   ContactsSdkSnapshotSummary,
   ContactsSdkDeletionResult,
+  ContactsSdkStoredContact,
+  ContactsSdkStoredPhoto,
 } from './api.port';
+export type { ContactsStoredContact, ContactsStoredPhoto } from './stored-item.port';

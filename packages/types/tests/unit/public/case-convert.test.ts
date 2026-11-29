@@ -51,6 +51,17 @@ describe('camelize', () => {
     expect(converted.message).toEqual(message);
   });
 
+  it('passes a stored contact and a stored event through untouched', () => {
+    const contact = { displayName: 'Ada', yomi_given_name: 'vendor field', '@odata.etag': 'W/"1"' };
+    const event = { subject: 'Planning', iCalUId_v2: 'vendor field', exceptionOccurrences: [] };
+
+    const converted = camelize({ snapshot_id: 's1', has_photo: false, contact, event });
+
+    expect(converted.contact).toEqual(contact);
+    expect(converted.event).toEqual(event);
+    expect(converted.hasPhoto).toBe(false);
+  });
+
   it('keeps data-derived record keys', () => {
     const internal = {
       delta_links: { 'AAMkAGE1M=': 'https://graph.microsoft.com/delta?token=x' },

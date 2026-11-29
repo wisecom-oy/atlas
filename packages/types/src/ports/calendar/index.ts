@@ -30,4 +30,11 @@ export type {
   CalendarSdkSnapshotManifest,
   CalendarSdkSnapshotSummary,
   CalendarSdkDeletionResult,
+  CalendarSdkStoredEvent,
+  CalendarSdkStoredAttachment,
 } from './api.port';
+export type {
+  CalendarStoredAttachmentInfo,
+  CalendarStoredEvent,
+  CalendarStoredAttachment,
+} from './stored-item.port';

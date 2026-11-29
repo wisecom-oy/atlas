@@ -10,6 +10,11 @@ import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';
 import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TeamsSaveOptions, TeamsSaveResult } from '@/ports/teams/save.port';
+import type {
+  TeamsChannelPage,
+  TeamsChannelPageOptions,
+  TeamsStoredHostedContent,
+} from '@/ports/teams/stored-item.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
 
@@ -32,6 +37,9 @@ export type TeamsSdkSaveOptions = Camelize<
 > &
   SdkOperationOptions;
 export type TeamsSdkSaveResult = Camelize<TeamsSaveResult>;
+export type TeamsSdkChannelPageOptions = Camelize<TeamsChannelPageOptions>;
+export type TeamsSdkChannelPage = Camelize<TeamsChannelPage>;
+export type TeamsSdkStoredHostedContent = Camelize<TeamsStoredHostedContent>;
 
 /** Teams as Graph returned them, unconverted: Graph's own camelCase fields are kept verbatim. */
 export type TeamsSdkTeam = TeamsGraphResource;
@@ -55,6 +63,26 @@ export interface TeamsApi {
   delete(teamId: string, snapshotId?: string): Promise<TeamsSdkDeletionResult>;
   /** Exports one snapshot as a zip: team.json, per-channel messages.json, and HTML transcripts. */
   save(teamId: string, options: TeamsSdkSaveOptions): Promise<TeamsSdkSaveResult>;
+  /**
+   * Reads one page of a channel's threads, as `save` writes them into `messages.json`. Reads
+   * storage only and makes no Graph request. Follow `nextCursor` until it is absent to read every
+   * thread once, in a stable order. A damaged message rejects with `UnreadableObjectsError`
+   * naming its key, its `partialResult` holding the rest of the page.
+   */
+  readChannel(
+    teamId: string,
+    snapshotId: string,
+    channelId: string,
+    options?: TeamsSdkChannelPageOptions,
+  ): Promise<TeamsSdkChannelPage>;
+  /** Reads one captured hosted content (inline image or file) of a stored message. */
+  readHostedContent(
+    teamId: string,
+    snapshotId: string,
+    channelId: string,
+    messageId: string,
+    hostedContentId: string,
+  ): Promise<TeamsSdkStoredHostedContent>;
   /**
    * Moves an unreadable snapshot index to `_quarantine/{storageKey}` so listings, status and
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.
