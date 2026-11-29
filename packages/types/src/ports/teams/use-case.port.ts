@@ -1,4 +1,5 @@
 import type { OperationCost } from '@/domain/graph/cost';
+import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
 import type {
   TeamsGraphResource,
   TeamsSnapshotIndex,
@@ -80,6 +81,13 @@ export interface TeamsBackupResult {
   readonly team_id: string;
   readonly graph_cost?: OperationCost | undefined;
   readonly snapshot: TeamsSnapshotIndex | undefined;
+  /**
+   * The Object Lock retention the run stamped on the backup objects it wrote: the mode and days it
+   * requested, and the mode and retain-until instant it applied. Set whenever the run requested
+   * retention, also when it created no snapshot; `snapshot.object_lock` holds the same when it did.
+   * Absent when the run requested none, and when it was cancelled before it started (#987).
+   */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
   readonly interrupted: boolean;
   readonly summary: TeamsBackupSummary;
 }
