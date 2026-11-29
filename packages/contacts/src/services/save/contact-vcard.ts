@@ -38,6 +38,14 @@ function components(values: readonly (string | undefined)[]): string {
   return values.map((value) => escape_text_value(value ?? '')).join(';');
 }
 
+/**
+ * A URI property, written as stored: a URI is not TEXT, so escaping its commas or semicolons would
+ * change it. A value with a line break is left to the JSON, because it could start a new line.
+ */
+function uri_line(name: string, value: string | undefined): string[] {
+  return value === undefined || /[\r\n]/.test(value) ? [] : [`${name}:${value}`];
+}
+
 function text_line(name: string, value: string | undefined): string[] {
   return value === undefined ? [] : [`${name}:${escape_text_value(value)}`];
 }
@@ -111,7 +119,7 @@ function communication_lines(contact: JsonRecord): string[] {
         ? `IMPP:${address}`
         : `X-MS-IMADDRESS:${escape_text_value(address)}`,
     ),
-    ...text_line('URL', text_field(contact, 'businessHomePage')),
+    ...uri_line('URL', text_field(contact, 'businessHomePage')),
   ];
 }
 

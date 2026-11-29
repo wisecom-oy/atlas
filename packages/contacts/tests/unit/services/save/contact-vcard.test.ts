@@ -90,12 +90,20 @@ describe('build_contact_vcard', () => {
     expect(lines).toContain('FN:only@example.com');
   });
 
+  it('writes a URL as stored, because a URI is not escaped text', () => {
+    const url = 'https://example.com/a,b;c?q=1';
+    expect(lines_of(build_contact_vcard({ id: 'c5', businessHomePage: url }, undefined))).toContain(
+      `URL:${url}`,
+    );
+  });
+
   it('never lets a stored value start a new vCard line', () => {
     const vcard = build_contact_vcard(
       {
         id: 'c4',
         displayName: 'Evil\r\nEND:VCARD\r\nBEGIN:VCARD',
         imAddresses: ['sip:a@example.com\r\nNOTE:injected'],
+        businessHomePage: 'https://example.com\r\nNOTE:injected',
         birthday: '1990-01-01\r\nNOTE:x',
         lastModifiedDateTime: '2026-01-01T00:00:00Z\r\nNOTE:x',
       },
