@@ -28,4 +28,7 @@ export type {
   ContactsSdkSnapshotManifest,
   ContactsSdkSnapshotSummary,
   ContactsSdkDeletionResult,
+  ContactsSdkSaveOptions,
+  ContactsSdkSaveResult,
 } from './api.port';
+export type { ContactsSaveUseCase, ContactsSaveOptions, ContactsSaveResult } from './save.port';

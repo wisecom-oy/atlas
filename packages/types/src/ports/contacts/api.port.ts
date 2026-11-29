@@ -10,6 +10,7 @@ import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
 import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TargetTenantOption } from '@/ports/atlas/tenant.port';
+import type { ContactsSaveOptions, ContactsSaveResult } from '@/ports/contacts/save.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
 
@@ -33,6 +34,11 @@ export type ContactsSdkVerificationResult = Camelize<VerificationResult>;
 export type ContactsSdkSnapshotManifest = Camelize<ContactsSnapshotManifest>;
 export type ContactsSdkSnapshotSummary = Camelize<ContactsSnapshotSummary>;
 export type ContactsSdkDeletionResult = Camelize<DeletionResult>;
+export type ContactsSdkSaveOptions = Camelize<
+  Omit<ContactsSaveOptions, 'on_progress' | 'should_interrupt'>
+> &
+  SdkOperationOptions;
+export type ContactsSdkSaveResult = Camelize<ContactsSaveResult>;
 
 /** Mailbox arguments accept an Entra object ID or a mail address. */
 export interface ContactsApi {
@@ -48,6 +54,11 @@ export interface ContactsApi {
   listSnapshotSummaries(mailbox: string): Promise<ContactsSdkSnapshotSummary[]>;
   deleteMailboxData(mailbox: string): Promise<ContactsSdkDeletionResult>;
   deleteSnapshot(mailbox: string, snapshotId: string): Promise<ContactsSdkDeletionResult>;
+  /**
+   * Exports one snapshot as a zip: one vCard per contact with its photo, the stored JSON, and `contacts.json`.
+   * Reads storage only and makes no Graph request.
+   */
+  save(mailbox: string, options: ContactsSdkSaveOptions): Promise<ContactsSdkSaveResult>;
   /**
    * Moves an unreadable snapshot manifest to `_quarantine/{storageKey}` so listings, status and
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.
