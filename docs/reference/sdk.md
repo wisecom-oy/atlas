@@ -894,9 +894,11 @@ if (result.retainedManifestKeys.length > 0 || result.contentSweepSkipped) {
 
 await atlas.onedrive.pruneSnapshots('user@example.com', { before: '2026-08-01', dryRun: true });
 await atlas.sharepoint.pruneSnapshots(siteId, { before: cutoff, signal: controller.signal });
+await atlas.contacts.pruneSnapshots('user@example.com', { before: '2026-08-01' });
+await atlas.teams.pruneSnapshots(teamId, { before: cutoff, dryRun: true });
 ```
 
-`pruneSnapshots` removes one owner's snapshots older than a cut-off and keeps every newer one restorable and verifiable. The oldest kept snapshot becomes a baseline that holds everything the removed snapshots contributed to it, under its own snapshot ID. Then the older manifests and the content no remaining snapshot references are deleted. See [Snapshot retention](/operations/retention) for the steps, the cost of a run, and what is and is not removed.
+`pruneSnapshots` removes one owner's snapshots older than a cut-off and keeps every newer one restorable and verifiable. Every workload API has it. For Outlook, OneDrive, and SharePoint the oldest kept snapshot becomes a baseline that holds everything the removed snapshots contributed to it, under its own snapshot ID. Contacts, Calendar, and Teams snapshots are each complete, so no baseline is written. Then the older manifests and the content no remaining snapshot references are deleted. See [Snapshot retention](/operations/retention) for the steps, the cost of a run, and what is and is not removed.
 
 | Option   | Type               | Description                                                                                                  |
 | -------- | ------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -907,7 +909,7 @@ await atlas.sharepoint.pruneSnapshots(siteId, { before: cutoff, signal: controll
 | Result field                                                    | Description                                                                                       |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `dryRun`, `before`                                              | Whether this was a dry run, and the cut-off it applied                                            |
-| `baselineSnapshotIds`                                           | The oldest kept snapshot, now a baseline. Empty when nothing was older than the cut-off           |
+| `baselineSnapshotIds`                                           | The oldest kept snapshot, now a baseline. Empty when nothing was older than the cut-off, and always for Contacts, Calendar, and Teams |
 | `removedSnapshotIds`                                            | Snapshots whose manifests were removed, or would be                                               |
 | `retainedManifestKeys`                                          | Manifests older than the cut-off that Object Lock still retains                                    |
 | `failedManifestKeys`                                            | Manifests whose deletion failed for another reason                                                |
@@ -936,6 +938,7 @@ await atlas.sharepoint.pruneSnapshots(siteId, { before: cutoff, signal: controll
 | `listSnapshots(teamId)`                | `atlas teams list-snapshots --team <id>`       | `{ indexes, unreadableKeys, unsupportedKeys }` for one team                         |
 | `status()`                             | `atlas teams status`                           | Newest snapshot of each team in the tenant                                          |
 | `delete(teamId, snapshotId?)`          | `atlas teams delete --team <id>`               | Delete all data of a team, or only one snapshot's index                             |
+| `pruneSnapshots(teamId, options)`      | `atlas teams prune --team <id>`                | Remove snapshots older than a cut-off and the shards and messages only they referenced. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`               | `atlas teams quarantine --key <key>`           | Move an unreadable snapshot index aside                                             |
 
 ```ts
@@ -995,6 +998,7 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 | `deleteMailboxData(mailbox)`            | `atlas contacts delete -m`    | Delete all contacts data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas contacts delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
 | `save(mailbox, options)`                | `atlas contacts save -m`      | Export one snapshot as a zip of vCards. Reads storage only                |
+| `pruneSnapshots(mailbox, options)`      | `atlas contacts prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas contacts quarantine`   | Move an unreadable manifest aside                                         |
 
 ```ts
@@ -1024,6 +1028,7 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 | `deleteMailboxData(mailbox)`            | `atlas calendar delete -m`    | Delete all calendar data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas calendar delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
 | `save(mailbox, options)`                | `atlas calendar save -m`      | Export one snapshot as a zip of iCalendar files. Reads storage only       |
+| `pruneSnapshots(mailbox, options)`      | `atlas calendar prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas calendar quarantine`   | Move an unreadable manifest aside                                         |
 
 ```ts

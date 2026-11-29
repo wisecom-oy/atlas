@@ -272,6 +272,8 @@ A manifest normally holds one run's changes. After a [prune](/operations/retenti
 | --- | --- | --- |
 | Outlook | `removed_object_ids` gains the IDs of older messages the baseline hides, and `folders` the older folders | Manifest, `_meta/outlook-manifests/snapshots/{snapshot}.json`, Atlas 6 replication records, summary row |
 | OneDrive, SharePoint | The baseline's run version index gains a row for each file it carries | Manifest, `manifest-parts/{owner}/{snapshot}/`, `index/{owner}/runs/{snapshot}.json`, summary row |
+| Contacts, Calendar | Nothing: each manifest is complete | Manifest, summary row |
+| Teams | Nothing: each index and its shards are complete | Snapshot index |
 
 ## Snapshot summary index
 
