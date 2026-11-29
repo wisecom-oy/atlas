@@ -11,6 +11,7 @@ import type { VerificationOptions, VerificationResult } from '@/ports/verificati
 import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TargetTenantOption } from '@/ports/atlas/tenant.port';
 import type { ContactsSaveOptions, ContactsSaveResult } from '@/ports/contacts/save.port';
+import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
 
@@ -59,6 +60,15 @@ export interface ContactsApi {
    * Reads storage only and makes no Graph request.
    */
   save(mailbox: string, options: ContactsSdkSaveOptions): Promise<ContactsSdkSaveResult>;
+  /**
+   * Removes the mailbox's snapshots created before `options.before` and the content no kept snapshot
+   * references. The newest snapshot is always kept, and each kept one stays complete, so no
+   * baseline is written and the next backup stays incremental. See `OutlookApi.pruneSnapshots`.
+   */
+  pruneSnapshots(
+    mailbox: string,
+    options: SnapshotPruneSdkOptions,
+  ): Promise<SnapshotPruneSdkResult>;
   /**
    * Moves an unreadable snapshot manifest to `_quarantine/{storageKey}` so listings, status and
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.

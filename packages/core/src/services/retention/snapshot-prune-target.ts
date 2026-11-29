@@ -76,6 +76,13 @@ export interface SnapshotPruneTarget<M extends PrunableManifest> {
   readonly quarantine_prefixes: readonly string[];
   /** Prefixes whose objects are removed once their snapshot's manifest is gone. */
   readonly stale_satellites: readonly StaleSatellitePrefix[];
+  /**
+   * Set when every manifest lists everything its snapshot holds, as Contacts, Calendar and Teams
+   * write them. A kept snapshot then needs nothing from an older one, so no baseline is folded or
+   * written and the prune only removes. `start_fold`, `baseline_matches` and `commit_baseline` are
+   * never called.
+   */
+  readonly complete_snapshots?: boolean | undefined;
 
   /** The owner's snapshots from its summary index, naming the damaged manifests. */
   list_summaries(): Promise<ReadableSnapshotSummaries<RetainableSnapshotSummary>>;
