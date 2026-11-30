@@ -69,6 +69,8 @@ Atlas derives the KEK with scrypt, a memory-hard function that makes GPU and ASI
 
 A re-wrap picks up the current parameters. Until then, a tenant keeps the parameters it was created with.
 
+Keep the original tenant ID with the passphrase. Atlas includes `tenant_id` in the scrypt salt, so supplying a different ID has the same effect as supplying a wrong passphrase. Even with the correct passphrase and an intact copy of the bucket, Atlas cannot unwrap the data key until you restore the original ID.
+
 **The passphrase is the whole defence against offline guessing.** The wrapped DEK sits next to the data with its KDF parameters in plaintext, so anyone with read access to the bucket can try passphrases offline. Atlas refuses to wrap a key under a passphrase shorter than **14 UTF-8 bytes**: at first-time key creation, in `atlas keys rewrap`, for the SDK `encryptionPassphrase` option, and in `atlas config set encryption.passphrase`. Keys already wrapped under a shorter passphrase still open, with a warning on every run.
 
 Byte length is a floor, not an entropy guarantee. For production, use at least five random words or 20 random characters.
