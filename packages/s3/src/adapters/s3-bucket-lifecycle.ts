@@ -10,7 +10,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { logger } from '@wisecom/atlas-core';
 import type { StorageLifecycleCheck, StorageLifecycleMissingAction } from '@wisecom/atlas-types';
-import { is_access_denied } from '@/adapters/s3-error-classifier';
+import { is_access_denied, is_s3_not_implemented } from '@/adapters/s3-error-classifier';
 import {
   ATLAS_LIFECYCLE_RULES,
   BASE_LIFECYCLE_RULES,
@@ -167,18 +167,36 @@ export async function check_bucket_lifecycle(
   try {
     stored = await read_bucket_lifecycle(client, bucket);
   } catch (err) {
+    // VersityGW's S3 routes explicitly reject both lifecycle reads and writes. Require its
+    // server header as well as the unsupported response so a generic 501 stays inconclusive.
+    const response = err as { $response?: { headers?: Record<string, string> } } | undefined;
+    if (is_s3_not_implemented(err) && response?.$response?.headers?.server === 'VERSITYGW') {
+      return unsupported_lifecycle();
+    }
     return { status: 'not_checked', detail: describe_lifecycle_read_failure(err) };
   }
   return { status: 'checked', missing_actions: find_missing_actions(stored.rules) };
 }
 
+/** Lifecycle configuration writes are unavailable, so Atlas cannot arrange automatic cleanup. */
+export function unsupported_lifecycle(): StorageLifecycleCheck {
+  return {
+    status: 'unsupported',
+    detail:
+      'Atlas cannot configure automatic cleanup of noncurrent versions, delete markers, or incomplete uploads',
+  };
+}
+
 /** Why the lifecycle configuration could not be read, in terms an operator can act on. */
 export function describe_lifecycle_read_failure(err: unknown): string {
   if (is_access_denied(err)) return 'access denied (requires s3:GetLifecycleConfiguration)';
-  if (err instanceof Error && (err.name === 'NoSuchBucket' || err.name === 'NotFound')) {
+  if (err instanceof Error && err.name === 'NoSuchBucket') {
     return 'the bucket does not exist';
   }
-  if (err instanceof Error && err.name === 'NotImplemented') {
+  if (err instanceof Error && err.name === 'NotFound') {
+    return 'the backend returned NotFound for lifecycle readback';
+  }
+  if (is_s3_not_implemented(err)) {
     return 'the backend does not support lifecycle readback';
   }
   return 'could not read the bucket lifecycle configuration';

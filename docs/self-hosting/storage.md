@@ -442,6 +442,8 @@ Several objects depend on the backend enforcing write conditions: the data key, 
 
 `atlas storage-check` probes all three and reports `supported`, `NOT ENFORCED` with the broken rule, or `not probed` with the reason.
 
+On Garage 2.1.0, the Object Lock probe returns `501`. The table marks Object Lock as unsupported and still shows the conditional-write result. On Versity Gateway 1.11.0, both lifecycle readback and configuration writes are unsupported. When the gateway identifies itself in the lifecycle response, Atlas marks the bucket `not-ready`: it cannot configure automatic expiry of noncurrent versions or cleanup of delete markers and incomplete uploads. If a proxy hides that identity, a generic `501` on readback only establishes that the rules could not be checked. Atlas preserves existing rules by requiring a successful read before `--apply-lifecycle` writes.
+
 ### Atlas refuses a backend that does not enforce them
 
 Every command that writes to the bucket runs the same probe before its first conditional write: backup, restore, delete, quarantine, `keys rewrap`, and `keys purge-old-wrappers`, from the CLI or the SDK. When the backend breaks a rule, the command fails with `ConditionalWritesNotEnforcedError` (`ATLAS_CONFIG_INVALID`, exit `6`) before it writes a lease, a data key, or backup data. This is the default, and no setting weakens it silently: the only way past it is an explicit opt-in that hands writer exclusion to you, described in [Backends without conditional writes](#backends-without-conditional-writes). See [Conditional writes are enforced or refused](/security#conditional-writes-are-enforced-or-refused) for why.

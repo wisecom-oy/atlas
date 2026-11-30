@@ -1,5 +1,14 @@
 import { S3ServiceException } from '@aws-sdk/client-s3';
+import {
+  has_storage_error_code,
+  read_storage_http_status,
+} from '@wisecom/atlas-core/services/shared/storage-error-fields';
 import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
+
+/** True when the endpoint explicitly declined to implement the S3 operation. */
+export function is_s3_not_implemented(err: unknown): boolean {
+  return read_storage_http_status(err) === 501 || has_storage_error_code(err, ['NotImplemented']);
+}
 
 /** Builds the CopySource value for same-bucket copy (key segments URI-encoded). */
 export function build_s3_copy_source(bucket: string, key: string): string {

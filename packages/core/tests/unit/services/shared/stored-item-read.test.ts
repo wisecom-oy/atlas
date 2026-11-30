@@ -43,8 +43,9 @@ describe('read_stored_item', () => {
 
   it('names the key of ciphertext that fails authentication', async () => {
     const harness = await stored(bytes);
-    const ciphertext = harness.raw(KEY) ?? Buffer.alloc(0);
-    harness.set_raw(KEY, Buffer.concat([ciphertext.subarray(0, -1), Buffer.from([0])]));
+    const ciphertext = await harness.ctx.storage.get(KEY);
+    ciphertext[ciphertext.length - 1] ^= 0xff;
+    harness.set_raw(KEY, ciphertext);
     const err = await unreadable_error(read_stored_item(harness.ctx, KEY, sha256(bytes)));
     expect(err.message).toContain('does not decrypt');
   });

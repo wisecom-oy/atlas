@@ -1,7 +1,8 @@
 import { inject, injectable, optional } from 'inversify';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { S3_CLIENT_TOKEN } from '@/adapters/s3-client.factory';
-import { check_bucket_lifecycle } from '@/adapters/s3-bucket-lifecycle';
+import { check_bucket_lifecycle, unsupported_lifecycle } from '@/adapters/s3-bucket-lifecycle';
+import { is_s3_not_implemented } from '@/adapters/s3-error-classifier';
 import { add_missing_atlas_rules } from '@/adapters/s3-lifecycle-update';
 import { probe_bucket_immutability } from '@/adapters/s3-bucket-manager';
 import { read_bucket_default_retention } from '@/adapters/s3-default-retention';
@@ -50,10 +51,20 @@ export class StorageCheckService implements StorageCheckUseCase {
       mode: request.mode,
       retain_until: resolved_retain_until,
     });
+    const unsupported_probes: NonNullable<StorageCheckResult['unsupported_probes']>[number][] = [
+      ...(probe.unsupported_probes ?? []),
+    ];
     const default_retention = probe.object_lock_enabled
-      ? await read_bucket_default_retention(this._s3, bucket)
+      ? await read_bucket_default_retention(this._s3, bucket).catch((err: unknown) => {
+          if (!is_s3_not_implemented(err)) throw err;
+          unsupported_probes.push('default_retention');
+          return undefined;
+        })
       : undefined;
-    const lifecycle = await check_bucket_lifecycle(this._s3, bucket);
+    const lifecycle =
+      lifecycle_update?.status === 'failed' && lifecycle_update.write_unsupported
+        ? unsupported_lifecycle()
+        : await check_bucket_lifecycle(this._s3, bucket);
     const conditional_writes = await new S3ObjectStorage(
       this._s3,
       bucket,
@@ -66,6 +77,7 @@ export class StorageCheckService implements StorageCheckUseCase {
       versioning_enabled: probe.versioning_enabled,
       object_lock_enabled: probe.object_lock_enabled,
       mode_supported: probe.mode_supported,
+      ...(unsupported_probes.length ? { unsupported_probes } : {}),
       default_retention,
       conditional_writes,
       writer_exclusion: this._policy.mode,

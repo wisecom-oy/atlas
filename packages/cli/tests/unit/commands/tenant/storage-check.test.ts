@@ -102,6 +102,19 @@ describe('atlas storage-check', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
+  it('reports known unsupported lifecycle writes as not-ready', async () => {
+    const rows = await rendered_rows({
+      ...lock_capable_bucket({ support: 'supported' }),
+      lifecycle: { status: 'unsupported', detail: 'automatic cleanup is unavailable' },
+    });
+
+    expect(row(rows, 'Lifecycle rules')?.value).toBe(
+      'unsupported (automatic cleanup is unavailable)',
+    );
+    expect(row(rows, 'Status')?.value).toBe('not-ready');
+    expect(process.exitCode).toBe(1);
+  });
+
   it('asks for no lifecycle change and shows no update row without --apply-lifecycle', async () => {
     const requests: (StorageCheckRequest | undefined)[] = [];
     const rows = await rendered_rows(lock_capable_bucket({ support: 'supported' }), [], requests);

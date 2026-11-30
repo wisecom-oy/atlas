@@ -112,17 +112,16 @@ export async function execute_teams_list_snapshots(
   const tenant_id = resolve_tenant_id(container, options);
   const catalog = container.get<TeamsCatalogUseCase>(TEAMS_CATALOG_USE_CASE_TOKEN);
   const listing = await catalog.list_teams_snapshots(tenant_id, options.team);
-  const snapshots = listing.indexes;
 
   await render_static_view(<Banner title={banner_title('teams', 'Snapshots')} />);
   report_unreadable_keys(listing.unreadable_keys);
   report_unsupported_keys(listing.unsupported_keys);
-  if (snapshots.length === 0) {
+  if (listing.indexes.length === 0) {
     logger.info('No snapshots found.');
     return;
   }
 
-  const rows: SnapshotRow[] = snapshots.map((snapshot) => ({
+  const rows: SnapshotRow[] = listing.indexes.map((snapshot) => ({
     snapshot_id: snapshot.snapshot_id,
     created_at: snapshot.created_at.toISOString(),
     channels: String(snapshot.channels.length),
