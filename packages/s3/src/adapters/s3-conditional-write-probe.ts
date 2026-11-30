@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
 import { is_precondition_failure } from '@wisecom/atlas-core/services/shared/precondition-failure';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import type {
   ConditionalWriteViolation,
   ObjectStorage,
@@ -59,6 +60,7 @@ export async function run_conditional_write_probe(
   try {
     await storage.put(key, probe_body(1));
   } catch (err) {
+    throw_if_storage_full(err);
     return {
       check: { support: 'not_probed', detail: describe_unprobed_bucket(err) },
       provisional: !is_access_denied(err),
@@ -67,6 +69,7 @@ export async function run_conditional_write_probe(
   try {
     return { check: describe_violations(await find_violations(storage, key)), provisional: false };
   } catch (err) {
+    throw_if_storage_full(err);
     return {
       check: { support: 'not_probed', detail: `the probe failed: ${error_text(err)}` },
       provisional: true,

@@ -1,3 +1,4 @@
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import type {
   SharePointBackupOptions,
   SharePointDeltaCursor,
@@ -173,6 +174,7 @@ export async function process_single_library(
         capture,
       );
     } catch (err) {
+      throw_if_storage_full(err);
       // The guard records a failed item and carries on, except for a cancelled transfer, which it
       // rethrows: the run is stopping, and this item has not failed (issue #344).
       if (options.abort_signal?.aborted !== true) throw err;

@@ -1,3 +1,4 @@
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
 import { apply_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
 import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
@@ -145,7 +146,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
         },
       );
     } catch (err) {
-      throw attach_unreadable_keys(err, settings.unreadable_keys);
+      throw attach_unreadable_keys(find_storage_full_error(err) ?? err, settings.unreadable_keys);
     } finally {
       tenant_ctx.destroy();
     }

@@ -1,4 +1,5 @@
 import { S3ServiceException } from '@aws-sdk/client-s3';
+import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
 
 /** Builds the CopySource value for same-bucket copy (key segments URI-encoded). */
 export function build_s3_copy_source(bucket: string, key: string): string {
@@ -24,6 +25,7 @@ export function is_precondition_failed(err: unknown): boolean {
  * S3-compatible backends answer a missing list permission with a bare 403.
  */
 export function is_access_denied(err: unknown): boolean {
+  if (is_storage_capacity_refusal(err)) return false;
   if (err instanceof S3ServiceException && err.$metadata.httpStatusCode === 403) return true;
   return err instanceof Error && err.name === 'AccessDenied';
 }

@@ -10,6 +10,7 @@ import {
   type TeamsThread,
 } from '@wisecom/atlas-types';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import { MAX_HOSTED_RECHECK_ATTEMPTS } from '@/services/backup/hosted-recheck';
 import {
@@ -87,6 +88,7 @@ async function apply_task(
     const thread = await apply_one_root(scope, channel_id, fetched.change, previous, warnings);
     return { kind: 'applied', thread };
   } catch (err) {
+    throw_if_storage_full(err);
     if (err instanceof AuthError || is_graph_outage(err)) throw err;
     if (scope.should_interrupt()) return { kind: 'interrupted' };
     if (err instanceof RootRefusal && err.status === 404) return { kind: 'missing' };

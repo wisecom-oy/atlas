@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import 'reflect-metadata';
 import {
   AuthError,
+  StorageFullError,
   type SharePointBackupResult,
   type SharePointBackupUseCase,
   type SharePointSite,
@@ -90,6 +91,26 @@ describe('SharePointSiteTreeBackupService', () => {
 
     expect(results.map((r) => r.site_id)).toEqual(['root', 'projectx', 'projectx-sub']);
     expect(results[0]!.summary.warnings).toEqual([]);
+  });
+
+  it('stops at a subsite with a storage capacity failure and names the remaining sites', async () => {
+    const remaining = site('projecty');
+    vi.mocked(connector.list_subsites).mockResolvedValue({
+      sites: [site('projectx'), remaining],
+      warnings: [],
+      errors: [],
+    });
+    vi.mocked(backup.backup_site)
+      .mockResolvedValueOnce(make_result('root'))
+      .mockRejectedValueOnce(new StorageFullError());
+
+    await expect(
+      service.backup_site_tree('t', 'root', { include_subsites: true }),
+    ).rejects.toMatchObject({
+      code: 'ATLAS_STORAGE_FULL',
+      unattempted_owners: [remaining.site_url],
+    });
+    expect(backup.backup_site).toHaveBeenCalledTimes(2);
   });
 
   it('passes each subsite its own url and display name', async () => {

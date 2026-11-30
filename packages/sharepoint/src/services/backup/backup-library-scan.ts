@@ -1,3 +1,4 @@
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
 import type { PackageReport } from '@wisecom/atlas-core/services/shared/package-item-reporter';
@@ -144,6 +145,7 @@ export async function scan_all_libraries({
         break;
       }
     } catch (err) {
+      throw_if_storage_full(err);
       // A Graph call cut short by cancellation is the run stopping, not the library failing. The
       // library keeps its old delta link either way (issue #673).
       if (options.abort_signal?.aborted === true) {

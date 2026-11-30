@@ -15,7 +15,7 @@
  */
 
 import { read_storage_http_status } from '@wisecom/atlas-core/services/shared/storage-error-fields';
-import { StorageError, StorageUnavailableError } from '@wisecom/atlas-types';
+import { StorageError, StorageFullError, StorageUnavailableError } from '@wisecom/atlas-types';
 
 /** How many `cause` links are followed; the bound also stops a cyclic chain. */
 const MAX_CAUSE_DEPTH = 4;
@@ -33,6 +33,11 @@ export function is_storage_failure(err: unknown): boolean {
 
 /** One link of the chain, judged on its own type and `$metadata`. */
 function is_storage_failure_link(link: object): boolean {
-  if (link instanceof StorageError || link instanceof StorageUnavailableError) return true;
+  if (
+    link instanceof StorageError ||
+    link instanceof StorageUnavailableError ||
+    link instanceof StorageFullError
+  )
+    return true;
   return read_storage_http_status(link) !== undefined;
 }
