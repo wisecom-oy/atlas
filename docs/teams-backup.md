@@ -139,6 +139,8 @@ Lists the snapshots stored for one team, newest first.
 atlas teams list-snapshots --team <team-id>
 ```
 
+The Coverage column shows `Incomplete` when the snapshot records channels that failed or were only partly captured. The snapshot index names them in `incomplete_channel_ids`. An affected channel can have a partial shard, an older shard, or no shard yet. A later successful read clears that channel's marker in the next snapshot. Older indexes have no recorded coverage.
+
 An index Atlas cannot read is named with its storage key and the `atlas teams quarantine` command, the rest of the list still prints, and the command exits `9`. One written by a newer Atlas format is named in a warning to upgrade Atlas, and the command also exits `9`. See [Unreadable snapshots](#unreadable-snapshots).
 
 ### verify
@@ -265,7 +267,7 @@ atlas teams prune --team <team-id> --before 365d --dry-run
 atlas teams prune --team <team-id> --before 365d -y
 ```
 
-Each snapshot is complete, so every kept snapshot keeps restoring and exporting without the removed ones, and the next backup stays incremental. An interrupted backup's read checkpoint keeps the blobs it stored. Objects under Object Lock retention are reported as retained and removed by a later run. See [Snapshot retention](/operations/retention) and the [CLI reference](/reference/cli#atlas-workload-prune).
+Each kept snapshot still exports all the content its index references, and the next backup stays incremental. An interrupted backup's read checkpoint keeps the blobs it stored. Objects under Object Lock retention are reported as retained and removed by a later run. See [Snapshot retention](/operations/retention) and the [CLI reference](/reference/cli#atlas-workload-prune).
 
 ### quarantine
 

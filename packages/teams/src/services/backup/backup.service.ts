@@ -47,6 +47,7 @@ import {
 import {
   all_channels_foreign_errors,
   merge_channel_entries,
+  merge_incomplete_channel_ids,
   split_owned_channels,
 } from '@/services/backup/channel-entry-merger';
 import { process_channels, select_channels } from '@/services/backup/channel-run-loop';
@@ -176,7 +177,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
     append_all(settings.unreadable_keys, baseline.unreadable_keys);
     const unlisted = await probe_unlisted_channels(
       { connector: this._connector, tenant_id, team_id },
-      baseline.previous?.channels,
+      baseline.previous,
       all_channels,
     );
     emit_backup_progress(options, 'processing', 0);
@@ -239,6 +240,12 @@ export class TeamsBackupService implements TeamsBackupUseCase {
         team,
         members,
         channels,
+        incomplete_channel_ids: merge_incomplete_channel_ids(
+          all_channels,
+          state.records,
+          baseline.previous?.incomplete_channel_ids,
+          unlisted.present_ids,
+        ),
         previous: baseline.previous,
         saves,
         object_lock: settings.object_lock,

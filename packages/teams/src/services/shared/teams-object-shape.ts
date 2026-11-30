@@ -25,6 +25,7 @@ const INDEX_SHAPE: Shape = {
   team: 'record',
   members: 'array',
   channels: 'array',
+  incomplete_channel_ids: 'array?',
   totals: 'record',
 };
 
@@ -104,6 +105,14 @@ export type StoredTeamsIndex = Omit<TeamsSnapshotIndex, 'created_at'> & {
 /** Checks a snapshot index body's version, top-level fields, channel rows, and totals. */
 export function assert_index_shape(key: string, body: unknown): asserts body is StoredTeamsIndex {
   const index = assert_teams_object(key, 'Teams snapshot index', body, INDEX_SHAPE);
+  if (
+    index.incomplete_channel_ids !== undefined &&
+    elements(index.incomplete_channel_ids).some((id) => typeof id !== 'string' || id === '')
+  ) {
+    throw new UnreadableContentError(
+      `The Teams snapshot index at ${key} has invalid incomplete channel IDs`,
+    );
+  }
   assert_fields(key, 'Teams snapshot index totals', index.totals, INDEX_TOTALS_SHAPE);
   for (const channel of elements(index.channels)) {
     assert_fields(key, 'Teams snapshot index channel', channel, INDEX_CHANNEL_SHAPE);

@@ -119,6 +119,30 @@ describe('persist_team_snapshot skip reasons', () => {
     expect(p.indexes.save).not.toHaveBeenCalled();
   });
 
+  it('writes a new snapshot when coverage changes even when it reuses every shard', async () => {
+    const p = ports();
+    const previous = previous_index(new Date(0), [entry('channel-1')]);
+
+    const failed = await persist_team_snapshot(
+      CTX,
+      p,
+      persist_input({
+        previous,
+        incomplete_channel_ids: ['channel-1'],
+      }),
+    );
+    expect(failed.index?.incomplete_channel_ids).toEqual(['channel-1']);
+
+    const recovered = await persist_team_snapshot(
+      CTX,
+      p,
+      persist_input({ previous: failed.index }),
+    );
+    expect(recovered.index).toBeDefined();
+    expect(recovered.index).not.toHaveProperty('incomplete_channel_ids');
+    expect(p.indexes.save).toHaveBeenCalledTimes(2);
+  });
+
   it('still saves the processed channel cursors when no index is written', async () => {
     const p = ports();
     const previous = previous_index(new Date(0), [entry('channel-1')]);

@@ -1,8 +1,4 @@
-import type {
-  TeamsChannelIndexEntry,
-  TeamsConnector,
-  TeamsGraphResource,
-} from '@wisecom/atlas-types';
+import type { TeamsConnector, TeamsGraphResource, TeamsSnapshotIndex } from '@wisecom/atlas-types';
 
 /** Where the probe reads channels from. */
 export interface UnlistedChannelSource {
@@ -28,31 +24,29 @@ export interface UnlistedChannelProbe {
  */
 export async function probe_unlisted_channels(
   source: UnlistedChannelSource,
-  previous: readonly TeamsChannelIndexEntry[] | undefined,
+  previous: TeamsSnapshotIndex | undefined,
   listed: readonly TeamsGraphResource[],
 ): Promise<UnlistedChannelProbe> {
   const listed_ids = new Set(listed.map((channel) => channel.id));
   const present_ids = new Set<string>();
   const errors: string[] = [];
-  for (const entry of previous ?? []) {
-    if (entry.deleted_at !== undefined || listed_ids.has(entry.channel_id)) continue;
-    const exists = await source.connector.channel_exists(
-      source.tenant_id,
-      source.team_id,
-      entry.channel_id,
-    );
+  const previous_channels = new Map(previous?.channels.map((entry) => [entry.channel_id, entry]));
+  const previous_ids = new Set([
+    ...previous_channels.keys(),
+    ...(previous?.incomplete_channel_ids ?? []),
+  ]);
+  for (const id of previous_ids) {
+    const entry = previous_channels.get(id);
+    if (entry?.deleted_at !== undefined || listed_ids.has(id)) continue;
+    const exists = await source.connector.channel_exists(source.tenant_id, source.team_id, id);
     if (!exists) continue;
-    present_ids.add(entry.channel_id);
-    errors.push(describe_unlisted_channel(entry, source.team_id));
+    present_ids.add(id);
+    const disposition = entry
+      ? 'its previous backup is kept unchanged'
+      : 'no shard has been captured yet';
+    errors.push(
+      `Channel ${entry?.display_name ?? id} is missing from the channel listing of team ${source.team_id} but still exists; ${disposition}`,
+    );
   }
   return { present_ids, errors };
-}
-
-/** The run error for a channel Graph has but did not list. */
-function describe_unlisted_channel(entry: TeamsChannelIndexEntry, team_id: string): string {
-  const name = entry.display_name ?? entry.channel_id;
-  return (
-    `Channel ${name} is missing from the channel listing of team ${team_id} but still exists; ` +
-    'its previous backup is kept unchanged'
-  );
 }
