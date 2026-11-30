@@ -7,7 +7,7 @@ import {
   restore_bucket_lifecycle,
   type StoredLifecycle,
 } from '@/adapters/s3-bucket-lifecycle';
-import { is_access_denied } from '@/adapters/s3-error-classifier';
+import { is_access_denied, is_s3_not_implemented } from '@/adapters/s3-error-classifier';
 import { find_misscoped_state_rules, merge_atlas_rules } from '@/adapters/s3-lifecycle-rules';
 
 /**
@@ -38,6 +38,13 @@ export async function add_missing_atlas_rules(
   try {
     await put_bucket_lifecycle(client, bucket, { ...current, rules: merged.rules });
   } catch (err) {
+    if (is_s3_not_implemented(err)) {
+      return {
+        status: 'failed',
+        detail: 'the backend rejected the lifecycle write as unsupported',
+        write_unsupported: true,
+      };
+    }
     return { status: 'failed', detail: describe_lifecycle_write_failure(err) };
   }
   const applied: StorageLifecycleUpdate = { status: 'applied', added_rule_ids, replaced_rule_ids };
@@ -89,9 +96,6 @@ async function restore_previous_rules(
 
 function describe_lifecycle_write_failure(err: unknown): string {
   if (is_access_denied(err)) return 'access denied (requires s3:PutLifecycleConfiguration)';
-  if (err instanceof Error && err.name === 'NotImplemented') {
-    return 'the backend does not support lifecycle configuration';
-  }
   return `the backend refused the lifecycle configuration (${error_text(err)})`;
 }
 

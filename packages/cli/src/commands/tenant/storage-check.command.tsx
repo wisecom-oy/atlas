@@ -69,6 +69,8 @@ async function execute_storage_check(
     result.versioning_enabled &&
     result.object_lock_enabled &&
     result.mode_supported &&
+    !result.unsupported_probes?.includes('head_bucket') &&
+    result.lifecycle.status !== 'unsupported' &&
     is_write_safety_ready(result);
 
   await render_static_view(
@@ -83,19 +85,7 @@ async function execute_storage_check(
 }
 
 function build_result_items(result: StorageCheckResult, ready: boolean): KeyValueItem[] {
-  const bucket_class = classify_bucket(result);
-  const items: KeyValueItem[] = [
-    { label: 'Bucket', value: result.bucket },
-    { label: 'Reachable', value: result.reachable ? 'yes' : 'no' },
-    { label: 'Versioning', value: result.versioning_enabled ? 'enabled' : 'disabled' },
-    { label: 'Object Lock', value: result.object_lock_enabled ? 'enabled' : 'disabled' },
-    { label: 'Bucket class', value: bucket_class.label, color: bucket_class.color },
-    { label: 'Governance mode', value: result.mode_supported ? 'supported' : 'unsupported' },
-    { label: 'Compliance mode', value: result.mode_supported ? 'supported' : 'unsupported' },
-  ];
-  if (result.object_lock_enabled) {
-    items.push(describe_default_retention(result.default_retention));
-  }
+  const items = describe_bucket_probes(result);
   items.push(describe_conditional_writes(result.conditional_writes, writer_exclusion_of(result)));
   items.push(describe_writer_exclusion(result));
   items.push(describe_lifecycle(result.lifecycle));
@@ -114,6 +104,52 @@ function build_result_items(result: StorageCheckResult, ready: boolean): KeyValu
     value: ready ? 'ready' : 'not-ready',
     color: ready ? 'green' : 'red',
   });
+  return items;
+}
+
+/** Reports bucket and Object Lock capabilities, distinguishing unsupported probes from absence. */
+function describe_bucket_probes(result: StorageCheckResult): KeyValueItem[] {
+  const bucket_class = classify_bucket(result);
+  const unsupported = new Set(result.unsupported_probes);
+  const lock_mode =
+    result.object_lock_enabled && result.mode_supported ? 'supported' : 'unsupported';
+  const items: KeyValueItem[] = [
+    { label: 'Bucket', value: result.bucket },
+    {
+      label: 'Reachable',
+      value: unsupported.has('head_bucket')
+        ? 'endpoint answered (HeadBucket unsupported)'
+        : result.reachable
+          ? 'yes'
+          : 'no',
+    },
+    {
+      label: 'Versioning',
+      value: unsupported.has('versioning')
+        ? 'unsupported'
+        : result.versioning_enabled
+          ? 'enabled'
+          : 'disabled',
+    },
+    {
+      label: 'Object Lock',
+      value: unsupported.has('object_lock')
+        ? 'unsupported'
+        : result.object_lock_enabled
+          ? 'enabled'
+          : 'disabled',
+    },
+    { label: 'Bucket class', value: bucket_class.label, color: bucket_class.color },
+    { label: 'Governance mode', value: lock_mode },
+    { label: 'Compliance mode', value: lock_mode },
+  ];
+  if (result.object_lock_enabled) {
+    items.push(
+      unsupported.has('default_retention')
+        ? { label: 'Default retention', value: 'not checked (unsupported)', color: 'yellow' }
+        : describe_default_retention(result.default_retention),
+    );
+  }
   return items;
 }
 
@@ -150,6 +186,9 @@ function describe_default_retention(retention?: StorageDefaultRetention): KeyVal
  */
 function describe_lifecycle(check: StorageLifecycleCheck): KeyValueItem {
   const label = 'Lifecycle rules';
+  if (check.status === 'unsupported') {
+    return { label, value: `unsupported (${check.detail})`, color: 'red' };
+  }
   if (check.status === 'not_checked') {
     return { label, value: `not checked (${check.detail})`, color: 'yellow' };
   }

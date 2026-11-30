@@ -16,6 +16,8 @@ export interface StorageImmutabilityProbeResult {
   readonly versioning_enabled: boolean;
   readonly object_lock_enabled: boolean;
   readonly mode_supported: boolean;
+  /** Probes the endpoint explicitly declined to implement. */
+  readonly unsupported_probes?: readonly ('head_bucket' | 'versioning' | 'object_lock')[];
 }
 
 export interface StorageObjectVersion {

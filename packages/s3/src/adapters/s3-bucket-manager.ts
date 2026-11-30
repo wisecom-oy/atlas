@@ -13,7 +13,7 @@ import type {
 import { logger } from '@wisecom/atlas-core';
 import type { BucketCache } from '@/adapters/bucket-cache';
 import { invalid_bucket_name_error } from '@/adapters/tenant-bucket-name';
-import { names_object_lock } from '@/adapters/s3-error-classifier';
+import { is_s3_not_implemented, names_object_lock } from '@/adapters/s3-error-classifier';
 import { apply_default_lifecycle } from '@/adapters/s3-bucket-lifecycle';
 
 /**
@@ -133,6 +133,9 @@ export async function probe_bucket_immutability(
   const cached = cache.get_immutability_probe(bucket, request.mode);
   if (cached) return cached;
 
+  const unsupported_probes: NonNullable<
+    StorageImmutabilityProbeResult['unsupported_probes']
+  >[number][] = [];
   try {
     await client.send(new HeadBucketCommand({ Bucket: bucket }));
   } catch (err) {
@@ -147,12 +150,25 @@ export async function probe_bucket_immutability(
       cache.set_immutability_probe(bucket, request.mode, result);
       return result;
     }
-    throw invalid_bucket_name_error(bucket, err) ?? err;
+    if (!is_s3_not_implemented(err)) throw invalid_bucket_name_error(bucket, err) ?? err;
+    unsupported_probes.push('head_bucket');
   }
 
-  const versioning = await client.send(new GetBucketVersioningCommand({ Bucket: bucket }));
-  const versioning_enabled = versioning.Status === 'Enabled';
-  const object_lock_enabled = await detect_object_lock_enabled(client, bucket);
+  const versioning = await client
+    .send(new GetBucketVersioningCommand({ Bucket: bucket }))
+    .catch((err: unknown) => {
+      if (!is_s3_not_implemented(err)) throw err;
+      unsupported_probes.push('versioning');
+      return undefined;
+    });
+  const versioning_enabled = versioning?.Status === 'Enabled';
+  const object_lock_enabled = await detect_object_lock_enabled(client, bucket).catch(
+    (err: unknown) => {
+      if (!is_s3_not_implemented(err)) throw err;
+      unsupported_probes.push('object_lock');
+      return false;
+    },
+  );
 
   const mode_supported = is_mode_supported(request.mode);
   const result: StorageImmutabilityProbeResult = {
@@ -161,6 +177,7 @@ export async function probe_bucket_immutability(
     versioning_enabled,
     object_lock_enabled,
     mode_supported,
+    ...(unsupported_probes.length ? { unsupported_probes } : {}),
   };
   cache.set_immutability_probe(bucket, request.mode, result);
   return result;
