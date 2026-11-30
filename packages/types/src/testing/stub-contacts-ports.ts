@@ -1,3 +1,5 @@
+import type { ReadableSnapshotSummaries } from '@/ports/storage/readable-listing.port';
+import type { ContactsSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { ContactsDeltaCursor, ContactsSnapshotManifest } from '@/domain/contacts/manifest';
 import type { BackupProgressReporter } from '@/ports/backup/use-case.port';
 import type {
@@ -103,6 +105,18 @@ export interface MemoryManifests extends ContactsManifestRepository {
 
 export function memory_manifests(): MemoryManifests {
   const saved: ContactsSnapshotManifest[] = [];
+  const list_summaries = async (): Promise<ReadableSnapshotSummaries<ContactsSnapshotSummary>> => ({
+    summaries: [...saved].reverse().map((m) => ({
+      snapshot_id: m.snapshot_id,
+      created_at: new Date(m.created_at),
+      manifest_key: `contacts/manifests/${m.mailbox_id}/${m.snapshot_id}.json`,
+      entry_count: m.entries.length,
+      total_size_bytes: m.total_size_bytes,
+      mailbox_id: m.mailbox_id,
+      total_contacts: m.total_contacts,
+    })),
+    unreadable_keys: [],
+  });
   return {
     saved,
     save: async (_ctx, manifest) => {
@@ -115,18 +129,8 @@ export function memory_manifests(): MemoryManifests {
       manifests: [...saved].reverse(),
       unreadable_keys: [],
     }),
-    list_snapshot_summaries: async () => ({
-      summaries: [...saved].reverse().map((m) => ({
-        snapshot_id: m.snapshot_id,
-        created_at: new Date(m.created_at),
-        manifest_key: `contacts/manifests/${m.mailbox_id}/${m.snapshot_id}.json`,
-        entry_count: m.entries.length,
-        total_size_bytes: m.total_size_bytes,
-        mailbox_id: m.mailbox_id,
-        total_contacts: m.total_contacts,
-      })),
-      unreadable_keys: [],
-    }),
+    list_snapshot_summaries: async () => list_summaries(),
+    list_all_snapshot_summaries: async () => list_summaries(),
     forget_snapshot_summary: async () => undefined,
     read_manifest_at: async (_ctx, key) =>
       saved.find((m) => key.endsWith(`/${m.snapshot_id}.json`)),

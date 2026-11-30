@@ -14,7 +14,8 @@ export type StorageUsageWorkload =
   'outlook' | 'onedrive' | 'sharepoint' | 'teams' | 'contacts' | 'calendar' | 'meta' | 'other';
 
 /** Workloads whose manifests reference logical bytes. */
-export type LogicalWorkload = 'outlook' | 'onedrive' | 'sharepoint' | 'teams';
+export type LogicalWorkload =
+  'outlook' | 'onedrive' | 'sharepoint' | 'teams' | 'contacts' | 'calendar';
 
 export type StorageUsageBreakdown = 'workload' | 'owner';
 
@@ -65,9 +66,16 @@ export interface StorageUsage {
   /** Per owner or site, when the `owner` breakdown was requested. */
   readonly by_owner?: readonly StorageOwnerUsage[];
   /**
-   * Logical bytes referenced by every stored manifest, the same totals `stats` reports. Present on
-   * a complete measurement whose manifests could be read.
+   * Logical bytes the stored backups protect, the sum of `logical_bytes_by_workload`. Present on a
+   * complete measurement whose manifests could be read.
    */
   readonly logical_bytes_referenced?: number;
+  /**
+   * Logical bytes per workload, every workload present, `0` when it has no backups. Outlook,
+   * OneDrive and SharePoint manifests hold one run's changes each, so their figure sums every
+   * snapshot and counts each run's data once. Contacts, Calendar and Teams snapshots each hold
+   * the owner's whole state, so their figure is the size of each owner's newest snapshot; summing
+   * every snapshot would count unchanged data once per backup (#990).
+   */
   readonly logical_bytes_by_workload?: Readonly<Record<LogicalWorkload, number>>;
 }

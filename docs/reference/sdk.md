@@ -1167,8 +1167,8 @@ while (!part.complete) {
 | `byWorkload`                                  | The same breakdown per `outlook`, `onedrive`, `sharepoint`, `teams`, `meta`, and `other`. Rows sum to `totals` |
 | `byOwner`                                     | With `breakdown: 'owner'`, rows of `{ workload, ownerId, totals }`, largest first                              |
 | `storedBytes`                                 | Current plus noncurrent plus incomplete upload parts                                                           |
-| `logicalBytesReferenced`                      | Logical bytes all manifests reference. Set only on a complete run whose manifests could all be read            |
-| `logicalBytesByWorkload`                      | The same, per workload                                                                                         |
+| `logicalBytesReferenced`                      | Logical bytes the stored backups protect. Set only on a complete run whose manifests could all be read          |
+| `logicalBytesByWorkload`                      | The same, per workload, `0` for one without backups. Contacts, Calendar, and Teams count each owner's newest snapshot, see [Storage usage](/operations/storage-usage) |
 | `versionsVisible`, `incompleteUploadsVisible` | `false` when the credentials cannot list versions or multipart uploads. Those figures are then incomplete      |
 | `complete`, `continuationToken`               | Whether the run finished, and the token that resumes it when it did not                                        |
 | `listRequests`                                | S3 requests made so far, across resumed calls                                                                  |

@@ -1,3 +1,5 @@
+import type { ReadableSnapshotSummaries } from '@/ports/storage/readable-listing.port';
+import type { CalendarSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { CalendarDeltaCursor, CalendarSnapshotManifest } from '@/domain/calendar/manifest';
 import type {
   CalendarConnector,
@@ -241,6 +243,18 @@ export function memory_calendar_manifests(
   initial: CalendarSnapshotManifest[] = [],
 ): MemoryCalendarManifests {
   const saved = [...initial];
+  const list_summaries = async (): Promise<ReadableSnapshotSummaries<CalendarSnapshotSummary>> => ({
+    summaries: [...saved].reverse().map((m) => ({
+      snapshot_id: m.snapshot_id,
+      created_at: new Date(m.created_at),
+      manifest_key: `calendar/manifests/${m.mailbox_id}/${m.snapshot_id}.json`,
+      entry_count: m.entries.length,
+      total_size_bytes: m.total_size_bytes,
+      mailbox_id: m.mailbox_id,
+      total_events: m.total_events,
+    })),
+    unreadable_keys: [],
+  });
   return {
     saved,
     save: async (_ctx, manifest) => {
@@ -253,18 +267,8 @@ export function memory_calendar_manifests(
       manifests: [...saved].reverse(),
       unreadable_keys: [],
     }),
-    list_snapshot_summaries: async () => ({
-      summaries: [...saved].reverse().map((m) => ({
-        snapshot_id: m.snapshot_id,
-        created_at: new Date(m.created_at),
-        manifest_key: `calendar/manifests/${m.mailbox_id}/${m.snapshot_id}.json`,
-        entry_count: m.entries.length,
-        total_size_bytes: m.total_size_bytes,
-        mailbox_id: m.mailbox_id,
-        total_events: m.total_events,
-      })),
-      unreadable_keys: [],
-    }),
+    list_snapshot_summaries: async () => list_summaries(),
+    list_all_snapshot_summaries: async () => list_summaries(),
     forget_snapshot_summary: async () => undefined,
     read_manifest_at: async (_ctx, key) =>
       saved.find((m) => key.endsWith(`/${m.snapshot_id}.json`)),

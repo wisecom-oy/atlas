@@ -1,84 +1,10 @@
 import 'reflect-metadata';
-import { describe, it, expect, vi, type Mock } from 'vitest';
-import { ConfigError } from '@wisecom/atlas-types';
-import type {
-  ManifestRepository,
-  OneDriveManifestRepository,
-  SharePointManifestRepository,
-  TeamsIndexRepository,
-  StorageUsage,
-  TenantContext,
-  TenantContextFactory,
-} from '@wisecom/atlas-types';
-import {
-  get_storage_usage_token,
-  StorageUsageService,
-} from '@/services/stats/storage-usage.service';
-import type { S3Config } from '@/utils/config';
+import { describe, it, expect } from 'vitest';
+import { ConfigError, type StorageUsage } from '@wisecom/atlas-types';
+import { get_storage_usage_token } from '@/services/stats/storage-usage.service';
 import { storage_endpoint_fingerprint } from '@/services/stats/storage-endpoint-fingerprint';
-import {
-  fake_inventory,
-  MIXED_BUCKET,
-  type FakeBucket,
-  type FakeInventory,
-} from './storage-usage.fixtures';
-
-const TENANT = '00000000-0000-0000-0000-000000000000';
-const PRIMARY_ENDPOINT = 'https://s3.primary.example';
-
-interface Harness {
-  readonly service: StorageUsageService;
-  readonly inventory: FakeInventory;
-  readonly create_readonly: Mock;
-}
-
-function harness(
-  bucket: FakeBucket = MIXED_BUCKET,
-  readonly_fails = false,
-  onedrive_unreadable = false,
-  s3_endpoint = PRIMARY_ENDPOINT,
-): Harness {
-  const inventory = fake_inventory(bucket);
-  const ctx = { destroy: vi.fn() } as unknown as TenantContext;
-  const create_readonly = vi.fn(async () => {
-    if (readonly_fails) throw new Error('No backups found');
-    return ctx;
-  });
-  const service = new StorageUsageService(
-    () => inventory,
-    { create_readonly } as unknown as TenantContextFactory,
-    {
-      list_all_manifests: async () => {
-        throw new Error('Outlook manifests must not be read for logical bytes');
-      },
-      list_all_snapshot_summaries: async () => ({
-        summaries: [{ owner_id: 'm1', aggregates: { entry_size_bytes: 150 } }],
-        unreadable_keys: [],
-      }),
-    } as unknown as ManifestRepository,
-    {
-      list_all_manifests: async () => {
-        throw new Error('drive manifests must not be read for logical bytes');
-      },
-      list_all_snapshot_summaries: async () => ({
-        summaries: [{ total_size_bytes: 4000 }],
-        unreadable_keys: onedrive_unreadable ? ['onedrive/manifests/m1/damaged.json'] : [],
-      }),
-    } as unknown as OneDriveManifestRepository,
-    {
-      list_all_manifests: async () => {
-        throw new Error('drive manifests must not be read for logical bytes');
-      },
-      list_all_snapshot_summaries: async () => ({ summaries: [], unreadable_keys: [] }),
-    } as unknown as SharePointManifestRepository,
-    {
-      list_all: async () => [{ totals: { size_bytes: 700 } }],
-    } as unknown as TeamsIndexRepository,
-    { s3_endpoint, s3_region: 'us-east-1' } as S3Config,
-    { resolve: () => ({ name: `atlas-${TENANT}`, configured: false }) },
-  );
-  return { service, inventory, create_readonly };
-}
+import { MIXED_BUCKET } from './storage-usage.fixtures';
+import { harness, PRIMARY_ENDPOINT, TENANT } from './storage-usage.service-harness';
 
 /** Everything except the timestamps, which differ between any two runs. */
 function comparable(usage: StorageUsage): unknown {
@@ -125,9 +51,13 @@ describe('StorageUsageService', () => {
       outlook: 150,
       onedrive: 4000,
       sharepoint: 0,
+      // Each owner's newest snapshot only: a complete snapshot repeats the unchanged data (#990).
       teams: 700,
+      contacts: 30,
+      // A workload without backups reports 0, not a missing key.
+      calendar: 0,
     });
-    expect(usage.logical_bytes_referenced).toBe(4850);
+    expect(usage.logical_bytes_referenced).toBe(4880);
   });
 
   it('reports no logical bytes when a drive summary names a damaged manifest', async () => {
