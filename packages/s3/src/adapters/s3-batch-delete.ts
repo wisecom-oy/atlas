@@ -2,18 +2,20 @@ import { createHash } from 'node:crypto';
 import {
   DeleteObjectsCommand,
   type DeleteObjectsCommandOutput,
+  type _Error as S3DeleteError,
   type S3Client,
 } from '@aws-sdk/client-s3';
 import { logger } from '@wisecom/atlas-core';
 import { ObjectLockRetainedError } from '@wisecom/atlas-types';
 import type { StorageDeleteOutcome, StorageDeleteTarget } from '@wisecom/atlas-types';
 import { is_bulk_delete_unsupported, is_object_lock_refusal } from '@/adapters/s3-error-classifier';
+import { has_active_version_lock } from '@/adapters/s3-object-delete';
 
 /** Most keys one `DeleteObjects` request may carry. */
 export const DELETE_OBJECTS_LIMIT = 1000;
 
-/** Single deletes in flight per batch once a bucket has fallen back from `DeleteObjects`. */
-export const SINGLE_DELETE_CONCURRENCY = 4;
+/** Per-version requests in flight per batch when deleting singly or checking for locks. */
+const VERSION_REQUEST_CONCURRENCY = 4;
 
 /** Deletes one target by itself; rejects with `ObjectLockRetainedError` on a retention refusal. */
 export type SingleDelete = (target: StorageDeleteTarget) => Promise<void>;
@@ -64,7 +66,7 @@ export class S3BatchDeleter {
   }
 
   private delete_singly(targets: readonly StorageDeleteTarget[]): Promise<StorageDeleteOutcome[]> {
-    return map_with_concurrency(targets, SINGLE_DELETE_CONCURRENCY, (target) =>
+    return map_with_concurrency(targets, VERSION_REQUEST_CONCURRENCY, (target) =>
       single_delete_outcome(this._delete_single, target),
     );
   }
@@ -95,30 +97,45 @@ export async function send_delete_objects(
   });
   add_content_md5(command);
   const response = await client.send(command);
-  return outcomes_of(targets, response);
+  return outcomes_of(client, bucket, targets, response);
 }
 
 function outcomes_of(
+  client: S3Client,
+  bucket: string,
   targets: readonly StorageDeleteTarget[],
   response: DeleteObjectsCommandOutput,
-): StorageDeleteOutcome[] {
-  const reported = new Map<string, StorageDeleteOutcome>();
+): Promise<StorageDeleteOutcome[]> {
+  const reported = new Map<string, 'deleted' | S3DeleteError>();
   for (const deleted of response.Deleted ?? []) {
     if (deleted.Key) reported.set(entry_id(deleted.Key, deleted.VersionId), 'deleted');
   }
   for (const error of response.Errors ?? []) {
-    if (error.Key) reported.set(entry_id(error.Key, error.VersionId), refusal_outcome(error));
+    if (error.Key) reported.set(entry_id(error.Key, error.VersionId), error);
   }
-  return targets.map((target) => reported.get(entry_id(target.key, target.version_id)) ?? 'failed');
+  return map_with_concurrency(targets, VERSION_REQUEST_CONCURRENCY, async (target) => {
+    const result = reported.get(entry_id(target.key, target.version_id));
+    if (result === 'deleted' || result === undefined) return result ?? 'failed';
+    return refusal_outcome(client, bucket, target, result);
+  });
 }
 
-/** A retention refusal is `retained`; any other per-key error, a bare AccessDenied included, failed. */
-function refusal_outcome(error: {
-  Code?: string | undefined;
-  Message?: string | undefined;
-}): StorageDeleteOutcome {
+async function refusal_outcome(
+  client: S3Client,
+  bucket: string,
+  target: StorageDeleteTarget,
+  error: S3DeleteError,
+): Promise<StorageDeleteOutcome> {
   const as_error = Object.assign(new Error(error.Message ?? ''), { name: error.Code ?? 'Error' });
-  return is_object_lock_refusal(as_error) ? 'retained' : 'failed';
+  if (is_object_lock_refusal(as_error)) return 'retained';
+  if (
+    error.Code === 'AccessDenied' &&
+    target.version_id !== undefined &&
+    (await has_active_version_lock(client, bucket, target.key, target.version_id))
+  ) {
+    return 'retained';
+  }
+  return 'failed';
 }
 
 function entry_id(key: string, version_id: string | undefined): string {

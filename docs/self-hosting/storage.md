@@ -599,8 +599,11 @@ Each key in the response is counted on its own, with the same rules as a single 
 | --- | --- |
 | Under `Deleted`, with the requested key and version ID | Deleted |
 | Under `Errors`, with a message naming Object Lock retention or a legal hold | Retained |
-| Under `Errors`, for any other reason, such as `AccessDenied` from a missing `s3:DeleteObjectVersion` | Failed |
+| Under `Errors`, with `AccessDenied` and a lookup confirming unexpired retention or an active legal hold on the requested version | Retained |
+| Under `Errors`, with no evidence of an active lock | Failed |
 | Not mentioned in the response | Failed |
+
+For a version delete that returns a generic HTTP `403`, or a batch entry that returns `AccessDenied`, Atlas reads the lock state for the exact version. The reads use `s3:GetObjectRetention` and `s3:GetObjectLegalHold`. If the available reads cannot confirm an active lock, the delete counts as failed. See [Required permissions for Amazon S3 API operations](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-with-s3-policy-actions.html).
 
 Atlas sends the request with `Quiet` off, so every deletion is confirmed by name. It never sets `BypassGovernanceRetention`, so `GOVERNANCE` retention holds exactly as it does for a single delete. A request that fails as a whole after the client's retries, such as a connection reset, counts its keys as failed and the run continues with the next batch.
 

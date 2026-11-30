@@ -3,7 +3,12 @@
  * and falls back to one delete per target on a backend that refuses the bulk request.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { DeleteObjectCommand, DeleteObjectsCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectLegalHoldCommand,
+  GetObjectRetentionCommand,
+} from '@aws-sdk/client-s3';
 import { BucketCache } from '@/adapters/bucket-cache';
 import { S3ObjectStorage } from '@/adapters/s3-object-storage.adapter';
 import { s3_error, start_fake_s3 } from './fake-s3-server';
@@ -72,6 +77,53 @@ describe('S3ObjectStorage.delete_batch', () => {
     const outcomes = await storage_over(send).delete_batch(TARGETS);
 
     expect(outcomes).toEqual(['deleted', 'retained', 'failed']);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks each ambiguous AccessDenied against the exact version and preserves batch order', async () => {
+    const key = 'data/u/a';
+    const send = vi.fn(
+      async (
+        command: DeleteObjectsCommand | GetObjectRetentionCommand | GetObjectLegalHoldCommand,
+      ) => {
+        if (command instanceof DeleteObjectsCommand) {
+          return {
+            Deleted: [{ Key: key, VersionId: 'v3' }],
+            Errors: [
+              { Key: key, VersionId: 'v1', Code: 'AccessDenied', Message: 'Access Denied.' },
+              { Key: key, VersionId: 'v2', Code: 'AccessDenied', Message: 'Access Denied' },
+            ],
+          };
+        }
+        if (command instanceof GetObjectRetentionCommand) return {};
+        if (command instanceof GetObjectLegalHoldCommand) {
+          return { LegalHold: { Status: command.input.VersionId === 'v2' ? 'ON' : 'OFF' } };
+        }
+        throw new Error('Unexpected command');
+      },
+    );
+
+    const outcomes = await storage_over(send).delete_batch([
+      { key, version_id: 'v2' },
+      { key, version_id: 'v3' },
+      { key, version_id: 'v1' },
+    ]);
+
+    expect(outcomes).toEqual(['retained', 'deleted', 'failed']);
+    expect(send).toHaveBeenCalledTimes(5);
+    for (const command_type of [GetObjectRetentionCommand, GetObjectLegalHoldCommand]) {
+      const inputs = send.mock.calls
+        .map(([command]) => command)
+        .filter((command) => command instanceof command_type)
+        .map((command) => command.input);
+      expect(inputs).toHaveLength(2);
+      expect(inputs).toEqual(
+        expect.arrayContaining([
+          { Bucket: 'test-bucket', Key: key, VersionId: 'v1' },
+          { Bucket: 'test-bucket', Key: key, VersionId: 'v2' },
+        ]),
+      );
+    }
   });
 
   it('counts a target the response does not mention as failed', async () => {
