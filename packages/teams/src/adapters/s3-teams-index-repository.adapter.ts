@@ -8,7 +8,7 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { UnreadableContentError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { load_encrypted_json } from '@wisecom/atlas-core/services/shared/encrypted-state-reader';
+import { read_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-reader';
 import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
 import { all_index_keys, team_index_keys, TEAMS_KEYS } from '@/services/shared/storage-keys';
 import { assert_index_shape, type StoredTeamsIndex } from '@/services/shared/teams-object-shape';
@@ -162,7 +162,8 @@ export class S3TeamsIndexRepository implements TeamsIndexRepository {
     ctx: TenantContext,
     key: string,
   ): Promise<TeamsSnapshotIndex | undefined> {
-    const stored = await load_encrypted_json<unknown>(ctx, key);
+    // An index is backup data, not sync state: a damaged one names its key for quarantine.
+    const stored = await read_encrypted_json(ctx, key, 'Teams snapshot index');
     if (stored === undefined) return undefined;
     return require_teams_index(stored, key);
   }

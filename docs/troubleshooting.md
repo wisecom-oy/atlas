@@ -499,10 +499,13 @@ Outlook, Contacts, Calendar, OneDrive, and SharePoint keep a delta cursor (the s
 | `is corrupt or tampered` | `ATLAS_CONTENT_UNREADABLE`, exit `9` | The object failed AES-256-GCM authentication or JSON parsing. Retrying does not help. Treat it as possible tampering first |
 | `belongs to a different owner` | `ATLAS_CONTENT_UNREADABLE`, exit `9` | The cursor decrypted but names another mailbox, owner, or site than its key. Every Outlook cursor shares `_meta/outlook-cursors/`, so encryption alone does not stop one mailbox's cursor being copied over another's. Treat it as tampering or an operator copy mistake |
 
+Both `ATLAS_CONTENT_UNREADABLE` cases raise `UnreadableStateError` in the SDK, with the object's key in `key`, so a host can tell damaged sync state from a damaged manifest (`UnreadableObjectsError`) without reading the message. The CLI says so too, and suggests `--full` where it repairs the object. Sync state records where the next backup resumes; no snapshot depends on it.
+
 To recover a damaged delta cursor:
 
-1. Restore an earlier version of the cursor from bucket versioning, or delete the cursor so the next run is a full backup.
-2. For Outlook, both differ: a run without a cursor resumes from the checkpoints in the mailbox's latest manifest, and `atlas outlook backup --full` never reads the cursor, so it runs past a damaged one and replaces it. See [Outlook cursor carries folder links of another mailbox](#outlook-cursor-carries-folder-links-of-another-mailbox) for what each costs.
+1. Outlook, Contacts, and Calendar: run the backup with `--full`. A full backup does not read the cursor, so it runs past a damaged one and replaces it.
+2. OneDrive and SharePoint: a full backup reads the cursor too. Restore an earlier version of the cursor from bucket versioning, or delete the cursor so the next run is a full backup.
+3. For Outlook, a run without a cursor resumes from the checkpoints in the mailbox's latest manifest instead of reading everything again. See [Outlook cursor carries folder links of another mailbox](#outlook-cursor-carries-folder-links-of-another-mailbox) for what each costs.
 
 To recover a damaged `identity-registry.json`, restore an earlier version from bucket versioning.
 

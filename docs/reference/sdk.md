@@ -1992,6 +1992,7 @@ try {
 | `RefusedWriteError`                 | `ATLAS_WRITE_REFUSED`        | Atlas refused to store a manifest, index, or checkpoint it built: too large for one JSON document, rejected by its own reader's checks, or not decrypting back. Nothing was written. `key` is set. See [Refused and unconfirmed metadata writes](/troubleshooting#refused-and-unconfirmed-metadata-writes) |
 | `UnreadableContentError`            | `ATLAS_CONTENT_UNREADABLE`   | Stored data or MIME content could not be decoded. Not exported                                                                                                  |
 | `UnreadableObjectsError`            | `ATLAS_CONTENT_UNREADABLE`   | Named manifests or version indexes could not be read. See `unreadable_keys` and [Damaged stored objects](#damaged-stored-objects)                               |
+| `UnreadableStateError`              | `ATLAS_CONTENT_UNREADABLE`   | A sync-state object, such as a delta cursor or the identity registry, does not decrypt or parse, or names another owner. It is not backup data: every snapshot still restores. `key` names it, and `rebuilt_by_full_backup` is `true` where a `forceFull` backup does not read it and writes a new one. See [Delta cursor or identity registry cannot be read](/troubleshooting#delta-cursor-or-identity-registry-cannot-be-read) |
 | `UnsupportedFormatVersionError`     | `ATLAS_FORMAT_UNSUPPORTED`   | Stored content was written by a newer Atlas format. Upgrade Atlas. Not exported                                                                                 |
 | `SnapshotNotNewestError`            | `ATLAS_SNAPSHOT_NOT_NEWEST`  | `deleteSnapshot` refused a snapshot that newer snapshots are built on. See `snapshot_id` and `newer_snapshot_ids`                                               |
 | `OwnerBusyError`                    | `ATLAS_OWNER_BUSY`           | Another operation holds the mailbox, drive owner, site, or team, or a purge or key re-wrap holds the tenant. Nothing was written. See [Concurrent operations](#concurrent-operations) |
@@ -2009,6 +2010,7 @@ try {
 | `OwnerBusyError`, `OwnerLeaseLostError` | `workload`, `owner_id`, `held_by_operation`, `lease_expires_at`                                       |
 | `SnapshotNotNewestError`       | `snapshot_id`, `newer_snapshot_ids`                                                                            |
 | `UnreadableObjectsError`       | `unreadable_keys`, `partial_result`                                                                            |
+| `UnreadableStateError`         | `key`, `unreadable_keys` (`[key]`), `rebuilt_by_full_backup`                                                   |
 | `ObjectLockRetainedError`, `StoredObjectConflictError`, `RefusedWriteError` | `key`                                                             |
 
 **`ThrottledError`** is thrown when Microsoft Graph keeps throttling past 12 retries, when a call that has already waited 24 minutes would have to wait again, or at once when `Retry-After` is longer than one hour (the message then names the value). `retry_after_ms` is the last `Retry-After` Graph sent, in milliseconds, or `undefined` when it sent none. The CLI exits with code `3` for this error. [Retries and fail-safes](/operations/reliability#microsoft-graph-requests) lists the backoff, jitter, and wait budget in full.
@@ -2088,7 +2090,7 @@ try {
 - **Shared enums and requests:** `ObjectLockMode`, `ObjectLockRequest`, `BackupSyncMode`, `GraphServicePool`
 - **Graph cost types:** `OperationCost`, `ServicePoolCost`, `GraphServiceLimits`
 - **Quarantine:** `QuarantineResult`
-- **Errors:** `AtlasError`, `AtlasErrorCode`, `AuthError`, `MailboxNotLicensedError`, `NotFoundError`, `ThrottledError`, `WrongPassphraseError`, `ObjectLockRetainedError`, `StorageError`, `ConfigError`, `UnreadableObjectsError`, `SnapshotNotNewestError`, `StoredObjectConflictError`, `RefusedWriteError`, `OwnerBusyError`, `OwnerLeaseLostError`, `MissingGraphPermissionsError`, `GraphAccessRefusedError`, `GraphAccessRefusalReason`, `GraphUnavailableError`, `ObjectLockVersioningDisabledError`, `ObjectLockUnsupportedError`, `ObjectLockModeRejectedError`, `PreconditionFailedError`
+- **Errors:** `AtlasError`, `AtlasErrorCode`, `AuthError`, `MailboxNotLicensedError`, `NotFoundError`, `ThrottledError`, `WrongPassphraseError`, `ObjectLockRetainedError`, `StorageError`, `ConfigError`, `UnreadableObjectsError`, `UnreadableStateError`, `SnapshotNotNewestError`, `StoredObjectConflictError`, `RefusedWriteError`, `OwnerBusyError`, `OwnerLeaseLostError`, `MissingGraphPermissionsError`, `GraphAccessRefusedError`, `GraphAccessRefusalReason`, `GraphUnavailableError`, `ObjectLockVersioningDisabledError`, `ObjectLockUnsupportedError`, `ObjectLockModeRejectedError`, `PreconditionFailedError`
 - **SharePoint sites:** `SharePointSiteKind`
 
 ## See also
