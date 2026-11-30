@@ -23,12 +23,14 @@ import {
   MAILBOX_DISCOVERY_TOKEN,
   MANIFEST_REPOSITORY_TOKEN,
   NotFoundError,
+  StorageFullError,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
 import { BACKUP_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
 import { create_mailbox_progress_adapter } from '@/services/backup/tenant-backup-progress-adapter';
 
 const DEFAULT_CONCURRENCY = 4;
@@ -68,13 +70,14 @@ export class DefaultTenantBackupOrchestrator implements ITenantBackupOrchestrato
 
     const outcomes = await this.report_excluded_with_history(tenant_id, excluded);
     const pending = [...mailboxes];
+    let capacity: StorageFullError | undefined;
     let done_count = 0;
     let error_count = outcomes.length;
     let global_stored = 0;
     let global_deduped = 0;
 
     const run_worker = async (slot: number): Promise<void> => {
-      while (pending.length > 0 && !should_interrupt()) {
+      while (!capacity && pending.length > 0 && !should_interrupt()) {
         const mailbox = pending.shift()!;
         progress?.mark_mailbox_active(slot, mailbox.mail);
 
@@ -102,6 +105,7 @@ export class DefaultTenantBackupOrchestrator implements ITenantBackupOrchestrato
           );
           outcomes.push({ owner_id: mailbox.user_id, owner_email: mailbox.mail, result });
         } catch (err) {
+          capacity ??= find_storage_full_error(err);
           const msg = err instanceof Error ? err.message : String(err);
           error_count++;
           progress?.mark_mailbox_error(slot, mailbox.mail, msg);
@@ -127,6 +131,13 @@ export class DefaultTenantBackupOrchestrator implements ITenantBackupOrchestrato
     await Promise.all(workers);
 
     progress?.finish();
+
+    if (capacity) {
+      throw new StorageFullError({
+        cause: capacity,
+        unattempted_owners: pending.map((mailbox) => mailbox.mail || mailbox.user_id),
+      });
+    }
 
     return {
       outcomes,

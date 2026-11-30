@@ -480,3 +480,17 @@ export class StorageUnavailableError extends AtlasError {
     this.attempts = attempts;
   }
 }
+
+/** The storage backend explicitly reported that it is full or over quota. */
+export class StorageFullError extends AtlasError {
+  readonly unattempted_owners: readonly string[];
+
+  constructor(options?: { cause?: unknown; unattempted_owners?: readonly string[] }) {
+    super(
+      'ATLAS_STORAGE_FULL',
+      'Storage is full or over quota. Free space or raise the quota before retrying.',
+      options,
+    );
+    this.unattempted_owners = options?.unattempted_owners ?? [];
+  }
+}

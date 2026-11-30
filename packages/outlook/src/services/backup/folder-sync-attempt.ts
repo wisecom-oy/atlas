@@ -1,3 +1,4 @@
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import type {
   BackupProgressReporter,
   MailboxConnector,
@@ -63,6 +64,7 @@ export async function sync_single_folder_with_progress(
           : result.entries,
     };
   } catch (err) {
+    throw_if_storage_full(err);
     return failed_folder_result(err, options);
   }
 }

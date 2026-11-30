@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StorageError, StorageUnavailableError } from '@wisecom/atlas-types';
+import { StorageError, StorageFullError, StorageUnavailableError } from '@wisecom/atlas-types';
 import { handle_fatal_error } from '@/fatal-error';
 
 // Issue #924: a storage backend that never answered exits 3, the transient category.
@@ -15,6 +15,33 @@ beforeEach(() => {
     diagnostics.push(args.join(' '));
   });
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
+});
+
+describe('fatal storage capacity errors', () => {
+  it('reports a raw S3 quota refusal as storage full rather than auth denial', () => {
+    handle_fatal_error(
+      Object.assign(new Error('Quota exceeded'), {
+        name: 'QuotaExceeded',
+        $metadata: { httpStatusCode: 403 },
+      }),
+    );
+
+    expect(process.exitCode).toBe(13);
+    expect(diagnostics.join('\n')).toContain('Atlas code: ATLAS_STORAGE_FULL');
+    expect(diagnostics.join('\n')).not.toContain('ATLAS_AUTH_DENIED');
+  });
+
+  it('reports the unattempted owners on a wrapped capacity failure', () => {
+    handle_fatal_error(
+      new StorageError('Write failed', {
+        cause: new StorageFullError({ unattempted_owners: ['owner-a', 'owner-b'] }),
+      }),
+    );
+
+    expect(process.exitCode).toBe(13);
+    expect(diagnostics.join('\n')).toContain('Owners not attempted (2):');
+    expect(diagnostics.join('\n')).toContain('owner-b');
+  });
 });
 
 afterEach(() => {

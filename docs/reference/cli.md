@@ -48,7 +48,7 @@ case "$status" in
   0) echo "Complete" ;;
   2) echo "Incomplete run: inspect the reported items" >&2 ;;
   3) echo "Transient failure: schedule a later attempt" >&2 ;;
-  4|5|6|7|8|9|10|11) echo "Operator action required; do not retry unchanged" >&2 ;;
+  4|5|6|7|8|9|11|13) echo "Operator action required; do not retry unchanged" >&2 ;;
   12) echo "Another operation holds this mailbox, owner, site or team: retry later" >&2 ;;
   *) echo "Command failed; inspect stderr" >&2 ;;
 esac
@@ -70,8 +70,11 @@ exit "$status"
 | `10` | Unassigned                                                                    | Not returned                                                |
 | `11` | `ATLAS_SNAPSHOT_NOT_NEWEST`                                                   | Delete the newer snapshots first, or the whole backup       |
 | `12` | `ATLAS_OWNER_BUSY`: another operation holds the owner or tenant               | Retry once the other operation ends                         |
+| `13` | `ATLAS_STORAGE_FULL`: the storage backend reported insufficient capacity or an exceeded quota | Free space or raise the quota before retrying |
 
 What each code covers:
+
+**Storage capacity.** Exit `13` is for explicit S3 capacity refusals, including a `403 QuotaExceeded`. Atlas does not retry these requests. A backup covering multiple owners stops starting new owners and reports those it did not attempt. See [Storage full or over quota](/troubleshooting#storage-full-or-over-quota) for backend-specific recovery.
 
 - **`1`** also covers a command-reported failure without a typed exception: a failed verification, `storage-check` reporting an unready bucket, and `config validate` reporting a failed probe. It also covers a command that stopped before it finished, with nothing left that could complete it. Atlas prints `Atlas stopped before the command finished` and exits `1` rather than `0`, because work not yet committed was not saved. Rerun it and report the message, since it is an Atlas defect. `ATLAS_WRITE_REFUSED` means Atlas refused to store a manifest, index, or cursor it built; see [Refused and unconfirmed metadata writes](/troubleshooting#refused-and-unconfirmed-metadata-writes).
 - **`2`** covers item errors, skipped files, integrity failures, a soft interrupt (first Ctrl+C), a `--folder` or `--file-filter` value that matched nothing while others matched, a `keys rewrap` that left a tenant under the old passphrase, and a `keys purge-old-wrappers` that left an old wrapper. `ATLAS_LISTING_INCOMPLETE` means a listing of calendars, contact folders, mail folders, or teams held fewer items than Microsoft Graph counted; the backup stopped before it read or wrote anything, see [Unit listings that end early](/operations/reliability#unit-listings). Per-item failures already reported as partial stay `2`, and their messages are not reclassified.

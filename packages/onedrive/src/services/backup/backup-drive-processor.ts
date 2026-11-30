@@ -1,3 +1,4 @@
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import type {
   BackupProgressReporter,
   OneDriveConnector,
@@ -219,6 +220,7 @@ export async function scan_all_drives(
         break;
       }
     } catch (err) {
+      throw_if_storage_full(err);
       Object.assign(tracking_state, tracking_before);
       record_failed_or_cancelled_drive(err, drive, index, accumulators, progress, control);
     }
@@ -316,6 +318,7 @@ export async function process_single_drive(
         capture,
       );
     } catch (err) {
+      throw_if_storage_full(err);
       // A cancelled transfer is the run stopping, not the item failing. Recording it would spend
       // one of the item's five ledger attempts and eventually skip the file for good (issue #344).
       if (control.abort_signal?.aborted !== true) throw err;
