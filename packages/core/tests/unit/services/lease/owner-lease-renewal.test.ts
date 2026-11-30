@@ -3,7 +3,7 @@
  * that can no longer prove it holds the lease must stop before it writes a manifest or a cursor.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OwnerBusyError, OwnerLeaseLostError } from '@wisecom/atlas-types';
+import { OwnerBusyError, OwnerLeaseLostError, StorageFullError } from '@wisecom/atlas-types';
 import {
   OWNER_LEASE_CHECK_INTERVAL_MS,
   OWNER_LEASE_RENEW_INTERVAL_MS,
@@ -69,6 +69,25 @@ describe('renewing an owner lease (issue #623)', () => {
     await harness.tick();
 
     expect(if_matches).toEqual([undefined, etag]);
+  });
+
+  it('stops renewing on a capacity refusal and reports it at the commit check', async () => {
+    const capacity = new StorageFullError();
+    const harness = lease_harness((inner) => ({
+      put: async (key, data, metadata, policy, if_match, if_none_match) => {
+        if (if_match !== undefined) throw capacity;
+        return inner.put(key, data, metadata, policy, if_match, if_none_match);
+      },
+    }));
+    const lease = await harness.leases.acquire(harness.ctx, OUTLOOK_BACKUP);
+
+    harness.advance(RENEW_MS);
+    await harness.tick();
+
+    expect(capture(() => lease.assert_held())).toBe(capacity);
+    expect(harness.active_timers()).toBe(0);
+    await lease.release();
+    expect(harness.stored()).toBeUndefined();
   });
 
   it('loses the lease when the renewal swap is refused, and the commit check then fails', async () => {

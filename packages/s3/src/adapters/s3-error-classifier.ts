@@ -3,6 +3,7 @@ import {
   has_storage_error_code,
   read_storage_http_status,
 } from '@wisecom/atlas-core/services/shared/storage-error-fields';
+import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
 
 /** True when the endpoint explicitly declined to implement the S3 operation. */
 export function is_s3_not_implemented(err: unknown): boolean {
@@ -33,6 +34,7 @@ export function is_precondition_failed(err: unknown): boolean {
  * S3-compatible backends answer a missing list permission with a bare 403.
  */
 export function is_access_denied(err: unknown): boolean {
+  if (is_storage_capacity_refusal(err)) return false;
   if (err instanceof S3ServiceException && err.$metadata.httpStatusCode === 403) return true;
   return err instanceof Error && err.name === 'AccessDenied';
 }

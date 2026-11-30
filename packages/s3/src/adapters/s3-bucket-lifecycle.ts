@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import {
   DeleteBucketLifecycleCommand,
   GetBucketLifecycleConfigurationCommand,
@@ -88,6 +89,7 @@ export async function apply_default_lifecycle(client: S3Client, bucket: string):
   try {
     await put_bucket_lifecycle(client, bucket, { rules: ATLAS_LIFECYCLE_RULES });
   } catch (err) {
+    throw_if_storage_full(err);
     if (is_access_denied(err)) {
       warn_lifecycle_skipped(bucket, err);
       return;
@@ -110,6 +112,7 @@ async function put_base_lifecycle(client: S3Client, bucket: string): Promise<voi
   try {
     await put_bucket_lifecycle(client, bucket, { rules: BASE_LIFECYCLE_RULES });
   } catch (err) {
+    throw_if_storage_full(err);
     warn_lifecycle_skipped(bucket, err);
   }
 }

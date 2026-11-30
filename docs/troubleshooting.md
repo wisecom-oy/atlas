@@ -330,6 +330,19 @@ Conditional write failed for key <key>: another writer replaced the object right
 
 Only in [single-writer mode or with a host exclusion](/self-hosting/storage#backends-without-conditional-writes). Atlas wrote the object, read its ETag back, and found a different object stored, so a second process wrote the same key at the same moment. The run fails instead of continuing on state that is no longer its own. Find the second process: another scheduler, a manual run, or a host exclusion that granted one owner twice. Then rerun.
 
+## Storage full or over quota
+
+`ATLAS_STORAGE_FULL` (exit `13`) means S3 explicitly reported insufficient capacity or an exceeded quota. Examples include HTTP `507`, `XMinioStorageFull`, `InsufficientStorage`, `QuotaExceeded`, and `EntityTooLarge` when the response explicitly says a quota was exceeded. Free space or raise the quota before running the backup again.
+
+| Backend | Symptom | Recovery |
+| --- | --- | --- |
+| MinIO | `507 XMinioStorageFull` at its minimum free-drive threshold. `IncompleteBody` or `InternalError` can appear as the drives fill. | Add capacity or remove data eligible for deletion. On a versioned bucket, deleting a key can leave its versions and bytes in storage. |
+| Ceph RGW | `403 QuotaExceeded` for a bucket or user quota. | Check the bucket and user quotas. Free capacity under the applicable quota or increase it. |
+| SeaweedFS 4.55 | Generic `500 InternalError` on writes. Deletes can succeed while the volume's disk usage stays the same. | Check free space on the volume servers. Reclaim space from deleted objects with `volume.vacuum` in `weed shell` once there is room to compact the volume. |
+| RustFS 1.0.6 | Generic `503 ServiceUnavailable` on writes. Deletes can also get `503` when the volume is full. | Restore free space at the storage host or add capacity. Repeated S3 deletes may not help until the backend accepts them again. |
+
+Generic `500` and `503` replies carry no capacity signal and retain their normal retry handling. If the same error repeats across jobs, check backend logs, filesystem usage, and quotas before scheduling more attempts. See [SeaweedFS volume vacuum](https://github.com/seaweedfs/seaweedfs/blob/master/REST_API.md#vacuum-deleted-space).
+
 ## Decryption failures
 
 A decryption failure means the passphrase does not match the one that protected the tenant's data, or the stored key or data is damaged. Atlas never generates a key over an existing one, so a damaged key cannot be replaced in place.

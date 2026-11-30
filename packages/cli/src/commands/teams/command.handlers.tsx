@@ -2,6 +2,7 @@ import type { Container } from 'inversify';
 import { Box } from 'ink';
 import { logger } from '@wisecom/atlas-core';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
 import type {
   TeamsBackupOptions,
   TeamsBackupResult,
@@ -12,6 +13,7 @@ import type {
 import {
   attached_unreadable_keys,
   AuthError,
+  StorageFullError,
   TEAMS_BACKUP_USE_CASE_TOKEN,
   TEAMS_CATALOG_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
@@ -67,6 +69,7 @@ interface SnapshotRow {
   channels: string;
   threads: string;
   size_bytes: string;
+  coverage: string;
 }
 
 const snapshot_columns: TableColumn<SnapshotRow>[] = [
@@ -75,6 +78,7 @@ const snapshot_columns: TableColumn<SnapshotRow>[] = [
   { key: 'channels', header: 'Channels', align: 'right' },
   { key: 'threads', header: 'Threads', align: 'right' },
   { key: 'size_bytes', header: 'Bytes', align: 'right' },
+  { key: 'coverage', header: 'Coverage' },
 ];
 
 /** Lists every team the tenant exposes through Graph. */
@@ -108,22 +112,22 @@ export async function execute_teams_list_snapshots(
   const tenant_id = resolve_tenant_id(container, options);
   const catalog = container.get<TeamsCatalogUseCase>(TEAMS_CATALOG_USE_CASE_TOKEN);
   const listing = await catalog.list_teams_snapshots(tenant_id, options.team);
-  const snapshots = listing.indexes;
 
   await render_static_view(<Banner title={banner_title('teams', 'Snapshots')} />);
   report_unreadable_keys(listing.unreadable_keys);
   report_unsupported_keys(listing.unsupported_keys);
-  if (snapshots.length === 0) {
+  if (listing.indexes.length === 0) {
     logger.info('No snapshots found.');
     return;
   }
 
-  const rows: SnapshotRow[] = snapshots.map((snapshot) => ({
+  const rows: SnapshotRow[] = listing.indexes.map((snapshot) => ({
     snapshot_id: snapshot.snapshot_id,
     created_at: snapshot.created_at.toISOString(),
     channels: String(snapshot.channels.length),
     threads: String(snapshot.totals.thread_count),
     size_bytes: String(snapshot.totals.size_bytes),
+    coverage: snapshot.incomplete_channel_ids?.length ? 'Incomplete' : '',
   }));
   await render_static_view(<DataTable columns={snapshot_columns} rows={rows} />);
 }
@@ -232,7 +236,7 @@ async function run_team_backups(
     found_unreadable: false,
     failed_teams: [],
   };
-  for (const team_id of team_ids) {
+  for (const [index, team_id] of team_ids.entries()) {
     try {
       const result = await backup.backup_team(tenant_id, team_id, base_options);
       await report(result);
@@ -240,25 +244,42 @@ async function run_team_backups(
       run.found_unreadable ||= (result.summary.unreadable_keys?.length ?? 0) > 0;
       if (result.interrupted || base_options.should_interrupt?.()) break;
     } catch (thrown) {
-      // A team that failed after its baseline loaded still names the damaged indexes it skipped.
-      // The failure's own exit code is set afterwards and replaces exit 9.
-      const unreadable_keys = attached_unreadable_keys(thrown);
-      report_unreadable_keys(unreadable_keys);
-      run.found_unreadable ||= unreadable_keys.length > 0;
-      if (base_options.abort_signal?.aborted) {
-        run.all_healthy = false;
-        run.interrupted = true;
-        break;
-      }
-      const error = thrown instanceof Error ? thrown : new Error(String(thrown));
-      if (team_ids.length === 1 || error instanceof AuthError || is_graph_outage(error)) {
-        run.fatal = error;
-        break;
-      }
-      run.failed_teams.push(`${team_id}: ${error.message}`);
+      record_team_failure(run, thrown, { team_ids, index, signal: base_options.abort_signal });
+      if (run.fatal || run.interrupted) break;
     }
   }
   return run;
+}
+
+function record_team_failure(
+  run: TeamsBackupRun,
+  thrown: unknown,
+  attempt: { team_ids: readonly string[]; index: number; signal?: AbortSignal | undefined },
+): void {
+  // An index report can set exit 9. The command's fatal failure takes precedence afterwards.
+  const unreadable_keys = attached_unreadable_keys(thrown);
+  report_unreadable_keys(unreadable_keys);
+  run.found_unreadable ||= unreadable_keys.length > 0;
+
+  const capacity = find_storage_full_error(thrown);
+  if (capacity) {
+    run.fatal = new StorageFullError({
+      cause: capacity,
+      unattempted_owners: attempt.team_ids.slice(attempt.index + 1),
+    });
+    return;
+  }
+  if (attempt.signal?.aborted) {
+    run.all_healthy = false;
+    run.interrupted = true;
+    return;
+  }
+  const error = thrown instanceof Error ? thrown : new Error(String(thrown));
+  if (attempt.team_ids.length === 1 || error instanceof AuthError || is_graph_outage(error)) {
+    run.fatal = error;
+    return;
+  }
+  run.failed_teams.push(`${attempt.team_ids[attempt.index]}: ${error.message}`);
 }
 
 /** Renders the per-team section of a backup run. */

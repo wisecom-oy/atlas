@@ -1,4 +1,9 @@
-import type { HeldOwnerLease, OwnerLeaseRequest, TenantStorageContext } from '@wisecom/atlas-types';
+import type {
+  HeldOwnerLease,
+  OwnerLeaseRequest,
+  StorageFullError,
+  TenantStorageContext,
+} from '@wisecom/atlas-types';
 import { OwnerLeaseLostError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
 import type { AcquiredOwnerLease } from '@/services/lease/owner-lease-acquirer';
 import {
@@ -14,6 +19,7 @@ import {
   type OwnerLeaseRuntime,
 } from '@/services/lease/owner-lease-timing';
 import { logger } from '@/utils/logger';
+import { find_storage_full_error, throw_if_storage_full } from '@/services/shared/storage-full';
 
 /**
  * A lease this run holds, read back on a timer and rewritten once a renewal is due, until it is
@@ -21,13 +27,15 @@ import { logger } from '@/utils/logger';
  *
  * The lease is lost only on evidence: storage holds another holder's lease or none, a renewal's
  * compare-and-swap was refused, or the lease's own expiry passed without a successful renewal. A
- * storage failure during a renewal is not evidence, and the next tick tries again.
+ * transient storage failure during a renewal leaves the lease unchanged and the next tick tries
+ * again. A capacity refusal stops renewals and is raised at the next commit guard.
  */
 export class RenewingOwnerLease implements HeldOwnerLease {
   readonly storage_key: string;
   private readonly _record: OwnerLeaseRecord;
   private _expires_at_ms: number;
   private _lost_reason: string | undefined;
+  private _capacity_error: StorageFullError | undefined;
   private _released = false;
   private _renewal: Promise<void> | undefined;
   private readonly _stop_renewing: () => void;
@@ -49,6 +57,7 @@ export class RenewingOwnerLease implements HeldOwnerLease {
 
   /** Fails when the lease was lost, released, or is within the commit margin of its expiry. */
   assert_held(): void {
+    if (this._capacity_error) throw this._capacity_error;
     if (this._released) this.mark_lost('it was already released');
     if (this._runtime.now() >= this._expires_at_ms - OWNER_LEASE_COMMIT_MARGIN_MS) {
       this.mark_lost('it could not be renewed before it expired');
@@ -96,6 +105,7 @@ export class RenewingOwnerLease implements HeldOwnerLease {
       await this._ctx.storage.delete(this.storage_key);
       return;
     } catch (delete_error) {
+      throw_if_storage_full(delete_error);
       const released_at = new Date(this._runtime.now()).toISOString();
       const released: OwnerLeaseRecord = { ...this._record, expires_at: released_at, released_at };
       try {
@@ -111,7 +121,13 @@ export class RenewingOwnerLease implements HeldOwnerLease {
 
   /** Starts one check, and renewal when due, unless one is running or the lease is not held. */
   private start_renewal(): void {
-    if (this._renewal !== undefined || this._released || this._lost_reason !== undefined) return;
+    if (
+      this._renewal !== undefined ||
+      this._released ||
+      this._lost_reason !== undefined ||
+      this._capacity_error
+    )
+      return;
     this._renewal = this.renew_once().finally(() => {
       this._renewal = undefined;
     });
@@ -137,6 +153,12 @@ export class RenewingOwnerLease implements HeldOwnerLease {
       if (!this.is_renewal_due()) return;
       await this.extend_stored_lease(stored.etag);
     } catch (err) {
+      const capacity = find_storage_full_error(err);
+      if (capacity) {
+        this._capacity_error = capacity;
+        this._stop_renewing();
+        return;
+      }
       if (err instanceof UnsupportedFormatVersionError) {
         this.mark_lost('a newer Atlas replaced it');
         return;

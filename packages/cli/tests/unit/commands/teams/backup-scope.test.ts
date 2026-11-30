@@ -8,6 +8,8 @@ import {
   AuthError,
   GraphUnavailableError,
   OwnerBusyError,
+  StorageError,
+  StorageFullError,
   ThrottledError,
   TEAMS_BACKUP_USE_CASE_TOKEN,
   TEAMS_CATALOG_USE_CASE_TOKEN,
@@ -155,6 +157,22 @@ describe('teams backup scope and per-team isolation', () => {
     ).rejects.toThrow(AuthError);
 
     expect(backup_team).toHaveBeenCalledTimes(1);
+  });
+
+  it('exits 13 and names the teams not attempted when storage refuses a write', async () => {
+    backup_team.mockRejectedValueOnce(
+      new StorageError('Index write failed', { cause: new StorageFullError() }),
+    );
+    const run = execute_teams_backup(container, { tenant: TENANT, all: true });
+    await expect(run).rejects.toMatchObject({
+      code: 'ATLAS_STORAGE_FULL',
+      unattempted_owners: ['team-b'],
+    });
+
+    await run.catch((err: unknown) => handle_fatal_error(err));
+
+    expect(backup_team).toHaveBeenCalledTimes(1);
+    expect(process.exitCode).toBe(13);
   });
 
   it.each([

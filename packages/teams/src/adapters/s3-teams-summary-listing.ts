@@ -19,6 +19,7 @@ import {
 } from '@wisecom/atlas-core/services/shared/stored-json-reader';
 import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
 import { logger } from '@wisecom/atlas-core';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import { all_index_keys, TEAMS_KEYS } from '@/services/shared/storage-keys';
 
 const SUMMARY_FORMAT_VERSION = 1;
@@ -95,6 +96,7 @@ export async function refresh_summary_cache(
       },
     );
   } catch (err) {
+    throw_if_storage_full(err);
     if (err instanceof OwnerLeaseLostError) throw err;
     logger.warn(`Teams snapshot summary for ${team_id} was not updated (${String(err)})`);
   }

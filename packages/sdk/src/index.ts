@@ -216,6 +216,7 @@ export {
   GraphUnavailableError,
   ListingIncompleteError,
   StorageUnavailableError,
+  StorageFullError,
 } from '@wisecom/atlas-types';
 export type {
   AtlasErrorCode,

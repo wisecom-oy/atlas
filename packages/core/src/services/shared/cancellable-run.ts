@@ -1,6 +1,7 @@
 import type { OperationControlOptions } from '@wisecom/atlas-types';
 import { run_with_abort_signal } from '@/services/shared/graph-request-context';
 import { run_stopping_on_graph_outage } from '@/services/shared/graph-outage-latch';
+import { find_storage_full_error } from '@/services/shared/storage-full';
 
 /** How far down a `cause` chain a wrapped cancellation is looked for. */
 const MAX_CAUSE_DEPTH = 8;
@@ -27,6 +28,8 @@ export async function run_cancellable<T>(
   try {
     return await run_with_abort_signal(control.abort_signal, run);
   } catch (err) {
+    const capacity = find_storage_full_error(err);
+    if (capacity) throw capacity;
     if (!is_cancellation_of(err, control.abort_signal)) throw err;
     return interrupted_result();
   }
