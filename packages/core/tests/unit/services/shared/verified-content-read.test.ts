@@ -39,8 +39,9 @@ describe('read_verified_content', () => {
 
   it('reports ciphertext that fails authentication as unreadable content', async () => {
     const harness = await stored(BYTES);
-    const ciphertext = harness.raw(KEY) ?? Buffer.alloc(0);
-    harness.set_raw(KEY, Buffer.concat([ciphertext.subarray(0, -1), Buffer.from([0])]));
+    const ciphertext = await harness.ctx.storage.get(KEY);
+    ciphertext[ciphertext.length - 1] ^= 0xff;
+    harness.set_raw(KEY, ciphertext);
     await expect(read_verified_content(harness.ctx, KEY, sha256(BYTES))).rejects.toThrow(
       new UnreadableContentError('object does not decrypt'),
     );
