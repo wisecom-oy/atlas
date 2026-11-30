@@ -256,6 +256,17 @@ A full delete removes, in order, the channel cursors, snapshot indexes, channel 
 Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. Atlas cannot erase one person's messages from a team backup; see [Erasure](/security#erasure).
 :::
 
+### prune
+
+Removes the team's snapshots created before a cut-off, and the channel shards, message blobs, and hosted contents no kept snapshot references. The newest snapshot is always kept.
+
+```bash
+atlas teams prune --team <team-id> --before 365d --dry-run
+atlas teams prune --team <team-id> --before 365d -y
+```
+
+Each snapshot is complete, so every kept snapshot keeps restoring and exporting without the removed ones, and the next backup stays incremental. An interrupted backup's read checkpoint keeps the blobs it stored. Objects under Object Lock retention are reported as retained and removed by a later run. See [Snapshot retention](/operations/retention) and the [CLI reference](/reference/cli#atlas-workload-prune).
+
 ### quarantine
 
 Moves an unreadable snapshot index to `_quarantine/` so later runs stop reporting it. See [Unreadable snapshots](#unreadable-snapshots).

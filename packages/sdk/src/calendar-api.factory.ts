@@ -1,6 +1,9 @@
 import type { Container } from 'inversify';
-import type { QuarantineUseCase } from '@wisecom/atlas-types';
-import { CALENDAR_QUARANTINE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
+import type { QuarantineUseCase, SnapshotPruneUseCase } from '@wisecom/atlas-types';
+import {
+  CALENDAR_QUARANTINE_USE_CASE_TOKEN,
+  CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+} from '@wisecom/atlas-types';
 import { with_camelized_partial_result } from '@/partial-listing';
 import { with_camelized_outage_result } from '@/outage-partial-result';
 import type {
@@ -25,6 +28,7 @@ import {
 } from '@wisecom/atlas-types';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
+import { adapt_prune_options } from '@/snapshot-prune-options';
 import { resolve_owner_object_id } from '@/owner-resolution';
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
 
@@ -37,6 +41,7 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
     CALENDAR_VERIFICATION_USE_CASE_TOKEN,
   );
   const deletion = container.get<CalendarDeletionUseCase>(CALENDAR_DELETION_USE_CASE_TOKEN);
+  const prune = container.get<SnapshotPruneUseCase>(CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
   const save = container.get<CalendarSaveUseCase>(CALENDAR_SAVE_USE_CASE_TOKEN);
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
@@ -151,6 +156,11 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
       const adapted = adapt_required_operation_options(options, 'calendar.save()');
       const mailbox_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(await save.save_snapshot(tenant_id, mailbox_id, adapted));
+    },
+    async pruneSnapshots(mailbox, options) {
+      const adapted = adapt_prune_options(options, 'calendar.pruneSnapshots');
+      const mailbox_id = await resolve_mailbox_id(mailbox);
+      return camelize(await prune.prune_snapshots(tenant_id, mailbox_id, adapted));
     },
     async quarantine(storage_key) {
       return camelize(await quarantine.quarantine_unreadable_object(tenant_id, storage_key));

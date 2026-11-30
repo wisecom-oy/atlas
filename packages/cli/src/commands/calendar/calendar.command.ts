@@ -28,8 +28,13 @@ import {
   with_tenant,
   with_yes,
 } from '@/commands/shared/shared-options';
-import { CALENDAR_QUARANTINE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
+import {
+  CALENDAR_QUARANTINE_USE_CASE_TOKEN,
+  CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+} from '@wisecom/atlas-types';
 import { register_quarantine_command } from '@/commands/shared/quarantine.command';
+import { register_prune_command } from '@/commands/shared/prune.command';
+import { resolve_owner } from '@/commands/shared/owner-resolution';
 
 type ContainerFactory = () => Container;
 
@@ -40,13 +45,24 @@ const MAILBOX_DESCRIPTION = 'mailbox (user email or Entra object ID)';
 export function register_calendar_command(program: Command, get_container: ContainerFactory): void {
   const group = program
     .command('calendar')
-    .description('Outlook calendar backup, restore, list, verify, save, and deletion commands');
+    .description(
+      'Outlook calendar backup, restore, list, verify, save, prune, and deletion commands',
+    );
   register_calendar_backup(group, get_container);
   register_calendar_restore(group, get_container);
   register_calendar_list(group, get_container);
   register_calendar_verify(group, get_container);
   register_calendar_save(group, get_container);
   register_calendar_delete(group, get_container);
+  register_prune_command(group, get_container, {
+    workload: 'calendar',
+    owner_flag: MAILBOX_FLAG,
+    owner_option: 'mailbox',
+    owner_noun: 'mailbox',
+    token: CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+    resolve_owner: async (container, tenant_id, input) =>
+      (await resolve_owner(container, tenant_id, input)).object_id,
+  });
   register_quarantine_command(group, get_container, {
     workload: 'calendar',
     object_noun: 'manifest',

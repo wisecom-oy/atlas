@@ -206,6 +206,17 @@ Without `-s`, every contacts backup for the mailbox is removed, manifests before
 Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. See [Erasure](/security#erasure).
 :::
 
+### prune
+
+Removes the mailbox's snapshots created before a cut-off, and the contact and photo objects no kept snapshot references. The newest snapshot is always kept.
+
+```bash
+atlas contacts prune -m user@example.com --before 365d --dry-run
+atlas contacts prune -m user@example.com --before 365d -y
+```
+
+Each snapshot is complete, so every kept snapshot keeps restoring without the removed ones, and the next backup stays incremental. Objects under Object Lock retention are reported as retained and removed by a later run. See [Snapshot retention](/operations/retention) and the [CLI reference](/reference/cli#atlas-workload-prune).
+
 ### quarantine
 
 Moves an unreadable snapshot manifest to `_quarantine/` so later runs stop reporting it.

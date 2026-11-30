@@ -62,3 +62,6 @@ export const ONEDRIVE_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for('OneDriveSnapsh
 export const SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for(
   'SharePointSnapshotPruneUseCase',
 );
+export const CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for('ContactsSnapshotPruneUseCase');
+export const CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for('CalendarSnapshotPruneUseCase');
+export const TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for('TeamsSnapshotPruneUseCase');

@@ -12,11 +12,11 @@ type ContainerFactory = () => Container;
 
 /** The workload a `prune` subcommand belongs to, how it names its owner, and its use case. */
 export interface PruneCommandSpec {
-  readonly workload: 'outlook' | 'onedrive' | 'sharepoint';
+  readonly workload: 'outlook' | 'onedrive' | 'sharepoint' | 'contacts' | 'calendar' | 'teams';
   /** The owner flag as commander declares it, e.g. `-m, --mailbox <email|id>`. */
   readonly owner_flag: string;
   /** The options key commander stores that flag under, e.g. `mailbox`. */
-  readonly owner_option: 'mailbox' | 'owner' | 'site';
+  readonly owner_option: 'mailbox' | 'owner' | 'site' | 'team';
   /** What the owner is called in messages, e.g. `mailbox`. */
   readonly owner_noun: string;
   readonly token: symbol;
@@ -32,6 +32,7 @@ interface PruneOptions {
   mailbox?: string;
   owner?: string;
   site?: string;
+  team?: string;
   before: string;
   dryRun?: boolean;
   yes?: boolean;

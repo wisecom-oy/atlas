@@ -25,8 +25,12 @@ import {
   with_tenant,
   with_yes,
 } from '@/commands/shared/shared-options';
-import { TEAMS_QUARANTINE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
+import {
+  TEAMS_QUARANTINE_USE_CASE_TOKEN,
+  TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+} from '@wisecom/atlas-types';
 import { register_quarantine_command } from '@/commands/shared/quarantine.command';
+import { register_prune_command } from '@/commands/shared/prune.command';
 
 type ContainerFactory = () => Container;
 
@@ -53,6 +57,14 @@ export function register_teams_command(program: Command, get_container: Containe
   register_teams_save(group, get_container);
   register_teams_status(group, get_container);
   register_teams_delete(group, get_container);
+  register_prune_command(group, get_container, {
+    workload: 'teams',
+    owner_flag: TEAM_FLAG,
+    owner_option: 'team',
+    owner_noun: 'team',
+    token: TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
+    resolve_owner: async (_container, _tenant_id, input) => input,
+  });
   register_quarantine_command(group, get_container, {
     workload: 'teams',
     object_noun: 'snapshot index',

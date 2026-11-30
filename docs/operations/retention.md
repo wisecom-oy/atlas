@@ -1,16 +1,19 @@
 ---
-description: 'Remove the Outlook, OneDrive, and SharePoint snapshots older than a cut-off and keep every newer one restorable.'
+description: 'Remove the snapshots older than a cut-off, and the content only they referenced, for every workload, and keep every newer one restorable.'
 ---
 
 # Snapshot retention
 
-`prune` removes one owner's snapshots older than a cut-off and keeps every newer snapshot restorable and verifiable. It works for Outlook mailboxes, OneDrive owners, and SharePoint sites.
+`prune` removes one owner's snapshots older than a cut-off and keeps every newer snapshot restorable and verifiable. It works for Outlook mailboxes, OneDrive owners, SharePoint sites, Contacts and Calendar mailboxes, and Teams teams.
 
 ```bash
 atlas outlook prune -m user@example.com --before 90d --dry-run   # report, change nothing
 atlas outlook prune -m user@example.com --before 90d -y
 atlas onedrive prune -o user@example.com --before 2026-08-01 -y
 atlas sharepoint prune --site https://contoso.sharepoint.com/sites/Engineering --before 12w -y
+atlas contacts prune -m user@example.com --before 365d -y
+atlas calendar prune -m user@example.com --before 2026-08-01 -y
+atlas teams prune --team <team-id> --before 52w -y
 ```
 
 ```ts
@@ -18,15 +21,22 @@ const result = await atlas.outlook.pruneSnapshots('user@example.com', {
   before: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
 });
 await atlas.onedrive.pruneSnapshots('user@example.com', { before: '2026-08-01', dryRun: true });
+await atlas.teams.pruneSnapshots(teamId, { before: '2026-08-01' });
 ```
 
 The CLI options are in the [CLI reference](/reference/cli#atlas-workload-prune) and the result fields in the [SDK reference](/reference/sdk#pruning-old-snapshots).
 
 ## Why pruning needs a baseline
 
+This applies to Outlook, OneDrive, and SharePoint. Contacts, Calendar, and Teams need no baseline, see [Complete snapshots](#complete-snapshots).
+
 Outlook, OneDrive, and SharePoint snapshots record only what changed in their run. A restore of a snapshot folds it together with every older snapshot of the same owner. Deleting an old snapshot on its own would drop the items it recorded from every later snapshot, which is why [`delete -s`](/reference/cli#atlas-outlook-delete) accepts only the newest one.
 
 A prune first folds the history into the oldest snapshot it keeps, called the baseline. The baseline then holds everything its restore showed before the prune, under its own snapshot ID, so IDs your scripts or SDK host stored stay valid. Only after the baseline is written does the prune delete the older snapshots and the content nothing else references.
+
+### Complete snapshots
+
+A Contacts or Calendar manifest, and a Teams snapshot index with its channel shards, lists everything its snapshot holds. An unchanged contact, event, or message points at the same content object as the snapshot before. A kept snapshot therefore needs nothing from an older one: the prune writes no baseline, reports `baselineSnapshotIds` as empty, and only removes the older snapshots and then the content no remaining snapshot references.
 
 ## The cut-off
 
@@ -60,8 +70,12 @@ Each step leaves a bucket where every kept snapshot restores. Until step 1 lands
 | --- | --- | --- |
 | Outlook | Manifest, snapshot pointer, Atlas 6 replication records, summary row | Delta cursor, latest pointer |
 | OneDrive, SharePoint | Manifest and its entry parts, run version index, summary row | Delta cursor, legacy per-file version indexes, staging |
+| Contacts, Calendar | Manifest, summary row | Delta cursor |
+| Teams | Snapshot index | Channel cursors, read checkpoints |
 
-Content is removed only when nothing remaining references it: message and legacy attachment blobs for Outlook, file blobs and the historical file versions only a removed run index recorded for OneDrive and SharePoint. A blob shared through deduplication by a removed snapshot and a kept one stays.
+Content is removed only when nothing remaining references it: message and legacy attachment blobs for Outlook, file blobs and the historical file versions only a removed run index recorded for OneDrive and SharePoint, contact and photo objects for Contacts, event and attachment objects for Calendar, and channel shards, message blobs, and hosted contents for Teams. A blob shared through deduplication by a removed snapshot and a kept one stays.
+
+A Teams backup that was interrupted keeps its read checkpoint, which names message and hosted-content blobs no index lists yet. The reference scan reads those checkpoints too, so a resumed backup finds every blob it stored before the interruption.
 
 Deduplication never crosses owners. Each content object lives under its owner's prefix and its ciphertext is bound to that key, so only the owner's own manifests and indexes can reference it. The reference scan reads the owner's prefixes only, never the whole tenant.
 
@@ -82,6 +96,7 @@ The baseline is written with the Object Lock retention its snapshot was original
 | A manifest of the owner cannot be read | Refuses with `UnreadableObjectsError` (exit `9`) before writing anything |
 | The owner has quarantined manifests or version indexes | Removes old snapshots, sweeps no content, reports `quarantined_objects` |
 | A version index cannot be read | Removes old snapshots, sweeps no content, reports `unreadable_objects` |
+| A Teams channel shard or read checkpoint cannot be read, or was written by a newer release | Removes old snapshots, sweeps no content, reports `unreadable_objects` |
 
 A damaged or quarantined object may reference content nothing else does, so the sweep does not guess. Repair or delete the quarantined copy under `_quarantine/`, then run the prune again.
 
@@ -91,6 +106,7 @@ A damaged or quarantined object may reference content nothing else does, so the 
 | --- | --- |
 | Manifest reads | The baseline's chain once, then every remaining manifest once, one at a time |
 | Version index reads | Every index object of the owner (OneDrive, SharePoint) |
+| Shard reads | Every channel shard a remaining Teams index names, once, and every read checkpoint of the team |
 | Listings | The owner's manifest, content, run index, and entry part prefixes, by version, 1,000 per request |
 | Writes | At most one manifest and one run index per baseline, and one summary rewrite |
 | Deletes | `DeleteObjects` batches of up to 1,000 versions, see [Bulk deletes](/self-hosting/storage#bulk-deletes) |
@@ -101,13 +117,13 @@ A dry run makes the same reads and listings, takes the owner lease, and writes n
 
 ### How a dry run predicts Object Lock
 
-A dry run cannot try a delete, so it predicts retention from what each snapshot recorded. Every Outlook, OneDrive, and SharePoint manifest and summary row records the retention its run applied (`object_lock.effective`, mode and retain-until). A pruned snapshot whose retain-until is still in the future is reported as retained, with its manifest key among the retained ones, and the dry run then treats it the way the run will: its manifest stays, and so do its version index, entry parts, and the content it references.
+A dry run cannot try a delete, so it predicts retention from what each snapshot recorded. Every manifest, Teams snapshot index, and summary row records the retention its run applied (`object_lock.effective`, mode and retain-until). A pruned snapshot whose retain-until is still in the future is reported as retained, with its manifest key among the retained ones, and the dry run then treats it the way the run will: its manifest stays, and so do its version index, entry parts, and the content it references.
 
 | The dry run is exact for | It reports deletions the run will not make when |
 | --- | --- |
 | Snapshots written without retention, or under a retention that has ended | A legal hold protects an object |
 | Snapshots whose recorded retention still runs | The bucket has a default retention, which no snapshot records |
-| | A OneDrive or SharePoint snapshot written before 7.3.0 is still under retention, because those record none |
+| | A snapshot whose manifest or index records no retention is still under retention: OneDrive and SharePoint written before 7.3.0, and Contacts, Calendar, and Teams written by 7.3.0 or earlier |
 
 In those cases the dry run is an upper bound, and the run reports what the backend actually retained. Telling them apart would need a per-object retention read, which the dry run does not make.
 

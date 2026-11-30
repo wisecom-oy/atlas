@@ -17,12 +17,22 @@ export function contacts_mailbox_segment(mailbox_id: string): string {
 
 /** Encrypted contact JSON, named by its keyed content name (HMAC, issue #446). */
 export function contacts_data_key(mailbox_id: string, content_name: string): string {
-  return `contacts/data/${contacts_mailbox_segment(mailbox_id)}/${safe_segment(content_name, 'Content name')}`;
+  return `${contacts_data_prefix(mailbox_id)}${safe_segment(content_name, 'Content name')}`;
+}
+
+/** Prefix holding every contact JSON object of a mailbox. */
+export function contacts_data_prefix(mailbox_id: string): string {
+  return `contacts/data/${contacts_mailbox_segment(mailbox_id)}/`;
 }
 
 /** Encrypted contact photo bytes, named by their keyed content name (HMAC, issue #446). */
 export function contacts_photo_key(mailbox_id: string, content_name: string): string {
-  return `contacts/photos/${contacts_mailbox_segment(mailbox_id)}/${safe_segment(content_name, 'Content name')}`;
+  return `${contacts_photo_prefix(mailbox_id)}${safe_segment(content_name, 'Content name')}`;
+}
+
+/** Prefix holding every contact photos object of a mailbox. */
+export function contacts_photo_prefix(mailbox_id: string): string {
+  return `contacts/photos/${contacts_mailbox_segment(mailbox_id)}/`;
 }
 
 /** Snapshot manifest object for one snapshot. */

@@ -794,6 +794,7 @@ atlas contacts verify -m user@example.com -s ct-snap-123 --fast
 atlas contacts save -m <object-id> -s ct-snap-123 --output contacts.zip
 atlas contacts delete -m user@example.com
 atlas contacts delete -m user@example.com -s ct-snap-123
+atlas contacts prune -m user@example.com --before 365d -y
 atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.json
 ```
 
@@ -806,7 +807,8 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
 | `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
-| `-y, --yes`                                  | delete, save                                  | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
+| `-y, --yes`                                  | delete, prune, save                           | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
+| `--before <date-or-age>`, `--dry-run`        | prune                                         | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                     |
 | `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
 | `--target-profile <name>`                    | restore                                       | Tenant profile for the writes. Requires `-T`                                                                  |
 | `--key <storage-key>`                        | quarantine (required)                         | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes) |
@@ -834,6 +836,7 @@ atlas calendar verify -m user@example.com -s cal-snap-123 --fast
 atlas calendar save -m <object-id> -s cal-snap-123 --output calendar.zip
 atlas calendar delete -m user@example.com
 atlas calendar delete -m user@example.com -s cal-snap-123
+atlas calendar prune -m user@example.com --before 365d -y
 atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.json
 ```
 
@@ -846,7 +849,8 @@ atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.js
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
 | `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
-| `-y, --yes`                                  | delete, save                                  | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
+| `-y, --yes`                                  | delete, prune, save                           | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
+| `--before <date-or-age>`, `--dry-run`        | prune                                         | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                     |
 | `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
 | `--target-profile <name>`                    | restore                                       | Tenant profile for the writes. Requires `-T`                                                                  |
 | `--key <storage-key>`                        | quarantine (required)                         | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes) |
@@ -1393,29 +1397,31 @@ atlas sharepoint delete --site https://contoso.sharepoint.com/sites/Engineering 
 
 Without `-s`, the command removes the site's `manifests`, `data`, `index`, `_meta`, and `staging` prefixes. With `-s`, the site's newest snapshot manifest, the delta cursor, and the snapshot's row in the [summary index](/operations/storage-layout#snapshot-summary-index) are removed, and the shared files stay. Any other snapshot is refused with exit `11`, and the next backup reads every library in full. See [Deleting one drive snapshot](#drive-snapshot-delete).
 
-## atlas outlook, onedrive, and sharepoint prune {#atlas-workload-prune}
+## atlas &lt;workload&gt; prune {#atlas-workload-prune}
 
-Remove one mailbox's, drive owner's, or site's snapshots older than a cut-off, and keep every newer snapshot restorable. Available for `outlook`, `onedrive`, and `sharepoint`.
+Remove one mailbox's, drive owner's, site's, or team's snapshots older than a cut-off, and the content only they referenced, and keep every newer snapshot restorable. Available for `outlook`, `onedrive`, `sharepoint`, `contacts`, `calendar`, and `teams`.
 
 ```bash
 atlas outlook prune -m user@example.com --before 90d --dry-run
 atlas outlook prune -m user@example.com --before 90d -y
 atlas onedrive prune -o user@example.com --before 2026-08-01 -y
 atlas sharepoint prune --site https://contoso.sharepoint.com/sites/Engineering --before 12w -y
+atlas contacts prune -m user@example.com --before 365d -y
+atlas teams prune --team <team-id> --before 52w --dry-run
 ```
 
 | Option                                           | Description                                                                                    |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `-m, --mailbox`, `-o, --owner`, or `--site`      | The mailbox, drive owner, or site, as for the workload's other commands (required)              |
+| `-m, --mailbox`, `-o, --owner`, `--site`, or `--team` | The mailbox, drive owner, site, or team, as for the workload's other commands (required) |
 | `--before <date-or-age>`                          | Cut-off: an ISO 8601 date or date-time, or an age such as `90d`, `12w`, or `36h` (required)    |
 | `--dry-run`                                      | Report the snapshots, object versions, and bytes a run would remove, and change nothing. Object Lock is predicted from each snapshot's recorded retention, see [Snapshot retention](/operations/retention#how-a-dry-run-predicts-object-lock) |
 | `-y, --yes`                                      | Skip the confirmation prompt                                                                   |
 | `-t, --tenant <id>`                              | Override the tenant ID from config                                                             |
 
 - **Cut-off.** Snapshots created strictly before `--before` are removed. One created at exactly that instant is kept, and the newest snapshot is always kept. A date without a time is midnight UTC.
-- **Baseline.** The oldest kept snapshot absorbs everything the removed snapshots contributed to it, under its own snapshot ID, before anything is deleted. Then the older manifests and the content no remaining snapshot references are deleted. See [Snapshot retention](/operations/retention).
+- **Baseline.** For Outlook, OneDrive, and SharePoint, the oldest kept snapshot absorbs everything the removed snapshots contributed to it, under its own snapshot ID, before anything is deleted. Contacts, Calendar, and Teams snapshots are each complete, so nothing is absorbed. Then the older manifests or indexes and the content no remaining snapshot references are deleted. See [Snapshot retention](/operations/retention).
 - **Lease.** The prune takes the [owner lease](#run-leases), so it exits `12` while another operation holds the owner.
-- **Damaged manifests.** A manifest of the owner that cannot be read stops the prune with exit `9` before anything is written. A quarantined object, or a version index that cannot be read, leaves content unswept, which the command reports.
+- **Damaged manifests.** A manifest of the owner that cannot be read stops the prune with exit `9` before anything is written. A quarantined object, a version index that cannot be read, or a Teams channel shard or read checkpoint that cannot be read, leaves content unswept, which the command reports.
 - **Exit codes.** The command exits `1` when an object was retained by Object Lock, a delete failed, or unreferenced content was not swept. Running it again later finishes the job. A dry run exits `0`.
 - **Interruption.** Every step leaves a bucket in which every kept snapshot restores, and running the same command again ends in the same state as an uninterrupted run.
 
@@ -1574,7 +1580,7 @@ atlas teams delete --team <team-id> -y
 | `-t, --tenant <id>`   | Override the tenant ID from config                |
 
 - Without `-s`, the command removes all backed-up data for the team, in the order cursors, indexes, channel shards, then message objects, and then the quarantined copies of its indexes under `_quarantine/`.
-- With `-s`, only that snapshot's index is deleted. Its shards and message objects stay, because later snapshots can reference them.
+- With `-s`, only that snapshot's index is deleted. Its shards and message objects stay, because later snapshots can reference them. To remove old snapshots together with the shards and messages only they referenced, use [`atlas teams prune`](#atlas-workload-prune).
 - To set aside an index that `list-snapshots` cannot read, use `atlas teams quarantine`, which keeps its bytes for inspection instead of destroying them.
 
 ## atlas storage-check

@@ -36,8 +36,9 @@ export interface SnapshotPruneResult extends DeletionResult {
   readonly before: Date;
   /**
    * The oldest kept snapshot, which now holds everything older snapshots contributed to it. Empty
-   * when no snapshot was older than the cut-off. Several only when the oldest kept snapshots share
-   * one creation time.
+   * when no snapshot was older than the cut-off, and always for Contacts, Calendar and Teams, whose
+   * snapshots are each complete and fold nothing in. Several only when the oldest kept snapshots
+   * share one creation time.
    */
   readonly baseline_snapshot_ids: string[];
   /** Snapshots older than the cut-off whose manifests were removed, or would be. */
@@ -56,7 +57,7 @@ export interface SnapshotPruneResult extends DeletionResult {
 
 /**
  * Removes one owner's snapshots older than a cut-off and keeps every newer one restorable
- * (issue #977). Outlook, OneDrive and SharePoint each bind one under their own token.
+ * (issues #977, #988). Every workload binds one under its own token.
  */
 export interface SnapshotPruneUseCase {
   /**

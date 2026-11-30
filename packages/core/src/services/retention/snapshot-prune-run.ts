@@ -54,7 +54,8 @@ interface PruneRun<M> {
  *
  * 1. Fold each baseline's chain and write the result over the baseline's manifest. Until this
  *    lands nothing has changed; once it has, every kept snapshot resolves without the older
- *    manifests, which still exist and are now redundant.
+ *    manifests, which still exist and are now redundant. A workload whose manifests are each
+ *    complete (`complete_snapshots`) skips this step: its kept snapshots never needed the others.
  * 2. Delete the pruned snapshots' satellites, such as pointers, then every version of their
  *    manifests, then their summary rows. Object Lock may retain a manifest; it stays listed and
  *    is shadowed by the baseline, which carries a removal or tombstone for everything it holds.
@@ -81,7 +82,10 @@ export async function prune_owner_snapshots<M extends PrunableManifest>(
       listing.unreadable_keys,
     );
   }
-  const plan = plan_snapshot_prune(listing.summaries, options.before);
+  const plan = without_baselines_when_complete(
+    target,
+    plan_snapshot_prune(listing.summaries, options.before),
+  );
   const folded = await fold_baselines(target, plan);
   const run: PruneRun<M> = { target, options, plan, folded, tally: new PruneTally() };
   // With no snapshot left to keep, every content object would count as unreferenced. Removing an
@@ -177,6 +181,17 @@ async function listed_snapshot_ids<M extends PrunableManifest>(
     if (match?.[1] !== undefined) ids.push(match[1]);
   }
   return ids;
+}
+
+/**
+ * A workload whose manifests are each complete has nothing to fold into the oldest kept snapshot,
+ * so it reports no baseline and the run reads no chain.
+ */
+function without_baselines_when_complete<M extends PrunableManifest>(
+  target: SnapshotPruneTarget<M>,
+  plan: SnapshotPrunePlan<RetainableSnapshotSummary>,
+): SnapshotPrunePlan<RetainableSnapshotSummary> {
+  return target.complete_snapshots === true ? { ...plan, baselines: [] } : plan;
 }
 
 function build_result<M extends PrunableManifest>(
