@@ -167,6 +167,11 @@ export class ObjectLockingStorage implements ObjectStorage {
     return this._inner.list(prefix, limit);
   }
 
+  /** Pages through live keys when the wrapped storage can. */
+  get list_key_pages(): ObjectStorage['list_key_pages'] {
+    return this._inner.list_key_pages?.bind(this._inner);
+  }
+
   /** Lists object versions under a prefix. */
   list_versions(prefix: string): Promise<StorageObjectVersion[]> {
     return this._inner.list_versions(prefix);

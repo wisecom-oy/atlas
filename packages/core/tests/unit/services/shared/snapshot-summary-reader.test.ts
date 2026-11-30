@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   find_latest_readable_by_summary,
   list_snapshot_summaries,
@@ -187,6 +187,36 @@ describe('find_latest_readable_by_summary (#625)', () => {
 });
 
 describe('list_tenant_snapshot_summaries (#625)', () => {
+  it('discovers owners without a flat root scan and reconciles missing and unreadable rows', async () => {
+    const { harness } = counting_harness();
+    await back_up(harness, fixture_manifest(1000));
+    await back_up(harness, fixture_manifest(2000));
+    harness.remove(manifest_key(OWNER, 'snap-2000'));
+    await store_manifest_only(harness, fixture_manifest(3000, OTHER_OWNER));
+    const unreadable = await store_manifest_only(harness, fixture_manifest(4000));
+    damage(harness, unreadable);
+    const list = vi.fn(harness.ctx.storage.list);
+    const list_key_pages = vi.fn(async function* () {
+      for (const owner_id of [OWNER, OTHER_OWNER]) {
+        yield { keys: [], common_prefixes: [LAYOUT.manifest_prefix(owner_id)] };
+      }
+    });
+    const ctx = { ...harness.ctx, storage: { ...harness.ctx.storage, list, list_key_pages } };
+
+    const listing = await list_tenant_snapshot_summaries(ctx, LAYOUT);
+
+    expect(list_key_pages).toHaveBeenCalledExactlyOnceWith(LAYOUT.manifest_root_prefix, '/');
+    expect(list.mock.calls).toEqual([
+      [LAYOUT.manifest_prefix(OWNER)],
+      [LAYOUT.manifest_prefix(OTHER_OWNER)],
+    ]);
+    expect(listing.summaries.map((summary) => summary.snapshot_id)).toEqual([
+      'snap-3000',
+      'snap-1000',
+    ]);
+    expect(listing.unreadable_keys).toEqual([unreadable]);
+  });
+
   it('reads each owner from its own summary, newest first across owners', async () => {
     const { harness, manifest_reads } = counting_harness();
     await back_up(harness, fixture_manifest(1000));

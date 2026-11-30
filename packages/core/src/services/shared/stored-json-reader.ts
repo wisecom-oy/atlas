@@ -26,6 +26,16 @@ export async function read_encrypted_json(
     if (is_absent_object_error(err)) return undefined;
     throw new StorageError(`Could not read the ${label} at ${key}`, { cause: err });
   }
+  return decode_encrypted_json(ctx, key, label, payload);
+}
+
+/** Applies the same JSON checks to ciphertext obtained with an ETag. */
+export function decode_encrypted_json(
+  ctx: TenantContext,
+  key: string,
+  label: string,
+  payload: Buffer,
+): unknown {
   try {
     return JSON.parse(ctx.decrypt(payload, key).toString('utf-8')) as unknown;
   } catch (err) {

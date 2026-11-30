@@ -12,6 +12,8 @@ export type {
   TeamsLatestIndex,
   TeamsSnapshotListing,
   TeamsTeamListing,
+  TeamsSnapshotSummary,
+  TeamsSummaryListing,
 } from '@/ports/teams/index-repository.port';
 export type { TeamsChannelShardRepository } from '@/ports/teams/channel-shard-repository.port';
 export type {

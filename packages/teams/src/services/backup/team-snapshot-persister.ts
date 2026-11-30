@@ -111,6 +111,7 @@ export async function persist_team_snapshot(
     });
     ports.lease.assert_held();
     await ports.indexes.save(ctx, index);
+    await ports.indexes.refresh_team_summary?.(ctx, input.team_id, ports.lease);
   }
   const updated_at = input.backup_at.toISOString();
   for (const { channel_id, entry, output } of input.saves) {

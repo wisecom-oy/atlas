@@ -152,18 +152,21 @@ export class StorageUsageService implements StorageUsageUseCase {
         await this._calendar_manifests.list_all_snapshot_summaries(ctx),
         'Calendar',
       );
-      const teams = await this._teams_indexes.list_all(ctx);
+      let teams = 0;
+      for await (const { summaries } of this._teams_indexes.stream_team_summaries(ctx)) {
+        teams += sum_newest_snapshot_bytes(
+          summaries.map((snapshot) => ({
+            owner_id: snapshot.team_id,
+            created_at: snapshot.created_at,
+            size_bytes: snapshot.size_bytes,
+          })),
+        );
+      }
       return {
         outlook: sum_entry_bytes(outlook),
         onedrive: sum_total_size_bytes(onedrive),
         sharepoint: sum_total_size_bytes(sharepoint),
-        teams: sum_newest_snapshot_bytes(
-          teams.map((index) => ({
-            owner_id: index.team_id,
-            created_at: index.created_at,
-            size_bytes: index.totals.size_bytes,
-          })),
-        ),
+        teams,
         contacts: sum_newest_mailbox_bytes(contacts),
         calendar: sum_newest_mailbox_bytes(calendar),
       };

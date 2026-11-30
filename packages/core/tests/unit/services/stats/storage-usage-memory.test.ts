@@ -16,7 +16,8 @@ import type {
 import type { S3Config } from '@/utils/config';
 import { StorageUsageService } from '@/services/stats/storage-usage.service';
 
-const PAGES_PER_PREFIX = 250;
+const OWNERS_PER_WORKLOAD = 50;
+const PAGES_PER_OWNER = 5;
 const OBJECTS_PER_PAGE = 1000;
 const PREFIXES = ['data/', 'attachments/', 'onedrive/', 'sharepoint/'];
 
@@ -28,17 +29,27 @@ const PREFIXES = ['data/', 'attachments/', 'onedrive/', 'sharepoint/'];
 function synthetic_inventory(): StorageInventory {
   return {
     async list_object_page({ prefix, delimiter, cursor }) {
-      if (delimiter) {
+      if (delimiter && prefix === '') {
         return { mode: 'versions', objects: [], common_prefixes: PREFIXES, requests: 1 };
+      }
+      if (delimiter) {
+        const common_prefixes =
+          prefix === 'onedrive/' || prefix === 'sharepoint/'
+            ? [prefix + 'data/']
+            : Array.from(
+                { length: OWNERS_PER_WORKLOAD },
+                (_, owner) => prefix + 'owner-' + owner + '/',
+              );
+        return { mode: 'versions', objects: [], common_prefixes, requests: 1 };
       }
       const page = Number(cursor?.key_marker ?? 0);
       const objects: StorageListedObject[] = Array.from({ length: OBJECTS_PER_PAGE }, (_, i) => ({
-        key: `${prefix}owner-${page % 50}/${'f'.repeat(64)}${page}-${i}`,
+        key: `${prefix}${'f'.repeat(64)}${page}-${i}`,
         size: 1000,
         is_latest: true,
         is_delete_marker: false,
       }));
-      const next = page + 1 < PAGES_PER_PREFIX ? { key_marker: String(page + 1) } : undefined;
+      const next = page + 1 < PAGES_PER_OWNER ? { key_marker: String(page + 1) } : undefined;
       return {
         mode: 'versions',
         objects,
@@ -86,7 +97,7 @@ describe('StorageUsageService memory', () => {
     collect_garbage();
     const retained = process.memoryUsage().heapUsed - before;
     expect(usage.totals.current.objects).toBe(
-      PREFIXES.length * PAGES_PER_PREFIX * OBJECTS_PER_PAGE,
+      PREFIXES.length * OWNERS_PER_WORKLOAD * PAGES_PER_OWNER * OBJECTS_PER_PAGE,
     );
     // A million retained keys is well over 100 MB; the counts and 200 owner rows are kilobytes.
     expect(retained).toBeLessThan(16 * 1024 * 1024);
