@@ -593,7 +593,7 @@ Content keys are per owner and each ciphertext is bound to its key, so a prune n
 
 | Outcome | When | What it means |
 | --- | --- | --- |
-| **Retained** | The backend names Object Lock as the reason. AWS returns `AccessDenied: Access Denied because object protected by object lock`, MinIO returns `InvalidRequest: Object is WORM protected and cannot be overwritten` | The object becomes deletable when retention expires |
+| **Retained** | The backend names Object Lock as the reason, or a lookup after a generic access denial confirms unexpired retention or an active legal hold on the refused version | The lock blocks deletion until retention expires or the legal hold is lifted |
 | **Failed** | Anything else, including a missing `s3:DeleteObjectVersion` permission, an unreachable endpoint, or a bucket policy | Nothing is scheduled to remove it. Fix the cause and rerun |
 
 Atlas classifies uncertain cases as failures. An IAM gap reported as retained would suggest an erasure is scheduled when nothing is: a false alarm costs an investigation, a false all-clear costs the erasure.
