@@ -70,6 +70,12 @@ export interface ObjectStorageEtagResult {
   readonly etag: string;
 }
 
+/** One page of live keys. With a delimiter, descendants are grouped by immediate child prefix. */
+export interface StorageKeyPage {
+  readonly keys: readonly { key: string; etag?: string | undefined }[];
+  readonly common_prefixes: readonly string[];
+}
+
 export interface ObjectStorage {
   /**
    * Writes an object to storage under the given key.
@@ -107,6 +113,10 @@ export interface ObjectStorage {
    * on potentially large buckets.
    */
   list(prefix: string, limit?: number): Promise<string[]>;
+
+  /** Pages through live keys, optionally grouping those below the delimiter. */
+  readonly list_key_pages?:
+    ((prefix: string, delimiter?: string) => AsyncIterable<StorageKeyPage>) | undefined;
 
   /** Lists object versions and delete markers for a prefix. */
   list_versions(prefix: string): Promise<StorageObjectVersion[]>;

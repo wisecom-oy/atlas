@@ -68,10 +68,14 @@ export function harness(
     } as unknown as SharePointManifestRepository,
     {
       // Two snapshots of one team; only the newest counts, because each holds the whole team.
-      list_all: async () => [
-        { team_id: 't1', created_at: new Date('2026-01-01'), totals: { size_bytes: 650 } },
-        { team_id: 't1', created_at: new Date('2026-01-02'), totals: { size_bytes: 700 } },
-      ],
+      async *stream_team_summaries() {
+        yield {
+          summaries: [
+            { team_id: 't1', created_at: new Date('2026-01-01'), size_bytes: 650 },
+            { team_id: 't1', created_at: new Date('2026-01-02'), size_bytes: 700 },
+          ],
+        };
+      },
     } as unknown as TeamsIndexRepository,
     {
       list_all_snapshot_summaries: async () => ({

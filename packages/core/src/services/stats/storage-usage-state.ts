@@ -14,8 +14,10 @@ import {
 /** One prefix still to list, and where its listing resumes. */
 export interface PendingPrefix {
   readonly prefix: string;
+  /** List the immediate child directories and count objects directly under this prefix. */
+  readonly discover_children?: true;
   cursor?: StorageListingCursor | undefined;
-  /** Fixed by the first page, so a cursor is never handed to the other kind of listing. */
+  /** The inherited discovery mode or the mode that produced this prefix's cursor. */
   mode?: StorageListingMode;
 }
 
@@ -45,7 +47,7 @@ export interface UploadsPhase {
  * in, where each unfinished listing stops, and what has been counted so far.
  */
 export interface UsageState extends UsageTally {
-  readonly version: 2;
+  readonly version: 3;
   readonly tenant_id: string;
   /** Fingerprint of the S3 endpoint and region listed, never the endpoint itself. */
   readonly endpoint_id: string;
@@ -69,7 +71,7 @@ export interface StateIdentity {
 /** A measurement that has not listed anything yet. */
 export function fresh_state(identity: StateIdentity, now: Date): UsageState {
   return {
-    version: 2,
+    version: 3,
     ...identity,
     started_at: now.toISOString(),
     mode: 'versions',
@@ -102,8 +104,8 @@ export function encode_state(state: UsageState): string {
  *
  * The token is caller input. It is validated field by field, and it must belong to the same
  * tenant, endpoint and breakdown: resuming a primary run against a replica endpoint would add two
- * buckets together and report the sum as either. Version 1 tokens named a replication target
- * instead of an endpoint and are refused as unsupported.
+ * buckets together and report the sum as either. A version 2 token's pending prefixes keep their
+ * original flat listing and cursor. Version 1 tokens used a different endpoint identity.
  */
 /** What each identity field names in a refusal: the endpoint id covers the bucket too (#768). */
 const IDENTITY_LABELS = {
@@ -119,7 +121,9 @@ export function decode_state(token: string, identity: StateIdentity): UsageState
   } catch {
     throw invalid('it is not a storage usage continuation token');
   }
-  if (!is_record(parsed) || parsed['version'] !== 2) throw invalid('unsupported token version');
+  if (!is_record(parsed) || (parsed.version !== 2 && parsed.version !== 3)) {
+    throw invalid('unsupported token version');
+  }
   for (const field of ['tenant_id', 'endpoint_id', 'breakdown'] as const) {
     if (parsed[field] !== identity[field]) {
       throw invalid(`it was issued for a different ${IDENTITY_LABELS[field]}`);
@@ -138,6 +142,8 @@ export function decode_state(token: string, identity: StateIdentity): UsageState
       (entry) =>
         is_record(entry) &&
         typeof entry.prefix === 'string' &&
+        (entry.discover_children === undefined ||
+          (parsed.version === 3 && entry.discover_children === true)) &&
         is_cursor(entry.cursor) &&
         (entry.mode === undefined || entry.mode === 'versions' || entry.mode === 'current'),
     ) ||
@@ -146,7 +152,7 @@ export function decode_state(token: string, identity: StateIdentity): UsageState
   ) {
     throw invalid('it is malformed');
   }
-  return state;
+  return { ...state, version: 3 };
 }
 
 function invalid(reason: string): ConfigError {

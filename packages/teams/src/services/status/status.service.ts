@@ -3,7 +3,7 @@ import type {
   TeamsChannelCursorRepository,
   TeamsCursorScan,
   TeamsIndexRepository,
-  TeamsSnapshotListing,
+  TeamsSummaryListing,
   TeamsStatusUseCase,
   TeamsTeamStatus,
   TenantContextFactory,
@@ -21,16 +21,16 @@ import { MAX_HOSTED_RECHECK_ATTEMPTS } from '@/services/backup/hosted-recheck';
  */
 function team_status(
   team_id: string,
-  listing: TeamsSnapshotListing,
+  listing: TeamsSummaryListing,
   cursors: TeamsCursorScan,
 ): TeamsTeamStatus {
-  const newest = listing.indexes[0];
+  const newest = listing.summaries[0];
   return {
     team_id,
     team_display_name: newest?.team_display_name,
     last_backup_at: newest?.created_at,
     last_snapshot_id: newest?.snapshot_id,
-    total_channels: newest?.channels.length ?? 0,
+    total_channels: newest?.total_channels ?? 0,
     unreadable_keys: [...listing.unreadable_keys, ...cursors.unreadable_keys],
     unreadable_index_keys: [...listing.unreadable_keys],
     unsupported_keys: [...listing.unsupported_keys, ...cursors.unsupported_keys],
@@ -61,15 +61,13 @@ export class TeamsStatusService implements TeamsStatusUseCase {
   /**
    * Reports the newest readable backup run for each team in the tenant, with the index and cursor
    * keys that could not be read or were written by a newer format, and the failed-root count.
-   * ponytail: decrypts every team's indexes per call, not one per team; indexes hold no content, so
-   * this stays small. Cache the newest index per team if snapshot counts grow.
    */
   async check_teams_status(tenant_id: string): Promise<TeamsTeamStatus[]> {
     const ctx = await this._tenant_factory.create_readonly(tenant_id);
     try {
-      const teams = await this._indexes.list_teams(ctx);
       const rows: TeamsTeamStatus[] = [];
-      for (const { team_id, listing } of teams) {
+      for await (const listing of this._indexes.stream_team_summaries(ctx)) {
+        const { team_id } = listing;
         const cursors = await this._cursors.scan(ctx, team_id);
         rows.push(team_status(team_id, listing, cursors));
       }

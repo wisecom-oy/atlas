@@ -1,6 +1,7 @@
 export type {
   ObjectStorage,
   ObjectStorageEtagResult,
+  StorageKeyPage,
   MultipartUploadHandle,
   CompletedMultipartUpload,
   StorageObjectLockMode,

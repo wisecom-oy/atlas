@@ -8,6 +8,7 @@ import { StorageError } from '@wisecom/atlas-types';
 import type {
   ObjectStorage,
   ObjectStorageEtagResult,
+  StorageKeyPage,
   MultipartUploadHandle,
   StorageConditionalWriteCheck,
   StorageDeleteOutcome,
@@ -29,7 +30,7 @@ import {
 } from '@/adapters/object-lock.errors';
 import { is_backend_mode_rejection } from '@/adapters/s3-error-classifier';
 import { copy_object_server_side } from '@/adapters/s3-large-copy';
-import { list_object_keys } from '@/adapters/s3-object-key-listing';
+import { list_object_keys, list_object_key_pages } from '@/adapters/s3-object-key-listing';
 import {
   list_object_version_pages,
   list_object_versions,
@@ -200,6 +201,11 @@ export class S3ObjectStorage implements ObjectStorage {
   /** Lists keys sharing the given prefix; `limit` stops enumeration early. */
   async list(prefix: string, limit?: number): Promise<string[]> {
     return this.collect_keys(prefix, () => true, limit);
+  }
+
+  /** Streams keys and, when a delimiter is supplied, immediate child prefixes. */
+  list_key_pages(prefix: string, delimiter?: string): AsyncIterable<StorageKeyPage> {
+    return list_object_key_pages(this._client, this._bucket, prefix, delimiter);
   }
 
   /**

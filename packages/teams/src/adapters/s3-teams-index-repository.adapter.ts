@@ -1,15 +1,19 @@
 import { injectable } from 'inversify';
 import type {
+  HeldOwnerLease,
   TeamsIndexRepository,
   TeamsLatestIndex,
   TeamsSnapshotIndex,
   TeamsSnapshotListing,
+  TeamsSummaryListing,
   TeamsTeamListing,
   TenantContext,
 } from '@wisecom/atlas-types';
 import { UnreadableContentError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
 import { read_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-reader';
 import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
+import { list_snapshot_owners } from '@wisecom/atlas-core/services/shared/snapshot-owner-listing';
+import { read_team_summaries, refresh_summary_cache } from '@/adapters/s3-teams-summary-listing';
 import { all_index_keys, team_index_keys, TEAMS_KEYS } from '@/services/shared/storage-keys';
 import { assert_index_shape, type StoredTeamsIndex } from '@/services/shared/teams-object-shape';
 
@@ -103,6 +107,20 @@ export class S3TeamsIndexRepository implements TeamsIndexRepository {
     const keys = await ctx.storage.list(TEAMS_KEYS.manifest_root_prefix());
     const { indexes } = await this.read_listing(ctx, all_index_keys(keys));
     return indexes;
+  }
+
+  /** Streams one team's catalog summaries at a time, with its unreadable and unsupported keys. */
+  async *stream_team_summaries(ctx: TenantContext): AsyncIterable<TeamsSummaryListing> {
+    const owners = await list_snapshot_owners(ctx.storage, TEAMS_KEYS.manifest_root_prefix());
+    for (const owner of owners) {
+      const listing = await read_team_summaries(ctx, owner, require_teams_index);
+      if (listing) yield listing;
+    }
+  }
+
+  /** Refreshes the unlocked summary after an index is saved by a backup holding the team lease. */
+  refresh_team_summary(ctx: TenantContext, team_id: string, lease: HeldOwnerLease): Promise<void> {
+    return refresh_summary_cache(ctx, team_id, lease, require_teams_index);
   }
 
   /** Loads one index by snapshot id, raising when the object is damaged or newer-format. */

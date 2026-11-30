@@ -1,5 +1,6 @@
 import type { TeamsSnapshotIndex } from '@/domain/teams/manifest';
 import type { TenantContext } from '@/ports/tenant/context.port';
+import type { HeldOwnerLease } from '@/ports/lease/owner-lease.port';
 
 /** The newest readable index of a team, plus the keys of the indexes it skipped. */
 export interface TeamsLatestIndex {
@@ -21,6 +22,24 @@ export interface TeamsSnapshotListing {
 export interface TeamsTeamListing {
   readonly team_id: string;
   readonly listing: TeamsSnapshotListing;
+}
+
+/** Snapshot fields used by tenant status and storage usage. */
+export interface TeamsSnapshotSummary {
+  readonly team_id: string;
+  readonly team_display_name?: string | undefined;
+  readonly snapshot_id: string;
+  readonly created_at: Date;
+  readonly total_channels: number;
+  readonly size_bytes: number;
+}
+
+/** Compact rows and skipped keys for one team, ordered newest first. */
+export interface TeamsSummaryListing {
+  readonly team_id: string;
+  readonly summaries: TeamsSnapshotSummary[];
+  readonly unreadable_keys: string[];
+  readonly unsupported_keys: string[];
 }
 
 /**
@@ -45,6 +64,12 @@ export interface TeamsIndexRepository {
 
   /** Lists every readable index in the tenant. Skips unreadable and unsupported objects. */
   list_all(ctx: TenantContext): Promise<TeamsSnapshotIndex[]>;
+
+  /** Streams each team's summary rows and the index keys it skipped. */
+  stream_team_summaries(ctx: TenantContext): AsyncIterable<TeamsSummaryListing>;
+
+  /** Refreshes the summary after a backup stores an index while it still holds the owner's lease. */
+  refresh_team_summary?(ctx: TenantContext, team_id: string, lease: HeldOwnerLease): Promise<void>;
 
   /**
    * Returns one index by snapshot ID, or undefined when it does not exist.
