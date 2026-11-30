@@ -935,7 +935,7 @@ await atlas.teams.pruneSnapshots(teamId, { before: cutoff, dryRun: true });
 | `backup(teamId, options?)`             | `atlas teams backup --team <id>`               | Back up one team's channels                                                         |
 | `verify(teamId, snapshotId, options?)` | `atlas teams verify --team <id> -s <snapshot>` | Decrypt each channel shard and every blob it references, and compare its SHA-256    |
 | `save(teamId, options)`                | `atlas teams save --team <id> -s <snapshot>`   | Export one snapshot as a zip archive                                                |
-| `listSnapshots(teamId)`                | `atlas teams list-snapshots --team <id>`       | `{ indexes, unreadableKeys, unsupportedKeys }` for one team                         |
+| `listSnapshots(teamId)`                | `atlas teams list-snapshots --team <id>`       | `{ indexes, unreadableKeys, unsupportedKeys }` for one team. An index's optional `incompleteChannelIds` names failed or partly captured channels. Older indexes have no recorded coverage. |
 | `status()`                             | `atlas teams status`                           | Newest snapshot of each team in the tenant                                          |
 | `delete(teamId, snapshotId?)`          | `atlas teams delete --team <id>`               | Delete all data of a team, or only one snapshot's index                             |
 | `pruneSnapshots(teamId, options)`      | `atlas teams prune --team <id>`                | Remove snapshots older than a cut-off and the shards and messages only they referenced. See [Pruning old snapshots](#pruning-old-snapshots) |

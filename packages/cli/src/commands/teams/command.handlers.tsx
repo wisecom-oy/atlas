@@ -67,6 +67,7 @@ interface SnapshotRow {
   channels: string;
   threads: string;
   size_bytes: string;
+  coverage: string;
 }
 
 const snapshot_columns: TableColumn<SnapshotRow>[] = [
@@ -75,6 +76,7 @@ const snapshot_columns: TableColumn<SnapshotRow>[] = [
   { key: 'channels', header: 'Channels', align: 'right' },
   { key: 'threads', header: 'Threads', align: 'right' },
   { key: 'size_bytes', header: 'Bytes', align: 'right' },
+  { key: 'coverage', header: 'Coverage' },
 ];
 
 /** Lists every team the tenant exposes through Graph. */
@@ -124,6 +126,7 @@ export async function execute_teams_list_snapshots(
     channels: String(snapshot.channels.length),
     threads: String(snapshot.totals.thread_count),
     size_bytes: String(snapshot.totals.size_bytes),
+    coverage: snapshot.incomplete_channel_ids?.length ? 'Incomplete' : '',
   }));
   await render_static_view(<DataTable columns={snapshot_columns} rows={rows} />);
 }

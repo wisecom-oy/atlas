@@ -69,12 +69,37 @@ describe('TeamsBackupService.backup_team with a channel listing that ends early'
       'channel-2',
     );
     expect(saved_index(ports).channels).toContainEqual(index_entry('channel-2'));
+    expect(saved_index(ports).incomplete_channel_ids).toEqual(['channel-2']);
     expect(result.summary.errors).toEqual([
       `Channel Name channel-2 is missing from the channel listing of team ${TEAM_ID} but still ` +
         'exists; its previous backup is kept unchanged',
     ]);
     expect(result.summary.healthy).toBe(false);
   });
+
+  it.each([true, false])(
+    'checks a previously incomplete channel with no shard (present: %s)',
+    async (present) => {
+      const incomplete = 'channel-2';
+      const ports = make_ports({
+        channels: [{ id: 'channel-1' }],
+        previous: {
+          ...previous_index([index_entry('channel-1')]),
+          incomplete_channel_ids: [incomplete],
+        },
+        existing_channel_ids: present ? [incomplete] : [],
+      });
+
+      await ports.service.backup_team(TENANT_ID, TEAM_ID, {});
+
+      expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith(
+        TENANT_ID,
+        TEAM_ID,
+        incomplete,
+      );
+      expect(saved_index(ports).incomplete_channel_ids).toEqual(present ? [incomplete] : undefined);
+    },
+  );
 
   it('marks an unlisted channel deleted once Graph answers 404 for it', async () => {
     const ports = make_ports({

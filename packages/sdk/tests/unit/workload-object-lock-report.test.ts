@@ -47,7 +47,10 @@ const mocks: Record<string, unknown> = {
   },
   TeamsBackupUseCase: { backup_team: resolved(result) },
   TeamsCatalogUseCase: {
-    list_teams_snapshots: resolved({ indexes: [snapshot], unreadable_keys: [] }),
+    list_teams_snapshots: resolved({
+      indexes: [{ ...snapshot, incomplete_channel_ids: ['channel-1'] }, snapshot],
+      unreadable_keys: [],
+    }),
   },
   UserIdentityResolver: { resolve_user: resolved(undefined) },
 };
@@ -95,5 +98,12 @@ describe('Contacts, Calendar and Teams Object Lock report through the SDK (#987)
     expect(backup.objectLock).toEqual(SDK_LOCK);
     expect(backup.snapshot?.objectLock).toEqual(SDK_LOCK);
     expect(listing.indexes[0]?.objectLock).toEqual(SDK_LOCK);
+  });
+
+  it('returns incomplete channel IDs on the SDK listing and still reads older indexes', async () => {
+    const { indexes } = await atlas.teams.listSnapshots(TEAM_ID);
+
+    expect(indexes[0]?.incompleteChannelIds).toEqual(['channel-1']);
+    expect(indexes[1]?.incompleteChannelIds).toBeUndefined();
   });
 });
