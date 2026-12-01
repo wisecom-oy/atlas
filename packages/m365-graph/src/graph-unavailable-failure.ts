@@ -11,10 +11,12 @@ export interface ExhaustedAttempts {
  * Builds the `GraphUnavailableError` for a 5xx, network error or timeout that outlasted the retry
  * budget (issue #773), keeping the Graph error as `cause`.
  *
- * A failure that got no HTTP response carries no status and no Graph code. The Graph SDK wraps a
- * rejected `fetch` as `statusCode: -1` with the JavaScript error name (`TypeError`) as `code`, so
- * neither is copied for it: `status_code` and `graph_code` stay undefined and the message says no
- * response arrived. `describe_response` renders a failure that did get one.
+ * A failure that got no HTTP response carries no status and no Graph code: `status_code` and
+ * `graph_code` stay undefined and the message names the transport error instead, such as
+ * `ENOTFOUND: fetch failed: getaddrinfo ENOTFOUND graph.microsoft.com` for a
+ * `GraphTransportError` (issue #899). An error the Graph SDK wrapped as `statusCode: -1` falls
+ * here too, its `code` being a JavaScript error name. `describe_response` renders a failure that
+ * did get one.
  */
 export function to_graph_unavailable_error(
   err: unknown,

@@ -2,7 +2,6 @@ import { ClientSecretCredential } from '@azure/identity';
 import {
   AuthenticationHandler,
   Client,
-  HTTPMessageHandler,
   RedirectHandler,
   RedirectHandlerOptions,
   TelemetryHandler,
@@ -14,6 +13,7 @@ import { GraphCostMiddleware } from '@/graph-cost-middleware';
 import { TypedTokenAuthProvider } from '@/graph-token-auth-provider';
 import { GraphTokenRejectionMiddleware } from '@/graph-token-rejection-middleware';
 import { GraphAttemptSignalMiddleware } from '@/graph-attempt-signal-middleware';
+import { GraphTransportHandler } from '@/graph-transport-failure';
 import { token_request_policies } from '@/graph-token-request-policies';
 import type { GraphConfig } from '@wisecom/atlas-core/utils/config';
 
@@ -69,6 +69,9 @@ export function create_graph_client(auth_provider: AuthenticationProvider): Clie
  *
  * With Atlas's own provider, a token-rejection middleware sits below RedirectHandler too, so a
  * Graph `401` discards the token that hop actually carried and the retry gets a new one.
+ *
+ * The transport is the SDK's own, except that a fetch that got no response is rethrown with its
+ * socket, DNS or TLS error kept, which the SDK would otherwise drop (issue #899).
  */
 function build_middleware_chain(auth_provider: AuthenticationProvider): Middleware {
   const chain: Middleware[] = [
@@ -80,7 +83,7 @@ function build_middleware_chain(auth_provider: AuthenticationProvider): Middlewa
       : []),
     new GraphCostMiddleware(),
     new TelemetryHandler(),
-    new HTTPMessageHandler(),
+    new GraphTransportHandler(),
   ];
 
   for (let i = 0; i < chain.length - 1; i++) {
