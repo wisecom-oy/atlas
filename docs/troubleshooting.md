@@ -74,7 +74,7 @@ Microsoft Graph returns `429` when it throttles a request, and occasionally `500
 - A `Retry-After` longer than one hour fails the call at once with a `ThrottledError` naming the value.
 - Backoff is exponential with jitter, capped at 5 minutes per wait. Once a call has spent 24 minutes waiting, counting backoff, `Retry-After` waits, and cooldowns, including the cooldown an Outlook call waits out before it is sent, it starts no new wait. A wait already started runs in full, so one call waits at most about 24 minutes plus one cooldown. Time spent inside each request comes on top of that, so this is not a limit on how long a call takes. [Retries and fail-safes](/operations/reliability#microsoft-graph-requests) gives the wall-clock worst case.
 - Each attempt times out after 60 seconds, or 30 minutes for an Outlook MIME or attachment download, and its request is closed before the next one is sent. A download that receives nothing for 60 seconds is closed and retried without waiting for its attempt timeout.
-- Atlas decides whether to retry from the HTTP status and from Node and undici error codes such as `ECONNRESET` or `UND_ERR_SOCKET`, never from the error message.
+- Atlas decides whether to retry from the HTTP status and from Node and undici error codes such as `ECONNRESET` or `UND_ERR_SOCKET`, never from the error message. A TLS certificate that fails verification is not retried. See [TLS certificate did not verify](#tls-certificate-did-not-verify).
 - When a call spends its retry budget, a backup stops, commits what it finished, and exits `3`, whichever folder, drive, or channel it was reading. A restore or save fails only that item, continues, and exits `2`. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 :::
 
@@ -107,7 +107,7 @@ Microsoft Graph answered `408`, `500`, `502`, `503`, or `504`, answered `200` wi
 1. Check the [Microsoft 365 service health](https://admin.microsoft.com/#/servicehealth) page.
 2. Schedule the run again once the incident clears. Back off at the run level rather than retrying immediately: each run spends one retry budget before it gives up. That is about 24 minutes of waiting, plus at most one more cooldown, plus the time spent inside its 13 attempts.
 
-The message always names the HTTP status and the Microsoft Graph error code when the last attempt got a response, even one with an empty body. When no response arrived, it names the transport error instead, for example `no HTTP response (TypeError: fetch failed)` for a reset connection.
+The message always names the HTTP status and the Microsoft Graph error code when the last attempt got a response, even one with an empty body. When no response arrived, it names the transport error and its Node or undici code instead, for example `no HTTP response (ECONNRESET: fetch failed: read ECONNRESET)` for a reset connection or `no HTTP response (ENOTFOUND: fetch failed: getaddrinfo ENOTFOUND graph.microsoft.com)` for a name that did not resolve. A failure that got no response also prints `Cannot reach the remote service. Check DNS, network connectivity and endpoints.`
 
 One outage costs a backup one retry budget. The first call that spends its budget stops every other Graph call of the run, whether it was reading a message, a folder, an event, a channel, or a lookup that may otherwise fail without failing the backup. The run still writes the snapshot of the folders, drives, calendars, and channels it finished, keeps the previous checkpoint of the rest, and releases the owner lease, so the next scheduled run does not meet `ATLAS_OWNER_BUSY`. `atlas teams backup --all` and `atlas sharepoint backup --include-subsites` do not start the next team or subsite. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
@@ -121,9 +121,25 @@ In the SDK the error is `GraphUnavailableError`:
 | `graph_code` | The Microsoft Graph error code, or `undefined` when no response arrived or the `200` body did not parse |
 | `retries` | Retries made, up to 12. Fewer when the 24-minute wait budget ran out first |
 | `elapsed_ms` | Time the call spent before giving up |
-| `cause` | The original Microsoft Graph error |
+| `cause` | The original Microsoft Graph error. When no response arrived, a `GraphTransportError` whose `code` is the Node or undici code (`ECONNRESET`, `ENOTFOUND`, `UND_ERR_SOCKET`) and whose own `cause` is the native `fetch` error |
 
 A `429` that outlasts the budget is `ThrottledError` (`ATLAS_THROTTLED`) instead, with the same exit codes: `3` from a backup, `2` from a restore or save.
+
+### TLS certificate did not verify
+
+```
+fetch failed: unable to verify the first certificate
+  Transport code: UNABLE_TO_VERIFY_LEAF_SIGNATURE
+The TLS certificate of the remote service did not verify. If a proxy inspects TLS, add its CA certificate with NODE_EXTRA_CA_CERTS. Do not disable certificate validation.
+```
+
+The certificate presented for `graph.microsoft.com` did not verify against the CA certificates Node trusts. The usual cause is a proxy or firewall that inspects TLS and signs connections with the organisation's own CA. An expired certificate or a name mismatch reports `CERT_HAS_EXPIRED` or `ERR_TLS_CERT_ALTNAME_INVALID` the same way.
+
+Atlas does not retry it: every attempt meets the same certificate, so the call fails on its first attempt instead of spending the 24-minute retry budget, and the command exits `1` rather than the transient `3`. A scheduler should not rerun it until someone has fixed the trust path.
+
+1. Ask the network team whether TLS inspection applies to the host. Exempting `graph.microsoft.com` and `login.microsoftonline.com` from inspection is the cleaner fix, since the inspecting proxy otherwise sees access tokens and every backed-up item in clear text.
+2. If inspection has to stay, export the proxy's CA certificate in PEM form and point `NODE_EXTRA_CA_CERTS` at it in the environment Atlas runs in. Node reads the variable once at start-up.
+3. Never set `NODE_TLS_REJECT_UNAUTHORIZED=0`. Atlas refuses to call Microsoft Graph with it set. See [Transport to storage](/security#transport-to-storage).
 
 ### A run's first read kept answering 404 or 400 {#first-read-kept-answering-4xx}
 

@@ -50,6 +50,7 @@ Every Microsoft Graph call goes through one retry loop. The Graph SDK's own retr
 | `401` | Repeated once per call, with a newly issued access token. A second `401` in the same call ends it |
 | Failed Graph token request | Retried like a `5xx` when Microsoft Entra ID did not answer, or answered `408`, `429`, a `5xx`, or `temporarily_unavailable`. After a `429` or `5xx`, the next attempt waits at least 60 s |
 | Retried transport errors | Node and undici codes such as `ECONNRESET`, `ETIMEDOUT`, `ENOTFOUND`, `EAI_AGAIN`, `UND_ERR_SOCKET`, and aborted or timed-out transfers |
+| TLS certificate failures | Not retried. A certificate that fails verification (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `CERT_HAS_EXPIRED`, `SELF_SIGNED_CERT_IN_CHAIN`, and the other OpenSSL verification codes) fails the call on its first attempt, since every retry meets the same certificate |
 | Maximum retries | 12, so at most 13 attempts per call |
 | Backoff without `Retry-After` | `min(1 s × 2^attempt + random(0 to 1 s), 5 min)` |
 | `Retry-After` | Honoured up to 1 hour, plus a release delay of up to a tenth of the wait, kept between 1 and 5 s. Both RFC 9110 forms are read: seconds or an HTTP date |

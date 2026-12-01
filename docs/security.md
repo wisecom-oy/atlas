@@ -350,6 +350,8 @@ The bundled SeaweedFS Compose file requires an access key and secret key and pub
 
 Microsoft Graph is stricter: Atlas refuses to call it at all when `NODE_TLS_REJECT_UNAUTHORIZED=0` disables certificate validation. Storage has no equivalent check.
 
+A Microsoft Graph certificate that fails verification is reported at once and not retried, with the OpenSSL code (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `CERT_HAS_EXPIRED`) in the output. An intercepting proxy therefore shows up on the first scheduled run as exit `1`, rather than as 24 minutes of retries that look like a Microsoft 365 outage. See [TLS certificate did not verify](/troubleshooting#tls-certificate-did-not-verify).
+
 ## Conditional writes are enforced or refused
 
 ```text
