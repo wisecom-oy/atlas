@@ -1,0 +1,27 @@
+services:
+  minio:
+    # Built from MinIO's source on first `up`: no prebuilt community image pulls anonymously any
+    # more. See minio/Dockerfile for the pinned commits. The tag is the short server commit, so
+    # bumping MINIO_COMMIT and the tag together makes the next `up` rebuild.
+    build: minio
+    image: atlas-minio:7aac2a2c5b7c
+    container_name: atlas-minio
+    # Loopback only by default: root on this bucket can delete every backup, and Docker's port
+    # rules bypass host firewalls. Set MINIO_BIND_ADDRESS in .env to publish on a network.
+    ports:
+      - "${MINIO_BIND_ADDRESS:-127.0.0.1}:${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_BIND_ADDRESS:-127.0.0.1}:${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in docker/.env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in docker/.env, for example to the output of openssl rand -hex 32}
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  minio_data:

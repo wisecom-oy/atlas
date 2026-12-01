@@ -209,8 +209,8 @@ function log_connection_hint(chain: ErrorFields[]): void {
       (error.$metadata !== null && typeof error.$metadata === 'object'),
   );
   if (is_storage) {
-    logger.error('Cannot connect to S3. Check the configured endpoint and S3/MinIO service.');
-    logger.error('  If using local MinIO: cd docker && docker compose up -d');
+    logger.error('Cannot connect to S3. Check the configured endpoint and S3 service.');
+    logger.error('  If using the bundled storage: cd docker && docker compose up -d');
   } else {
     logger.error('Cannot reach the remote service. Check DNS, network connectivity and endpoints.');
   }

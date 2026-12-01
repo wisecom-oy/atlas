@@ -27,16 +27,17 @@ With Bun, run `bun pm -g trust @wisecom/atlas-cli` after installing. Bun blocks 
 
 ## Start an S3-compatible backend
 
-Atlas writes backups to any S3-compatible object store. For local development and testing, start MinIO with the Docker Compose file in the repository:
+Atlas writes backups to any S3-compatible object store. For local development and testing, start SeaweedFS with the Docker Compose file in the repository:
 
 ```bash
 cd docker
 cp .env.example .env && chmod 600 .env
-openssl rand -hex 32    # set the output as MINIO_ROOT_PASSWORD in .env
-docker compose up -d
+openssl rand -hex 32    # set the output as SEAWEEDFS_SECRET_KEY in .env
+docker compose up -d --wait
+cd ..
 ```
 
-Compose refuses to start until `MINIO_ROOT_PASSWORD` is set. The first `up` builds the MinIO image from source, which takes about a minute, because MinIO no longer publishes a community image. MinIO listens on `127.0.0.1` only: port **9000** for the S3 API and port **9001** for the web console. Use `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` as the S3 access key and secret key below. For production storage, see the [self-hosting guide](./self-hosting/).
+Compose requires both keys and publishes the S3 API at `http://127.0.0.1:9000`. Use `SEAWEEDFS_ACCESS_KEY` and `SEAWEEDFS_SECRET_KEY` as the Atlas S3 credentials. Existing MinIO users can keep their archive with the [legacy Compose file](./self-hosting/storage#minio-on-docker).
 
 ## Configure credentials
 

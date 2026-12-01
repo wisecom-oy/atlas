@@ -1,27 +1,25 @@
 services:
-  minio:
-    # Built from MinIO's source on first `up`: no prebuilt community image pulls anonymously any
-    # more. See minio/Dockerfile for the pinned commits. The tag is the short server commit, so
-    # bumping MINIO_COMMIT and the tag together makes the next `up` rebuild.
-    build: minio
-    image: atlas-minio:7aac2a2c5b7c
-    container_name: atlas-minio
-    # Loopback only by default: root on this bucket can delete every backup, and Docker's port
-    # rules bypass host firewalls. Set MINIO_BIND_ADDRESS in .env to publish on a network.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    command:
+      - mini
+      - -dir=/data
+      - -ip=seaweedfs
+      - -webdav=false
+      - -master.telemetry=false
+      - -master.vacuumIntervalSeconds=300
     ports:
-      - "${MINIO_BIND_ADDRESS:-127.0.0.1}:${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_BIND_ADDRESS:-127.0.0.1}:${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "${SEAWEEDFS_BIND_ADDRESS:-127.0.0.1}:${SEAWEEDFS_API_PORT:-9000}:8333"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in docker/.env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in docker/.env, for example to the output of openssl rand -hex 32}
+      AWS_ACCESS_KEY_ID: ${SEAWEEDFS_ACCESS_KEY:?Set SEAWEEDFS_ACCESS_KEY in docker/.env}
+      AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_SECRET_KEY:?Set SEAWEEDFS_SECRET_KEY in docker/.env}
     volumes:
-      - minio_data:/data
-    command: server /data --console-address ":9001"
+      - "${SEAWEEDFS_DATA_DIR:-seaweedfs_data}:/data"
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8333/healthz"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 12
 
 volumes:
-  minio_data:
+  seaweedfs_data:

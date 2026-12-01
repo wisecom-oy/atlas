@@ -1,16 +1,16 @@
 ---
-description: Set up the S3-compatible bucket that holds your Atlas backups, from disks and MinIO in Docker to credentials, TLS, Object Lock, and the data key.
+description: Set up the S3-compatible bucket that holds your Atlas backups, from disks and SeaweedFS in Docker to credentials, TLS, Object Lock, and the data key.
 ---
 
 # Storage setup
 
-Atlas writes backups to any S3-compatible object store. This page sets up a self-hosted MinIO in Docker and checks that the bucket is safe to hold the archive. The bucket's redundancy, credentials, and settings decide how well your backups survive hardware failure, mistakes, and attackers.
+Atlas writes backups to any S3-compatible object store. This page sets up a single-node SeaweedFS deployment in Docker and checks that the bucket is safe to hold the archive. The bucket's redundancy, credentials, and settings decide how well your backups survive hardware failure, mistakes, and attackers.
 
 Set up storage in this order:
 
 1. [Choose a storage backend](#choose-a-storage-backend).
 2. [Prepare the disk](#prepare-the-disk) with redundancy and a suitable filesystem.
-3. [Run MinIO in Docker](#minio-on-docker).
+3. [Run SeaweedFS in Docker](#run-seaweedfs-in-docker).
 4. [Secure access](#credentials-and-access): credentials, network exposure, and TLS.
 5. [Check the tenant bucket](#bucket-provisioning-and-object-lock) after the first backup.
 6. [Protect the tenant data key](#protecting-the-tenant-data-key).
@@ -38,7 +38,23 @@ Some providers bill each object at a minimum size even when it is smaller. Atlas
 | Cloudflare R2 | None documented | Billed per GB-month; Infrequent Access has a 30-day minimum ([pricing](https://developers.cloudflare.com/r2/pricing/)) |
 | Scaleway | None documented | Recommends objects above 1 MB for Glacier tiers ([FAQ](https://www.scaleway.com/en/docs/object-storage/faq/)) |
 | Backblaze B2 | None documented | Some services round up to 128 KB ([cost comparison](https://www.backblaze.com/cloud-storage/pricing)) |
-| MinIO self-hosted | None | The filesystem block size still applies |
+| SeaweedFS or MinIO self-hosted | None | The filesystem block size still applies |
+
+### Supported backends and limits
+
+Atlas uses versioned buckets, including for frequently rewritten leases. Check the largest file, expected object and version counts, and write rate before choosing a service.
+
+| Hosted provider | Limits that affect Atlas |
+| --- | --- |
+| Hetzner | Up to 50 million objects, 100 TB and 750 requests/s per bucket. Versioned buckets lack conditional PUT and DELETE. See [Hetzner limits](https://docs.hetzner.com/storage/object-storage/overview/) and [writer exclusion](#backends-without-conditional-writes). |
+| Scaleway | 1,000 versions per key and 1,000 parts per multipart upload. See [Scaleway FAQ](https://www.scaleway.com/en/docs/object-storage/faq/) and [Atlas part sizes](#upload-part-size). |
+| Exoscale | Default limit of 1,000 versions per key and a 128 KB minimum billed size. Exoscale documents lifecycle expiration, including by noncurrent age. Check the actions on the actual bucket with `atlas storage-check`. [Limits](https://community.exoscale.com/product/storage/object-storage/service-boundaries/limits-and-quotas/) · [Lifecycle support](https://community.exoscale.com/product/storage/object-storage/how-to/bucketlifecycle/) |
+| OVHcloud | 100,000 versions per key. The per-bucket soft limits are 300 PUT/s and 900 GET/s. [Technical limitations](https://github.com/ovh/docs/blob/develop/pages/storage_and_backup/object_storage/s3_limitations/guide.en-gb.md) |
+| Backblaze B2 | New accounts start at 500 upload/download requests/s across buckets. Clients have reported HTTP 501 on create-only writes. [Rate limits](https://www.backblaze.com/docs/en/cloud-storage-rate-limits) · [Conditional-write report](https://github.com/ClickHouse/ClickHouse/issues/127483) |
+| Cloudflare R2 | Lacks S3 bucket versioning and S3 Object Lock. Its bucket-lock feature has a different API. [S3 API compatibility](https://developers.cloudflare.com/r2/api/s3/api/) |
+| UpCloud | Lacks Object Lock. Conditional writes apply to `PutObject` only. Atlas uses them there, and sends ordinary `CopyObject` and `CompleteMultipartUpload` requests. [S3 compatibility](https://upcloud.com/docs/products/managed-object-storage/s3-standard-compatibility/) |
+
+For self-hosting, SeaweedFS 4.55 passed conditional writes, retention, lifecycle, multipart copy and deletion by version. Community MinIO passed conditional writes but is archived. RustFS 1.0.6 passed conditional writes but reset connections under load and refused deletes when full. Versity 1.11.0 enforced conditional writes but lacked lifecycle configuration. Garage 2.1.0 lacks versioning and Object Lock and ignored write conditions. CloudServer 9.1.0 and Ceph RGW 18.2.4 also failed the conditional-write race. See the [per-operation results](#backend-compatibility) and [full-storage behaviour by backend](/troubleshooting#storage-full-or-over-quota).
 
 ::: details Object layout and billable sizes
 A drive with 20,000 files carries roughly 8 MB of version index data. Stored as one object per file, a 64 KB minimum would bill those 8 MB as about 1.28 GB per month. Stored as one object per run, the minimum applies once.
@@ -67,7 +83,7 @@ RAID 1 is the practical minimum for most deployments. Linux `mdadm` or a hardwar
 Redundant storage protects against hardware failure. It does not protect against deletion, ransomware, or corruption that reaches every mirror. Pair it with a second copy in another location, as described in [Replica setup](/self-hosting/replication).
 :::
 
-To build a RAID 1 mirror from two drives and prepare it for MinIO:
+To build a RAID 1 mirror from two drives and prepare it for the storage container:
 
 1. Create the mirror:
 
@@ -90,170 +106,62 @@ To build a RAID 1 mirror from two drives and prepare it for MinIO:
    sudo mdadm --detail --scan | sudo tee -a /etc/mdadm/mdadm.conf
    ```
 
-4. Create the data directory, owned by the MinIO container user (UID 1000):
+4. Create a dedicated directory and [mount it at `/data`](#bind-mount-to-external-storage).
 
    ```bash
-   sudo mkdir -p /mnt/atlas-raid/atlas-data
-   sudo chown -R 1000:1000 /mnt/atlas-raid/atlas-data
+   sudo install -d -m 0700 /mnt/atlas-raid/atlas-data
    ```
-
-5. Bind-mount `/mnt/atlas-raid/atlas-data` into the MinIO container, as in [Store data on your own disk](#bind-mount-to-external-storage).
 
 ### Filesystem
 
-Format the volume with **ext4** or **XFS**:
+Use a local ext4 or XFS filesystem for the volume files and filer metadata.
 
-- **ext4** is the default on most Linux distributions and performs well in general.
-- **XFS** handles large files and sequential writes well, which matches backup data.
+## Run SeaweedFS in Docker
 
-Do not place the MinIO data directory on NTFS, FAT32, or network filesystems such as NFS or CIFS. MinIO depends on POSIX semantics those filesystems do not provide, which can cause silent corruption or poor performance.
+For a new deployment, run these commands from the repository root. If you already have MinIO data, follow [Keep an existing MinIO archive](#minio-on-docker) first.
 
-## Run MinIO in Docker {#minio-on-docker}
-
-The repository's `docker/docker-compose.yml` starts MinIO with a named volume.
-
-1. Copy the example environment file and restrict it to your account:
-
-   ```bash
-   cd docker
-   cp .env.example .env && chmod 600 .env
-   ```
-
-2. Generate a root password and set it as `MINIO_ROOT_PASSWORD` in `.env`, along with `MINIO_ROOT_USER`:
-
-   ```bash
-   openssl rand -hex 32
-   ```
-
-3. Start MinIO:
-
-   ```bash
-   docker compose up -d
-   ```
-
-   The first `up` builds the MinIO image from source, which takes about a minute. It needs outbound HTTPS to Docker Hub, the Go module proxy `proxy.golang.org`, which serves some module archives from `storage.googleapis.com`, and the Go checksum database `sum.golang.org`. Allow all four if your egress is filtered. Later starts reuse the local image.
-
-The compose file:
-
-```yaml
-services:
-  minio:
-    build: minio
-    image: atlas-minio:7aac2a2c5b7c
-    container_name: atlas-minio
-    ports:
-      - '${MINIO_BIND_ADDRESS:-127.0.0.1}:${MINIO_API_PORT:-9000}:9000'
-      - '${MINIO_BIND_ADDRESS:-127.0.0.1}:${MINIO_CONSOLE_PORT:-9001}:9001'
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in docker/.env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in docker/.env, for example to the output of openssl rand -hex 32}
-    volumes:
-      - minio_data:/data
-    command: server /data --console-address ":9001"
-
-volumes:
-  minio_data:
+```bash
+cd docker
+umask 077
+cp .env.example .env
+openssl rand -hex 32    # enter the result as SEAWEEDFS_SECRET_KEY in .env
+docker compose up -d --wait
 ```
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `MINIO_ROOT_USER` | none | Required. Compose refuses to start without it |
-| `MINIO_ROOT_PASSWORD` | none | Required. Compose refuses to start while it is empty, which it is in `.env.example` |
-| `MINIO_BIND_ADDRESS` | `127.0.0.1` | Host address both ports are published on. See [Network exposure](#network-exposure) |
-| `MINIO_API_PORT` | `9000` | Host port for the S3 API. A port number only |
-| `MINIO_CONSOLE_PORT` | `9001` | Host port for the web console. A port number only |
+The bundle pins [SeaweedFS 4.55](https://github.com/seaweedfs/seaweedfs/releases/tag/4.55) by image digest. This release includes the upstream fixes for conditional [multipart completion](https://github.com/seaweedfs/seaweedfs/pull/12209), [versioned deletion](https://github.com/seaweedfs/seaweedfs/pull/12624) and [fallback writes](https://github.com/seaweedfs/seaweedfs/pull/12846). It publishes only the S3 endpoint, at `http://127.0.0.1:9000`. Set Atlas's S3 endpoint there and configure its access and secret keys. The first backup provisions the tenant bucket with versioning, Object Lock and lifecycle rules. Run `atlas storage-check` afterwards. Expect `Conditional writes: supported`, `Lifecycle rules: Atlas actions present` and `Status: ready`.
 
-Without a password, `docker compose up` stops before creating anything:
+The `mini` process runs the master, volume server, filer, S3 gateway and maintenance worker together. The lifecycle worker runs daily. A single-node test with a backdated noncurrent version and a shorter scheduler interval expired the old version and preserved the current one. Large version chains still cost time to list: 30,000 versions of one key took about five seconds in the [backend measurements](https://github.com/wisecom-oy/atlas/issues/928).
 
-```text
-required variable MINIO_ROOT_PASSWORD is missing a value: Set MINIO_ROOT_PASSWORD in docker/.env, for example to the output of openssl rand -hex 32
-```
-
-About the image:
-
-- MinIO publishes no community image any more. It stopped shipping community binaries and images in October 2025 and has since archived the `minio/minio` repository. Docker Hub removed `minio/minio`, and `quay.io` refuses anonymous pulls of it, so a compose file that pins either fails with `unauthorized` or `pull access denied`.
-- `docker/minio/Dockerfile` therefore compiles the server and the `mc` client from MinIO's own source, the method MinIO's README now gives for the community edition. `go install` fetches the code through `proxy.golang.org` and checks every module against the Go checksum database, so a tampered download fails the build. The Go and Alpine base images are Docker Official Images pinned by digest.
-- The server is pinned to commit `7aac2a2c5b7c`, the final head of the archived repository. It includes every fix in the last release, `RELEASE.2025-10-15T17-29-55Z`, which closed a privilege escalation through session policies ([GHSA-jjjj-jwhf-8rgr](https://github.com/minio/minio/security/advisories/GHSA-jjjj-jwhf-8rgr)) that the previously pinned `RELEASE.2025-09-07T16-13-09Z` still has. `minio --version` reports `DEVELOPMENT.2026-02-12T20-18-48Z` with that commit ID.
-- The pin is a commit rather than a moving branch, because Object Lock and versioning behaviour differs between MinIO builds and immutable backups depend on both. To bump it, change `MINIO_COMMIT` in the Dockerfile and the `image:` tag in the compose file together, run `docker compose up -d --build`, then run `atlas storage-check` to confirm the bucket still reports `lock-capable`.
-- The archived source receives no further security fixes. The build keeps the bundled setup working on a pinned, reviewable version, but for storage reachable from a network, weigh that against a maintained S3 backend that supports Object Lock. See [Choose a storage backend](#choose-a-storage-backend).
+The master checks volumes for vacuum every five minutes. Physical reclamation follows compaction once a volume crosses the garbage threshold (30% by default). Keep free disk space for compaction. A full volume can return generic HTTP 500 even when deletes succeed. See [storage full or over quota](/troubleshooting#storage-full-or-over-quota).
 
 ### Store data on your own disk {#bind-mount-to-external-storage}
 
-A named volume is fine for development. For production, replace it with a bind mount to the disk that holds the backups. For a drive mounted at `/mnt/backup-drive`:
+Compose persists all components under `/data` in the named volume `seaweedfs_data`. To place a **new** deployment on your redundant disk, set `SEAWEEDFS_DATA_DIR=/mnt/atlas-raid/atlas-data` in `docker/.env` before the first start. Changing this setting on an existing deployment selects a different store. Preserve the original volume and migrate its contents with the service stopped.
 
-```yaml
-services:
-  minio:
-    build: minio
-    image: atlas-minio:7aac2a2c5b7c
-    container_name: atlas-minio
-    ports:
-      - '${MINIO_BIND_ADDRESS:-127.0.0.1}:9000:9000'
-      - '${MINIO_BIND_ADDRESS:-127.0.0.1}:9001:9001'
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
-    volumes:
-      - /mnt/backup-drive/atlas-data:/data
-    command: server /data --console-address ":9001"
-```
+## Keep an existing MinIO archive {#minio-on-docker}
 
-Create the directory:
+The community MinIO repository is archived and receives no upstream security fixes. The alternative Compose file preserves the original service, pinned source build, credentials, ports and `minio_data` volume. From the same `docker/` directory, keep your original `.env`, Compose project name and any bind-mount overrides. Select the MinIO file for each Compose command:
 
 ```bash
-sudo mkdir -p /mnt/backup-drive/atlas-data
+cd docker
+docker compose -f docker-compose.minio.yml up -d --wait
 ```
 
-The bundled image runs MinIO as root, like the image MinIO used to publish, so existing volumes keep working and the directory needs no ownership change. If you run MinIO under another user, give that UID ownership of the directory. `docker exec atlas-minio id` shows the UID.
+For a fresh legacy lab, use `docker/minio.env.example` as the environment template and set `MINIO_ROOT_PASSWORD`. The first start builds MinIO and its `mc` client from [the archived source](https://github.com/minio/minio). The S3 API defaults to port 9000 and the console to 9001.
+
+You can continue reading and writing the existing archive in MinIO. To move future backups to SeaweedFS while retaining historical versions and retention, keep MinIO as a separate archive. Start SeaweedFS in a distinct Compose project with its own environment file, volume and unused host port. Stop scheduled writers, save the old Atlas connection settings and passphrase, then configure the new endpoint and credentials and run a fresh full backup. Check `atlas storage-check` and verify a new snapshot before resuming the schedule. Use the original endpoint, credentials, tenant ID and passphrase to access historical snapshots. Keep the old bucket through all required retention periods. An ordinary `mc mirror` or `rclone copy` transfers current objects only and cannot reproduce original version IDs, delete markers, retention or legal holds. See [replica setup](/self-hosting/replication).
 
 ## Secure access {#credentials-and-access}
 
-::: danger Root on the bucket can delete every backup
-Anyone with the MinIO root credentials can read, change, or delete every backup that is not under compliance-mode Object Lock, because root may bypass governance-mode retention. The compose file has no fallback password, so a new deployment never runs on the public `minioadmin` / `minioadmin` pair. A `docker/.env` copied from an older `.env.example` still sets that pair explicitly. Replace it there.
-:::
-
-1. Generate a unique root password for each deployment. Hex output needs no quoting in an env file:
-
-   ```bash
-   openssl rand -hex 32
-   ```
-
-   ```env
-   MINIO_ROOT_USER=atlas-backup-admin
-   MINIO_ROOT_PASSWORD=<output of openssl rand -hex 32>
-   ```
-
-2. Use the root account only for administration. Create a dedicated access key for Atlas, scoped to the buckets it writes.
-3. Give that key to Atlas with `atlas config set s3.access-key` and `atlas config set s3.secret-key`, or with `ATLAS_S3_ACCESS_KEY` and `ATLAS_S3_SECRET_KEY`. The permissions each command needs are in [Security](/security#s3-permissions-by-command-class).
+Compose requires both `SEAWEEDFS_ACCESS_KEY` and `SEAWEEDFS_SECRET_KEY` for administrator access. Keep `docker/.env` readable only by its owner. For routine backups, issue a separate key scoped to the tenant buckets and configure Atlas with `ATLAS_S3_ACCESS_KEY` and `ATLAS_S3_SECRET_KEY`. See [S3 permissions by command class](/security#s3-permissions-by-command-class).
 
 ### Network exposure
 
-Both ports are published on `127.0.0.1` by default, so MinIO is reachable from the Docker host only. Docker writes its own firewall rules, which bypass `ufw` and `firewalld` INPUT rules, so a host firewall does not restrict published ports. The bind address is the control that matters.
-
-To let Atlas on another machine reach MinIO, set the interface to listen on in `docker/.env`, and enable TLS as described below:
-
-```env
-MINIO_BIND_ADDRESS=192.168.10.20   # one LAN interface
-# MINIO_BIND_ADDRESS=0.0.0.0       # every interface
-```
-
-If compose fails with `invalid IP address: 127.0.0.1:127.0.0.1`, your `docker/.env` is from an older release and sets `MINIO_API_PORT` or `MINIO_CONSOLE_PORT` to `127.0.0.1:9000`. Remove the address from those lines and keep the port number.
+The default `SEAWEEDFS_BIND_ADDRESS=127.0.0.1` restricts the published port to the Docker host. `SEAWEEDFS_API_PORT` changes the host port. Keep the private Compose network restricted to trusted services because it also carries filer and volume traffic.
 
 ### TLS for network-reachable deployments
 
-Enable TLS whenever MinIO accepts connections from other hosts. Backup content is always encrypted (AES-256-GCM, with SigV4 signing that never sends the secret key), but plain HTTP exposes the rest:
-
-- Anyone on the network path can read object paths in clear. Outlook and OneDrive paths contain Entra object IDs.
-- They can see the access key ID, which owners are backed up, when, and how much data each run moved.
-- They can answer an upload with a forged `200`. The backup then reports success for an object that was never stored, and only a later `atlas outlook verify` detects it.
-
-Atlas logs one warning per run when the endpoint is plain `http://` on any host other than loopback (`localhost`, `127.0.0.0/8`, `::1`). The local Docker setup on loopback does not trigger it.
-
-To enable TLS, place the certificate files in MinIO's configuration directory as described in the [MinIO network encryption guide](https://min.io/docs/minio/linux/operations/network-encryption.html), then set the endpoint to `https://`:
-
-```env
-ATLAS_S3_ENDPOINT="https://minio.example.com:9000"
-```
+When Atlas runs on another host, terminate TLS at a reverse proxy in front of the loopback S3 port and configure Atlas with its HTTPS endpoint. Preserve the signed host, path and query in the proxy. Plain HTTP exposes object paths and allows a network intermediary to forge responses. Docker's published ports can bypass host firewall rules, so keep the backend on loopback behind the proxy.
 
 ## Check the tenant bucket {#bucket-provisioning-and-object-lock}
 
