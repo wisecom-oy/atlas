@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { is_network_error } from '@/graph-network-error';
+import { GraphTransportError } from '@/graph-transport-failure';
 
 /** The shape the Graph SDK gives a native error it wraps: `name` copied into `code`, cause dropped. */
 function sdk_wrapped(native: Error, status_code = -1): Error {
@@ -35,9 +36,27 @@ describe('is_network_error', () => {
     expect(is_network_error(terminated)).toBe(true);
   });
 
-  it('returns true for a fetch failure the Graph SDK wrapped and stripped of its cause', () => {
-    expect(is_network_error(sdk_wrapped(new TypeError('fetch failed')))).toBe(true);
+  it('returns true for a body read failure the Graph SDK wrapped and stripped of its cause', () => {
+    expect(is_network_error(sdk_wrapped(new TypeError('terminated'), 200))).toBe(true);
   });
+
+  it('returns true for a Graph request that got no response, whatever its code (issue #899)', () => {
+    const reset = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+    expect(
+      is_network_error(new GraphTransportError(new TypeError('fetch failed', { cause: reset }))),
+    ).toBe(true);
+    expect(is_network_error(new GraphTransportError(new TypeError('fetch failed')))).toBe(true);
+  });
+
+  it.each(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'CERT_HAS_EXPIRED'])(
+    'returns false for a certificate that failed verification, %s (issue #899)',
+    (code) => {
+      const tls = Object.assign(new Error('certificate did not verify'), { code });
+      const native = new TypeError('fetch failed', { cause: tls });
+      expect(is_network_error(native)).toBe(false);
+      expect(is_network_error(new GraphTransportError(native))).toBe(false);
+    },
+  );
 
   it('returns true for an aborted transfer, raw or wrapped by the SDK', () => {
     const aborted = new DOMException('This operation was aborted', 'AbortError');

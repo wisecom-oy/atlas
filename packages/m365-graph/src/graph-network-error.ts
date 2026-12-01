@@ -1,3 +1,6 @@
+import { is_tls_certificate_failure } from '@wisecom/atlas-core/services/shared/tls-certificate-failure';
+import { GraphTransportError } from '@/graph-transport-failure';
+
 /**
  * Recognises a transport failure: the request never got an HTTP answer, or its body stopped
  * arriving. Classification reads error codes and error names only, never the message text, which
@@ -44,26 +47,31 @@ const NEVER_CONNECTED_CODES = new Set([
 const ABORT_ERROR_IDENTIFIERS = new Set(['AbortError', 'TimeoutError', 'ABORT_ERR']);
 
 /**
- * The `code` the Graph SDK gives a native fetch rejection it wraps. The SDK copies the native
- * error's `name` into `code` and drops its `cause`, so this is all that survives of a
- * `TypeError: fetch failed` or a body that ended early. Fetch reports every network error as a
- * `TypeError`, and Graph's own error codes are never spelled that way.
+ * The `code` the Graph SDK gives a native error it wraps: the error's `name`, with its `cause`
+ * dropped. A request that got no answer reaches the retry loop as `GraphTransportError` instead,
+ * so this is what is left of a body that stopped arriving after the status line, read by the SDK
+ * outside the middleware chain. Fetch reports every network error as a `TypeError`, and Graph's
+ * own error codes are never spelled that way.
  */
 const SDK_WRAPPED_FETCH_FAILURE_CODE = 'TypeError';
 
 /**
  * Returns true for network-level errors (socket timeout, DNS failure, connection reset, a transfer
  * aborted mid-body) that are worth retrying. Reads `code` and `name` on the error and on its
- * `cause` chain, where a raw `fetch` rejection keeps the socket error.
+ * `cause` chain, where a raw `fetch` rejection and a `GraphTransportError` keep the socket error.
+ *
+ * A certificate that failed verification is not one (issue #899): it fails the same way on every
+ * attempt, so the error is reported at once instead of after the whole retry budget.
  */
 export function is_network_error(err: unknown): boolean {
+  if (is_tls_certificate_failure(err)) return false;
   return error_and_causes(err).some(is_network_failure);
 }
 
 /**
  * Returns true when the error chain shows the socket never connected, so no byte of the request
- * reached the service. A fetch failure the Graph SDK wrapped keeps no socket code and is not
- * recognised here.
+ * reached the service. A Graph request carries the socket code on the `GraphTransportError` that
+ * replaced its fetch rejection.
  */
 export function is_never_connected_error(err: unknown): boolean {
   return error_and_causes(err).some(
@@ -73,6 +81,7 @@ export function is_never_connected_error(err: unknown): boolean {
 
 /** One link of the chain, judged on its own `code` and `name`. */
 function is_network_failure(link: Record<string, unknown>): boolean {
+  if (link instanceof GraphTransportError) return true;
   const { code, name } = link;
   if (typeof code === 'string') {
     if (NETWORK_ERROR_CODES.has(code) || ABORT_ERROR_IDENTIFIERS.has(code)) return true;
