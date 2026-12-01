@@ -18,6 +18,8 @@ function cursor_key(owner_id: string): string {
   return `${CURSOR_PREFIX}/${owner_id}.json`;
 }
 
+/** A full backup does not read the cursor and writes a new one, so `--full` repairs it (#991). */
+const FULL_BACKUP_REBUILDS = { rebuilt_by_full_backup: true } as const;
 /**
  * Persists a mailbox's folder delta links as one encrypted object the run overwrites.
  *
@@ -40,6 +42,7 @@ export class S3MailboxDeltaCursorRepository implements MailboxDeltaCursorReposit
       ctx,
       cursor_key(owner_id),
       key_cursor_names,
+      FULL_BACKUP_REBUILDS,
     );
   }
 
@@ -50,7 +53,7 @@ export class S3MailboxDeltaCursorRepository implements MailboxDeltaCursorReposit
       {
         key: cursor_key(cursor.owner_id),
         label: 'Outlook delta cursor',
-        reader_check: state_names_key_check(key_cursor_names),
+        reader_check: state_names_key_check(key_cursor_names, FULL_BACKUP_REBUILDS),
         write: 'overwrite',
         confirm_read_back: true,
         object_lock_policy: UNLOCKED_STATE_WRITE,

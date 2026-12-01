@@ -109,6 +109,8 @@ atlas teams backup --all --concurrency 8
 atlas teams backup --team <team-id> --channel <channel-id>
 ```
 
+With `--retention-days`, the snapshot index records the policy as `object_lock`: the requested mode and days, and the applied mode and retain-until date. See [Immutability](/operations/immutability).
+
 With `--channel`, the other channels carry forward from the previous snapshot. With `--all`, the team listing is checked against the count Microsoft Graph reports for it. A listing that ends early stops the command with `ATLAS_LISTING_INCOMPLETE` and exit `2` before any team is backed up. More channels in flight raise throughput only until the team's request budget is reached; see [Pacing](#pacing).
 
 Each team runs independently and is reported when it finishes. A run that creates a snapshot prints these counters:
@@ -136,6 +138,8 @@ Lists the snapshots stored for one team, newest first.
 ```bash
 atlas teams list-snapshots --team <team-id>
 ```
+
+The Coverage column shows `Incomplete` when the snapshot records channels that failed or were only partly captured. The snapshot index names them in `incomplete_channel_ids`. An affected channel can have a partial shard, an older shard, or no shard yet. A later successful read clears that channel's marker in the next snapshot. Older indexes have no recorded coverage.
 
 An index Atlas cannot read is named with its storage key and the `atlas teams quarantine` command, the rest of the list still prints, and the command exits `9`. One written by a newer Atlas format is named in a warning to upgrade Atlas, and the command also exits `9`. See [Unreadable snapshots](#unreadable-snapshots).
 
@@ -253,6 +257,17 @@ A full delete removes, in order, the channel cursors, snapshot indexes, channel 
 ::: danger Irreversible
 Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. Atlas cannot erase one person's messages from a team backup; see [Erasure](/security#erasure).
 :::
+
+### prune
+
+Removes the team's snapshots created before a cut-off, and the channel shards, message blobs, and hosted contents no kept snapshot references. The newest snapshot is always kept.
+
+```bash
+atlas teams prune --team <team-id> --before 365d --dry-run
+atlas teams prune --team <team-id> --before 365d -y
+```
+
+Each kept snapshot still exports all the content its index references, and the next backup stays incremental. An interrupted backup's read checkpoint keeps the blobs it stored. Objects under Object Lock retention are reported as retained and removed by a later run. See [Snapshot retention](/operations/retention) and the [CLI reference](/reference/cli#atlas-workload-prune).
 
 ### quarantine
 
@@ -514,7 +529,12 @@ if (run.snapshot) {
     console.error(`${check.failedStorageKeys.length} blobs failed verification`);
   }
 }
+
+// Show one channel of a snapshot, a page at a time, without exporting it
+const page = await atlas.teams.readChannel(teamId, '<snapshot-id>', '<channel-id>', { limit: 20 });
 ```
+
+`readChannel` returns threads as `save` writes them in `messages.json`, a page at a time, and `readHostedContent` returns one captured image or file. Both read storage only. See [Reading stored items](/reference/sdk#reading-stored-items).
 
 `backup` accepts `concurrency`, the number of channels backed up at once (1 to 16, default 4). The result's `summary` reports:
 

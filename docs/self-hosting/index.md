@@ -12,7 +12,7 @@ Set up a self-hosted deployment in this order:
 
 | Step | Page | What you do |
 | --- | --- | --- |
-| 1 | [Storage setup](/self-hosting/storage) | Prepare redundant disks, run MinIO in Docker, secure it, and check the tenant bucket. |
+| 1 | [Storage setup](/self-hosting/storage) | Prepare redundant disks, run SeaweedFS in Docker, secure it, and check the tenant bucket. |
 | 2 | [Scheduling and bandwidth](/self-hosting/scheduling) | Plan bandwidth and run backups on a schedule with cron or systemd timers. |
 | 3 | [Replica setup](/self-hosting/replication) | Keep a second copy in another location with provider replication or a copy tool. |
 

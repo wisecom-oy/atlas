@@ -1,3 +1,4 @@
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import { setMaxListeners } from 'node:events';
 import { retryable_items } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
@@ -217,6 +218,7 @@ async function run_channel(
       warnings: [...start_warnings, ...output.warnings],
     });
   } catch (err) {
+    throw_if_storage_full(err);
     if (err instanceof AuthError || err instanceof UnsupportedFormatVersionError) throw err;
     if (scope.should_interrupt()) {
       state.records.set(channel.id, unfinished_record('interrupted', started, []));

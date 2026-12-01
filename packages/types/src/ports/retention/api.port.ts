@@ -1,7 +1,7 @@
 import type { Camelize } from '@/public/case-convert';
 import type { SnapshotPruneResult } from '@/ports/retention/use-case.port';
 
-/** Options of `pruneSnapshots` on the Outlook, OneDrive and SharePoint APIs. */
+/** Options of `pruneSnapshots` on every workload API. */
 export interface SnapshotPruneSdkOptions {
   /**
    * The cut-off, as a `Date` or an ISO 8601 string. Snapshots created strictly before it are

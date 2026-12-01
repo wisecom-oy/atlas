@@ -12,6 +12,7 @@ import { AuthError, MailboxNotLicensedError, MimeUnavailableError } from '@wisec
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
 import { parse_mime_envelope } from '@/services/shared/mime-message-parser';
 import type { MimeEnvelope } from '@/services/shared/mime-message-parser';
 
@@ -93,6 +94,7 @@ export function is_unrecordable_failure(err: unknown): boolean {
     err instanceof AuthError ||
     err instanceof MailboxNotLicensedError ||
     is_graph_outage(err) ||
+    find_storage_full_error(err) !== undefined ||
     is_active_run_cancelled()
   );
 }

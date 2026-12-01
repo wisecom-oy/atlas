@@ -1,4 +1,5 @@
 import type { FailedItemLedger } from '@/domain/shared/failed-item';
+import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
 
 /**
  * Layout version written into every Teams JSON object (snapshot index, channel shard, channel
@@ -127,7 +128,15 @@ export interface TeamsSnapshotIndex {
   readonly team: TeamsGraphResource;
   readonly members: TeamsGraphResource[];
   readonly channels: TeamsChannelIndexEntry[];
+  /** Channels that failed or returned incomplete data. A listed ID can have a stale or partial shard, or no shard yet. */
+  readonly incomplete_channel_ids?: readonly string[] | undefined;
   readonly totals: TeamsSnapshotTotals;
+  /**
+   * The Object Lock retention the run stamped on the objects it wrote: the mode and days it
+   * requested, and the mode and retain-until instant it applied. Absent when the run requested
+   * none, and on indexes written by 7.3.0 or earlier, which readers treat as "not recorded" (#987).
+   */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 /**

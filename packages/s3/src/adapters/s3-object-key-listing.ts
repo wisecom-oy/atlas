@@ -1,4 +1,9 @@
-import { ListObjectsV2Command, type S3Client } from '@aws-sdk/client-s3';
+import {
+  ListObjectsV2Command,
+  type ListObjectsV2CommandOutput,
+  type S3Client,
+} from '@aws-sdk/client-s3';
+import type { StorageKeyPage } from '@wisecom/atlas-types';
 
 /** Which keys one paginated listing keeps, and how many before it stops. */
 export interface ObjectKeyListing {
@@ -15,24 +20,56 @@ export async function list_object_keys(
 ): Promise<string[]> {
   const { prefix, keep, limit } = listing;
   const keys: string[] = [];
-  let continuation_token: string | undefined;
-
-  do {
-    const response = await client.send(
-      new ListObjectsV2Command({
-        Bucket: bucket,
-        Prefix: prefix,
-        ContinuationToken: continuation_token,
-        ...(limit !== undefined ? { MaxKeys: Math.min(limit, 1000) } : {}),
-      }),
-    );
-
+  for await (const response of list_pages(client, bucket, prefix, undefined, limit)) {
     for (const obj of response.Contents ?? []) {
       if (obj.Key && keep(obj.LastModified)) keys.push(obj.Key);
     }
     if (limit !== undefined && keys.length >= limit) return keys.slice(0, limit);
-    continuation_token = response.NextContinuationToken;
-  } while (continuation_token);
-
+  }
   return keys;
+}
+
+/** Streams keys and directory prefixes without collecting the whole listing. */
+export async function* list_object_key_pages(
+  client: S3Client,
+  bucket: string,
+  prefix: string,
+  delimiter?: string,
+): AsyncGenerator<StorageKeyPage> {
+  for await (const response of list_pages(client, bucket, prefix, delimiter)) {
+    yield {
+      keys: (response.Contents ?? []).flatMap((entry) =>
+        entry.Key ? [{ key: entry.Key, etag: entry.ETag }] : [],
+      ),
+      common_prefixes: (response.CommonPrefixes ?? []).flatMap((entry) =>
+        entry.Prefix ? [entry.Prefix] : [],
+      ),
+    };
+  }
+}
+
+async function* list_pages(
+  client: S3Client,
+  bucket: string,
+  prefix: string,
+  delimiter?: string,
+  limit?: number,
+): AsyncGenerator<ListObjectsV2CommandOutput> {
+  let continuation_token: string | undefined;
+  do {
+    const response: ListObjectsV2CommandOutput = await client.send(
+      new ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: prefix,
+        ContinuationToken: continuation_token,
+        ...(delimiter !== undefined ? { Delimiter: delimiter } : {}),
+        ...(limit !== undefined ? { MaxKeys: Math.min(limit, 1000) } : {}),
+      }),
+    );
+    continuation_token = response.NextContinuationToken;
+    if (response.IsTruncated && !continuation_token) {
+      throw new Error('Storage listing was truncated without a marker to continue from');
+    }
+    yield response;
+  } while (continuation_token);
 }

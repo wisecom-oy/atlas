@@ -24,12 +24,14 @@ import type {
 } from '@wisecom/atlas-types';
 import {
   OwnerBusyError,
+  StorageFullError,
   SHAREPOINT_BACKUP_USE_CASE_TOKEN,
   SHAREPOINT_CONNECTOR_TOKEN,
 } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
 import { build_empty_result } from '@/services/backup/backup-builders';
 import { interrupted_before_scan } from '@/services/backup/interrupted-scan-result';
 
@@ -68,23 +70,33 @@ export class SharePointSiteTreeBackupService implements SharePointSiteTreeBackup
     const include_subsites = options.include_subsites === true;
 
     const root_findings = listing_findings(tree, include_subsites);
-    const root_result = await this._backup.backup_site(tenant_id, root_site_id, options);
-    const results = [with_extra_findings(root_result, root_findings)];
+    const subsites = include_subsites ? tree.sites : [];
+    let attempted = 0;
+    try {
+      const root_result = await this._backup.backup_site(tenant_id, root_site_id, options);
+      const results = [with_extra_findings(root_result, root_findings)];
+      if (root_result.interrupted) return results;
 
-    if (!include_subsites || root_result.interrupted) return results;
-
-    for (const subsite of tree.sites) {
-      if (options.should_interrupt?.() === true) {
-        results.push(not_started_subsite_result(subsite));
-        break;
+      for (const subsite of subsites) {
+        if (options.should_interrupt?.() === true) {
+          results.push(not_started_subsite_result(subsite));
+          break;
+        }
+        logger.info(`Backing up subsite: ${subsite.display_name || subsite.site_url}`);
+        attempted++;
+        const subsite_result = await this.backup_subsite_unless_busy(tenant_id, subsite, options);
+        results.push(subsite_result);
+        if (subsite_result.interrupted) break;
       }
-      logger.info(`Backing up subsite: ${subsite.display_name || subsite.site_url}`);
-      const subsite_result = await this.backup_subsite_unless_busy(tenant_id, subsite, options);
-      results.push(subsite_result);
-      if (subsite_result.interrupted) break;
+      return results;
+    } catch (err) {
+      const capacity = find_storage_full_error(err);
+      if (!capacity) throw err;
+      throw new StorageFullError({
+        cause: capacity,
+        unattempted_owners: subsites.slice(attempted).map((site) => site.site_url || site.site_id),
+      });
     }
-
-    return results;
   }
 
   /** Backs up one subsite; a subsite another operation holds becomes a failed, unhealthy result. */

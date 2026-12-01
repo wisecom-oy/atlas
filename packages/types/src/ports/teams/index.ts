@@ -12,6 +12,8 @@ export type {
   TeamsLatestIndex,
   TeamsSnapshotListing,
   TeamsTeamListing,
+  TeamsSnapshotSummary,
+  TeamsSummaryListing,
 } from '@/ports/teams/index-repository.port';
 export type { TeamsChannelShardRepository } from '@/ports/teams/channel-shard-repository.port';
 export type {
@@ -48,4 +50,15 @@ export type {
   TeamsSdkTeamStatus,
   TeamsSdkTeam,
   TeamsSdkDeletionResult,
+  TeamsSdkChannelPageOptions,
+  TeamsSdkChannelPage,
+  TeamsSdkStoredHostedContent,
 } from './api.port';
+export type {
+  TeamsChannelPageOptions,
+  TeamsChannelPage,
+  TeamsStoredThread,
+  TeamsStoredMessage,
+  TeamsStoredHostedInfo,
+  TeamsStoredHostedContent,
+} from './stored-item.port';

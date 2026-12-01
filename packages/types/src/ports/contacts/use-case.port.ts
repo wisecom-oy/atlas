@@ -1,10 +1,12 @@
 import type { ContactsSnapshotManifest } from '@/domain/contacts/manifest';
+import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
 import type { ContactsSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type {
   BackupProgressReporter,
   NoSnapshotReason,
   ObjectLockRequest,
 } from '@/ports/backup/use-case.port';
+import type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
@@ -38,6 +40,13 @@ export interface ContactsBackupSummary {
 export interface ContactsBackupResult {
   readonly mailbox_id: string;
   readonly snapshot: ContactsSnapshotManifest | undefined;
+  /**
+   * The Object Lock retention the run stamped on the backup objects it wrote: the mode and days it
+   * requested, and the mode and retain-until instant it applied. Set whenever the run requested
+   * retention, also when it created no snapshot; `snapshot.object_lock` holds the same when it did.
+   * Absent when the run requested none, and when it was cancelled before it started (#987).
+   */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
   readonly interrupted: boolean;
   readonly summary: ContactsBackupSummary;
 }
@@ -88,6 +97,32 @@ export interface ContactsCatalogUseCase {
     tenant_id: string,
     mailbox_id: string,
   ): Promise<ContactsSnapshotSummary[]>;
+
+  /**
+   * Reads one stored contact of a snapshot. Reads storage only.
+   *
+   * @throws NotFoundError when the snapshot or the contact in it does not exist.
+   * @throws UnreadableObjectsError naming the key when the stored contact is damaged.
+   */
+  read_contact(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+    contact_id: string,
+  ): Promise<ContactsStoredContact>;
+
+  /**
+   * Reads the stored photo of one contact. Reads storage only.
+   *
+   * @throws NotFoundError when the snapshot, the contact, or a photo for it does not exist.
+   * @throws UnreadableObjectsError naming the key when the stored photo is damaged.
+   */
+  read_contact_photo(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+    contact_id: string,
+  ): Promise<ContactsStoredPhoto>;
 }
 
 export interface ContactsVerificationUseCase {

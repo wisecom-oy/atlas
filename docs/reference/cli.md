@@ -48,7 +48,7 @@ case "$status" in
   0) echo "Complete" ;;
   2) echo "Incomplete run: inspect the reported items" >&2 ;;
   3) echo "Transient failure: schedule a later attempt" >&2 ;;
-  4|5|6|7|8|9|10|11) echo "Operator action required; do not retry unchanged" >&2 ;;
+  4|5|6|7|8|9|11|13) echo "Operator action required; do not retry unchanged" >&2 ;;
   12) echo "Another operation holds this mailbox, owner, site or team: retry later" >&2 ;;
   *) echo "Command failed; inspect stderr" >&2 ;;
 esac
@@ -70,8 +70,11 @@ exit "$status"
 | `10` | Unassigned                                                                    | Not returned                                                |
 | `11` | `ATLAS_SNAPSHOT_NOT_NEWEST`                                                   | Delete the newer snapshots first, or the whole backup       |
 | `12` | `ATLAS_OWNER_BUSY`: another operation holds the owner or tenant               | Retry once the other operation ends                         |
+| `13` | `ATLAS_STORAGE_FULL`: the storage backend reported insufficient capacity or an exceeded quota | Free space or raise the quota before retrying |
 
 What each code covers:
+
+**Storage capacity.** Exit `13` is for explicit S3 capacity refusals, including a `403 QuotaExceeded`. Atlas does not retry these requests. A backup covering multiple owners stops starting new owners and reports those it did not attempt. See [Storage full or over quota](/troubleshooting#storage-full-or-over-quota) for backend-specific recovery.
 
 - **`1`** also covers a command-reported failure without a typed exception: a failed verification, `storage-check` reporting an unready bucket, and `config validate` reporting a failed probe. It also covers a command that stopped before it finished, with nothing left that could complete it. Atlas prints `Atlas stopped before the command finished` and exits `1` rather than `0`, because work not yet committed was not saved. Rerun it and report the message, since it is an Atlas defect. `ATLAS_WRITE_REFUSED` means Atlas refused to store a manifest, index, or cursor it built; see [Refused and unconfirmed metadata writes](/troubleshooting#refused-and-unconfirmed-metadata-writes).
 - **`2`** covers item errors, skipped files, integrity failures, a soft interrupt (first Ctrl+C), a `--folder` or `--file-filter` value that matched nothing while others matched, a `keys rewrap` that left a tenant under the old passphrase, and a `keys purge-old-wrappers` that left an old wrapper. `ATLAS_LISTING_INCOMPLETE` means a listing of calendars, contact folders, mail folders, or teams held fewer items than Microsoft Graph counted; the backup stopped before it read or wrote anything, see [Unit listings that end early](/operations/reliability#unit-listings). Per-item failures already reported as partial stay `2`, and their messages are not reclassified.
@@ -120,7 +123,7 @@ These rules apply to Outlook, Contacts, Calendar, OneDrive, and SharePoint. Team
 
 #### Stopping a run
 
-The first Ctrl+C is a soft interrupt. It covers every backup, every restore including `restore-version`, and `atlas outlook save`. A backup's soft stop begins when it starts to look up the mailbox, drive owner, site, or the teams of `--all`, so a Ctrl+C during that lookup also exits `2`, before the run takes a lease. A restore or save starts its soft stop after the owner lookup and any confirmation prompt. A Ctrl+C during that lookup ends the command at once with `130`, and one at a prompt exits `1`. Neither writes anything.
+The first Ctrl+C is a soft interrupt. It covers every backup, every restore including `restore-version`, `atlas outlook save`, `atlas contacts save`, and `atlas calendar save`. A backup's soft stop begins when it starts to look up the mailbox, drive owner, site, or the teams of `--all`, so a Ctrl+C during that lookup also exits `2`, before the run takes a lease. A restore or save starts its soft stop after the owner lookup and any confirmation prompt. A Ctrl+C during that lookup ends the command at once with `130`, and one at a prompt exits `1`. Neither writes anything.
 
 
 - The Graph request in flight and any retry backoff or throttle wait end at once, including a `Retry-After` wait of up to an hour, and the command exits `2`.
@@ -781,7 +784,7 @@ A drive delta cursor written before Atlas 7.0 records no snapshot. Until a 7.0 o
 
 ## atlas contacts
 
-Back up, restore, list, verify, and delete personal Outlook contacts per mailbox. Contacts are stored under the `contacts/` prefix of the tenant bucket (see [Contacts backup](/contacts-backup)).
+Back up, restore, list, verify, export, and delete personal Outlook contacts per mailbox. Contacts are stored under the `contacts/` prefix of the tenant bucket (see [Contacts backup](/contacts-backup)).
 
 ```bash
 atlas contacts backup -m user@example.com
@@ -791,20 +794,24 @@ atlas contacts restore -m user@example.com -s ct-snap-123 --target other@example
 atlas contacts list -m user@example.com
 atlas contacts verify -m user@example.com -s ct-snap-123
 atlas contacts verify -m user@example.com -s ct-snap-123 --fast
+atlas contacts save -m <object-id> -s ct-snap-123 --output contacts.zip
 atlas contacts delete -m user@example.com
 atlas contacts delete -m user@example.com -s ct-snap-123
+atlas contacts prune -m user@example.com --before 365d -y
 atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.json
 ```
 
 | Option                                       | Commands                                      | Description                                                                                                   |
 | -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `-m, --mailbox <email or id>`                | all except quarantine                         | Mailbox by email or Entra object ID (required)                                                                |
-| `-s, --snapshot <id>`                        | restore, verify (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                              |
+| `-s, --snapshot <id>`                        | restore, verify, save (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                        |
 | `-T, --target <email or id>`                 | restore                                       | Target mailbox, defaults to the source mailbox                                                                |
 | `--full`                                     | backup                                        | Ignore saved sync checkpoints and read every contact                                                          |
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
-| `-y, --yes`                                  | delete                                        | Skip the confirmation prompt                                                                                  |
+| `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
+| `-y, --yes`                                  | delete, prune, save                           | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
+| `--before <date-or-age>`, `--dry-run`        | prune                                         | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                     |
 | `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
 | `--target-profile <name>`                    | restore                                       | Tenant profile for the writes. Requires `-T`                                                                  |
 | `--key <storage-key>`                        | quarantine (required)                         | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes) |
@@ -814,11 +821,12 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 - **A target folder that cannot be listed** after retries fails each of its contacts with the listing error and is not listed again in the run. Other folders restore, exit `2`.
 - **Ctrl+C** lets a contact, folder, or photo write already sent finish, counts it, then stops with exit `2`. A second Ctrl+C exits `130` at once.
 - **`verify`** exits `1` when a check fails and `2` when interrupted. A full `verify` checks every object and lists each damaged one; other storage errors stop the run, as for [`atlas outlook verify`](#atlas-outlook-verify).
+- **`save`** writes one snapshot as a zip of vCard 3.0 files, one per contact with its photo embedded, plus each contact's stored JSON and photo file. It reads storage only and makes no Graph calls; pass `-m` as an object ID to skip the mailbox lookup too. A contact or photo that cannot be read is listed and named under `left_out` in the archive's `contacts.json`, and the run exits `2`. Ctrl+C stops after the current contact, still writes the archive with `"complete": false`, and exits `2`. See [Contacts backup](/contacts-backup#save) for the layout.
 - **`delete -s`** removes the snapshot's manifest and the mailbox's delta cursor. The other snapshots stay whole, and the next backup reads every folder in full, so it captures again every change the deleted snapshot held. `delete -m` removes the cursor with the rest of the mailbox's data. A cursor left behind is resumed only while the snapshot it was saved with is still the newest readable one.
 
 ## atlas calendar
 
-Back up, restore, list, verify, and delete Outlook calendars per mailbox. Calendars are stored under the `calendar/` prefix of the tenant bucket (see [Calendar backup](/calendar-backup)).
+Back up, restore, list, verify, export, and delete Outlook calendars per mailbox. Calendars are stored under the `calendar/` prefix of the tenant bucket (see [Calendar backup](/calendar-backup)).
 
 ```bash
 atlas calendar backup -m user@example.com
@@ -828,20 +836,24 @@ atlas calendar restore -m user@example.com -s cal-snap-123 --target other@exampl
 atlas calendar list -m user@example.com
 atlas calendar verify -m user@example.com -s cal-snap-123
 atlas calendar verify -m user@example.com -s cal-snap-123 --fast
+atlas calendar save -m <object-id> -s cal-snap-123 --output calendar.zip
 atlas calendar delete -m user@example.com
 atlas calendar delete -m user@example.com -s cal-snap-123
+atlas calendar prune -m user@example.com --before 365d -y
 atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.json
 ```
 
 | Option                                       | Commands                                      | Description                                                                                                   |
 | -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `-m, --mailbox <email or id>`                | all except quarantine                         | Mailbox by email or Entra object ID (required)                                                                |
-| `-s, --snapshot <id>`                        | restore, verify (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                              |
+| `-s, --snapshot <id>`                        | restore, verify, save (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                        |
 | `-T, --target <email or id>`                 | restore                                       | Target mailbox, defaults to the source mailbox                                                                |
 | `--full`                                     | backup                                        | Ignore saved sync checkpoints and re-read every calendar                                                      |
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
-| `-y, --yes`                                  | delete                                        | Skip the confirmation prompt                                                                                  |
+| `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
+| `-y, --yes`                                  | delete, prune, save                           | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
+| `--before <date-or-age>`, `--dry-run`        | prune                                         | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                     |
 | `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
 | `--target-profile <name>`                    | restore                                       | Tenant profile for the writes. Requires `-T`                                                                  |
 | `--key <storage-key>`                        | quarantine (required)                         | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes) |
@@ -852,6 +864,7 @@ atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.js
 - **A target calendar that cannot be listed** after retries fails each of its events with the listing error and is not listed again in the run. Other calendars restore, exit `2`.
 - **Ctrl+C** lets an event or calendar write already sent finish, counts it, then stops with exit `2`. A second Ctrl+C exits `130` at once.
 - **`verify`** exits `1` when a check fails and `2` when interrupted. A full `verify` checks every object and lists each damaged one; other storage errors stop the run, as for [`atlas outlook verify`](#atlas-outlook-verify).
+- **`save`** writes one snapshot as a zip with one iCalendar file per calendar, each event's stored JSON, and captured file attachments. Recurring series carry `RRULE`, `EXDATE`, and a `RECURRENCE-ID` event per changed occurrence. It reads storage only and makes no Graph calls; pass `-m` as an object ID to skip the mailbox lookup too. What the `.ics` cannot express is printed as a warning and does not change the exit code. An event or attachment that cannot be read is listed and named under `left_out` in `calendar.json`, and the run exits `2`. Ctrl+C stops after the current event, still writes the archive with `"complete": false`, and exits `2`. See [Calendar backup](/calendar-backup#save) for the layout.
 - **`delete -s`** removes the snapshot's manifest and the mailbox's delta cursor. The other snapshots stay whole, and the next backup reads every calendar in full, so it captures again every change the deleted snapshot held. `delete -m` removes the cursor with the rest of the mailbox's data. A cursor left behind is resumed only while the snapshot it was saved with is still the newest readable one.
 
 ## atlas onedrive
@@ -1387,29 +1400,31 @@ atlas sharepoint delete --site https://contoso.sharepoint.com/sites/Engineering 
 
 Without `-s`, the command removes the site's `manifests`, `data`, `index`, `_meta`, and `staging` prefixes. With `-s`, the site's newest snapshot manifest, the delta cursor, and the snapshot's row in the [summary index](/operations/storage-layout#snapshot-summary-index) are removed, and the shared files stay. Any other snapshot is refused with exit `11`, and the next backup reads every library in full. See [Deleting one drive snapshot](#drive-snapshot-delete).
 
-## atlas outlook, onedrive, and sharepoint prune {#atlas-workload-prune}
+## atlas &lt;workload&gt; prune {#atlas-workload-prune}
 
-Remove one mailbox's, drive owner's, or site's snapshots older than a cut-off, and keep every newer snapshot restorable. Available for `outlook`, `onedrive`, and `sharepoint`.
+Remove one mailbox's, drive owner's, site's, or team's snapshots older than a cut-off, and the content only they referenced, and keep every newer snapshot restorable. Available for `outlook`, `onedrive`, `sharepoint`, `contacts`, `calendar`, and `teams`.
 
 ```bash
 atlas outlook prune -m user@example.com --before 90d --dry-run
 atlas outlook prune -m user@example.com --before 90d -y
 atlas onedrive prune -o user@example.com --before 2026-08-01 -y
 atlas sharepoint prune --site https://contoso.sharepoint.com/sites/Engineering --before 12w -y
+atlas contacts prune -m user@example.com --before 365d -y
+atlas teams prune --team <team-id> --before 52w --dry-run
 ```
 
 | Option                                           | Description                                                                                    |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `-m, --mailbox`, `-o, --owner`, or `--site`      | The mailbox, drive owner, or site, as for the workload's other commands (required)              |
+| `-m, --mailbox`, `-o, --owner`, `--site`, or `--team` | The mailbox, drive owner, site, or team, as for the workload's other commands (required) |
 | `--before <date-or-age>`                          | Cut-off: an ISO 8601 date or date-time, or an age such as `90d`, `12w`, or `36h` (required)    |
 | `--dry-run`                                      | Report the snapshots, object versions, and bytes a run would remove, and change nothing. Object Lock is predicted from each snapshot's recorded retention, see [Snapshot retention](/operations/retention#how-a-dry-run-predicts-object-lock) |
 | `-y, --yes`                                      | Skip the confirmation prompt                                                                   |
 | `-t, --tenant <id>`                              | Override the tenant ID from config                                                             |
 
 - **Cut-off.** Snapshots created strictly before `--before` are removed. One created at exactly that instant is kept, and the newest snapshot is always kept. A date without a time is midnight UTC.
-- **Baseline.** The oldest kept snapshot absorbs everything the removed snapshots contributed to it, under its own snapshot ID, before anything is deleted. Then the older manifests and the content no remaining snapshot references are deleted. See [Snapshot retention](/operations/retention).
+- **Baseline.** For Outlook, OneDrive, and SharePoint, the oldest kept snapshot absorbs everything the removed snapshots contributed to it, under its own snapshot ID, before anything is deleted. Contacts, Calendar, and Teams snapshots are each complete, so nothing is absorbed. Then the older manifests or indexes and the content no remaining snapshot references are deleted. See [Snapshot retention](/operations/retention).
 - **Lease.** The prune takes the [owner lease](#run-leases), so it exits `12` while another operation holds the owner.
-- **Damaged manifests.** A manifest of the owner that cannot be read stops the prune with exit `9` before anything is written. A quarantined object, or a version index that cannot be read, leaves content unswept, which the command reports.
+- **Damaged manifests.** A manifest of the owner that cannot be read stops the prune with exit `9` before anything is written. A quarantined object, a version index that cannot be read, or a Teams channel shard or read checkpoint that cannot be read, leaves content unswept, which the command reports.
 - **Exit codes.** The command exits `1` when an object was retained by Object Lock, a delete failed, or unreferenced content was not swept. Running it again later finishes the job. A dry run exits `0`.
 - **Interruption.** Every step leaves a bucket in which every kept snapshot restores, and running the same command again ends in the same state as an uninterrupted run.
 
@@ -1568,7 +1583,7 @@ atlas teams delete --team <team-id> -y
 | `-t, --tenant <id>`   | Override the tenant ID from config                |
 
 - Without `-s`, the command removes all backed-up data for the team, in the order cursors, indexes, channel shards, then message objects, and then the quarantined copies of its indexes under `_quarantine/`.
-- With `-s`, only that snapshot's index is deleted. Its shards and message objects stay, because later snapshots can reference them.
+- With `-s`, only that snapshot's index is deleted. Its shards and message objects stay, because later snapshots can reference them. To remove old snapshots together with the shards and messages only they referenced, use [`atlas teams prune`](#atlas-workload-prune).
 - To set aside an index that `list-snapshots` cannot read, use `atlas teams quarantine`, which keeps its bytes for inspection instead of destroying them.
 
 ## atlas storage-check
@@ -1618,7 +1633,7 @@ The `Writer exclusion` row names what keeps two writers off one owner:
 
 - **The probe is the only write.** It puts one plaintext object of a few bytes under `_meta/storage-check/` and deletes it, with its versions, before the command returns. It needs `s3:PutObject` and `s3:DeleteObject` on that prefix. On a bucket with a default retention the probe's versions stay until that retention ends.
 - **Bucket default retention.** On a lock-capable bucket the command also reports the bucket's default retention. Atlas does not set one, because it would lock every object written without its own retention: backups without `--retention-days`, and the staging uploads Atlas deletes after copying them. A default found here was left by a version before 6.1.0 or set by hand. It is shown in yellow and does not change the exit code. See [Removing a bucket default retention](/self-hosting/storage#removing-a-bucket-default-retention).
-- **Lifecycle rules.** The command names each missing action in the enabled Atlas rules, including the one-day `atlas-state-versions-*` rules for leases, cursors, pointers, and summaries. `Prefix` means a state rule is stored with a filter other than its own prefix. Each group says whether `--apply-lifecycle` fixes it; a base rule that is present but disabled, edited, or trimmed by the backend is kept as it is. The read requires `s3:GetLifecycleConfiguration`. If the configuration cannot be read, the row reports `not checked` with the reason. The row is advisory and does not affect the exit code.
+- **Lifecycle rules.** The command names each missing action in the enabled Atlas rules, including the one-day `atlas-state-versions-*` rules for leases, cursors, pointers, and summaries. `Prefix` means a state rule is stored with a filter other than its own prefix. Each group says whether `--apply-lifecycle` fixes it; a base rule that is present but disabled, edited, or trimmed by the backend is kept as it is. The read requires `s3:GetLifecycleConfiguration`. Missing rules and an unverified readback are advisory. A backend with known unsupported lifecycle writes reports `unsupported` and `not-ready`, with exit `1`.
 - **`--apply-lifecycle`** is the only option that changes the bucket configuration. It reads the lifecycle configuration, adds each Atlas rule whose ID is missing, resets each `atlas-state-versions-*` rule that is disabled, has no expiry, or has another prefix, writes the result back with every other rule unchanged, and reads it back. A disabled or edited base rule is kept. The `Lifecycle update` row lists the rules it added and reset, or `nothing to change`. If the read, the write, or the read-back check fails, the row shows `FAILED` with the reason, the previous rules stay in place, and the command exits `1`. It requires `s3:PutLifecycleConfiguration` as well. See [Applying the rules to an existing bucket](/self-hosting/storage#applying-the-rules-to-an-existing-bucket).
 
 ## atlas stats

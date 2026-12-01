@@ -1,5 +1,6 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import type { TeamsChannelIndexEntry, TeamsGraphResource } from '@wisecom/atlas-types';
+import type { ChannelRunRecord } from '@/services/backup/channel-run-loop';
 
 /** Inputs for building the channel list of one snapshot index. */
 export interface ChannelMergeInput {
@@ -34,6 +35,30 @@ export function merge_channel_entries(input: ChannelMergeInput): TeamsChannelInd
         : { ...entry, deleted_at: entry.deleted_at ?? input.backup_at },
     );
   return [...current, ...removed];
+}
+
+/** Updates coverage for attempted channels and carries it forward for channels left out of this run. */
+export function merge_incomplete_channel_ids(
+  channels: readonly TeamsGraphResource[],
+  records: ReadonlyMap<string, ChannelRunRecord>,
+  previous: readonly string[] | undefined,
+  unlisted_present_ids: ReadonlySet<string>,
+): string[] {
+  const still_incomplete = new Set(previous);
+  const incomplete = new Set(unlisted_present_ids);
+  for (const { id } of channels) {
+    const record = records.get(id);
+    const outcome = record?.outcome;
+    if (
+      outcome === 'failed' ||
+      outcome === 'incomplete' ||
+      Object.keys(record?.output?.failed_roots ?? {}).length > 0 ||
+      (outcome !== 'completed' && still_incomplete.has(id))
+    ) {
+      incomplete.add(id);
+    }
+  }
+  return [...incomplete].sort();
 }
 
 /**

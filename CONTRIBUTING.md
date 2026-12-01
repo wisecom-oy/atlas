@@ -6,7 +6,7 @@ This guide covers setup, code conventions, the architecture, and what a pull req
 
 - **Node.js** 22.22.2 or later
 - **pnpm** 11, the version pinned in `packageManager` (never npm or yarn)
-- **Docker** (optional, for running MinIO locally)
+- **Docker** (optional, for running SeaweedFS locally)
 
 ## Getting started
 
@@ -16,8 +16,8 @@ git clone https://github.com/wisecom-oy/atlas.git
 cd atlas
 pnpm install
 
-# start local MinIO (S3-compatible storage)
-cp docker/.env.example docker/.env   # then set MINIO_ROOT_PASSWORD in docker/.env
+# start local SeaweedFS (S3-compatible storage)
+cp docker/.env.example docker/.env   # then set SEAWEEDFS_SECRET_KEY in docker/.env
 cd docker && docker compose up -d && cd ..
 
 # copy and fill in environment variables

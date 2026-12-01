@@ -36,6 +36,11 @@ export interface ContactsManifestRepository {
     mailbox_id: string,
   ): Promise<ReadableSnapshotSummaries<ContactsSnapshotSummary>>;
 
+  /** Lists every mailbox's snapshots from their summary indexes, decrypting only rowless manifests. */
+  list_all_snapshot_summaries(
+    ctx: TenantContext,
+  ): Promise<ReadableSnapshotSummaries<ContactsSnapshotSummary>>;
+
   /**
    * Finds a mailbox's manifest by snapshot ID.
    *

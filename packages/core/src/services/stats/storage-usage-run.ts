@@ -1,14 +1,35 @@
-import type { StorageInventory, StorageObjectPage } from '@wisecom/atlas-types';
+import type { StorageInventory, StorageListingMode, StorageObjectPage } from '@wisecom/atlas-types';
 import type { PendingPrefix, UsageState } from '@/services/stats/storage-usage-state';
 import { tally_object, tally_upload } from '@/services/stats/storage-usage-tally';
 
-/**
- * Top-level prefixes listed at once. The layout has a handful (`data/`, `onedrive/`, ...), and
- * one listing per prefix keeps request ordering simple to resume.
- * ponytail: parallelism is per top-level prefix, so one huge prefix lists serially; split by the
- * second segment if a single workload dominates wall time.
- */
+/** Independent prefixes listed at once. Each prefix keeps its own continuation cursor. */
 const PREFIX_CONCURRENCY = 4;
+
+const WORKLOAD_ROOTS = new Set(['onedrive/', 'sharepoint/', 'teams/', 'contacts/', 'calendar/']);
+const OWNER_SECTIONS = new Set(['data/', 'attachments/', 'manifests/', 'index/', 'shards/']);
+
+function pending_prefix(prefix: string): PendingPrefix {
+  const first_slash = prefix.indexOf('/');
+  const root = prefix.slice(0, first_slash + 1);
+  const section = prefix.slice(first_slash + 1);
+  const discover_children = section
+    ? WORKLOAD_ROOTS.has(root) && OWNER_SECTIONS.has(section)
+    : WORKLOAD_ROOTS.has(root) || OWNER_SECTIONS.has(root);
+  return discover_children ? { prefix, discover_children: true } : { prefix };
+}
+
+function require_child_prefixes(parent: string, children: readonly string[]): void {
+  for (const child of children) {
+    if (
+      !child.startsWith(parent) ||
+      !child.endsWith('/') ||
+      child === parent ||
+      child.slice(parent.length, -1).includes('/')
+    ) {
+      throw new Error('Storage delimiter listing returned a prefix outside its immediate children');
+    }
+  }
+}
 
 export interface RunLimits {
   /** Requests this call may make; a resumed call gets its own allowance. */
@@ -38,7 +59,14 @@ export async function run_usage_listing(
     (allowance_ends_at !== undefined && state.requests + in_flight >= allowance_ends_at);
 
   await discover_prefixes(state, inventory, should_stop);
-  if (state.discovery.done) await list_prefixes(state, inventory, should_stop);
+  if (state.discovery.done) {
+    while (!should_stop()) {
+      const discovery = state.prefixes.filter((entry) => entry.discover_children);
+      if (discovery.length === 0) break;
+      await list_prefixes(state, inventory, should_stop, discovery);
+    }
+    if (!should_stop()) await list_prefixes(state, inventory, should_stop, state.prefixes);
+  }
   if (state.discovery.done && state.prefixes.length === 0) {
     await size_incomplete_uploads(state, inventory, should_stop);
   }
@@ -57,8 +85,9 @@ async function discover_prefixes(
       mode: state.mode,
       cursor: state.discovery.cursor,
     });
+    require_child_prefixes('', page.common_prefixes);
     absorb_page(state, page);
-    for (const prefix of page.common_prefixes) state.prefixes.push({ prefix });
+    for (const prefix of page.common_prefixes) state.prefixes.push(pending_prefix(prefix));
     state.discovery = page.next ? { done: false, cursor: page.next } : { done: true };
   }
 }
@@ -73,38 +102,33 @@ async function list_prefixes(
   state: UsageState,
   inventory: StorageInventory,
   should_stop: (in_flight?: number) => boolean,
+  queue: readonly PendingPrefix[],
 ): Promise<void> {
-  const queue = [...state.prefixes];
   const finished = new Set<PendingPrefix>();
   let failure: { error: unknown } | undefined;
   let in_flight = 0;
+  let next = 0;
   const stop = (): boolean => failure !== undefined || should_stop(in_flight);
 
   const worker = async (): Promise<void> => {
-    for (let entry = queue.shift(); entry && !stop(); entry = queue.shift()) {
-      const pending = entry;
+    while (next < queue.length && !stop()) {
+      const pending = queue[next++]!;
       while (!stop()) {
         in_flight++;
         let page: StorageObjectPage;
         try {
-          page = await inventory.list_object_page({
-            prefix: pending.prefix,
-            mode: pending.mode ?? state.mode,
-            cursor: pending.cursor,
-          });
+          page = await fetch_prefix_page(inventory, pending, state.mode);
         } catch (error) {
           failure ??= { error };
           return;
         } finally {
           in_flight--;
         }
-        absorb_page(state, page);
-        pending.mode = page.mode;
+        absorb_prefix_page(state, pending, page);
         if (!page.next) {
           finished.add(pending);
           break;
         }
-        pending.cursor = page.next;
       }
     }
   };
@@ -112,6 +136,37 @@ async function list_prefixes(
 
   state.prefixes = state.prefixes.filter((entry) => !finished.has(entry));
   if (failure) throw failure.error;
+}
+
+async function fetch_prefix_page(
+  inventory: StorageInventory,
+  pending: PendingPrefix,
+  mode: StorageListingMode,
+): Promise<StorageObjectPage> {
+  const page = await inventory.list_object_page({
+    prefix: pending.prefix,
+    ...(pending.discover_children ? { delimiter: '/' } : {}),
+    mode: pending.mode ?? mode,
+    cursor: pending.cursor,
+  });
+  if (pending.discover_children) require_child_prefixes(pending.prefix, page.common_prefixes);
+  return page;
+}
+
+/** Commits a full page and its child tasks with the continuation position. */
+function absorb_prefix_page(
+  state: UsageState,
+  pending: PendingPrefix,
+  page: StorageObjectPage,
+): void {
+  absorb_page(state, page);
+  if (pending.discover_children) {
+    for (const prefix of page.common_prefixes) {
+      state.prefixes.push({ ...pending_prefix(prefix), mode: page.mode });
+    }
+  }
+  pending.mode = page.mode;
+  pending.cursor = page.next;
 }
 
 /**

@@ -12,7 +12,7 @@ import { backup_channel } from '@/services/backup/channel-backup-processor';
 import { channel_output, make_ports, TEAM_ID, TENANT_ID } from './backup-service-harness';
 
 vi.mock('@wisecom/atlas-core/services/shared/run-object-lock', () => ({
-  attach_run_retention: vi.fn(async (ctx: unknown) => ctx),
+  apply_run_retention: vi.fn(async (ctx: unknown) => ({ ctx })),
 }));
 vi.mock('@/services/backup/channel-backup-processor', () => ({ backup_channel: vi.fn() }));
 
@@ -148,6 +148,7 @@ describe('TeamsBackupService.backup_team', () => {
 
     const index = vi.mocked(ports.indexes.save).mock.calls[0]?.[1] as TeamsSnapshotIndex;
     expect(index.channels).toContainEqual(index_entry('channel-1', 'old-shard'));
+    expect(index.incomplete_channel_ids).toEqual(['channel-1']);
     expect(ports.cursors.save).toHaveBeenCalledTimes(1);
     expect(ports.cursors.save).toHaveBeenCalledWith(
       expect.anything(),
@@ -158,15 +159,31 @@ describe('TeamsBackupService.backup_team', () => {
     expect(result.summary.no_snapshot_reason).toBeUndefined();
   });
 
+  it('records a failed channel with no previous shard in the first snapshot', async () => {
+    const ports = make_ports();
+    vi.mocked(backup_channel).mockImplementation(async (_scope, channel) => {
+      if (channel.id === 'channel-1') throw new Error('channel read failed');
+      return channel_output(channel.id);
+    });
+
+    const { snapshot } = await ports.service.backup_team(TENANT_ID, TEAM_ID);
+
+    expect(snapshot?.channels.map((channel) => channel.channel_id)).toEqual(['channel-2']);
+    expect(snapshot?.incomplete_channel_ids).toEqual(['channel-1']);
+  });
+
   it('keeps a removed channel with deleted_at set to the run time', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(BACKUP_AT));
     const ports = make_ports({
       channels: [{ id: 'channel-1' }],
-      previous: previous_index([
-        index_entry('channel-1', 'shard-channel-1'),
-        index_entry('channel-gone', 'old-gone'),
-      ]),
+      previous: {
+        ...previous_index([
+          index_entry('channel-1', 'shard-channel-1'),
+          index_entry('channel-gone', 'old-gone'),
+        ]),
+        incomplete_channel_ids: ['channel-gone'],
+      },
     });
 
     await ports.service.backup_team(TENANT_ID, TEAM_ID, {});
@@ -176,6 +193,7 @@ describe('TeamsBackupService.backup_team', () => {
       ...index_entry('channel-gone', 'old-gone'),
       deleted_at: BACKUP_AT,
     });
+    expect(index).not.toHaveProperty('incomplete_channel_ids');
   });
 
   it('reports no_content and saves only the cursors when the team has no channels', async () => {

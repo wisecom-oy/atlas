@@ -272,6 +272,8 @@ A manifest normally holds one run's changes. After a [prune](/operations/retenti
 | --- | --- | --- |
 | Outlook | `removed_object_ids` gains the IDs of older messages the baseline hides, and `folders` the older folders | Manifest, `_meta/outlook-manifests/snapshots/{snapshot}.json`, Atlas 6 replication records, summary row |
 | OneDrive, SharePoint | The baseline's run version index gains a row for each file it carries | Manifest, `manifest-parts/{owner}/{snapshot}/`, `index/{owner}/runs/{snapshot}.json`, summary row |
+| Contacts, Calendar | Nothing: each manifest is complete | Manifest, summary row |
+| Teams | Nothing: each index and its shards are complete | Snapshot index |
 
 ## Snapshot summary index
 
@@ -289,8 +291,11 @@ Outlook, OneDrive, SharePoint, Contacts, and Calendar keep one summary object pe
 | SharePoint | `sharepoint/_meta/{site_id}/snapshots.json` |
 | Contacts | `contacts/_meta/{owner_id}/snapshots.json` |
 | Calendar | `calendar/_meta/{owner_id}/snapshots.json` |
+| Teams | `teams/_meta/{team_id}/snapshots.json` |
 
 The summary lists every snapshot with its ID, `created_at`, manifest key, entry count, size, and item totals (messages, files, contacts, or events), plus the owner's address or site name and, for Outlook, the removal count and effective Object Lock retention. It holds no entries and no message IDs in the clear.
+
+Teams summaries hold the date, ID, display name, channel count, and size that tenant status and storage usage need. Atlas uses a row only when its ETag matches the live index. A missing or changed row falls back to reading the full index, so a replacement that fails to decrypt or uses a newer format is still reported. The first backup that writes a snapshot also seeds the summary from existing indexes.
 
 A restore, save, verify, or `read` decrypts only the manifests its chain needs. A `read` by message index decrypts the target manifest alone, and a chain never decrypts snapshots newer than its target.
 
@@ -314,6 +319,8 @@ Every read lists the owner's manifest keys and reconciles them with the summary 
 | Key without a row | Decrypts and summarises the manifest. Covers a failed summary write, a bucket copied without its summaries, and data written before the index existed |
 | Row whose key is gone | Drops the row. Covers lifecycle expiry, which never touches the summary, and a `delete -s` or `quarantine` whose own prune of the row failed |
 | Summary missing, undecryptable, naming another owner, or with an unknown `format_version` | Treats it as empty and decrypts every manifest |
+
+Tenant-wide reads discover owners from the bucket using a delimiter and reconcile one group of owners at a time. Reconciliation still lists the keys under each owner's prefix so it finds new manifests, notices deleted ones, and reports unreadable manifests that lack a summary row.
 
 A stale summary therefore costs reads, never a wrong answer. Readers never write the repair back, since `list` and `status` may run with read-only credentials or against a locked bucket. The next backup's summary write records the missing rows. The first backup of an owner whose summary lacks rows for older manifests decrypts them once to seed it.
 

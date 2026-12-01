@@ -90,6 +90,7 @@ atlas tenants validate contoso
 
 - **Names.** Lowercase letters, digits, and dashes, up to 32 characters. The name `default` holds the legacy top-level fields described in [Selecting a profile](#selecting-a-profile).
 - **Bucket.** A profile's tenant ID also names the bucket that commands read and write, `atlas-<tenant-id>`, unless `-t` overrides the tenant or the profile sets a [bucket override](#bucket-override). Switching profiles switches both the Microsoft 365 tenant and the backup bucket.
+- **Tenant ID.** Keep `tenant_id` immutable after first use. It is part of the salt Atlas uses to derive the key that unwraps the tenant's data key, and it determines the default bucket name. Use the Microsoft Entra tenant GUID as the stable identifier in automation and control planes. Keep display names and editable slugs as separate labels. Atlas has no tenant ID rename operation.
 - **Shared secrets.** The S3 settings and the passphrase are the same for every profile, so one S3 key and one passphrase reach every profile's bucket. To isolate tenants from each other at the storage layer, see [Bucket isolation](/operations/storage-layout#bucket-isolation).
 - **Masking.** The secrets are each profile's client secret, `s3.secret-key`, and `encryption.passphrase`. `atlas config list` and `atlas config get` mask the shared secrets.
 

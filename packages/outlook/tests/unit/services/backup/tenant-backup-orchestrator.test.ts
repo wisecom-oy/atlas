@@ -5,6 +5,8 @@ import { DefaultTenantBackupOrchestrator } from '@/services/backup/tenant-backup
 import {
   MAILBOX_DISCOVERY_TOKEN,
   MANIFEST_REPOSITORY_TOKEN,
+  StorageError,
+  StorageFullError,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
 import type { ManifestRepository, TenantContextFactory } from '@wisecom/atlas-types';
@@ -111,6 +113,27 @@ describe('DefaultTenantBackupOrchestrator', () => {
     expect(result.failed).toBe(0);
     expect(result.outcomes).toHaveLength(3);
     expect(mock_backup.sync_mailbox).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits for owners already running and reports the owners still queued on capacity failure', async () => {
+    const in_flight = Promise.withResolvers<SyncResult>();
+    const capacity = new StorageFullError();
+    vi.mocked(mock_backup.sync_mailbox)
+      .mockRejectedValueOnce(new StorageError('Write failed', { cause: capacity }))
+      .mockReturnValueOnce(in_flight.promise);
+    const outcome = container
+      .get(DefaultTenantBackupOrchestrator)
+      .backup_tenant('t1', { concurrency: 2 });
+    const check = expect(outcome).rejects.toMatchObject({
+      code: 'ATLAS_STORAGE_FULL',
+      unattempted_owners: ['c@t.com'],
+      cause: capacity,
+    });
+    await vi.waitFor(() => expect(mock_backup.sync_mailbox).toHaveBeenCalledTimes(2));
+    in_flight.resolve(make_sync_result('uid-b@t.com'));
+
+    await check;
+    expect(mock_backup.sync_mailbox).toHaveBeenCalledTimes(2);
   });
 
   it('includes shared mailboxes and skips plain unlicensed ones', async () => {

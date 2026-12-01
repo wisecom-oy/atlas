@@ -8,6 +8,7 @@ import {
   type TeamsSnapshotIndex,
   type TeamsStoredBlobRef,
   type TeamsThread,
+  type ManifestObjectLockPolicy,
 } from '@wisecom/atlas-types';
 import { message_thread_blobs } from '@/services/shared/thread-blobs';
 
@@ -21,6 +22,9 @@ export interface TeamIndexInput {
   readonly team: TeamsGraphResource;
   readonly members: TeamsGraphResource[];
   readonly channels: TeamsChannelIndexEntry[];
+  readonly incomplete_channel_ids?: readonly string[] | undefined;
+  /** The retention the run applied; recorded only when it applied one. */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 /** The fields of a per-channel cursor, supplied by the orchestrator. */
@@ -68,11 +72,15 @@ export function build_team_index(input: TeamIndexInput): TeamsSnapshotIndex {
     team: input.team,
     members: input.members,
     channels: input.channels,
+    ...(input.incomplete_channel_ids?.length
+      ? { incomplete_channel_ids: input.incomplete_channel_ids }
+      : {}),
     totals: {
       thread_count: sum_of(input.channels, (channel) => channel.thread_count),
       message_count: sum_of(input.channels, (channel) => channel.message_count),
       size_bytes: sum_of(input.channels, (channel) => channel.size_bytes),
     },
+    ...(input.object_lock ? { object_lock: input.object_lock } : {}),
   };
 }
 

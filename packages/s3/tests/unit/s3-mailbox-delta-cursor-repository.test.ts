@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { StorageError, UnreadableContentError } from '@wisecom/atlas-types';
+import { StorageError, UnreadableContentError, UnreadableStateError } from '@wisecom/atlas-types';
 import type { MailboxDeltaCursor } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { S3MailboxDeltaCursorRepository } from '@/adapters/s3-mailbox-delta-cursor-repository.adapter';
@@ -69,6 +69,16 @@ describe('S3MailboxDeltaCursorRepository', () => {
 
     // Reading it as absent would fall back to the manifest links and hide withheld folders.
     await expect(repo.load(harness.ctx, OWNER_B)).rejects.toBeInstanceOf(UnreadableContentError);
+  });
+
+  it('names the damaged cursor as sync state that a full backup rebuilds (#991)', async () => {
+    const harness = in_memory_tenant_context();
+    harness.set_raw(KEY_B, Buffer.from('not ciphertext at all, just bytes'));
+
+    const err = await repo.load(harness.ctx, OWNER_B).catch((reason: unknown) => reason);
+
+    expect(err).toBeInstanceOf(UnreadableStateError);
+    expect(err).toMatchObject({ key: KEY_B, rebuilt_by_full_backup: true });
   });
 
   it('raises UnreadableContentError for a cursor that decrypts to invalid JSON', async () => {

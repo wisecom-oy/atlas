@@ -2,7 +2,7 @@ import { S3Client, type S3ClientConfig } from '@aws-sdk/client-s3';
 import { DEFAULT_S3_TRANSPORT, type S3Config, type S3TransportSettings } from '@wisecom/atlas-core';
 import { warn_if_plaintext_endpoint } from '@/adapters/plaintext-endpoint-warning';
 import { create_s3_retry_strategy } from '@/adapters/s3-retry-strategy';
-import { translate_unanswered_requests } from '@/adapters/storage-unavailable-translation';
+import { translate_storage_failures } from '@/adapters/storage-failure-translation';
 
 export const S3_CLIENT_TOKEN = Symbol.for('S3Client');
 
@@ -14,7 +14,7 @@ export const S3_CLIENT_TOKEN = Symbol.for('S3Client');
 export function create_s3_client(config: S3Config): S3Client {
   warn_if_plaintext_endpoint(config.s3_endpoint);
   const client = new S3Client(build_s3_client_config(config));
-  translate_unanswered_requests(client);
+  translate_storage_failures(client);
   return client;
 }
 

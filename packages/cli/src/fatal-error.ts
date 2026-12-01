@@ -1,7 +1,14 @@
 import { inspect } from 'node:util';
 import { logger } from '@wisecom/atlas-core';
-import { AtlasError, UnreadableObjectsError, type AtlasErrorCode } from '@wisecom/atlas-types';
-import { log_quarantine_hint } from '@/command-unreadable-objects';
+import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
+import {
+  AtlasError,
+  StorageFullError,
+  UnreadableObjectsError,
+  UnreadableStateError,
+  type AtlasErrorCode,
+} from '@wisecom/atlas-types';
+import { log_quarantine_hint, log_state_object_hint } from '@/command-unreadable-objects';
 
 const ATLAS_EXIT_CODES = {
   ATLAS_AUTH_DENIED: 4,
@@ -39,6 +46,7 @@ const ATLAS_EXIT_CODES = {
   // The storage backend never answered through every attempt: it timed out or the connection
   // failed. Transient like an unavailable Graph, so a scheduler retries later (issue #924).
   ATLAS_STORAGE_UNAVAILABLE: 3,
+  ATLAS_STORAGE_FULL: 13,
   // A unit listing ended short of the count Graph reported. Nothing was written and every unit
   // kept its checkpoint: an incomplete run, the same category as a failed folder (issue #853).
   ATLAS_LISTING_INCOMPLETE: 2,
@@ -69,13 +77,25 @@ type ErrorFields = Record<string, unknown>;
 /** Reports a fatal command failure and selects its v5 exit category without parsing prose. */
 export function handle_fatal_error(err: unknown): void {
   const chain = error_chain(err);
-  const atlas_error = chain.find((error) => error instanceof AtlasError);
+  const capacity = chain.find((error) => error instanceof StorageFullError);
+  const raw_capacity = capacity ? undefined : chain.find(is_storage_capacity_refusal);
+  const atlas_error =
+    capacity ??
+    (raw_capacity
+      ? new StorageFullError({ cause: raw_capacity })
+      : chain.find((error) => error instanceof AtlasError));
   const statuses = chain.map(http_status);
   const atlas_code = atlas_error?.code ?? transport_atlas_code(statuses);
   const network_error = chain.some(is_transport_failure);
   process.exitCode = failure_exit_code(statuses, atlas_code, network_error);
 
-  logger.error(err instanceof Error ? err.message : String(err));
+  logger.error(
+    atlas_error instanceof StorageFullError
+      ? atlas_error.message
+      : err instanceof Error
+        ? err.message
+        : String(err),
+  );
   if (atlas_code) logger.error(`  Atlas code: ${atlas_code}`);
   if (atlas_error) log_remediation(atlas_error);
   for (const [index, error] of chain.entries()) {
@@ -161,7 +181,12 @@ function log_transport_details(error: ErrorFields): void {
 }
 
 function log_remediation(error: AtlasError): void {
+  if (error instanceof StorageFullError && error.unattempted_owners.length > 0) {
+    logger.error(`  Owners not attempted (${error.unattempted_owners.length}):`);
+    for (const owner of error.unattempted_owners) logger.error(`    ${owner}`);
+  }
   if (error instanceof UnreadableObjectsError) log_quarantine_hint(error.unreadable_keys);
+  if (error instanceof UnreadableStateError) log_state_object_hint(error);
   if (error.code === 'ATLAS_WRONG_PASSPHRASE') {
     logger.error(
       'Use the original encryption passphrase for this tenant. Do not replace or pad it, or ' +
@@ -184,8 +209,8 @@ function log_connection_hint(chain: ErrorFields[]): void {
       (error.$metadata !== null && typeof error.$metadata === 'object'),
   );
   if (is_storage) {
-    logger.error('Cannot connect to S3. Check the configured endpoint and S3/MinIO service.');
-    logger.error('  If using local MinIO: cd docker && docker compose up -d');
+    logger.error('Cannot connect to S3. Check the configured endpoint and S3 service.');
+    logger.error('  If using the bundled storage: cd docker && docker compose up -d');
   } else {
     logger.error('Cannot reach the remote service. Check DNS, network connectivity and endpoints.');
   }

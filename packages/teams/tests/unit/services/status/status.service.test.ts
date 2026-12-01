@@ -40,14 +40,25 @@ const EMPTY_SCAN: TeamsCursorScan = { cursors: [], unreadable_keys: [], unsuppor
 
 function setup(listings: TeamsTeamListing[], scans: Record<string, TeamsCursorScan> = {}) {
   const ctx = { destroy: vi.fn() };
-  const list_teams = vi.fn(async () => listings);
+  const stream_team_summaries = vi.fn(async function* () {
+    for (const { team_id, listing } of listings) {
+      yield {
+        ...listing,
+        team_id,
+        summaries: listing.indexes.map((index) => ({
+          ...index,
+          total_channels: index.channels.length,
+        })),
+      };
+    }
+  });
   const scan = vi.fn(async (_ctx: unknown, team_id: string) => scans[team_id] ?? EMPTY_SCAN);
   const service = new TeamsStatusService(
     { create_readonly: vi.fn(async () => ctx) } as unknown as TenantContextFactory,
-    { list_teams } as unknown as TeamsIndexRepository,
+    { stream_team_summaries } as unknown as TeamsIndexRepository,
     { scan } as unknown as TeamsChannelCursorRepository,
   );
-  return { service, list_teams, ctx, scan };
+  return { service, stream_team_summaries, ctx, scan };
 }
 
 function cursor_with_failed_roots(channel_id: string, root_ids: string[]): TeamsChannelCursor {
@@ -78,7 +89,7 @@ function cursor_with_failed_roots(channel_id: string, root_ids: string[]): Teams
 describe('TeamsStatusService.check_teams_status', () => {
   it('reports the newest readable index of each team with the keys it skipped', async () => {
     const newest = index('teams-snap-2000-bbbbbb', 2);
-    const { service, list_teams } = setup([
+    const { service, stream_team_summaries } = setup([
       {
         team_id: TEAM_A,
         listing: {
@@ -105,7 +116,7 @@ describe('TeamsStatusService.check_teams_status', () => {
         pending_recheck_count: 0,
       },
     ]);
-    expect(list_teams).toHaveBeenCalledTimes(1);
+    expect(stream_team_summaries).toHaveBeenCalledTimes(1);
   });
 
   it('still lists a team whose only indexes are newer-format, with no backup and the key reported', async () => {

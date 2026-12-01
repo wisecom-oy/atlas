@@ -18,6 +18,9 @@ atlas calendar verify -m user@example.com -s cal-snap-1735689600000-a1b2c3
 
 # Restore a snapshot into another mailbox
 atlas calendar restore -m user@example.com -s cal-snap-1735689600000-a1b2c3 -T other@example.com
+
+# Export a snapshot as iCalendar files, without Microsoft 365
+atlas calendar save -m <object-id> -s cal-snap-1735689600000-a1b2c3 --output calendar.zip
 ```
 
 `-m` accepts an email address or a Microsoft Entra ID object ID. `backup` prints the ID of each snapshot it creates.
@@ -74,11 +77,11 @@ A file attachment that fails to download or store is different: it fails its eve
 
 ## Permissions and licensing
 
-| Operation            | Microsoft Graph application permission         |
-| -------------------- | ---------------------------------------------- |
-| Backup               | `Calendars.Read`                               |
-| Restore              | `Calendars.ReadWrite`                          |
-| List, verify, delete | None: these read and write backup storage only |
+| Operation                  | Microsoft Graph application permission         |
+| -------------------------- | ---------------------------------------------- |
+| Backup                     | `Calendars.Read`                               |
+| Restore                    | `Calendars.ReadWrite`                          |
+| List, verify, save, delete | None: these read and write backup storage only |
 
 Passing a mailbox as an email address looks it up to an Entra object ID first, which needs `User.Read.All`. Passing the object ID skips that lookup. If you plan to restore, add both calendar permissions before the first calendar run. See [Entra ID setup](/azure-ad-setup).
 
@@ -113,6 +116,8 @@ Every command accepts `-t, --tenant <id>` to override the tenant from config. Th
 atlas calendar backup -m user@example.com
 atlas calendar backup -m user@example.com --full
 ```
+
+With `--retention-days`, the snapshot manifest records the policy as `object_lock`: the requested mode and days, and the applied mode and retain-until date, and the snapshot summary index repeats the applied mode and retain-until date. See [Immutability](/operations/immutability).
 
 Atlas lists the mailbox's calendars, default calendar first. Each calendar keeps its own sync checkpoint (a Microsoft Graph `events/delta` link), stored encrypted at `calendar/_meta/{mailbox}/delta.json`, so the next run reads only what changed. A run that changes nothing writes no snapshot, and `summary.snapshot_created` is `false`.
 
@@ -196,6 +201,58 @@ atlas calendar verify -m user@example.com -s cal-snap-123 --fast
 
 A full check lists each damaged object: one the bucket reports as absent, ciphertext that fails authentication, or a checksum mismatch. It exits `1` when a check fails and `2` when interrupted. Any other storage error stops the run.
 
+### save
+
+Writes one snapshot as a zip archive that opens without Atlas: an iCalendar (`.ics`) file per calendar, every event as Microsoft Graph returned it, and the captured file attachments. `save` reads storage only and makes no Microsoft Graph request, so it works while Microsoft 365 is unavailable, after the mailbox is gone, and with read-only storage credentials.
+
+```bash
+atlas calendar save -m <object-id> -s cal-snap-123 --output calendar.zip
+```
+
+| Flag                          | Description                                 | Default                                  |
+| ----------------------------- | ------------------------------------------- | ---------------------------------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                     | Required                                 |
+| `-s, --snapshot <id>`         | Snapshot to save                            | Required                                 |
+| `--output <path>`             | Zip file to write                           | `calendar-<snapshot-id>-<timestamp>.zip` |
+| `-y, --yes`                   | Overwrite an existing output without asking | `false`                                  |
+| `-t, --tenant <id>`           | Tenant identifier                           | Config default                           |
+
+Pass the mailbox as its object ID to keep the run off Microsoft Graph entirely. An email address is looked up first, as for `list` and `verify`.
+
+The archive layout:
+
+```text
+calendar.json                                  snapshot, calendars, every event with its files, and what is missing
+calendars/<calendar>/calendar.ics              every event of the calendar, METHOD:PUBLISH
+calendars/<calendar>/events/<event>.json       the event as Microsoft Graph returned it
+calendars/<calendar>/attachments/<event>/<file> captured file attachments
+```
+
+Folder and file names are the display name or subject, letters and digits only, followed by 8 hex characters of the SHA-256 of the item ID. An attachment keeps its extension.
+
+How the `.ics` expresses what the backup stored:
+
+| Stored                         | In the `.ics`                                                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Recurring series               | One `VEVENT` with an `RRULE` built from the Graph recurrence pattern and range (`COUNT` or `UNTIL`)               |
+| Cancelled occurrences          | `EXDATE` on the series                                                                                            |
+| Changed occurrences            | A `VEVENT` each, with the series `UID` and a `RECURRENCE-ID` naming the occurrence it replaces                   |
+| Series time zone               | `TZID` with the IANA name, and a `VTIMEZONE`. Windows zone names map through the Unicode CLDR table              |
+| Times stored in UTC            | UTC times. All-day events as dates                                                                                |
+| Organizer and attendees        | `ORGANIZER` and `ATTENDEE`, with role and response                                                                |
+| HTML body                      | `DESCRIPTION` as plain text, and the HTML as `X-ALT-DESC` for Outlook                                             |
+| Reminder                       | A `VALARM`                                                                                                        |
+
+- **A series keeps its wall-clock time.** Each series is written in its own zone, so a 16:00 meeting stays at 16:00 after a daylight saving change. Each `VTIMEZONE` carries the rules in force in the year the snapshot was taken. Clients that know the IANA name, such as Google Calendar and Apple Calendar, apply their own rules instead.
+- **What iCalendar cannot express is reported, not guessed.** A recurrence pattern with no `RRULE` form keeps only its first occurrence in the `.ics`, and a zone Atlas cannot resolve, such as an Exchange custom zone, is written as floating local time. Each case is a warning on stderr and is listed under `not_expressed_in_ics` in `calendar.json`. Warnings do not change the exit code, because the event's JSON in the archive holds it in full.
+- **Damaged objects are named, not dropped.** An event or attachment that is missing, fails AES-GCM authentication, or does not match its recorded SHA-256 is listed on stderr and under `left_out` in `calendar.json`, and the run exits `2`. An event whose attachment is damaged is still written.
+- **`complete` in `calendar.json`** is `true` only when nothing was left out and the run was not interrupted. Ctrl+C stops after the current event and still writes the archive, with `"interrupted": true` and the count of events not reached. It exits `2`.
+- **Overwriting.** If `--output` names an existing file, Atlas asks before it reads storage. `-y` overwrites without asking, as for [`atlas teams save`](/teams-backup#save).
+
+::: warning The archive is not encrypted
+It holds every event in clear text, including the names and addresses of organizers and attendees, who are other people. Store and transfer it as you would the mailbox itself, and delete it when it has served its purpose. See [Exports leave the encryption boundary](/security#exports-leave-the-encryption-boundary).
+:::
+
 ### delete
 
 | Flag                          | Description                                     | Default        |
@@ -215,6 +272,17 @@ Without `-s`, every calendar backup for the mailbox is removed, manifests before
 ::: danger Irreversible
 Deletion cannot be undone. Objects written under an Object Lock retention request (`--retention-days`, `--lock-mode`) stay until the retention period ends. See [Erasure](/security#erasure).
 :::
+
+### prune
+
+Removes the mailbox's snapshots created before a cut-off, and the event and attachment objects no kept snapshot references. The newest snapshot is always kept.
+
+```bash
+atlas calendar prune -m user@example.com --before 365d --dry-run
+atlas calendar prune -m user@example.com --before 365d -y
+```
+
+Each snapshot is complete, so every kept snapshot keeps restoring without the removed ones, and the next backup stays incremental. Objects under Object Lock retention are reported as retained and removed by a later run. See [Snapshot retention](/operations/retention) and the [CLI reference](/reference/cli#atlas-workload-prune).
 
 ### quarantine
 
@@ -278,6 +346,7 @@ See [Exit codes](/reference/cli#exit-codes) for the full list.
 | Attachments on single exceptions        | Attachments added to one occurrence of a series are not stored. Reported and counted the same way              |
 | Read-only calendars                     | Birthdays and read-only shares are skipped. Back them up from their owner if needed                            |
 | Calendar groups                         | Not recorded or recreated                                                                                      |
+| Item and reference attachments in `save` | Not in the archive, because the backup never captured them                                                    |
 
 Series depend on the Microsoft Graph beta endpoint; see [Recurring series](#recurring-series).
 
@@ -309,6 +378,12 @@ if (run.snapshot) {
     targetMailboxId: 'other@example.com',
   });
   console.log(`Restored ${restored.eventsRestored}, skipped ${restored.eventsSkipped}`);
+
+  const saved = await atlas.calendar.save('user@example.com', {
+    snapshotId: run.snapshot.snapshotId,
+    outputPath: 'calendar.zip',
+  });
+  if (saved.warnings.length > 0) console.warn(saved.warnings);
 }
 ```
 
@@ -316,8 +391,9 @@ if (run.snapshot) {
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `backup().summary` | `calendarsScanned`, `calendarsSkipped`, `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `warnings`, `attachmentsSkipped`, `errors`, `healthy`, `unreadableKeys` |
 | `restore()`        | `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`                                                             |
+| `save()`           | `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings`, `errors`, `outputPath`, `totalBytes`, `interrupted`                     |
 
-`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
+`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
 
 ## See also
 

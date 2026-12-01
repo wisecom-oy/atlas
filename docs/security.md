@@ -69,6 +69,8 @@ Atlas derives the KEK with scrypt, a memory-hard function that makes GPU and ASI
 
 A re-wrap picks up the current parameters. Until then, a tenant keeps the parameters it was created with.
 
+Keep the original tenant ID with the passphrase. Atlas includes `tenant_id` in the scrypt salt, so supplying a different ID has the same effect as supplying a wrong passphrase. Even with the correct passphrase and an intact copy of the bucket, Atlas cannot unwrap the data key until you restore the original ID.
+
 **The passphrase is the whole defence against offline guessing.** The wrapped DEK sits next to the data with its KDF parameters in plaintext, so anyone with read access to the bucket can try passphrases offline. Atlas refuses to wrap a key under a passphrase shorter than **14 UTF-8 bytes**: at first-time key creation, in `atlas keys rewrap`, for the SDK `encryptionPassphrase` option, and in `atlas config set encryption.passphrase`. Keys already wrapped under a shorter passphrase still open, with a warning on every run.
 
 Byte length is a floor, not an entropy guarantee. For production, use at least five random words or 20 random characters.
@@ -313,6 +315,7 @@ A failed authentication tag never looks like a successful empty result:
 | --- | --- |
 | Outlook attachment | An error on the restore result, counted in `attachment_error_count` |
 | Drive file in an export | An error and an integrity failure |
+| Contact, photo, event, or event attachment in a `contacts save` or `calendar save` archive | An error naming the item, an entry under `left_out` in the archive's index, and exit `2`. The object is not written |
 | Snapshot manifest | `UnreadableObjectsError` naming the path, raised by a read of that snapshot or of a chain that needs it, and reported by every listing that skips it. Only a genuinely absent object reads as absent. A storage outage stays a `StorageError` |
 | Version index | The same, from `list-versions`, `restore-version`, and `verify`. A scan of version watermarks logs it and captures those versions again |
 
@@ -329,10 +332,10 @@ An unverified byte may travel, but nothing makes it visible until the whole obje
 
 ```bash
 ATLAS_S3_ENDPOINT="https://s3.example.com"   # any endpoint not on this machine
-ATLAS_S3_ENDPOINT="http://localhost:9000"    # local MinIO only
+ATLAS_S3_ENDPOINT="http://localhost:9000"    # local S3 endpoint only
 ```
 
-Use `https://` for any endpoint on another machine. Atlas accepts plain `http://` because local MinIO needs it. Content stays protected over HTTP, since every object is AES-256-GCM ciphertext and SigV4 signs requests without sending the secret key, but the traffic around the content is visible to anyone on the network path:
+Use `https://` for any endpoint on another machine. Atlas accepts plain `http://` for local S3 endpoints. Content stays protected over HTTP, since every object is AES-256-GCM ciphertext and SigV4 signs requests without sending the secret key, but the traffic around the content is visible to anyone on the network path:
 
 | Exposed over plain HTTP | Why it matters |
 | --- | --- |
@@ -343,7 +346,7 @@ Use `https://` for any endpoint on another machine. Atlas accepts plain `http://
 
 Atlas warns once per run for each plain `http://` endpoint whose host is not loopback (`localhost`, `*.localhost`, `127.0.0.0/8`, `::1`). It does not refuse the endpoint, because a self-hosted setup may terminate TLS on a trusted network.
 
-The bundled `docker/docker-compose.yml` publishes MinIO on `127.0.0.1` only and has no fallback root password, so it does not start until one is set. Root on the bucket can bypass governance-mode Object Lock and delete every backup not under compliance retention, so the root password and the bind address decide who can reach the archive. Widening the bind address takes an explicit `MINIO_BIND_ADDRESS` setting. See [Network exposure](/self-hosting/storage#network-exposure).
+The bundled SeaweedFS Compose file requires an access key and secret key and publishes only the S3 port on `127.0.0.1`. Administrators can bypass governance-mode retention. Protect the administrator key and use TLS when exposing storage to another host. See [Network exposure](/self-hosting/storage#network-exposure).
 
 Microsoft Graph is stricter: Atlas refuses to call it at all when `NODE_TLS_REJECT_UNAUTHORIZED=0` disables certificate validation. Storage has no equivalent check.
 
@@ -519,6 +522,23 @@ Channel messages hold personal data: what people wrote, who they addressed, and 
 - **Deleted messages stay in older snapshots.** Atlas does not remove a message from snapshots taken before it was deleted in Teams, and later snapshots carry the deleted message forward. Its blobs stay until `atlas teams delete --team` removes the team's data, or `atlas delete --purge` removes the tenant's. Deleting one snapshot removes only its manifest.
 - **Reused blobs keep their first retention.** An unchanged thread or file is not uploaded again, so it keeps the Object Lock retention set when it was first written. A later run does not extend it.
 
+## Reading stored items
+
+The SDK reads `contacts.readContact`, `contacts.readContactPhoto`, `calendar.readEvent`, `calendar.readEventAttachment`, `teams.readChannel`, and `teams.readHostedContent` return decrypted items to the host process. They need read access to the bucket and the passphrase, and no Microsoft Graph permission, so they work with the read-only credentials in [S3 permissions by command class](#s3-permissions-by-command-class). They write nothing and take no owner lease.
+
+- **The host decides who sees what.** Atlas has no notion of an end user. A backup portal that serves these reads must check that the signed-in user may see that mailbox or team before it calls them.
+- **Other people's data.** Events carry organizers, attendees, and bodies, and channel messages are other people's correspondence. Log the item IDs a host serves, not the payloads.
+- **Integrity first.** Each item is decrypted and checked against its recorded SHA-256 before it is returned. A damaged item rejects with `UnreadableObjectsError` naming its key and never returns partial bytes.
+
+## Exports leave the encryption boundary
+
+`save` decrypts a snapshot into an archive anyone holding it can read. That is its purpose: the data must open without Atlas, the passphrase, or Microsoft 365. Nothing in the archive is encrypted.
+
+- **Who can export.** `save` needs read access to the bucket and the passphrase, nothing more. Read-only storage credentials are enough, and no Microsoft Graph permission is involved. Treat both as a grant to read every exported workload.
+- **What a Contacts or Calendar archive holds.** Every contact, with phone numbers, addresses, notes, and photos, or every event, with its body, location, organizer, and attendees. Organizers and attendees are other people, so an archive made for one person's data-subject request also carries personal data of third parties. Review it before you hand it over.
+- **Where it lands.** A file target is written under a random temporary name next to `--output` and renamed into place only when complete. On Windows the finished file is marked as downloaded from the internet, so opening an `.ics` or `.vcf` from it gets the usual warning. A stream target is never on local disk, which suits an SDK host that serves the archive directly to an authenticated user.
+- **Lifetime.** Atlas does not track or delete exports. Retention, Object Lock, and `delete` act on the bucket only, so an archive outlives the backup it came from. Delete exports once they have served their purpose.
+
 ## Storage request events
 
 An SDK host can pass `onStorageRequest` to receive one event per S3 request (see [Storage request events](/reference/storage-request-events)). Hosts often export these to metrics systems that are less protected than the backup bucket, so the event carries only values that identify nothing:
@@ -555,7 +575,7 @@ The purge and the key re-wrap take a tenant lease first, so a backup, restore, d
 
 ### Per-user erasure is not available for Teams
 
-Atlas cannot erase one person's Teams messages. Each message version is its own blob, but Atlas has no operation that removes a single blob: every snapshot that lists a message references its blob, and a deleted message stays in older snapshots through its `kept` version. `atlas teams delete -s` removes a manifest and leaves its blobs in place, because later snapshots can reference them. `atlas teams delete -y` removes the team's blobs, unless Object Lock retains them. An erasure request for one person therefore needs the whole team removed, or the data handled outside Atlas.
+Atlas cannot erase one person's Teams messages. Each message version is its own blob, but Atlas has no operation that removes a single blob: every snapshot that lists a message references its blob, and a deleted message stays in older snapshots through its `kept` version. `atlas teams delete -s` removes a manifest and leaves its blobs in place, because later snapshots can reference them. `atlas teams prune` removes old snapshots together with the blobs only they referenced, but a message any kept snapshot lists stays. `atlas teams delete -y` removes the team's blobs, unless Object Lock retains them. An erasure request for one person therefore needs the whole team removed, or the data handled outside Atlas.
 
 ### Pruning old snapshots
 
@@ -563,10 +583,10 @@ Atlas cannot erase one person's Teams messages. Each message version is its own 
 
 What a prune does not erase:
 
-- **What a kept snapshot still shows.** The oldest kept snapshot becomes a baseline that holds every message or file its restore showed, however old. A file unchanged for years stays as long as a kept snapshot contains it.
+- **What a kept snapshot still shows.** For Outlook, OneDrive, and SharePoint the oldest kept snapshot becomes a baseline that holds every message or file its restore showed, however old. A contact, event, or Teams message any kept snapshot lists stays too. An item unchanged for years stays as long as a kept snapshot contains it.
 - **Removal records.** The baseline records the message IDs (Outlook), or the names and paths (OneDrive, SharePoint), of items the removed snapshots listed and its own restore did not show, so that an older manifest Object Lock keeps cannot bring them back. They stay until a later prune moves the baseline past them, and only those a retained manifest still lists are carried further.
 - **Anything under retention.** A retained manifest or object stays readable with the tenant key until its retain-until date, and stays listed in the result. Atlas never sends `BypassGovernanceRetention`. The baseline's previous manifest version stays as a noncurrent version until that snapshot is itself pruned.
-- **Content while references are unknown.** While the owner has a damaged or quarantined manifest or version index, the prune removes old snapshots but deletes no content, and says so.
+- **Content while references are unknown.** While the owner has a damaged or quarantined manifest or version index, or a Teams channel shard or read checkpoint it cannot read, the prune removes old snapshots but deletes no content, and says so.
 - **Legacy per-file version indexes** (`index/{owner}/files/`) and the versions they list.
 
 Content keys are per owner and each ciphertext is bound to its key, so a prune never deletes another owner's data and never needs to read another owner's manifests. A bucket lifecycle rule that expires objects by age is not a substitute: it deletes content that newer snapshots still reference through the chain and through deduplication.
@@ -575,7 +595,7 @@ Content keys are per owner and each ciphertext is bound to its key, so a prune n
 
 | Outcome | When | What it means |
 | --- | --- | --- |
-| **Retained** | The backend names Object Lock as the reason. AWS returns `AccessDenied: Access Denied because object protected by object lock`, MinIO returns `InvalidRequest: Object is WORM protected and cannot be overwritten` | The object becomes deletable when retention expires |
+| **Retained** | The backend names Object Lock as the reason, or a lookup after a generic access denial confirms unexpired retention or an active legal hold on the refused version | The lock blocks deletion until retention expires or the legal hold is lifted |
 | **Failed** | Anything else, including a missing `s3:DeleteObjectVersion` permission, an unreachable endpoint, or a bucket policy | Nothing is scheduled to remove it. Fix the cause and rerun |
 
 Atlas classifies uncertain cases as failures. An IAM gap reported as retained would suggest an erasure is scheduled when nothing is: a false alarm costs an investigation, a false all-clear costs the erasure.

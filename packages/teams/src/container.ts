@@ -10,6 +10,7 @@ import {
   TEAMS_INDEX_REPOSITORY_TOKEN,
   TEAMS_QUARANTINE_USE_CASE_TOKEN,
   TEAMS_SAVE_USE_CASE_TOKEN,
+  TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   TEAMS_STATUS_USE_CASE_TOKEN,
   TEAMS_VERIFICATION_USE_CASE_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
@@ -30,6 +31,7 @@ import { TeamsCatalogService } from '@/services/catalog/catalog.service';
 import { TeamsDeletionService } from '@/services/deletion/deletion.service';
 import { TeamsQuarantineService } from '@/services/quarantine/quarantine.service';
 import { TeamsSaveService } from '@/services/save/save.service';
+import { TeamsSnapshotPruneService } from '@/services/retention/prune.service';
 import { TeamsStatusService } from '@/services/status/status.service';
 import { TeamsVerificationService } from '@/services/verification/verification.service';
 
@@ -85,4 +87,8 @@ export function bind_teams(container: Container, options: TeamsBindingOptions = 
   container.bind(TEAMS_DELETION_USE_CASE_TOKEN).to(TeamsDeletionService).inSingletonScope();
   container.bind(TEAMS_SAVE_USE_CASE_TOKEN).to(TeamsSaveService).inSingletonScope();
   container.bind(TEAMS_QUARANTINE_USE_CASE_TOKEN).to(TeamsQuarantineService).inSingletonScope();
+  container
+    .bind(TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
+    .to(TeamsSnapshotPruneService)
+    .inSingletonScope();
 }

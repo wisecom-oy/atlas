@@ -330,6 +330,19 @@ Conditional write failed for key <key>: another writer replaced the object right
 
 Only in [single-writer mode or with a host exclusion](/self-hosting/storage#backends-without-conditional-writes). Atlas wrote the object, read its ETag back, and found a different object stored, so a second process wrote the same key at the same moment. The run fails instead of continuing on state that is no longer its own. Find the second process: another scheduler, a manual run, or a host exclusion that granted one owner twice. Then rerun.
 
+## Storage full or over quota
+
+`ATLAS_STORAGE_FULL` (exit `13`) means S3 explicitly reported insufficient capacity or an exceeded quota. Examples include HTTP `507`, `XMinioStorageFull`, `InsufficientStorage`, `QuotaExceeded`, and `EntityTooLarge` when the response explicitly says a quota was exceeded. Free space or raise the quota before running the backup again.
+
+| Backend | Symptom | Recovery |
+| --- | --- | --- |
+| MinIO | `507 XMinioStorageFull` at its minimum free-drive threshold. `IncompleteBody` or `InternalError` can appear as the drives fill. | Add capacity or remove data eligible for deletion. On a versioned bucket, deleting a key can leave its versions and bytes in storage. |
+| Ceph RGW | `403 QuotaExceeded` for a bucket or user quota. | Check the bucket and user quotas. Free capacity under the applicable quota or increase it. |
+| SeaweedFS 4.55 | Generic `500 InternalError` on writes. Deletes can succeed while the volume's disk usage stays the same. | Check free space on the volume servers. The bundled master checks for vacuum every five minutes. Leave room to compact eligible volumes. See [SeaweedFS setup](/self-hosting/storage#run-seaweedfs-in-docker). |
+| RustFS 1.0.6 | Generic `503 ServiceUnavailable` on writes. Deletes can also get `503` when the volume is full. | Restore free space at the storage host or add capacity. Repeated S3 deletes may not help until the backend accepts them again. |
+
+Generic `500` and `503` replies carry no capacity signal and retain their normal retry handling. If the same error repeats across jobs, check backend logs, filesystem usage, and quotas before scheduling more attempts. See [SeaweedFS volume vacuum](https://github.com/seaweedfs/seaweedfs/blob/master/REST_API.md#vacuum-deleted-space).
+
 ## Decryption failures
 
 A decryption failure means the passphrase does not match the one that protected the tenant's data, or the stored key or data is damaged. Atlas never generates a key over an existing one, so a damaged key cannot be replaced in place.
@@ -499,10 +512,13 @@ Outlook, Contacts, Calendar, OneDrive, and SharePoint keep a delta cursor (the s
 | `is corrupt or tampered` | `ATLAS_CONTENT_UNREADABLE`, exit `9` | The object failed AES-256-GCM authentication or JSON parsing. Retrying does not help. Treat it as possible tampering first |
 | `belongs to a different owner` | `ATLAS_CONTENT_UNREADABLE`, exit `9` | The cursor decrypted but names another mailbox, owner, or site than its key. Every Outlook cursor shares `_meta/outlook-cursors/`, so encryption alone does not stop one mailbox's cursor being copied over another's. Treat it as tampering or an operator copy mistake |
 
+Both `ATLAS_CONTENT_UNREADABLE` cases raise `UnreadableStateError` in the SDK, with the object's key in `key`, so a host can tell damaged sync state from a damaged manifest (`UnreadableObjectsError`) without reading the message. The CLI says so too, and suggests `--full` where it repairs the object. Sync state records where the next backup resumes; no snapshot depends on it.
+
 To recover a damaged delta cursor:
 
-1. Restore an earlier version of the cursor from bucket versioning, or delete the cursor so the next run is a full backup.
-2. For Outlook, both differ: a run without a cursor resumes from the checkpoints in the mailbox's latest manifest, and `atlas outlook backup --full` never reads the cursor, so it runs past a damaged one and replaces it. See [Outlook cursor carries folder links of another mailbox](#outlook-cursor-carries-folder-links-of-another-mailbox) for what each costs.
+1. Outlook, Contacts, and Calendar: run the backup with `--full`. A full backup does not read the cursor, so it runs past a damaged one and replaces it.
+2. OneDrive and SharePoint: a full backup reads the cursor too. Restore an earlier version of the cursor from bucket versioning, or delete the cursor so the next run is a full backup.
+3. For Outlook, a run without a cursor resumes from the checkpoints in the mailbox's latest manifest instead of reading everything again. See [Outlook cursor carries folder links of another mailbox](#outlook-cursor-carries-folder-links-of-another-mailbox) for what each costs.
 
 To recover a damaged `identity-registry.json`, restore an earlier version from bucket versioning.
 

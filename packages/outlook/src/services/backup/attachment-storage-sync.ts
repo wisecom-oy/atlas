@@ -1,5 +1,6 @@
 import type { TenantContext } from '@wisecom/atlas-types';
 import { is_unrecordable_failure } from '@/services/backup/message-payload-store';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { MailboxConnector, ManifestEntry, MessageAttachment } from '@wisecom/atlas-types';
@@ -133,7 +134,13 @@ export async function flush_pending_attachments(
       }
     });
 
-    await Promise.all(tasks);
+    const outcomes = await Promise.allSettled(tasks);
+    for (const outcome of outcomes) {
+      if (outcome.status === 'rejected') throw_if_storage_full(outcome.reason);
+    }
+    const rejected = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (rejected)
+      throw rejected.reason instanceof Error ? rejected.reason : new Error(String(rejected.reason));
   }
   return true;
 }

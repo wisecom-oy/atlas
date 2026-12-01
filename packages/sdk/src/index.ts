@@ -85,6 +85,10 @@ export type {
   ContactsSdkSnapshotManifest,
   ContactsSdkSnapshotSummary,
   ContactsSdkDeletionResult,
+  ContactsSdkStoredContact,
+  ContactsSdkStoredPhoto,
+  ContactsSdkSaveOptions,
+  ContactsSdkSaveResult,
 } from '@wisecom/atlas-types';
 
 export type {
@@ -98,6 +102,10 @@ export type {
   CalendarSdkSnapshotManifest,
   CalendarSdkSnapshotSummary,
   CalendarSdkDeletionResult,
+  CalendarSdkStoredEvent,
+  CalendarSdkStoredAttachment,
+  CalendarSdkSaveOptions,
+  CalendarSdkSaveResult,
 } from '@wisecom/atlas-types';
 
 export type {
@@ -130,6 +138,9 @@ export type {
   TeamsSdkVerificationResult,
   TeamsSdkSaveOptions,
   TeamsSdkSaveResult,
+  TeamsSdkChannelPageOptions,
+  TeamsSdkChannelPage,
+  TeamsSdkStoredHostedContent,
   TeamsSdkSnapshotIndex,
   TeamsSdkSnapshotListing,
   TeamsSdkTeamStatus,
@@ -194,6 +205,7 @@ export {
   StorageError,
   ConfigError,
   UnreadableObjectsError,
+  UnreadableStateError,
   SnapshotNotNewestError,
   StoredObjectConflictError,
   RefusedWriteError,
@@ -204,6 +216,7 @@ export {
   GraphUnavailableError,
   ListingIncompleteError,
   StorageUnavailableError,
+  StorageFullError,
 } from '@wisecom/atlas-types';
 export type {
   AtlasErrorCode,

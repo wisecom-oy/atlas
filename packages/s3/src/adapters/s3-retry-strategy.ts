@@ -1,4 +1,5 @@
 import type { S3ClientConfig } from '@aws-sdk/client-s3';
+import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
 
 /** The token-based retry strategy interface the SDK's retry middleware drives. */
 export type S3RetryStrategy = Extract<
@@ -49,6 +50,7 @@ function retry_token(count: number, delay_ms: number): RetryToken {
 }
 
 function is_retryable(error_info: RetryErrorInfo): boolean {
+  if (is_storage_capacity_refusal(error_info.error)) return false;
   return error_info.errorType === 'THROTTLING' || error_info.errorType === 'TRANSIENT';
 }
 

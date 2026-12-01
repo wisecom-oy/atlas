@@ -38,7 +38,16 @@ Physical size is usually below logical size, because each unique file or message
 - noncurrent versions stay until they expire
 - legacy index objects and staging leftovers take space that no snapshot references
 
-A complete report includes `logical_bytes_referenced`, so you can compare the two figures in one place, and `logical_bytes_by_workload` splits it across Outlook, OneDrive, SharePoint, and Teams. Computing it reads the manifests, which needs the tenant's data key. A bucket with no backups, or a copy without the key, returns the physical report only.
+A complete report includes `logical_bytes_referenced`, so you can compare the two figures in one place, and `logical_bytes_by_workload` splits it across every workload. A workload without backups reports `0`. Computing it uses the snapshot summaries and reads manifests or Teams indexes when a row is missing or unusable. This needs the tenant's data key. A bucket with no backups, or a copy without the key, returns the physical report only.
+
+How each workload's logical figure is counted follows how its snapshots are written:
+
+| Workload | Logical bytes | Why |
+| --- | --- | --- |
+| Outlook, OneDrive, SharePoint | Sum of every snapshot's size | Each manifest holds one run's changes, so every snapshot adds data no other snapshot counts |
+| Contacts, Calendar, Teams | Size of each mailbox's or team's newest snapshot | Each snapshot holds the whole mailbox or team, so summing them would count unchanged items once per backup |
+
+For Contacts and Calendar the newest snapshot leaves out items deleted before it was taken, which older snapshots still hold until a [prune](/operations/retention) removes them. A Teams snapshot keeps deleted messages, so its newest snapshot covers every message the team's backups hold. Atlas 7.3.0 and earlier summed every Teams snapshot, so a team that never changed seemed to grow with each backup, and left Contacts and Calendar out.
 
 ## Categories
 
@@ -82,7 +91,7 @@ The report lists every object, so it is exact. Listing costs requests:
 
 A tenant with two million stored versions needs about 2,000 list requests per run. Providers such as AWS bill list requests at the PUT rate, so weigh that count against how often you schedule the report. The `list_requests` field in the output gives the exact count for each run.
 
-Memory use stays flat as the object count grows. `--by owner` grows with the number of owners and sites, not with the number of objects.
+Atlas discovers the owner prefixes below the workload directories and lists up to four independent prefixes at a time. Prefix discovery adds requests, and a large individual owner's prefix still uses one sequential listing. Memory grows with the number of queued prefixes and, with `--by owner`, the number of owner and site rows. Each listing worker holds one page at a time.
 
 ## Split a long run
 

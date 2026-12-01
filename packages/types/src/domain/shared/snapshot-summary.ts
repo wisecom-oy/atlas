@@ -92,6 +92,11 @@ export interface ContactsSnapshotSummary extends SnapshotSummary {
   readonly mailbox_id: string;
   /** The manifest's `total_contacts` count. */
   readonly total_contacts: number;
+  /**
+   * The Object Lock retention the manifest was written with, when it had one. Absent on rows of
+   * manifests written without retention or by 7.3.0 and earlier (#987).
+   */
+  readonly object_lock?: ManifestObjectLockEffectivePolicy | undefined;
 }
 
 /** A calendar snapshot as the mailbox summary index records it (#727). */
@@ -99,4 +104,9 @@ export interface CalendarSnapshotSummary extends SnapshotSummary {
   readonly mailbox_id: string;
   /** The manifest's `total_events` count. */
   readonly total_events: number;
+  /**
+   * The Object Lock retention the manifest was written with, when it had one. Absent on rows of
+   * manifests written without retention or by 7.3.0 and earlier (#987).
+   */
+  readonly object_lock?: ManifestObjectLockEffectivePolicy | undefined;
 }

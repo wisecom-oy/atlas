@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type {
   HeldOwnerLease,
+  ManifestObjectLockPolicy,
   NoSnapshotReason,
   TeamsChannelCheckpointRepository,
   TeamsChannelCursorRepository,
@@ -47,9 +48,12 @@ export interface SnapshotPersistInput {
   readonly members: TeamsGraphResource[];
   /** The merged channel list the index would hold. */
   readonly channels: TeamsChannelIndexEntry[];
+  readonly incomplete_channel_ids?: readonly string[] | undefined;
   /** The latest readable index, if any. Detects a run that changed nothing. */
   readonly previous: TeamsSnapshotIndex | undefined;
   readonly saves: readonly ChannelSave[];
+  /** The retention the run applied, recorded on the index it writes. */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 /** The index written by a run, or the reason none was written. */
@@ -104,9 +108,12 @@ export async function persist_team_snapshot(
       team: input.team,
       members: input.members,
       channels: input.channels,
+      incomplete_channel_ids: input.incomplete_channel_ids,
+      object_lock: input.object_lock,
     });
     ports.lease.assert_held();
     await ports.indexes.save(ctx, index);
+    await ports.indexes.refresh_team_summary?.(ctx, input.team_id, ports.lease);
   }
   const updated_at = input.backup_at.toISOString();
   for (const { channel_id, entry, output } of input.saves) {
@@ -167,8 +174,7 @@ function snapshot_skip_reason(input: SnapshotPersistInput): NoSnapshotReason | u
   }
   if (
     input.previous !== undefined &&
-    snapshot_fingerprint(input.team, input.members, input.channels) ===
-      snapshot_fingerprint(input.previous.team, input.previous.members, input.previous.channels)
+    snapshot_fingerprint(input) === snapshot_fingerprint(input.previous)
   ) {
     return 'no_changes';
   }
@@ -180,14 +186,16 @@ function snapshot_skip_reason(input: SnapshotPersistInput): NoSnapshotReason | u
  * because Graph returns them in no stable order. Each channel is represented by its shard key, so
  * a channel whose shard content changed changes the fingerprint.
  */
-function snapshot_fingerprint(
-  team: TeamsGraphResource,
-  members: TeamsGraphResource[],
-  channels: TeamsChannelIndexEntry[],
-): string {
+function snapshot_fingerprint({
+  team,
+  members,
+  channels,
+  incomplete_channel_ids,
+}: Pick<SnapshotPersistInput, 'team' | 'members' | 'channels' | 'incomplete_channel_ids'>): string {
   return canonical_json({
     team,
     members: [...members].sort((a, b) => String(a.id).localeCompare(String(b.id))),
     channels: [...channels].sort((a, b) => a.channel_id.localeCompare(b.channel_id)),
+    incomplete_channel_ids: [...(incomplete_channel_ids ?? [])].sort(),
   });
 }

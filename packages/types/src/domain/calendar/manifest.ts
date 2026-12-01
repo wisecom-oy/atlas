@@ -1,3 +1,5 @@
+import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
+
 /** A calendar as captured in a snapshot. Restore lines calendars up by display name; the default calendar maps to the target's default. */
 export interface CalendarRecord {
   readonly calendar_id: string;
@@ -53,6 +55,12 @@ export interface CalendarSnapshotManifest {
   readonly total_size_bytes: number;
   readonly calendars: readonly CalendarRecord[];
   readonly entries: readonly CalendarEventEntry[];
+  /**
+   * The Object Lock retention the run stamped on the objects it wrote: the mode and days it
+   * requested, and the mode and retain-until instant it applied. Absent when the run requested
+   * none, and on manifests written by 7.3.0 or earlier, which readers treat as "not recorded" (#987).
+   */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 /** Per-calendar Graph event delta links, persisted between runs. */

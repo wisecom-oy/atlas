@@ -10,6 +10,9 @@ import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
 import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TargetTenantOption } from '@/ports/atlas/tenant.port';
+import type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
+import type { ContactsSaveOptions, ContactsSaveResult } from '@/ports/contacts/save.port';
+import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
 
@@ -33,6 +36,13 @@ export type ContactsSdkVerificationResult = Camelize<VerificationResult>;
 export type ContactsSdkSnapshotManifest = Camelize<ContactsSnapshotManifest>;
 export type ContactsSdkSnapshotSummary = Camelize<ContactsSnapshotSummary>;
 export type ContactsSdkDeletionResult = Camelize<DeletionResult>;
+export type ContactsSdkStoredContact = Camelize<ContactsStoredContact>;
+export type ContactsSdkStoredPhoto = Camelize<ContactsStoredPhoto>;
+export type ContactsSdkSaveOptions = Camelize<
+  Omit<ContactsSaveOptions, 'on_progress' | 'should_interrupt'>
+> &
+  SdkOperationOptions;
+export type ContactsSdkSaveResult = Camelize<ContactsSaveResult>;
 
 /** Mailbox arguments accept an Entra object ID or a mail address. */
 export interface ContactsApi {
@@ -48,6 +58,36 @@ export interface ContactsApi {
   listSnapshotSummaries(mailbox: string): Promise<ContactsSdkSnapshotSummary[]>;
   deleteMailboxData(mailbox: string): Promise<ContactsSdkDeletionResult>;
   deleteSnapshot(mailbox: string, snapshotId: string): Promise<ContactsSdkDeletionResult>;
+  /**
+   * Reads one stored contact of a snapshot, for an ID `listSnapshots` returned. Reads storage only
+   * and makes no Graph request. Rejects with `NotFoundError` for a contact the snapshot does not
+   * hold and `UnreadableObjectsError` for a damaged one.
+   */
+  readContact(
+    mailbox: string,
+    snapshotId: string,
+    contactId: string,
+  ): Promise<ContactsSdkStoredContact>;
+  /** Reads a stored contact's photo. Rejects with `NotFoundError` when it has none. */
+  readContactPhoto(
+    mailbox: string,
+    snapshotId: string,
+    contactId: string,
+  ): Promise<ContactsSdkStoredPhoto>;
+  /**
+   * Exports one snapshot as a zip: one vCard per contact with its photo, the stored JSON, and `contacts.json`.
+   * Reads storage only and makes no Graph request.
+   */
+  save(mailbox: string, options: ContactsSdkSaveOptions): Promise<ContactsSdkSaveResult>;
+  /**
+   * Removes the mailbox's snapshots created before `options.before` and the content no kept snapshot
+   * references. The newest snapshot is always kept, and each kept one stays complete, so no
+   * baseline is written and the next backup stays incremental. See `OutlookApi.pruneSnapshots`.
+   */
+  pruneSnapshots(
+    mailbox: string,
+    options: SnapshotPruneSdkOptions,
+  ): Promise<SnapshotPruneSdkResult>;
   /**
    * Moves an unreadable snapshot manifest to `_quarantine/{storageKey}` so listings, status and
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.

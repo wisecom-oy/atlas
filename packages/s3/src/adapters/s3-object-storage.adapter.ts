@@ -1,14 +1,14 @@
 import {
   GetObjectCommand,
-  DeleteObjectCommand,
   HeadObjectCommand,
   CreateMultipartUploadCommand,
   type S3Client,
 } from '@aws-sdk/client-s3';
-import { ObjectLockRetainedError, StorageError } from '@wisecom/atlas-types';
+import { StorageError } from '@wisecom/atlas-types';
 import type {
   ObjectStorage,
   ObjectStorageEtagResult,
+  StorageKeyPage,
   MultipartUploadHandle,
   StorageConditionalWriteCheck,
   StorageDeleteOutcome,
@@ -22,7 +22,7 @@ import { probe_bucket_immutability } from '@/adapters/s3-bucket-manager';
 import type { BucketCache } from '@/adapters/bucket-cache';
 import { abort_incomplete_multipart_uploads } from '@/adapters/s3-multipart-cleanup';
 import { S3MultipartUploadHandle } from '@/adapters/s3-multipart-upload-handle';
-import { is_object_lock_refusal } from '@/adapters/s3-error-classifier';
+import { delete_object } from '@/adapters/s3-object-delete';
 import {
   ObjectLockModeRejectedError,
   ObjectLockUnsupportedError,
@@ -30,7 +30,7 @@ import {
 } from '@/adapters/object-lock.errors';
 import { is_backend_mode_rejection } from '@/adapters/s3-error-classifier';
 import { copy_object_server_side } from '@/adapters/s3-large-copy';
-import { list_object_keys } from '@/adapters/s3-object-key-listing';
+import { list_object_keys, list_object_key_pages } from '@/adapters/s3-object-key-listing';
 import {
   list_object_version_pages,
   list_object_versions,
@@ -164,12 +164,8 @@ export class S3ObjectStorage implements ObjectStorage {
   }
 
   /** Removes a single object. @throws ObjectLockRetainedError when retention refuses the delete. */
-  async delete(key: string): Promise<void> {
-    try {
-      await this._client.send(new DeleteObjectCommand({ Bucket: this._bucket, Key: key }));
-    } catch (err) {
-      throw as_delete_failure(key, err);
-    }
+  delete(key: string): Promise<void> {
+    return delete_object(this._client, this._bucket, key);
   }
 
   /**
@@ -177,14 +173,8 @@ export class S3ObjectStorage implements ObjectStorage {
    *
    * @throws ObjectLockRetainedError when retention or a legal hold refuses the delete.
    */
-  async delete_version(key: string, version_id: string): Promise<void> {
-    try {
-      await this._client.send(
-        new DeleteObjectCommand({ Bucket: this._bucket, Key: key, VersionId: version_id }),
-      );
-    } catch (err) {
-      throw as_delete_failure(key, err);
-    }
+  delete_version(key: string, version_id: string): Promise<void> {
+    return delete_object(this._client, this._bucket, key, version_id);
   }
 
   /**
@@ -211,6 +201,11 @@ export class S3ObjectStorage implements ObjectStorage {
   /** Lists keys sharing the given prefix; `limit` stops enumeration early. */
   async list(prefix: string, limit?: number): Promise<string[]> {
     return this.collect_keys(prefix, () => true, limit);
+  }
+
+  /** Streams keys and, when a delimiter is supplied, immediate child prefixes. */
+  list_key_pages(prefix: string, delimiter?: string): AsyncIterable<StorageKeyPage> {
+    return list_object_key_pages(this._client, this._bucket, prefix, delimiter);
   }
 
   /**
@@ -359,13 +354,4 @@ export class S3ObjectStorage implements ObjectStorage {
     if (!probe.mode_supported)
       throw new ObjectLockModeRejectedError(this._bucket, policy.mode ?? 'UNKNOWN');
   }
-}
-
-/**
- * Names a refused delete for what it is. Retention and legal holds are an expected outcome a
- * caller reports as retained; anything else is a failure it must not file as recoverable.
- */
-function as_delete_failure(key: string, err: unknown): Error {
-  if (is_object_lock_refusal(err)) return new ObjectLockRetainedError(key, { cause: err });
-  return err instanceof Error ? err : new Error(String(err));
 }

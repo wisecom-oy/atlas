@@ -8,6 +8,7 @@ import {
   write_snapshot_summaries,
 } from '@/services/shared/snapshot-summary-store';
 import { logger } from '@/utils/logger';
+import { throw_if_storage_full } from '@/services/shared/storage-full';
 
 /** One write, plus one more after a concurrent writer changed the summary underneath it. */
 const MAX_SUMMARY_WRITE_ATTEMPTS = 2;
@@ -31,6 +32,7 @@ export async function record_snapshot_summary_or_warn<TManifest, TSummary extend
   try {
     await record_snapshot_summary(ctx, layout, owner_id, summary, lease);
   } catch (err) {
+    throw_if_storage_full(err);
     if (err instanceof OwnerLeaseLostError) throw err;
     logger.warn(
       `${layout.label} snapshot summary for ${owner_id} was not updated; lists and status ` +

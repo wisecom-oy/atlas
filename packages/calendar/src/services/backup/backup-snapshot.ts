@@ -3,6 +3,7 @@ import type {
   CalendarEventEntry,
   CalendarRecord,
   CalendarSnapshotManifest,
+  ManifestObjectLockPolicy,
 } from '@wisecom/atlas-types';
 
 /** Counts of events added or changed, and of events that disappeared, between two states. */
@@ -61,6 +62,8 @@ export function build_snapshot_manifest(input: {
   readonly created_at: Date;
   readonly calendars: readonly CalendarRecord[];
   readonly entries: readonly CalendarEventEntry[];
+  /** The retention the run applied; recorded only when it applied one. */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }): CalendarSnapshotManifest {
   const total_size_bytes = input.entries.reduce(
     (sum, entry) =>
@@ -77,5 +80,6 @@ export function build_snapshot_manifest(input: {
     total_size_bytes,
     calendars: [...input.calendars],
     entries: [...input.entries],
+    ...(input.object_lock ? { object_lock: input.object_lock } : {}),
   };
 }

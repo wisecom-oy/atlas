@@ -1,5 +1,5 @@
 import { logger } from '@wisecom/atlas-core';
-import { UnreadableObjectsError } from '@wisecom/atlas-types';
+import { UnreadableObjectsError, type UnreadableStateError } from '@wisecom/atlas-types';
 
 /**
  * Exit code for stored content that exists and cannot be read, the `ATLAS_CONTENT_UNREADABLE`
@@ -87,5 +87,21 @@ export async function read_listing<T>(read: () => Promise<T>): Promise<ListingRe
       return { result: err.partial_result as T, unreadable_keys: err.unreadable_keys };
     }
     throw err;
+  }
+}
+
+/**
+ * Says that a damaged state object is sync state, not backup data, and how to repair it where a
+ * full backup does: it does not read the object and writes a new one (#991).
+ */
+export function log_state_object_hint(error: UnreadableStateError): void {
+  logger.error(
+    `  ${error.key} is sync state, which records where the next backup resumes. It is not ` +
+      'backup data: every snapshot still restores.',
+  );
+  if (error.rebuilt_by_full_backup) {
+    logger.error(
+      '  Run the backup with --full. A full backup does not read it and writes a new one.',
+    );
   }
 }

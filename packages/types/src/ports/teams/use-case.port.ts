@@ -1,4 +1,5 @@
 import type { OperationCost } from '@/domain/graph/cost';
+import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
 import type {
   TeamsGraphResource,
   TeamsSnapshotIndex,
@@ -8,6 +9,11 @@ import type { OperationControlOptions } from '@/ports/atlas/progress-event.port'
 import type { TeamsSnapshotListing } from '@/ports/teams/index-repository.port';
 import type { NoSnapshotReason, ObjectLockRequest } from '@/ports/backup/use-case.port';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';
+import type {
+  TeamsChannelPage,
+  TeamsChannelPageOptions,
+  TeamsStoredHostedContent,
+} from '@/ports/teams/stored-item.port';
 
 export interface TeamsBackupSummary {
   readonly channels_scanned: number;
@@ -80,6 +86,13 @@ export interface TeamsBackupResult {
   readonly team_id: string;
   readonly graph_cost?: OperationCost | undefined;
   readonly snapshot: TeamsSnapshotIndex | undefined;
+  /**
+   * The Object Lock retention the run stamped on the backup objects it wrote: the mode and days it
+   * requested, and the mode and retain-until instant it applied. Set whenever the run requested
+   * retention, also when it created no snapshot; `snapshot.object_lock` holds the same when it did.
+   * Absent when the run requested none, and when it was cancelled before it started (#987).
+   */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
   readonly interrupted: boolean;
   readonly summary: TeamsBackupSummary;
 }
@@ -152,4 +165,35 @@ export interface TeamsCatalogUseCase {
     team_id: string,
     snapshot_id: string,
   ): Promise<TeamsThreadListing[]>;
+
+  /**
+   * Reads one page of a channel's threads from a snapshot, as `save` writes them. Reads storage
+   * only.
+   *
+   * @throws NotFoundError when the snapshot or the channel in it does not exist.
+   * @throws UnreadableObjectsError naming the keys of the damaged shard or messages; for messages
+   *   its `partial_result` is the page without them.
+   */
+  read_channel_page(
+    tenant_id: string,
+    team_id: string,
+    snapshot_id: string,
+    channel_id: string,
+    options?: TeamsChannelPageOptions,
+  ): Promise<TeamsChannelPage>;
+
+  /**
+   * Reads one captured hosted content of a stored message, root or reply. Reads storage only.
+   *
+   * @throws NotFoundError when the snapshot, channel, message, or hosted content does not exist.
+   * @throws UnreadableObjectsError naming the key when the stored content is damaged.
+   */
+  read_hosted_content(
+    tenant_id: string,
+    team_id: string,
+    snapshot_id: string,
+    channel_id: string,
+    message_id: string,
+    hosted_content_id: string,
+  ): Promise<TeamsStoredHostedContent>;
 }

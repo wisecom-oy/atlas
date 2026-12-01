@@ -1,4 +1,5 @@
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import type {
   SharePointDeltaItem,
   SharePointSiteConnector,
@@ -82,6 +83,7 @@ export async function retry_failed_items(
         capture,
       );
     } catch (err) {
+      throw_if_storage_full(err);
       // Cancelled mid-retry: the item keeps the attempt count it already had, and the caller
       // treats the library as interrupted (issue #344).
       if (abort_signal?.aborted !== true) throw err;

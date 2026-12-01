@@ -1,4 +1,6 @@
-import { attach_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
+import { apply_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
@@ -22,6 +24,7 @@ import type {
   TeamsIndexRepository,
   TenantContext,
   TenantContextFactory,
+  ManifestObjectLockPolicy,
 } from '@wisecom/atlas-types';
 import {
   OWNER_LEASE_TOKEN,
@@ -44,6 +47,7 @@ import {
 import {
   all_channels_foreign_errors,
   merge_channel_entries,
+  merge_incomplete_channel_ids,
   split_owned_channels,
 } from '@/services/backup/channel-entry-merger';
 import { process_channels, select_channels } from '@/services/backup/channel-run-loop';
@@ -70,6 +74,8 @@ interface RunSettings {
   readonly checkpoint_ctx?: TenantContext | undefined;
   /** Damaged newer indexes the baseline skipped, filled once it loads, for the failure path. */
   readonly unreadable_keys: string[];
+  /** The retention the run applied, recorded on the index it writes. */
+  readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 @injectable()
@@ -123,22 +129,25 @@ export class TeamsBackupService implements TeamsBackupUseCase {
         tenant_ctx,
         { workload: 'teams', owner_id: normalized_team_id, operation: 'backup' },
         async (lease) => {
-          const ctx = await attach_run_retention(tenant_ctx, options.object_lock_request);
-          return run_with_abort_signal(options.abort_signal, () =>
+          const retention = await apply_run_retention(tenant_ctx, options.object_lock_request);
+          const result = await run_with_abort_signal(options.abort_signal, () =>
             run_stopping_on_graph_outage(options.abort_signal, () =>
               run_with_teams_request_stats(settings.stats, () =>
-                this.run_backup(ctx, lease, tenant_id, normalized_team_id, options, {
+                this.run_backup(retention.ctx, lease, tenant_id, normalized_team_id, options, {
                   ...settings,
                   // Checkpoints are short-lived and rewritten every page: never put them under the run's lock.
                   checkpoint_ctx: tenant_ctx,
+                  object_lock: retention.object_lock,
                 }),
               ),
             ),
           );
+          // Reported whenever the run applied a policy, also when it wrote no snapshot (#987).
+          return with_run_object_lock(result, retention.object_lock);
         },
       );
     } catch (err) {
-      throw attach_unreadable_keys(err, settings.unreadable_keys);
+      throw attach_unreadable_keys(find_storage_full_error(err) ?? err, settings.unreadable_keys);
     } finally {
       tenant_ctx.destroy();
     }
@@ -168,7 +177,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
     append_all(settings.unreadable_keys, baseline.unreadable_keys);
     const unlisted = await probe_unlisted_channels(
       { connector: this._connector, tenant_id, team_id },
-      baseline.previous?.channels,
+      baseline.previous,
       all_channels,
     );
     emit_backup_progress(options, 'processing', 0);
@@ -231,8 +240,15 @@ export class TeamsBackupService implements TeamsBackupUseCase {
         team,
         members,
         channels,
+        incomplete_channel_ids: merge_incomplete_channel_ids(
+          all_channels,
+          state.records,
+          baseline.previous?.incomplete_channel_ids,
+          unlisted.present_ids,
+        ),
         previous: baseline.previous,
         saves,
+        object_lock: settings.object_lock,
       },
     );
     finish_operation_progress(

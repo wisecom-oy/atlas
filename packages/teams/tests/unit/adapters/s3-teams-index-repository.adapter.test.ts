@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { TenantContext } from '@wisecom/atlas-types';
+import {
+  UnreadableObjectsError,
+  UnreadableStateError,
+  type TenantContext,
+} from '@wisecom/atlas-types';
 import {
   stub_encrypted_object_store,
   type StubEncryptedObjectStore,
@@ -138,6 +142,20 @@ describe('S3TeamsIndexRepository.find_by_snapshot', () => {
 
     expect(index).toBeUndefined();
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('names a damaged index as backup data to quarantine, not as sync state (#991)', async () => {
+    const store = stub_encrypted_object_store();
+    const key = TEAMS_KEYS.manifest_key(TEAM, NEW_SNAPSHOT);
+    const { ctx } = make_ctx(store, { [key]: Buffer.from('not ciphertext') });
+
+    const err = await new S3TeamsIndexRepository()
+      .find_by_snapshot(ctx, TEAM, NEW_SNAPSHOT)
+      .catch((reason: unknown) => reason);
+
+    expect(err).toBeInstanceOf(UnreadableObjectsError);
+    expect(err).not.toBeInstanceOf(UnreadableStateError);
+    expect((err as UnreadableObjectsError).unreadable_keys).toEqual([key]);
   });
 });
 

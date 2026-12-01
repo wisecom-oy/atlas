@@ -8,6 +8,7 @@ import type {
   TeamsDeletionUseCase,
   TeamsSaveUseCase,
   QuarantineUseCase,
+  SnapshotPruneUseCase,
 } from '@wisecom/atlas-types';
 import {
   TEAMS_BACKUP_USE_CASE_TOKEN,
@@ -17,10 +18,14 @@ import {
   TEAMS_DELETION_USE_CASE_TOKEN,
   TEAMS_SAVE_USE_CASE_TOKEN,
   TEAMS_QUARANTINE_USE_CASE_TOKEN,
+  TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
+import { with_camelized_outage_result } from '@/outage-partial-result';
+import { with_camelized_partial_result } from '@/partial-listing';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
+import { adapt_prune_options } from '@/snapshot-prune-options';
 
 /** Builds the TeamsApi sub-namespace from the DI container. */
 export function create_teams_api(tenant_id: string, container: Container): TeamsApi {
@@ -31,12 +36,15 @@ export function create_teams_api(tenant_id: string, container: Container): Teams
   const deletion = container.get<TeamsDeletionUseCase>(TEAMS_DELETION_USE_CASE_TOKEN);
   const save = container.get<TeamsSaveUseCase>(TEAMS_SAVE_USE_CASE_TOKEN);
   const quarantine = container.get<QuarantineUseCase>(TEAMS_QUARANTINE_USE_CASE_TOKEN);
+  const prune = container.get<SnapshotPruneUseCase>(TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
 
   return {
     async backup(team_id, options) {
       // Tracked like Outlook: the cost covers every Graph call the backup made, graphCost included.
-      const [result, cost_result] = await run_with_cost_tracking(() =>
-        backup.backup_team(tenant_id, team_id, adapt_operation_options(options)),
+      const [result, cost_result] = await with_camelized_outage_result(() =>
+        run_with_cost_tracking(() =>
+          backup.backup_team(tenant_id, team_id, adapt_operation_options(options)),
+        ),
       );
       return camelize({ ...result, graph_cost: cost_result });
     },
@@ -72,6 +80,32 @@ export function create_teams_api(tenant_id: string, container: Container): Teams
           tenant_id,
           team_id,
           adapt_required_operation_options(options, 'teams.save()'),
+        ),
+      );
+    },
+    async pruneSnapshots(team_id, options) {
+      const adapted = adapt_prune_options(options, 'teams.pruneSnapshots');
+      return camelize(await prune.prune_snapshots(tenant_id, team_id, adapted));
+    },
+    async readChannel(team_id, snapshot_id, channel_id, options) {
+      return camelize(
+        await with_camelized_partial_result(() =>
+          catalog.read_channel_page(tenant_id, team_id, snapshot_id, channel_id, {
+            cursor: options?.cursor,
+            limit: options?.limit,
+          }),
+        ),
+      );
+    },
+    async readHostedContent(team_id, snapshot_id, channel_id, message_id, hosted_content_id) {
+      return camelize(
+        await catalog.read_hosted_content(
+          tenant_id,
+          team_id,
+          snapshot_id,
+          channel_id,
+          message_id,
+          hosted_content_id,
         ),
       );
     },

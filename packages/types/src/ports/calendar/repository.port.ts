@@ -36,6 +36,11 @@ export interface CalendarManifestRepository {
     mailbox_id: string,
   ): Promise<ReadableSnapshotSummaries<CalendarSnapshotSummary>>;
 
+  /** Lists every mailbox's snapshots from their summary indexes, decrypting only rowless manifests. */
+  list_all_snapshot_summaries(
+    ctx: TenantContext,
+  ): Promise<ReadableSnapshotSummaries<CalendarSnapshotSummary>>;
+
   /**
    * Finds a mailbox's manifest by snapshot ID.
    *

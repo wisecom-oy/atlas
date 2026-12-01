@@ -75,7 +75,8 @@ export type StorageLifecycleCheck =
       readonly status: 'checked';
       readonly missing_actions: readonly StorageLifecycleMissingAction[];
     }
-  | { readonly status: 'not_checked'; readonly detail: string };
+  | { readonly status: 'not_checked'; readonly detail: string }
+  | { readonly status: 'unsupported'; readonly detail: string };
 
 /** Outcome of adding the Atlas lifecycle rules a bucket lacked and resetting broken state rules. */
 export type StorageLifecycleUpdate =
@@ -86,7 +87,7 @@ export type StorageLifecycleUpdate =
       readonly replaced_rule_ids: readonly string[];
     }
   | { readonly status: 'unchanged' }
-  | { readonly status: 'failed'; readonly detail: string };
+  | { readonly status: 'failed'; readonly detail: string; readonly write_unsupported?: true };
 
 export interface StorageCheckResult {
   readonly bucket: string;
@@ -94,6 +95,10 @@ export interface StorageCheckResult {
   readonly versioning_enabled: boolean;
   readonly object_lock_enabled: boolean;
   readonly mode_supported: boolean;
+  /** Probes the endpoint explicitly declined to implement. */
+  readonly unsupported_probes?: readonly (
+    'head_bucket' | 'versioning' | 'object_lock' | 'default_retention'
+  )[];
   /**
    * The bucket's default retention, if one is set. Atlas never sets one since 6.1.0; a default
    * found here was left by an older version or set by hand, and it locks every write that carries
