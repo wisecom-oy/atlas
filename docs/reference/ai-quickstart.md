@@ -1,12 +1,12 @@
 ---
-description: Prompt a coding agent such as Claude Code or Codex to build a local Atlas test lab with MinIO and one verified test mailbox backup. Lab use only.
+description: Prompt a coding agent such as Claude Code or Codex to build a local Atlas test lab with SeaweedFS and one verified test mailbox backup. Lab use only.
 ---
 
 # AI quickstart
 
-Paste the prompt below into a coding agent that runs shell commands on your machine, such as Claude Code, Codex, or Pi. It clones Atlas and builds a local test lab from what the repository ships: MinIO from `docker/docker-compose.yml`, the CLI built from source, the root `.env.example` as the configuration template, and one verified backup of a test mailbox.
+Paste the prompt below into a coding agent that runs shell commands on your machine, such as Claude Code, Codex, or Pi. It clones Atlas and builds a local test lab from what the repository ships: SeaweedFS from `docker/docker-compose.yml`, the CLI built from source, the root `.env.example` as the configuration template, and one verified backup of a test mailbox.
 
-The agent follows the `docs/` folder of its own clone, so the lab matches the code it builds. The lab is not for production: MinIO listens on localhost only, and the agent asks before it installs system packages, handles your Microsoft Entra credentials, or writes to Microsoft 365.
+The agent follows the `docs/` folder of its own clone, so the lab matches the code it builds. The lab is not for production: SeaweedFS listens on localhost only, and the agent asks before it installs system packages, handles your Microsoft Entra credentials, or writes to Microsoft 365.
 
 ## Before you start
 
@@ -25,8 +25,8 @@ Work step by step, run each command yourself, and show me the result of each
 step before moving on.
 
 Rules:
-1. Never print, log, or echo secrets: the Entra client secret, S3 keys, MinIO
-   root password, or the encryption passphrase. Refer to them by variable name.
+1. Never print, log, or echo secrets: the Entra client secret, S3 keys, SeaweedFS
+   administrator secret key, or the encryption passphrase. Refer to them by variable name.
 2. Ask me before installing system packages (Git, Docker, Node.js, OpenSSL),
    enabling Corepack, or using sudo.
 3. Ask me for the Entra tenant ID and client ID. Never invent them. Never ask
@@ -47,11 +47,11 @@ Steps:
 2. Clone the repository to ~/atlas-lab and work inside it from now on.
    Read docs/getting-started.md, docs/configuration.md,
    docs/self-hosting/storage.md, and docs/security.md.
-3. Start MinIO with the repository's compose file (docs/self-hosting/storage.md):
+3. Start SeaweedFS with the repository's compose file (docs/self-hosting/storage.md):
    - Copy docker/.env.example to docker/.env and chmod 600 it.
-   - Set MINIO_ROOT_USER=atlas-lab and MINIO_ROOT_PASSWORD to the output of
+   - Set SEAWEEDFS_ACCESS_KEY=atlas-lab and SEAWEEDFS_SECRET_KEY to the output of
      `openssl rand -hex 32`. Compose refuses to start without a password.
-   - Leave MINIO_BIND_ADDRESS=127.0.0.1 so MinIO is reachable from this
+   - Leave SEAWEEDFS_BIND_ADDRESS=127.0.0.1 so SeaweedFS is reachable from this
      machine only.
    - Run `docker compose up -d` in docker/ and wait until the container
      reports healthy.
@@ -82,7 +82,7 @@ Steps:
 9. Run `atlas outlook list -m <mailbox>`, take the newest snapshot ID, and
    run `atlas outlook verify -m <mailbox> -s <snapshot-id>`. It must pass.
 10. Finish with a short summary: what is running, every file you created or
-    changed, the MinIO console URL (http://127.0.0.1:9001), and how to tear
+    changed, the S3 endpoint (http://127.0.0.1:9000), and how to tear
     the lab down (`docker compose down -v` in docker/, then delete
     ~/atlas-lab).
 ```
@@ -92,11 +92,11 @@ Steps:
 | Item | Location | Notes |
 | --- | --- | --- |
 | Repository | `~/atlas-lab` | Fresh clone. Tracked files stay unchanged unless the agent reports why |
-| MinIO | `127.0.0.1:9000` (S3), `127.0.0.1:9001` (console) | `docker/docker-compose.yml`, built from MinIO source at a pinned commit, ports bound to loopback |
-| MinIO credentials | `~/atlas-lab/docker/.env` | Random root password, mode 600 |
+| SeaweedFS | `127.0.0.1:9000` (S3) | `docker/docker-compose.yml`, pinned SeaweedFS image, S3 port bound to loopback |
+| SeaweedFS credentials | `~/atlas-lab/docker/.env` | Random administrator secret key, mode 600 |
 | Atlas CLI | `packages/cli/dist/cli.mjs`, linked as `atlas` | Built from the cloned source, so it matches the cloned docs |
 | Atlas configuration | `~/atlas-lab/.env` | Mode 600. The CLI loads it from the working directory |
-| Backup bucket | `atlas-<tenant-id>` in MinIO | Created lock-capable on the first backup |
+| Backup bucket | `atlas-<tenant-id>` in SeaweedFS | Created lock-capable on the first backup |
 
 ## Security notes
 
@@ -109,5 +109,5 @@ The lab keeps the encryption passphrase in a plaintext file, which is acceptable
 ## See also
 
 - [Getting started](/getting-started): the same setup by hand
-- [Storage](/self-hosting/storage): MinIO for production
+- [Storage](/self-hosting/storage): SeaweedFS for production
 - [CLI reference](/reference/cli)

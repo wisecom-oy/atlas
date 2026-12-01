@@ -332,10 +332,10 @@ An unverified byte may travel, but nothing makes it visible until the whole obje
 
 ```bash
 ATLAS_S3_ENDPOINT="https://s3.example.com"   # any endpoint not on this machine
-ATLAS_S3_ENDPOINT="http://localhost:9000"    # local MinIO only
+ATLAS_S3_ENDPOINT="http://localhost:9000"    # local S3 endpoint only
 ```
 
-Use `https://` for any endpoint on another machine. Atlas accepts plain `http://` because local MinIO needs it. Content stays protected over HTTP, since every object is AES-256-GCM ciphertext and SigV4 signs requests without sending the secret key, but the traffic around the content is visible to anyone on the network path:
+Use `https://` for any endpoint on another machine. Atlas accepts plain `http://` for local S3 endpoints. Content stays protected over HTTP, since every object is AES-256-GCM ciphertext and SigV4 signs requests without sending the secret key, but the traffic around the content is visible to anyone on the network path:
 
 | Exposed over plain HTTP | Why it matters |
 | --- | --- |
@@ -346,7 +346,7 @@ Use `https://` for any endpoint on another machine. Atlas accepts plain `http://
 
 Atlas warns once per run for each plain `http://` endpoint whose host is not loopback (`localhost`, `*.localhost`, `127.0.0.0/8`, `::1`). It does not refuse the endpoint, because a self-hosted setup may terminate TLS on a trusted network.
 
-The bundled `docker/docker-compose.yml` publishes MinIO on `127.0.0.1` only and has no fallback root password, so it does not start until one is set. Root on the bucket can bypass governance-mode Object Lock and delete every backup not under compliance retention, so the root password and the bind address decide who can reach the archive. Widening the bind address takes an explicit `MINIO_BIND_ADDRESS` setting. See [Network exposure](/self-hosting/storage#network-exposure).
+The bundled SeaweedFS Compose file requires an access key and secret key and publishes only the S3 port on `127.0.0.1`. Administrators can bypass governance-mode retention. Protect the administrator key and use TLS when exposing storage to another host. See [Network exposure](/self-hosting/storage#network-exposure).
 
 Microsoft Graph is stricter: Atlas refuses to call it at all when `NODE_TLS_REJECT_UNAUTHORIZED=0` disables certificate validation. Storage has no equivalent check.
 

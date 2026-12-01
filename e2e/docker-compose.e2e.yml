@@ -5,8 +5,8 @@
 # configuration that works on every version, so an image bump cannot silently disable the
 # immutability suite. `test_00_preflight` asserts `storage-check` still reports `lock-capable`.
 #
-# Built from MinIO's source by `docker/minio/Dockerfile`, the same image `docker/docker-compose.yml`
-# gives operators, so the immutability suite runs against what self-hosters run. No prebuilt
+# Built from MinIO's source by `docker/minio/Dockerfile`, the same image `docker/docker-compose.minio.yml`
+# ships for existing MinIO deployments. No prebuilt
 # community image pulls anonymously any more: Docker Hub removed `minio/minio` (2026-09-12) and
 # quay.io refuses it (2026-09-24), which killed the nightly at this step (issues #406, #429, #800).
 # The Dockerfile pins MinIO by commit, so the backend changes only with a reviewable diff, and

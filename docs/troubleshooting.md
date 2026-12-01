@@ -338,7 +338,7 @@ Only in [single-writer mode or with a host exclusion](/self-hosting/storage#back
 | --- | --- | --- |
 | MinIO | `507 XMinioStorageFull` at its minimum free-drive threshold. `IncompleteBody` or `InternalError` can appear as the drives fill. | Add capacity or remove data eligible for deletion. On a versioned bucket, deleting a key can leave its versions and bytes in storage. |
 | Ceph RGW | `403 QuotaExceeded` for a bucket or user quota. | Check the bucket and user quotas. Free capacity under the applicable quota or increase it. |
-| SeaweedFS 4.55 | Generic `500 InternalError` on writes. Deletes can succeed while the volume's disk usage stays the same. | Check free space on the volume servers. Reclaim space from deleted objects with `volume.vacuum` in `weed shell` once there is room to compact the volume. |
+| SeaweedFS 4.55 | Generic `500 InternalError` on writes. Deletes can succeed while the volume's disk usage stays the same. | Check free space on the volume servers. The bundled master checks for vacuum every five minutes. Leave room to compact eligible volumes. See [SeaweedFS setup](/self-hosting/storage#run-seaweedfs-in-docker). |
 | RustFS 1.0.6 | Generic `503 ServiceUnavailable` on writes. Deletes can also get `503` when the volume is full. | Restore free space at the storage host or add capacity. Repeated S3 deletes may not help until the backend accepts them again. |
 
 Generic `500` and `503` replies carry no capacity signal and retain their normal retry handling. If the same error repeats across jobs, check backend logs, filesystem usage, and quotas before scheduling more attempts. See [SeaweedFS volume vacuum](https://github.com/seaweedfs/seaweedfs/blob/master/REST_API.md#vacuum-deleted-space).
