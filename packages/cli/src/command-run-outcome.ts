@@ -109,6 +109,23 @@ export function report_unmatched_file_filters(unmatched: readonly string[] | und
 }
 
 /**
+ * Names each `--event` or `--contact` value the snapshot does not hold while other values matched,
+ * and exits partial unless a stronger code is already set. A selection that matched nothing at all
+ * is a NotFoundError from the service instead (issue #1011).
+ */
+export function report_unmatched_item_ids(
+  unmatched: readonly string[] | undefined,
+  item_noun: string,
+): void {
+  if (!unmatched || unmatched.length === 0) return;
+  for (const id of unmatched) {
+    logger.error(`  ${item_noun} "${id}" is not in the snapshot`);
+  }
+  logger.error(`${item_noun}s unmatched: ${unmatched.length} -- exit ${EXIT_PARTIAL}`);
+  if (!process.exitCode) process.exitCode = EXIT_PARTIAL;
+}
+
+/**
  * Prints a drive backup's verdict line. A damaged stored object makes the run UNHEALTHY even when
  * every item landed, as Teams does since #722: a HEALTHY line beside exit 9 hid the damage
  * (issue #709). An unhealthy run exits partial. A run whose only finding is a damaged object keeps
