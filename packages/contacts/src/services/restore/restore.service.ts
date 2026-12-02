@@ -5,13 +5,17 @@ import {
   finish_operation_progress,
 } from '@wisecom/atlas-core/services/shared/operation-progress';
 import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+import { select_entries_by_id } from '@wisecom/atlas-core/services/shared/entry-id-selection';
 import { inject, injectable } from 'inversify';
 import type {
+  ContactFolderRecord,
+  ContactManifestEntry,
   ContactsConnector,
   ContactsManifestRepository,
   ContactsRestoreOptions,
   ContactsRestoreResult,
   ContactsRestoreUseCase,
+  ContactsSnapshotManifest,
   TenantContext,
   OwnerLeasePort,
   TenantContextFactory,
@@ -25,7 +29,21 @@ import {
 } from '@wisecom/atlas-types';
 
 import { restore_all_entries } from '@/services/restore/restore-entry-loop';
-import { map_source_folders } from '@/services/restore/restore-folder-mapper';
+import { folders_holding, map_source_folders } from '@/services/restore/restore-folder-mapper';
+
+/**
+ * The folders a restore maps onto the target: every folder of the snapshot for a full restore, as
+ * before `contact_ids` existed, and only the folders holding a selected contact, with their
+ * parents, otherwise.
+ */
+function folders_to_map(
+  manifest: ContactsSnapshotManifest,
+  options: ContactsRestoreOptions,
+  selected: readonly ContactManifestEntry[],
+): readonly ContactFolderRecord[] {
+  if (options.contact_ids === undefined) return manifest.folders;
+  return folders_holding(manifest.folders, selected);
+}
 
 /**
  * Restores a contacts snapshot into the source mailbox or a target mailbox. Existing contacts
@@ -89,15 +107,21 @@ export class ContactsRestoreService implements ContactsRestoreUseCase {
     if (manifest === undefined) {
       throw new NotFoundError(`No contacts snapshot ${options.snapshot_id} found for this mailbox`);
     }
+    // Matched against the manifest alone, so a selection that matches nothing fails before Graph.
+    const selection = select_entries_by_id(manifest.entries, options.contact_ids, {
+      id_of: (entry) => entry.contact_id,
+      noun: 'contact',
+    });
 
     const mapping = await map_source_folders(
       this._connector,
       { tenant_id, mailbox_id: target_id },
-      manifest.folders,
+      folders_to_map(manifest, options, selection.entries),
     );
     const loop = await restore_all_entries(
       { ctx, connector: this._connector, tenant_id, target_mailbox_id: target_id },
-      manifest.entries,
+      selection.entries,
+      new Set(manifest.entries.map((entry) => entry.contact_id)),
       mapping.target_by_source,
       options,
     );
@@ -106,7 +130,7 @@ export class ContactsRestoreService implements ContactsRestoreUseCase {
       'restore',
       'contacts',
       loop.processed,
-      manifest.entries.length,
+      selection.entries.length,
       loop.interrupted,
     );
 
@@ -117,6 +141,9 @@ export class ContactsRestoreService implements ContactsRestoreUseCase {
       folders_created: mapping.folders_created,
       errors: [...mapping.errors, ...loop.errors],
       interrupted,
+      ...(selection.unmatched_ids.length > 0
+        ? { unmatched_contact_ids: selection.unmatched_ids }
+        : {}),
     };
   }
 }
