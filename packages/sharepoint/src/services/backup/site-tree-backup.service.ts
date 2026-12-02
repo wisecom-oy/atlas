@@ -25,6 +25,7 @@ import type {
 import {
   OwnerBusyError,
   StorageFullError,
+  define_completed_results,
   SHAREPOINT_BACKUP_USE_CASE_TOKEN,
   SHAREPOINT_CONNECTOR_TOKEN,
 } from '@wisecom/atlas-types';
@@ -32,6 +33,10 @@ import { logger } from '@wisecom/atlas-core/utils/logger';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
 import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
+import {
+  is_graph_outage,
+  outage_with_partial_result,
+} from '@wisecom/atlas-core/services/shared/graph-outage-latch';
 import { build_empty_result } from '@/services/backup/backup-builders';
 import { interrupted_before_scan } from '@/services/backup/interrupted-scan-result';
 
@@ -71,10 +76,12 @@ export class SharePointSiteTreeBackupService implements SharePointSiteTreeBackup
 
     const root_findings = listing_findings(tree, include_subsites);
     const subsites = include_subsites ? tree.sites : [];
+    const results: SharePointBackupResult[] = [];
+    let current_owner = options.site_url || normalize_owner_id(root_site_id);
     let attempted = 0;
     try {
       const root_result = await this._backup.backup_site(tenant_id, root_site_id, options);
-      const results = [with_extra_findings(root_result, root_findings)];
+      results.push(with_extra_findings(root_result, root_findings));
       if (root_result.interrupted) return results;
 
       for (const subsite of subsites) {
@@ -83,6 +90,7 @@ export class SharePointSiteTreeBackupService implements SharePointSiteTreeBackup
           break;
         }
         logger.info(`Backing up subsite: ${subsite.display_name || subsite.site_url}`);
+        current_owner = owner_label(subsite);
         attempted++;
         const subsite_result = await this.backup_subsite_unless_busy(tenant_id, subsite, options);
         results.push(subsite_result);
@@ -90,11 +98,10 @@ export class SharePointSiteTreeBackupService implements SharePointSiteTreeBackup
       }
       return results;
     } catch (err) {
-      const capacity = find_storage_full_error(err);
-      if (!capacity) throw err;
-      throw new StorageFullError({
-        cause: capacity,
-        unattempted_owners: subsites.slice(attempted).map((site) => site.site_url || site.site_id),
+      throw site_tree_failure(err, {
+        completed_results: results,
+        failed_owner: current_owner,
+        unattempted_owners: subsites.slice(attempted).map(owner_label),
       });
     }
   }
@@ -119,6 +126,46 @@ export class SharePointSiteTreeBackupService implements SharePointSiteTreeBackup
       return busy_subsite_result(normalize_owner_id(subsite.site_id), err);
     }
   }
+}
+
+/** How a site is named to the caller in a rejection: its URL, or its ID when it has none. */
+function owner_label(site: SharePointSite): string {
+  return site.site_url || site.site_id;
+}
+
+/** Where a site-tree run stopped: the sites it finished, the one it was on, and those not started. */
+interface SiteTreeStop {
+  readonly completed_results: readonly SharePointBackupResult[];
+  readonly failed_owner: string;
+  readonly unattempted_owners: readonly string[];
+}
+
+/**
+ * The rejection of a site-tree run that a site's failure stopped, carrying the results of the
+ * sites finished before it (issue #1012). Every earlier site committed its own snapshot, so the
+ * caller must learn of them from the rejection rather than by listing each site again.
+ *
+ * A capacity refusal becomes a `StorageFullError` naming the site that met it and the subsites not
+ * started. A Graph outage keeps its class and its `partial_result`, the stopped site's own result,
+ * and gains `completed_results` on a copy, since one outage can reach more than one run. Any other
+ * failure is rethrown unchanged.
+ */
+function site_tree_failure(err: unknown, stop: SiteTreeStop): unknown {
+  const capacity = find_storage_full_error(err);
+  if (capacity) {
+    return new StorageFullError({
+      cause: capacity,
+      failed_owner: stop.failed_owner,
+      unattempted_owners: stop.unattempted_owners,
+      completed_results: stop.completed_results,
+    });
+  }
+  if (is_graph_outage(err)) {
+    const outage = outage_with_partial_result(err, err.partial_result);
+    define_completed_results(outage, stop.completed_results);
+    return outage;
+  }
+  return err;
 }
 
 /** The result of a subsite that was not backed up because another operation held it. */
