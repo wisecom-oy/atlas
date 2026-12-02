@@ -1,4 +1,9 @@
-import type { CalendarConnector, CalendarRecord, GraphCalendar } from '@wisecom/atlas-types';
+import type {
+  CalendarConnector,
+  CalendarEventEntry,
+  CalendarRecord,
+  GraphCalendar,
+} from '@wisecom/atlas-types';
 
 import { error_message } from '@/services/shared/error-message';
 import { is_run_fatal } from '@/services/shared/run-fatal-error';
@@ -29,6 +34,15 @@ function writable_by_name(calendars: readonly GraphCalendar[]): Map<string, stri
     if (!by_name.has(key)) by_name.set(key, calendar.id);
   }
   return by_name;
+}
+
+/** The snapshot calendars that hold at least one of `entries`, in snapshot order. */
+export function calendars_holding(
+  calendars: readonly CalendarRecord[],
+  entries: readonly CalendarEventEntry[],
+): CalendarRecord[] {
+  const held = new Set(entries.map((entry) => entry.calendar_id));
+  return calendars.filter((calendar) => held.has(calendar.calendar_id));
 }
 
 /**
