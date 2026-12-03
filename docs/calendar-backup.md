@@ -198,6 +198,30 @@ Lists the snapshots stored for a mailbox, newest first.
 atlas calendar list -m user@example.com
 ```
 
+#### Event entries
+
+```ts
+const [snapshot] = await atlas.calendar.listSnapshots('user@example.com');
+for (const entry of snapshot.entries) {
+  console.log(entry.subject, entry.startAt, entry.endAt, entry.isAllDay, entry.recurrence?.rangeType);
+}
+```
+
+Each snapshot entry records when its event takes place, so a host can draw a day, week, or agenda view without reading every event. These fields come from the same `events/delta` read as the event itself and cost no extra Microsoft Graph request.
+
+| Field        | Value                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `startAt`    | Graph `start.dateTime` in UTC, with no offset or `Z`, for example `2026-12-10T08:00:00.0000000`. For a series master, the first occurrence |
+| `endAt`      | Graph `end.dateTime`, in the same form and zone as `startAt`                                                                                |
+| `isAllDay`   | Graph `isAllDay`                                                                                                                            |
+| `recurrence` | Series masters only: `patternType`, `interval`, `rangeType` (`endDate`, `noEnd`, or `numbered`), `startDate`, `endDate` (only for `endDate`), `numberOfOccurrences` (only for `numbered`), and `timeZone` |
+
+- **Zone.** `startAt` and `endAt` are UTC for single instances and series masters alike. The strings carry no zone designator, so append `Z` before parsing them as instants.
+- **All-day events** are calendar dates, not instants: `startAt` is midnight of the first date and `endAt` midnight after the last, so the end date is exclusive. Read the date part and do not convert it to a local zone.
+- **Relation to `readEvent`.** For a single instance, `readEvent(...).event.start` holds the same value with `timeZone: "UTC"`. A series master is stored in its own zone, so `event.start` holds the same instant in the zone `event.start.timeZone` names, or for an all-day series the same date.
+- **Recurrence** says whether a series can have occurrences in a date window: none before `startDate`, and none after `endDate` for an `endDate` range. Its dates are in `timeZone`. It does not expand the series. The days of the week, exceptions, and cancelled occurrences are in the stored event.
+- **Older entries.** Snapshots written by 7.4.0 or earlier have only `startAt`. An unchanged event carries its entry forward, so its entry gains the new fields when the event changes, or on the next `--full` backup, which writes a new snapshot for that reason alone.
+
 ### verify
 
 Checks every object a snapshot references. A full check decrypts each object and compares it with its recorded SHA-256. `--fast` checks only that each object exists, without downloading or decrypting, which catches missing objects cheaply.
