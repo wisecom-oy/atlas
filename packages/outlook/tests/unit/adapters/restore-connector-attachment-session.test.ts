@@ -33,12 +33,20 @@ function hang(signal: AbortSignal | undefined): Promise<never> {
   });
 }
 
-/** A session whose chunk PUTs take the next answer from `puts`, `{}` once they run out. */
-function session_with(puts: unknown[]) {
+/**
+ * A session whose chunk PUTs take the next answer from `puts`, `{}` once they run out. Each read of
+ * the message's attachments lists the next names from `listings`, repeating the last.
+ */
+function session_with(puts: unknown[], listings: string[][] = [[]]) {
   let put_index = 0;
+  let get_index = 0;
   const graph = stub_graph_client(
     (call: GraphCall) => {
       if (call.method === 'post') return { uploadUrl: SESSION_URL };
+      if (call.method === 'get') {
+        const names = listings[Math.min(get_index++, listings.length - 1)] ?? [];
+        return { value: names.map((name) => ({ name })) };
+      }
       const answer = puts[put_index++] ?? {};
       if (answer === HANG) return hang(call.signal);
       if (answer instanceof Error) throw answer;
@@ -48,7 +56,9 @@ function session_with(puts: unknown[]) {
   );
   const connector = new GraphRestoreConnector(graph.client as unknown as Client);
   const chunk_puts = (): GraphCall[] => graph.calls.filter((call) => call.method === 'put');
-  return { connector, calls: graph.calls, chunk_puts };
+  const reads = (): GraphCall[] => graph.calls.filter((call) => call.method === 'get');
+  const writes = (): GraphCall[] => graph.calls.filter((call) => call.method !== 'get');
+  return { connector, calls: graph.calls, chunk_puts, reads, writes };
 }
 
 /** Adds an attachment of `bytes` and settles once `ms` of fake time has passed. */
@@ -104,7 +114,8 @@ describe('GraphRestoreConnector large attachment, final chunk (issue #891)', () 
   it('aborts a final chunk with no answer at its 60 s deadline and does not send it again', async () => {
     const { connector, chunk_puts } = session_with([HANG, {}]);
 
-    const outcome = await add_attachment(connector, 3.5 * MIB, 61_000);
+    // 60 s deadline, then about 30 s of reads that find no attachment.
+    const outcome = await add_attachment(connector, 3.5 * MIB, 100_000);
 
     expect(chunk_puts()).toHaveLength(1);
     expect(chunk_puts()[0]?.signal?.aborted).toBe(true);
@@ -132,12 +143,44 @@ describe('GraphRestoreConnector large attachment, final chunk (issue #891)', () 
   });
 
   it('opens the session with the attempt signal', async () => {
-    const { connector, calls } = session_with([{}]);
+    const { connector, writes } = session_with([{}]);
 
     await add_attachment(connector, 3.5 * MIB, 1_000);
 
-    expect(calls[0]?.url).toMatch(/createUploadSession$/);
-    expect(calls[0]?.signal).toBeInstanceOf(AbortSignal);
+    expect(writes()[0]?.url).toMatch(/createUploadSession$/);
+    expect(writes()[0]?.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe('GraphRestoreConnector large attachment, settling an unknown commit', () => {
+  it('counts a timed-out final chunk as added once the attachment is on the message', async () => {
+    const { connector, chunk_puts, reads } = session_with([HANG], [[], [], ['Report.docx']]);
+
+    expect(await add_attachment(connector, 3.5 * MIB, 120_000)).toBe('added');
+    expect(chunk_puts()).toHaveLength(1);
+    expect(reads()[0]?.url).toBe(`/users/${OWNER}/messages/msg-1/attachments?$select=name`);
+    expect(reads()).toHaveLength(3);
+  });
+
+  it('keeps the unknown outcome when the attachment never appears', async () => {
+    const { connector, chunk_puts, reads } = session_with([graph_error(504, 'GatewayTimeout')]);
+
+    const outcome = await add_attachment(connector, 3.5 * MIB, 120_000);
+
+    expect(outcome).toBeInstanceOf(UploadCommitUnknownError);
+    expect(chunk_puts()).toHaveLength(1);
+    expect(reads()).toHaveLength(5);
+  });
+
+  it('does not take an earlier attachment of the same name for this one', async () => {
+    const { connector } = session_with(
+      [graph_error(500, 'InternalServerError')],
+      [['Report.docx', 'Other.pdf']],
+    );
+
+    expect(await add_attachment(connector, 3.5 * MIB, 120_000)).toBeInstanceOf(
+      UploadCommitUnknownError,
+    );
   });
 });
 
