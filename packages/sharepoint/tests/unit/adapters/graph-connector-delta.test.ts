@@ -125,6 +125,24 @@ describe('GraphSharePointConnector.fetch_delta', () => {
     expect(result.reset_detected).toBe(true);
   });
 
+  it('enumerates afresh without a reset for a cursor that predates the shared facet', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const before_sharing = `https://graph.microsoft.com/v1.0/drives/${DRIVE}/root/delta?$select=id,package&token=old`;
+    const { connector, calls } = connector_over(() => ({
+      value: [file('a', 'a.txt')],
+      '@odata.deltaLink': NEXT_CURSOR,
+    }));
+
+    const result = await connector.fetch_delta('tenant', SITE, DRIVE, before_sharing);
+
+    expect(calls.map((call) => call.url)).toEqual([ROOT_DELTA]);
+    expect(result.reset_detected).toBe(false);
+    expect(result.full_enumeration).toBe(true);
+    expect(result.delta_link).toBe(NEXT_CURSOR);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('predates sharing capture'));
+    warn.mockRestore();
+  });
+
   it('reports a 403 as the missing permission when the root site is refused too, without re-enumerating', async () => {
     const { connector, calls } = connector_over(() => {
       throw graph_error(403, 'accessDenied', 'Access denied');
@@ -171,6 +189,19 @@ describe('GraphSharePointConnector.fetch_delta', () => {
       ROOT_DELTA,
       '/sites/root?$select=id',
     ]);
+  });
+
+  it('propagates a non-403 failure of the full read after an expired cursor', async () => {
+    const failure = graph_error(400, 'invalidRequest', 'Invalid request');
+    const { connector, calls } = connector_over(({ url }) => {
+      if (url === CURRENT_CURSOR) throw RESYNC_REQUIRED;
+      throw failure;
+    });
+
+    await expect(connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR)).rejects.toBe(
+      failure,
+    );
+    expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, ROOT_DELTA]);
   });
 
   it('propagates an unrelated failure instead of treating it as a reset', async () => {

@@ -36,6 +36,12 @@ describe('validate_key_segment', () => {
     expect(() => validate_key_segment('a\0b')).toThrow();
   });
 
+  it('names an unresolved site URL as the cause, so the operator looks at site resolution', () => {
+    expect(() => validate_key_segment('https://contoso.sharepoint.com/sites/Example')).toThrow(
+      'expected a resolved SharePoint site id (hostname,siteGuid,webGuid), got a URL',
+    );
+  });
+
   it('accepts valid segments', () => {
     expect(() => validate_key_segment('abc123')).not.toThrow();
     expect(() => validate_key_segment('site-id-with-dashes')).not.toThrow();
