@@ -211,7 +211,7 @@ Methods accept the same identifiers as the CLI and normalize them the same way.
 
 - A failed lookup throws, so a mistyped address fails instead of addressing an empty scope. Lookups are cached per instance. `resolveUser` and `resolveSite` are available on their own.
 - An address Microsoft Graph answers `404` for, after 3 reads in about 6 s, resolves to its entry in the identity registry when one exists. A Graph outage that spends the lookup's retry budget throws `GraphUnavailableError` or `ThrottledError` rather than falling back, because the method's next Graph call would spend a second budget on the same outage.
-- Methods that only read stored backups (`verify`, `save`, `saveMailbox`, `listSnapshots`, `listSnapshotSummaries`, `listFileVersions`, `listPermissions`, `getStats`, `getMailboxStats`) wait at most 15 s for Graph when the identity registry holds the address, then use the registry entry and log a warning. See [Owner lookup](/operations/reliability#owner-lookup).
+- Methods that only read stored backups (`verify`, `save`, `saveMailbox`, `listSnapshots`, `getSnapshot`, `listSnapshotSummaries`, `listFileVersions`, `listPermissions`, `getStats`, `getMailboxStats`) wait at most 15 s for Graph when the identity registry holds the address, then use the registry entry and log a warning. See [Owner lookup](/operations/reliability#owner-lookup).
 - Backups record the resolved email and display name in the snapshot, so later listings show readable owners. Object paths always use the object ID.
 - Object IDs and site IDs are lowercased before they become part of an object path, so two spellings of one ID address one tree. Graph item IDs (`fileId`, `itemId`) are case-sensitive and never changed. `fileFilter` compares them case-insensitively.
 - Outlook data written by v5 used the SMTP address in its paths and is not reachable under object-ID paths. See [Migrating to v6](/migration/v6).
@@ -1020,6 +1020,7 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 | `verify(mailbox, snapshotId, options?)` | `atlas contacts verify -m`    | Verify a snapshot                                                         |
 | `listSnapshots(mailbox)`                | `atlas contacts list -m`      | Snapshots with entries. Decrypts every manifest                           |
 | `listSnapshotSummaries(mailbox)`        | `atlas contacts list -m`      | Snapshots without entries                                                 |
+| `getSnapshot(mailbox, snapshotId)`      | None                          | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items) |
 | `deleteMailboxData(mailbox)`            | `atlas contacts delete -m`    | Delete all contacts data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas contacts delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
 | `readContact(mailbox, snapshotId, contactId)` | None                    | One stored contact. See [Reading stored items](#reading-stored-items)     |
@@ -1053,6 +1054,7 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 | `verify(mailbox, snapshotId, options?)` | `atlas calendar verify -m`    | Verify a snapshot                                                         |
 | `listSnapshots(mailbox)`                | `atlas calendar list -m`      | Snapshots with entries. Decrypts every manifest                           |
 | `listSnapshotSummaries(mailbox)`        | `atlas calendar list -m`      | Snapshots without entries                                                 |
+| `getSnapshot(mailbox, snapshotId)`      | None                          | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items) |
 | `deleteMailboxData(mailbox)`            | `atlas calendar delete -m`    | Delete all calendar data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas calendar delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
 | `readEvent(mailbox, snapshotId, eventId)` | None                        | One stored event. See [Reading stored items](#reading-stored-items)       |
@@ -1088,10 +1090,11 @@ See [Calendar backup](/calendar-backup) for the storage layout and restore behav
 
 ## Reading stored items
 
-A host that shows users what a backup holds reads single items from a snapshot. Each read takes an ID from `listSnapshots` or the Teams snapshot index, reads storage only, makes no Microsoft Graph request, takes no owner lease, and writes nothing, so it works while Microsoft 365 is unavailable and with read-only storage credentials.
+A host that shows users what a backup holds reads single items from a snapshot. Each read takes an ID from `listSnapshots`, `listSnapshotSummaries`, or the Teams snapshot index, reads storage only, makes no Microsoft Graph request, takes no owner lease, and writes nothing, so it works while Microsoft 365 is unavailable and with read-only storage credentials.
 
 ```ts
-const [snapshot] = await atlas.calendar.listSnapshots('user@example.com');
+const [latest] = await atlas.calendar.listSnapshotSummaries('user@example.com');
+const snapshot = await atlas.calendar.getSnapshot('user@example.com', latest.snapshotId);
 const entry = snapshot.entries[0];
 const { event, attachments } = await atlas.calendar.readEvent(
   'user@example.com',
@@ -1111,6 +1114,7 @@ do {
 
 | Method                                         | Returns                                                                                                              |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `calendar.getSnapshot`, `contacts.getSnapshot` | The snapshot's manifest with its entries, the same object `listSnapshots` returns for that ID                        |
 | `contacts.readContact`                         | `snapshotId`, `contactId`, `folderId`, `folderPath`, `displayName`, `hasPhoto`, and `contact`                        |
 | `contacts.readContactPhoto`                    | `snapshotId`, `contactId`, `contentType` (judged from the bytes: JPEG, PNG, or GIF), and `content` as a `Buffer`     |
 | `calendar.readEvent`                           | `snapshotId`, `eventId`, `calendarId`, `calendarName`, `eventType`, `event`, and `attachments` (each `attachmentId`, `name`, `contentType`, `isInline`, `contentId`, `sizeBytes`) |
@@ -1118,6 +1122,7 @@ do {
 | `teams.readChannel`                            | `snapshotId`, `channelId`, `threads`, and `nextCursor` while more threads follow                                     |
 | `teams.readHostedContent`                      | `snapshotId`, `channelId`, `messageId`, `hostedContentId`, `contentType`, and `content` as a `Buffer`                |
 
+- **One snapshot costs one read.** `getSnapshot` reads that snapshot's manifest by its key, one storage GET and one decryption, however many snapshots the mailbox has. `listSnapshots` reads and decrypts every manifest of the mailbox, and each Calendar or Contacts manifest lists the whole mailbox, so listing a summary and reading one snapshot is the cheap way to browse a recovery point. An ID the mailbox has no snapshot for, including a snapshot of another mailbox, rejects with `NotFoundError`. A damaged manifest rejects with `UnreadableObjectsError` naming its key; damage in another snapshot of the mailbox does not affect the call.
 - **Stored payloads are returned as Graph wrote them.** `contact`, `event`, and each Teams `message` keep Microsoft Graph's own keys; only the fields Atlas adds around them are camelCase. A series master's `event` carries its `exceptionOccurrences` and `cancelledOccurrences`.
 - **Teams threads match `save`.** Each thread has `rootId`, `deletedAt`, `root`, and `replies`, oldest reply first. Each message has `id`, `deletedAt`, `keptVersion`, `message`, `hosted` (`id`, `contentType`), and `hostedMissing`, as in the `messages.json` that `save` writes. A deleted message returns its last kept version, or its tombstone when none was kept.
 - **Paging.** `readChannel` takes `limit`, 1 to 200 threads (default 50), and `cursor`, the `nextCursor` of the previous page. Threads come in a stable order by root message ID, which for Teams is the post time, so following the cursor returns every thread exactly once. A cursor is opaque and belongs to one snapshot and channel; passing it elsewhere, or a `limit` outside the range, rejects with `ConfigError` before storage is read.
@@ -1963,6 +1968,7 @@ for (const key of status.unreadableKeys ?? []) {
 | Call                                                 | What it does                                                                                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `listSnapshots`, `listMailboxes`, `listFileVersions` | Rejects with `UnreadableObjectsError`. `unreadable_keys` names the damaged objects, `partial_result` holds everything readable, in the call's camelCase shape      |
+| Calendar and Contacts `getSnapshot`                  | Rejects with `UnreadableObjectsError` naming the key only when the requested manifest is damaged                                                                  |
 | `checkStatus`, `checkMailboxStatus`                  | Resolves. `unreadableKeys` names the damaged manifests, and `lastSnapshotId` is the newest readable one                                                          |
 | `backup`                                             | Resolves. `summary.unreadableKeys` names the damaged manifests the run skipped                                                                                   |
 | OneDrive and SharePoint `restore`, `save`, `verify`  | Resolve with `unreadableKeys` when the damaged manifest is newer than the target. Reject with `UnreadableObjectsError` when the target's chain may need it        |
