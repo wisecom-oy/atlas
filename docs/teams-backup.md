@@ -73,7 +73,7 @@ Teams backup uses application permissions only. No user signs in, and Atlas neve
 | `TeamsTab.Read.All`       | Read channel tabs                 |
 | `Files.Read.All`          | Find each channel's files folder  |
 
-Consent steps are in [Azure AD setup](/azure-ad-setup#teams-application-permissions). Without `Files.Read.All`, Microsoft Graph returns `403` for the files folder lookup. Atlas marks that channel's files folder unavailable and continues; see [Files folder](#files-folder) to fill it in later.
+Consent steps are in [Azure AD setup](/azure-ad-setup#teams-application-permissions). Without `Files.Read.All`, Microsoft Graph returns `403` for the files folder lookup. Atlas marks that channel's files folder unavailable, continues, and looks it up again on later runs; see [Files folder](#files-folder).
 
 A `403` on any other Teams call stops the run with exit `4` when its code names a missing permission: `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied`, or `Forbidden`, which Teams also returns while Microsoft has not approved `ChannelMessage.Read.All`. A `403` with another code fails only the channel or thread it answered, and the run exits `2`. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
 
@@ -439,11 +439,23 @@ A storage error while loading the shard is not treated as damage: the channel fa
 
 ### Files folder
 
-Atlas reuses each channel's files folder result from the previous run, including an unavailable one. After granting `Files.Read.All`, look it up again with a full read:
+After granting `Files.Read.All`, look every channel's files folder up again with a full read:
 
 ```bash
 atlas teams backup --team <team-id> --full
 ```
+
+Without `--full`, Atlas reuses a files folder found by an earlier run and does not look it up again. A `--full` lookup answered with `403` keeps that folder and warns, so a refusal never discards a known folder.
+
+A channel whose lookup was refused with `403` is marked unavailable. Its cursor counts the runs in a row the folder has stayed unavailable, and the lookup is repeated on a backoff:
+
+| Runs since the first `403` | Lookup                |
+| -------------------------- | --------------------- |
+| 1, 2, 4, 8                 | Repeated              |
+| After 8                    | Repeated every 8 runs |
+| Any, with `--full`         | Repeated              |
+
+A refusal during a Microsoft 365 incident heals on the next run. A tenant without the grant makes one refused request per channel every 8 runs, not every run. Every run that keeps the marker warns `files folder not accessible (403)` and says when the next lookup is, so a lasting refusal stays visible. A lookup that succeeds replaces the marker with the folder. A channel without a files folder (`404`) gets no marker and is looked up on every run, as before.
 
 ## Pacing
 
