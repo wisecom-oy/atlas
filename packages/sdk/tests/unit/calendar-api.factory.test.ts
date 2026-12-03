@@ -78,6 +78,25 @@ describe('create_calendar_api', () => {
     );
   });
 
+  it('restore forwards the selected IDs and returns the unmatched ones in camelCase (issue #1011)', async () => {
+    restore.restore_calendar.mockResolvedValue({
+      snapshot_id: 'snap-1',
+      unmatched_event_ids: ['id-missing'],
+    });
+
+    const result = await create_calendar_api(TENANT_ID, container).restore(OBJECT_ID, {
+      snapshotId: 'snap-1',
+      eventIds: ['id-1', 'id-missing'],
+    });
+
+    expect(restore.restore_calendar).toHaveBeenCalledWith(
+      TENANT_ID,
+      OBJECT_ID,
+      expect.objectContaining({ snapshot_id: 'snap-1', event_ids: ['id-1', 'id-missing'] }),
+    );
+    expect(result.unmatchedEventIds).toEqual(['id-missing']);
+  });
+
   it('verify, listSnapshots, deleteMailboxData and deleteSnapshot bind tenant and object id', async () => {
     verification.verify_calendar_snapshot.mockResolvedValue({});
     catalog.list_calendar_snapshots.mockResolvedValue([]);

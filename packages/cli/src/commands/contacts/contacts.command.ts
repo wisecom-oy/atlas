@@ -19,6 +19,7 @@ import {
   type ContactsSaveCommandOptions,
 } from '@/commands/contacts/save.handlers';
 import {
+  collect_repeated_value,
   with_object_lock,
   with_output,
   with_overwrite_yes,
@@ -87,7 +88,12 @@ function register_contacts_restore(group: Command, get_container: ContainerFacto
     .command('restore')
     .description('Restore contacts from a snapshot without overwriting existing contacts')
     .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION)
-    .option('-T, --target <email|id>', 'target mailbox (defaults to the source mailbox)');
+    .option('-T, --target <email|id>', 'target mailbox (defaults to the source mailbox)')
+    .option(
+      '--contact <id>',
+      'restore only this contact, by its contact ID in the snapshot (repeatable)',
+      collect_repeated_value,
+    );
   with_required_snapshot(command, 'snapshot identifier to restore');
   with_target_profile(command);
   with_tenant(command).action((options: ContactsRestoreCommandOptions) =>

@@ -87,6 +87,11 @@ export function with_restore_permissions(command: Command): Command {
   );
 }
 
+/** Collects a repeatable flag's values into an array, in the order given. */
+export function collect_repeated_value(value: string, previous: string[] = []): string[] {
+  return [...previous, value];
+}
+
 /** `--file-filter`: restrict a drive operation to specific files, by ID or path. */
 export function with_file_filter(command: Command, verb: string): Command {
   return command.option('--file-filter <paths...>', `only ${verb} specific files (by ID or path)`);

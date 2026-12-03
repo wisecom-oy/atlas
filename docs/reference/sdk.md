@@ -1034,7 +1034,8 @@ await atlas.contacts.restore('user@example.com', { snapshotId: run.snapshot!.sna
 ```
 
 - `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock). The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `healthy`, and `unreadableKeys`.
-- `restore` options: `snapshotId` (required), `targetMailboxId` to restore into another mailbox, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, and `interrupted`. A contact the target already holds is skipped.
+- `restore` options: `snapshotId` (required), `targetMailboxId` to restore into another mailbox, `contactIds`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, and `unmatchedContactIds`. A contact the target already holds is skipped.
+- `contactIds` restores only those contacts, by the `contactId` of the snapshot's entries, and creates only the folders that hold one, with their parents. IDs the snapshot does not hold are returned in `unmatchedContactIds` while the others restore; treat the run as partial. When none matches, or the list is empty, the call rejects with `NotFoundError` before any Graph request. Omit it to restore the whole snapshot. See [Restore selected contacts](/contacts-backup#restore-selected-contacts).
 - A target folder whose contacts cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - `verify` takes `fast` and returns the same fields as [`outlook.verify`](#outlook-verify).
 - `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors` (one line per contact or photo left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Contacts backup](/contacts-backup#save) for the archive layout.
@@ -1067,7 +1068,18 @@ if (!run.summary.healthy) console.warn(run.summary.warnings);
 
 - `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock).
 - The backup `summary` has `calendarsScanned`, `calendarsSkipped` (read-only calendars such as Birthdays), `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason` when no snapshot was written, `warnings` (for example item and reference attachments that are not captured), `attachmentsSkipped` (attachments the stored events carry but the backup does not capture), `errors`, `healthy`, and `unreadableKeys`. `healthy` is `false` when any event failed or `attachmentsSkipped` is above zero.
-- `restore` options: `snapshotId` (required), `targetMailboxId`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, and `interrupted`. An event the target already holds is skipped.
+- `restore` options: `snapshotId` (required), `targetMailboxId`, `eventIds`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`, and `unmatchedEventIds`. An event the target already holds is skipped.
+- `eventIds` restores only those events, by the `eventId` of the snapshot's entries, and creates only the calendars that hold one. A series master's ID brings its exceptions and cancelled occurrences. IDs the snapshot does not hold are returned in `unmatchedEventIds` while the others restore; treat the run as partial. When none matches, or the list is empty, the call rejects with `NotFoundError` before any Graph request. Omit it to restore the whole snapshot. See [Restore selected events](/calendar-backup#restore-selected-events).
+
+```ts
+const [snapshot] = await atlas.calendar.listSnapshots('user@example.com');
+const meeting = snapshot.entries.find((entry) => entry.subject === 'Quarterly review');
+const result = await atlas.calendar.restore('user@example.com', {
+  snapshotId: snapshot.snapshotId,
+  eventIds: [meeting!.eventId],
+});
+if (result.unmatchedEventIds?.length) console.warn(result.unmatchedEventIds);
+```
 - A target calendar whose events cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - Restore never sends meeting invitations: restored events carry no attendees, and the attendee list is written into the event body. See [why attendees are not re-invited](/calendar-backup#why-attendees-are-not-re-invited).
 - `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings` (what the `.ics` files could not express; the stored JSON holds it), `errors` (one line per event or attachment left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Calendar backup](/calendar-backup#save) for the archive layout.

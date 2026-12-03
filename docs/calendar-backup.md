@@ -19,6 +19,9 @@ atlas calendar verify -m user@example.com -s cal-snap-1735689600000-a1b2c3
 # Restore a snapshot into another mailbox
 atlas calendar restore -m user@example.com -s cal-snap-1735689600000-a1b2c3 -T other@example.com
 
+# Restore one deleted meeting instead of the whole snapshot
+atlas calendar restore -m user@example.com -s cal-snap-1735689600000-a1b2c3 --event <event-id>
+
 # Export a snapshot as iCalendar files, without Microsoft 365
 atlas calendar save -m <object-id> -s cal-snap-1735689600000-a1b2c3 --output calendar.zip
 ```
@@ -133,11 +136,13 @@ Restores a snapshot into the source mailbox, or with `-T` into another mailbox i
 | `-s, --snapshot <id>`         | Snapshot to restore                                             | Required       |
 | `-T, --target <email or id>`  | Mailbox to restore into                                         | Source mailbox |
 | `--target-profile <name>`     | Tenant profile whose credentials perform a cross-tenant restore. Requires `-T` | None |
+| `--event <id>`                | Restore only this event, by its event ID in the snapshot. Repeatable | Every event |
 | `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
 
 ```bash
 atlas calendar restore -m user@example.com -s cal-snap-1735689600000-a1b2c3
 atlas calendar restore -m user@example.com -s cal-snap-123 --target other@example.com
+atlas calendar restore -m user@example.com -s cal-snap-123 --event <event-id> --event <event-id>
 ```
 
 ::: warning Restore writes to a live mailbox
@@ -152,6 +157,16 @@ How restore places events:
 - **Recurrence.** The series master is created first. Each exception is replayed by patching the matching occurrence, and each cancelled occurrence is removed from the restored series. Series keep their time zone, so their local times survive a daylight saving change.
 - **Attendees are not re-invited.** Attendees and the organizer are removed from the created event, and a text summary of both is written at the top of the event body. Restoring an event sends no invitations, cancellations, or responses to anyone.
 - **No new Teams meetings.** Online meeting flags are not sent, so restore never provisions a new Teams meeting. When the original body contains the meeting's join link, Exchange may still show the restored event as an online meeting that points at that original link. Create a new meeting if the old one has expired.
+
+### Restore selected events
+
+`--event` (SDK `eventIds`) restores the listed events of a snapshot and nothing else. Use it to bring back one deleted meeting without re-creating every other event the user deleted since the snapshot, some of which they may have deleted on purpose.
+
+- **IDs.** An event ID is the `event_id` the snapshot records: `eventId` in the entries `atlas.calendar.listSnapshots()` returns, or `event_id` in the `calendar.json` of a `save` archive. IDs are matched exactly, case included, against the snapshot alone, before any request to Microsoft Graph.
+- **Series.** A series master's ID restores the series with its exceptions and cancelled occurrences, as a full restore does. The snapshot stores them inside the master, so they have no ID of their own.
+- **Calendars.** Only calendars that hold a selected event are mapped or created. A full restore creates every missing calendar of the snapshot, empty or not.
+- **Same rules.** Selected events follow every rule below: add-only, the same duplicate checks, the incomplete-event retry, and no attendee invitations. `Events restored` and `Events skipped` count only the selected events.
+- **Unmatched IDs.** An ID the snapshot does not hold is named on stderr and in `unmatchedEventIds`, while the matched events restore. The run exits `2`. When no ID matches, or the list is empty, the command stops with `ATLAS_NOT_FOUND` (exit `7`) before any request to Microsoft Graph.
 
 ### Why attendees are not re-invited
 
@@ -314,7 +329,7 @@ A restore prints `Events restored`, `Events skipped (already present)`, and `Cal
 | Exit | Meaning                                                                                  |
 | ---- | ---------------------------------------------------------------------------------------- |
 | `0`  | Complete                                                                                 |
-| `2`  | Partial: an event failed, an attachment was not captured, or the run was interrupted     |
+| `2`  | Partial: an event failed, an attachment was not captured, an `--event` ID is not in the snapshot, or the run was interrupted |
 | `3`  | Microsoft Graph kept failing, or the calendar listing kept answering `4xx` for a mailbox that exists. Nothing was written |
 | `4`  | Missing permission or unlicensed mailbox                                                 |
 | `7`  | The mailbox's user does not exist in the tenant                                          |
@@ -390,7 +405,7 @@ if (run.snapshot) {
 | Result             | Fields                                                                                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `backup().summary` | `calendarsScanned`, `calendarsSkipped`, `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `warnings`, `attachmentsSkipped`, `errors`, `healthy`, `unreadableKeys` |
-| `restore()`        | `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`                                                             |
+| `restore()`        | `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`, `unmatchedEventIds`                                        |
 | `save()`           | `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings`, `errors`, `outputPath`, `totalBytes`, `interrupted`                     |
 
 `healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).

@@ -5,13 +5,17 @@ import {
   finish_operation_progress,
 } from '@wisecom/atlas-core/services/shared/operation-progress';
 import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+import { select_entries_by_id } from '@wisecom/atlas-core/services/shared/entry-id-selection';
 import { inject, injectable } from 'inversify';
 import type {
   CalendarConnector,
+  CalendarEventEntry,
   CalendarManifestRepository,
+  CalendarRecord,
   CalendarRestoreOptions,
   CalendarRestoreResult,
   CalendarRestoreUseCase,
+  CalendarSnapshotManifest,
   TenantContext,
   OwnerLeasePort,
   TenantContextFactory,
@@ -24,8 +28,24 @@ import {
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
 
-import { map_source_calendars } from '@/services/restore/restore-calendar-mapper';
+import {
+  calendars_holding,
+  map_source_calendars,
+} from '@/services/restore/restore-calendar-mapper';
 import { restore_all_entries } from '@/services/restore/restore-entry-loop';
+
+/**
+ * The calendars a restore maps onto the target: every calendar of the snapshot for a full restore,
+ * as before `event_ids` existed, and only the calendars holding a selected event otherwise.
+ */
+function calendars_to_map(
+  manifest: CalendarSnapshotManifest,
+  options: CalendarRestoreOptions,
+  selected: readonly CalendarEventEntry[],
+): readonly CalendarRecord[] {
+  if (options.event_ids === undefined) return manifest.calendars;
+  return calendars_holding(manifest.calendars, selected);
+}
 
 /**
  * Restores a calendar snapshot into the source mailbox or a target mailbox. Existing events are
@@ -88,15 +108,20 @@ export class CalendarRestoreService implements CalendarRestoreUseCase {
     if (manifest === undefined) {
       throw new NotFoundError(`No calendar snapshot ${options.snapshot_id} found for this mailbox`);
     }
+    // Matched against the manifest alone, so a selection that matches nothing fails before Graph.
+    const selection = select_entries_by_id(manifest.entries, options.event_ids, {
+      id_of: (entry) => entry.event_id,
+      noun: 'event',
+    });
 
     const mapping = await map_source_calendars(
       this._connector,
       { tenant_id, mailbox_id: target_id },
-      manifest.calendars,
+      calendars_to_map(manifest, options, selection.entries),
     );
     const loop = await restore_all_entries(
       { ctx, connector: this._connector, tenant_id, target_mailbox_id: target_id },
-      manifest.entries,
+      selection.entries,
       mapping.target_by_source,
       options,
     );
@@ -105,7 +130,7 @@ export class CalendarRestoreService implements CalendarRestoreUseCase {
       'restore',
       'calendar',
       loop.processed,
-      manifest.entries.length,
+      selection.entries.length,
       loop.interrupted,
     );
 
@@ -116,6 +141,9 @@ export class CalendarRestoreService implements CalendarRestoreUseCase {
       calendars_created: mapping.calendars_created,
       errors: [...mapping.errors, ...loop.errors],
       interrupted,
+      ...(selection.unmatched_ids.length > 0
+        ? { unmatched_event_ids: selection.unmatched_ids }
+        : {}),
     };
   }
 }

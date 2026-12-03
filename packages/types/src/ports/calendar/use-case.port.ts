@@ -68,6 +68,13 @@ export interface CalendarRestoreOptions extends OperationControlOptions {
   readonly snapshot_id: string;
   /** Mailbox to restore into. Defaults to the source mailbox. */
   readonly target_mailbox_id?: string | undefined;
+  /**
+   * Restore only these events, by the `event_id` the snapshot records. A series master's ID brings
+   * its exceptions and cancelled occurrences with it. Only calendars that hold a selected event are
+   * mapped or created. Omitted, the whole snapshot is restored. An empty list, or a list none of
+   * whose IDs the snapshot holds, rejects with NotFoundError before any Graph request.
+   */
+  readonly event_ids?: readonly string[] | undefined;
 }
 
 export interface CalendarRestoreResult {
@@ -78,6 +85,11 @@ export interface CalendarRestoreResult {
   readonly calendars_created: number;
   readonly errors: string[];
   readonly interrupted: boolean;
+  /**
+   * `event_ids` values the snapshot does not hold while other values matched. The run is partial,
+   * and the CLI exits 2. Absent when every value matched or no `event_ids` were given.
+   */
+  readonly unmatched_event_ids?: string[] | undefined;
 }
 
 export interface CalendarBackupUseCase {
