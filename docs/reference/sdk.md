@@ -708,6 +708,28 @@ OneDrive returns one result; SharePoint returns an array with one result per sit
 - **A deleted or quarantined snapshot.** A backup whose saved checkpoint names a snapshot that no longer exists reads in full and says why in `summary.warnings`. Until that run, `checkStatus` reports `isUpToDate: false`.
 - **`objectLock`** holds the `mode` and `retentionDays` the run requested and the `mode` and `retainUntil` it stamped on each object. It is set whenever the run requested retention, also when it created no snapshot, and `snapshot.objectLock` holds the same when it did. A run cancelled before its scan started reports none. With `includeSubsites: true`, every site's result and snapshot carries it. See [Object Lock](#object-lock).
 - **Subsites.** With `includeSubsites: true`, a subsite listing that fails after retries adds its error to the root result's `summary.errors` and sets its `healthy` to `false`. A busy subsite is handled as described in [Concurrent operations](#concurrent-operations).
+- **A site tree stopped part-way.** Each site commits its own snapshot before the next starts, so a site tree that full storage or a Graph outage stops has already written the snapshots of the sites before it. The rejection carries them:
+
+  ```ts
+  try {
+    await atlas.sharepoint.backup(site, { includeSubsites: true });
+  } catch (error) {
+    if (error instanceof StorageFullError) {
+      const done = (error.completed_results ?? []) as SharePointSdkBackupResult[];
+      recordSnapshots(done); // the root and every subsite finished before the refusal
+      recordFailure(error.failed_owner); // the site whose run met the refusal
+      recordPending(error.unattempted_owners); // subsites not started
+    }
+    throw error;
+  }
+  ```
+
+  | Rejection | `completed_results` | Stopped site | Not started |
+  | --- | --- | --- | --- |
+  | `StorageFullError` | Results of the sites finished before the refusal, in the order `backup()` resolves them | `failed_owner`: the site URL, or the site ID when it has none | `unattempted_owners` |
+  | `GraphUnavailableError`, `ThrottledError` | Results of the sites finished before the outage | `partial_result`: that site's own result, as for a single site | Not listed |
+
+  `completed_results` is camelCase like a resolved backup, is not enumerable, and is `undefined` when no site finished, such as a refusal or outage on the root site. A single-site run that meets full storage sets only `failed_owner`.
 
 ### Drive verify
 
@@ -1982,7 +2004,7 @@ try {
 | `ObjectLockRetainedError`           | `ATLAS_OBJECT_LOCK_RETAINED` | The object is under retention or a legal hold. `key` is set                                                                                                     |
 | `StorageError`                      | `ATLAS_STORAGE_FAILURE`      | Storage failed for a reason other than permission, retention, or absence                                                                                        |
 | `StorageUnavailableError`           | `ATLAS_STORAGE_UNAVAILABLE`  | The S3 endpoint never answered: the connection was refused or did not open, or the socket stayed silent past `s3IdleTimeoutMs`, on every attempt. An HTTP answer, even a 5xx, is not this error. Transient. See [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries) |
-| `StorageFullError` | `ATLAS_STORAGE_FULL` | The backend explicitly reported insufficient storage or an exceeded quota. Free space or raise the quota before retrying. In a multi-owner backup, `unattempted_owners` holds the owners the run did not start. |
+| `StorageFullError` | `ATLAS_STORAGE_FULL` | The backend explicitly reported insufficient storage or an exceeded quota. Free space or raise the quota before retrying. In a multi-owner backup, `unattempted_owners` holds the owners the run did not start, `failed_owner` the one whose run met the refusal, and `completed_results` the results of the owners it finished before. |
 | `PreconditionFailedError`           | `ATLAS_STORAGE_FAILURE`      | A conditional write lost a race (HTTP 412)                                                                                                                      |
 | `StoredObjectConflictError`         | `ATLAS_STORAGE_FAILURE`      | A create-only manifest or index write found a different object at its path and left it in place. `key` is set. A new run uses a new snapshot ID                |
 | `ConfigError`                       | `ATLAS_CONFIG_INVALID`       | Credentials, endpoint, passphrase, option, or tenant is missing or unusable                                                                                     |
@@ -2002,9 +2024,10 @@ try {
 | Error                          | Properties                                                                                                     |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | every `AtlasError`             | `code`, and `cause` with the underlying Graph or AWS SDK error, for logging. Branching never depends on it     |
-| `ThrottledError`               | `retry_after_ms`, and `partial_result` when it stopped a backup                                                |
-| `GraphUnavailableError`        | `status_code`, `graph_code`, `retries`, `elapsed_ms`, and `partial_result` when it stopped a backup            |
+| `ThrottledError`               | `retry_after_ms`, and `partial_result` when it stopped a backup, and `completed_results` when it stopped a SharePoint site tree |
+| `GraphUnavailableError`        | `status_code`, `graph_code`, `retries`, `elapsed_ms`, and `partial_result` when it stopped a backup, and `completed_results` when it stopped a SharePoint site tree |
 | `StorageUnavailableError`      | `attempts`                                                                                                     |
+| `StorageFullError`             | `unattempted_owners`, `failed_owner`, and `completed_results` when it stopped a SharePoint site tree           |
 | `ListingIncompleteError`       | `listing`, `listed_count`, `reported_count` (`undefined` when no page carried a count)                         |
 | `GraphAccessRefusedError`      | `site_id`, `drive_id`, `owner_id`, `reason`, `status_code`, `graph_code`                                       |
 | `MissingGraphPermissionsError` | `permissions`, `status_code`, `graph_code`                                                                     |
@@ -2055,7 +2078,7 @@ try {
 - A `200` whose JSON body did not parse ends as `GraphUnavailableError` with `status_code` `200` and `graph_code` `undefined`, since the parse error is not a Graph code.
 - The first read of a run is the exception: the Outlook mailbox existence check, the OneDrive drive listing, and the Calendar and Contacts listings. A `404`, `400`, or other unclassified `4xx` there is read again, 3 reads in about 6 s. One that persists for an owner who exists becomes `GraphUnavailableError` with `retries` set to `2` and the answer in `status_code` and `graph_code`. A `404` that persists for an owner whose directory record answers `404` too is `NotFoundError`. On OneDrive, `404 ResourceNotFound` ("User's mysite not found.") is `NotFoundError` on the first answer. See [The first read of a run](/operations/reliability#first-reads-of-a-run).
 - Every workload's `backup` rejects with the first `GraphUnavailableError` or `ThrottledError` of the run. After that call spent its budget, no other Graph call of the run was sent. The snapshot of what the run finished is still written and the owner lease is released, so the next attempt resumes from the units that did not finish. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
-- **`partial_result`** on that rejection is the result the backup would have resolved with, in the same camelCase shape, so a host still learns which snapshot was written and which units failed. For SharePoint it is the result of the site the outage stopped, one element of the array `backup()` resolves with. It is not enumerable, so logging the error does not print it, and it is `undefined` on a `GraphUnavailableError` or `ThrottledError` from any other call. It does not include `graphCost`. For `outlook.backup` and `teams.backup`, the only backups that track cost, read what the stopped run spent with `getGraphCost(error)`, as in [Cost when an operation fails](#cost-when-an-operation-fails):
+- **`partial_result`** on that rejection is the result the backup would have resolved with, in the same camelCase shape, so a host still learns which snapshot was written and which units failed. For SharePoint it is the result of the site the outage stopped, one element of the array `backup()` resolves with. The sites finished before it are in `completed_results`, as described in [Drive backup](#drive-backup). It is not enumerable, so logging the error does not print it, and it is `undefined` on a `GraphUnavailableError` or `ThrottledError` from any other call. It does not include `graphCost`. For `outlook.backup` and `teams.backup`, the only backups that track cost, read what the stopped run spent with `getGraphCost(error)`, as in [Cost when an operation fails](#cost-when-an-operation-fails):
 
   ```ts
   try {

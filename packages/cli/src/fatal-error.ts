@@ -186,6 +186,9 @@ function log_transport_details(error: ErrorFields): void {
 }
 
 function log_remediation(error: AtlasError): void {
+  if (error instanceof StorageFullError && error.failed_owner !== undefined) {
+    logger.error(`  Stopped at: ${error.failed_owner}`);
+  }
   if (error instanceof StorageFullError && error.unattempted_owners.length > 0) {
     logger.error(`  Owners not attempted (${error.unattempted_owners.length}):`);
     for (const owner of error.unattempted_owners) logger.error(`    ${owner}`);
