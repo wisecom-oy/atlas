@@ -12,8 +12,8 @@ export interface EntryChangeCounts {
   readonly removed: number;
   /**
    * Unchanged events whose entry now records different schedule fields, such as an entry written
-   * before 7.5 that a full read fills in. They are not events that changed, but the snapshot
-   * differs from the previous one and is written.
+   * by 7.4.0 or earlier that a full read fills in. They are not events that changed, but the
+   * snapshot differs from the previous one and is written.
    */
   readonly refreshed: number;
 }
