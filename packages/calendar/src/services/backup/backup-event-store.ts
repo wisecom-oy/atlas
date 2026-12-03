@@ -12,6 +12,7 @@ import {
   needs_attachment_listing,
   unresolved_inline_references,
 } from '@/services/backup/calendar-inline-references';
+import { event_schedule_fields } from '@/services/backup/event-schedule-fields';
 import { put_content_if_absent } from '@/services/shared/content-objects';
 import { is_record } from '@/services/shared/json-record';
 import { calendar_attachment_key, calendar_data_key } from '@/services/shared/storage-keys';
@@ -156,10 +157,7 @@ export async function store_event_entry(
     calendar_id,
     event_type: string_or_undefined(payload['type']) ?? 'singleInstance',
     subject: string_or_undefined(payload['subject']),
-    // The delta payload's start is UTC; the stored master's start is in the series zone.
-    start_at: is_record(event['start'])
-      ? string_or_undefined(event['start']['dateTime'])
-      : undefined,
+    ...event_schedule_fields(event),
     last_modified_at: string_or_undefined(payload['lastModifiedDateTime']),
     storage_key,
     checksum: digests.checksum,

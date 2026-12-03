@@ -10,6 +10,12 @@ import type {
 export interface EntryChangeCounts {
   readonly changed: number;
   readonly removed: number;
+  /**
+   * Unchanged events whose entry now records different schedule fields, such as an entry written
+   * before 7.5 that a full read fills in. They are not events that changed, but the snapshot
+   * differs from the previous one and is written.
+   */
+  readonly refreshed: number;
 }
 
 function attachment_keys(entry: CalendarEventEntry): string {
@@ -24,6 +30,7 @@ export function compare_entries(
   const prior_by_id = new Map(previous.map((entry) => [entry.event_id, entry]));
   const current_ids = new Set(entries.map((entry) => entry.event_id));
   let changed = 0;
+  let refreshed = 0;
   for (const entry of entries) {
     const prior = prior_by_id.get(entry.event_id);
     const unchanged =
@@ -32,12 +39,23 @@ export function compare_entries(
       prior.storage_key === entry.storage_key &&
       attachment_keys(prior) === attachment_keys(entry);
     if (!unchanged) changed += 1;
+    else if (schedule_fields_differ(prior, entry)) refreshed += 1;
   }
   let removed = 0;
   for (const id of prior_by_id.keys()) {
     if (!current_ids.has(id)) removed += 1;
   }
-  return { changed, removed };
+  return { changed, removed, refreshed };
+}
+
+/** Whether two entries of the same stored event record different start, end, all-day or recurrence. */
+function schedule_fields_differ(prior: CalendarEventEntry, entry: CalendarEventEntry): boolean {
+  return (
+    prior.start_at !== entry.start_at ||
+    prior.end_at !== entry.end_at ||
+    prior.is_all_day !== entry.is_all_day ||
+    JSON.stringify(prior.recurrence ?? null) !== JSON.stringify(entry.recurrence ?? null)
+  );
 }
 
 /** Whether the calendar list differs from the previous snapshot's; no previous snapshot means no difference. */
