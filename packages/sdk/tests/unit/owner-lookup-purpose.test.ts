@@ -55,6 +55,8 @@ const STORED_BACKUP_READS: [string, Call][] = [
     'contacts.readContactPhoto',
     (c) => create_contacts_api(TENANT_ID, c).readContactPhoto(EMAIL, 's1', 'c1'),
   ],
+  ['calendar.getSnapshot', (c) => create_calendar_api(TENANT_ID, c).getSnapshot(EMAIL, 's1')],
+  ['contacts.getSnapshot', (c) => create_contacts_api(TENANT_ID, c).getSnapshot(EMAIL, 's1')],
   ['calendar.readEvent', (c) => create_calendar_api(TENANT_ID, c).readEvent(EMAIL, 's1', 'e1')],
   [
     'calendar.readEventAttachment',

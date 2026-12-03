@@ -18,7 +18,11 @@ const EMAIL = 'user@example.com';
 
 const backup = { backup_contacts: vi.fn() };
 const restore = { restore_contacts: vi.fn() };
-const catalog = { list_contacts_snapshots: vi.fn(), list_contacts_snapshot_summaries: vi.fn() };
+const catalog = {
+  list_contacts_snapshots: vi.fn(),
+  list_contacts_snapshot_summaries: vi.fn(),
+  get_contacts_snapshot: vi.fn(),
+};
 const verification = { verify_contacts_snapshot: vi.fn() };
 const deletion = { delete_mailbox_data: vi.fn(), delete_snapshot: vi.fn() };
 const identity = { resolve_user: vi.fn() };
@@ -132,5 +136,19 @@ describe('create_contacts_api', () => {
     expect(summaries).toEqual([
       { snapshotId: 'ct-snap-1', totalContacts: 3, mailboxId: OBJECT_ID },
     ]);
+  });
+
+  it('getSnapshot reads one snapshot of the resolved mailbox and camelizes it (#1009)', async () => {
+    catalog.get_contacts_snapshot.mockResolvedValue({
+      snapshot_id: 'ct-snap-1',
+      mailbox_id: OBJECT_ID,
+    });
+    const api = create_contacts_api(TENANT_ID, container);
+
+    const snapshot = await api.getSnapshot(EMAIL, 'ct-snap-1');
+
+    expect(catalog.get_contacts_snapshot).toHaveBeenCalledWith(TENANT_ID, OBJECT_ID, 'ct-snap-1');
+    expect(catalog.list_contacts_snapshots).not.toHaveBeenCalled();
+    expect(snapshot).toEqual({ snapshotId: 'ct-snap-1', mailboxId: OBJECT_ID });
   });
 });

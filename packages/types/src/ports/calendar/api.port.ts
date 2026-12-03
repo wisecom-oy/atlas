@@ -57,6 +57,12 @@ export interface CalendarApi {
     options?: CalendarSdkVerificationOptions,
   ): Promise<CalendarSdkVerificationResult>;
   listSnapshots(mailbox: string): Promise<CalendarSdkSnapshotManifest[]>;
+  /**
+   * Returns one snapshot's manifest, the same object `listSnapshots` returns for that ID, reading
+   * only that manifest. Reads storage only and makes no Graph request. Rejects with `NotFoundError`
+   * for an ID the mailbox has no snapshot for and `UnreadableObjectsError` for a damaged manifest.
+   */
+  getSnapshot(mailbox: string, snapshotId: string): Promise<CalendarSdkSnapshotManifest>;
   /** Lists a mailbox's snapshots from its summary index, without entries (#727). */
   listSnapshotSummaries(mailbox: string): Promise<CalendarSdkSnapshotSummary[]>;
   deleteMailboxData(mailbox: string): Promise<CalendarSdkDeletionResult>;

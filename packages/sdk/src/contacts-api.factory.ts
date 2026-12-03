@@ -118,6 +118,10 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
         ),
       );
     },
+    async getSnapshot(mailbox, snapshot_id) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(await catalog.get_contacts_snapshot(tenant_id, mailbox_id, snapshot_id));
+    },
     async listSnapshotSummaries(mailbox) {
       const resolved_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(

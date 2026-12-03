@@ -111,6 +111,18 @@ export interface ContactsCatalogUseCase {
   ): Promise<ContactsSnapshotSummary[]>;
 
   /**
+   * Reads one snapshot's manifest, and no other. Reads storage only.
+   *
+   * @throws NotFoundError when the mailbox has no snapshot with this ID.
+   * @throws UnreadableObjectsError naming the key when the manifest is damaged.
+   */
+  get_contacts_snapshot(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+  ): Promise<ContactsSnapshotManifest>;
+
+  /**
    * Reads one stored contact of a snapshot. Reads storage only.
    *
    * @throws NotFoundError when the snapshot or the contact in it does not exist.
