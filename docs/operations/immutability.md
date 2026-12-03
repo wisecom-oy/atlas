@@ -84,6 +84,7 @@ A run with `--retention-days` locks the objects a restore needs. It writes the s
 | Delta cursors, in every workload | No | Replaced by every run |
 | Teams read checkpoints | No | Rewritten after every page and deleted when the channel's read finishes |
 | Snapshot summary indexes | No | Replaced by every run, and rebuilt from the manifests when missing or damaged |
+| Outlook snapshot ID sets | No | Derived from the manifest, which is locked, and rebuilt from it when missing or damaged |
 | Outlook `latest.json` and snapshot pointers | No | Shortcuts. A read that finds one missing or damaged lists the manifests instead |
 | Owner and tenant leases | No | Rewritten every 5 minutes while held and deleted when the operation ends |
 | Staging uploads of files of 64 MiB and larger | No | Copied to their locked content key, then deleted |

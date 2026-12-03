@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
 import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { count_objects_after_run } from '@/services/catalog/outlook-chain-counts';
 import {
   count_merged_objects,
-  count_objects_after_run,
   count_objects_by_snapshot,
 } from '@/services/catalog/snapshot-object-count';
 import { make_manifest, summary_listing } from './catalog-service.fixtures';
@@ -99,20 +100,24 @@ describe('count_objects_by_snapshot', () => {
 
 describe('count_objects_after_run', () => {
   const previous_rows = rows([with_recoverable, full_without]);
+  const { ctx } = in_memory_tenant_context();
+  const no_manifest = async () => undefined;
+  const after = (newest_first: typeof previous_rows, written: Manifest | undefined) =>
+    count_objects_after_run(ctx, 'owner-1', newest_first, written, no_manifest);
 
-  it('tops the existing chain with the manifest the run writes', () => {
-    expect(count_objects_after_run(previous_rows, incremental)).toBe(7);
+  it('tops the existing chain with the manifest the run writes', async () => {
+    expect(await after(previous_rows, incremental)).toBe(7);
   });
 
-  it('reports the head chain for a quiet run', () => {
-    expect(count_objects_after_run(previous_rows, undefined)).toBe(5);
+  it('reports the head chain for a quiet run', async () => {
+    expect(await after(previous_rows, undefined)).toBe(5);
   });
 
-  it('counts a first run on its own entries', () => {
-    expect(count_objects_after_run([], run('s1', 1, ['a', 'a', 'b']))).toBe(2);
+  it('counts a first run on its own entries', async () => {
+    expect(await after([], run('s1', 1, ['a', 'a', 'b']))).toBe(2);
   });
 
-  it('subtracts the removals the run records', () => {
-    expect(count_objects_after_run(previous_rows, run('s3', 3, [], ['rd1', 'rd2']))).toBe(3);
+  it('subtracts the removals the run records', async () => {
+    expect(await after(previous_rows, run('s3', 3, [], ['rd1', 'rd2']))).toBe(3);
   });
 });

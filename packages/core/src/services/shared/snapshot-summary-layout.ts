@@ -1,4 +1,4 @@
-import type { SnapshotSummary, TenantContext } from '@wisecom/atlas-types';
+import type { HeldOwnerLease, SnapshotSummary, TenantContext } from '@wisecom/atlas-types';
 
 /**
  * How one workload keeps its per-owner snapshot summary index (#625): where the summary and the
@@ -35,6 +35,49 @@ export interface SnapshotSummaryLayout<TManifest, TSummary extends SnapshotSumma
    * next write replaces the row (#726). Absent means every parsed row is current.
    */
   readonly is_current?: (summary: TSummary) => boolean;
+  /**
+   * Fills the row fields that depend on the owner's other snapshots. `persist` is true right
+   * before a summary write: the hook may then store what it moves out of the rows. Absent where
+   * every row stands alone.
+   */
+  readonly complete_rows?: (
+    ctx: TenantContext,
+    owner_id: string,
+    rows: readonly TSummary[],
+    persist: boolean,
+  ) => Promise<TSummary[]>;
+  /** Removes what `complete_rows` stored for snapshots whose rows a delete or prune dropped. */
+  readonly forget_rows?: (
+    ctx: TenantContext,
+    owner_id: string,
+    snapshot_ids: readonly string[],
+  ) => Promise<void>;
+}
+
+/**
+ * Completes rows for a summary write. A layout that stores objects beside the summary does so only
+ * while `lease` is still held, so an owner lost to an erasure gets none (#623).
+ */
+export async function complete_summary_rows_for_write<TManifest, TSummary extends SnapshotSummary>(
+  ctx: TenantContext,
+  layout: SnapshotSummaryLayout<TManifest, TSummary>,
+  owner_id: string,
+  rows: readonly TSummary[],
+  lease: HeldOwnerLease | undefined,
+): Promise<TSummary[]> {
+  if (layout.complete_rows === undefined) return [...rows];
+  lease?.assert_held();
+  return layout.complete_rows(ctx, owner_id, rows, true);
+}
+
+/** Completes rows for a read, which never writes; rows without a `complete_rows` hook stand alone. */
+export async function complete_summary_rows_for_read<TManifest, TSummary extends SnapshotSummary>(
+  ctx: TenantContext,
+  layout: SnapshotSummaryLayout<TManifest, TSummary>,
+  owner_id: string,
+  rows: readonly TSummary[],
+): Promise<TSummary[]> {
+  return layout.complete_rows ? layout.complete_rows(ctx, owner_id, rows, false) : [...rows];
 }
 
 /** Reads an optional string field of a stored row; `null` when present with another type. */

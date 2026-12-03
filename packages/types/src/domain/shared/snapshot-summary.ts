@@ -37,11 +37,21 @@ export interface OutlookSnapshotAggregates {
   readonly attachment_size_bytes: number;
   readonly folders: readonly SnapshotFolderTotals[];
   /**
-   * Hashed IDs of the manifest's distinct entries, 16 characters each, concatenated. The merged
-   * object count of a mailbox is computed from these, so the rows never carry message IDs.
+   * Hashed IDs of the manifest's distinct entries, 16 characters each, concatenated. A stored row
+   * carries them only when it was written before #921; a row built from a manifest carries them
+   * until the summary write moves them into the snapshot's ID-set object.
    */
-  readonly object_ids: string;
+  readonly object_ids?: string | undefined;
   /** Hashed IDs of the messages the snapshot's run recorded as removed, in the same encoding. */
+  readonly removed_ids?: string | undefined;
+}
+
+/**
+ * The hashed IDs one Outlook snapshot adds and removes: all a merged message count needs from it.
+ * Stored once per snapshot in its own encrypted object, never in the summary index (#921).
+ */
+export interface OutlookSnapshotIdSets {
+  readonly object_ids: string;
   readonly removed_ids: string;
 }
 
@@ -59,6 +69,12 @@ export interface OutlookSnapshotSummary extends SnapshotSummary {
   readonly object_lock?: ManifestObjectLockEffectivePolicy | undefined;
   /** Absent on rows written before #726; readers then decrypt the manifest for these figures. */
   readonly aggregates?: OutlookSnapshotAggregates | undefined;
+  /**
+   * Messages the chain this snapshot heads holds: the snapshot plus every older one, merged as
+   * `verify`, `restore -s` and `save -s` read them. Absent on rows written before #921; readers
+   * then compute it from the rows' hashed IDs.
+   */
+  readonly chain_object_count?: number | undefined;
 }
 
 /** A OneDrive snapshot as the owner's summary index records it. */

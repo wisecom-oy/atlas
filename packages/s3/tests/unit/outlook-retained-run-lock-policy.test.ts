@@ -17,6 +17,7 @@ const OWNER = 'user@test.com';
 const MANIFEST_KEY = 'manifests/user@test.com/snap-1.json';
 const STATE_KEYS = [
   '_meta/outlook-cursors/user@test.com.json',
+  '_meta/outlook-manifests/owners/user@test.com/id-sets/snap-1.json',
   '_meta/outlook-manifests/owners/user@test.com/latest.json',
   '_meta/outlook-manifests/owners/user@test.com/summary.json',
   '_meta/outlook-manifests/snapshots/snap-1.json',

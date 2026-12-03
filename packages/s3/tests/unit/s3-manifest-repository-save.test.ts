@@ -3,6 +3,7 @@ import type { Manifest } from '@wisecom/atlas-types';
 import { RefusedWriteError, StoredObjectConflictError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { outlook_id_set_key } from '@wisecom/atlas-core/services/catalog/outlook-snapshot-id-sets';
 
 const MANIFEST_KEY = 'manifests/user@test.com/snap-1.json';
 const SNAPSHOT_POINTER_KEY = '_meta/outlook-manifests/snapshots/snap-1.json';
@@ -32,20 +33,22 @@ function make_manifest(overrides: Partial<Manifest> = {}): Manifest {
 }
 
 describe('S3ManifestRepository.save', () => {
-  it('stores the manifest, its encrypted lookup pointers, then its summary row', async () => {
+  it('stores the manifest, its encrypted lookup pointers, its ID sets, then its summary row', async () => {
     const mem = in_memory_tenant_context();
     const encrypt = vi.spyOn(mem.ctx, 'encrypt');
     const put = vi.spyOn(mem.ctx.storage, 'put');
 
     await new S3ManifestRepository().save(mem.ctx, make_manifest());
 
-    // Manifest, snapshot pointer, latest pointer, summary: the two pointers carry the same JSON
-    // but live in different directories, and each is bound to its own (issue #350).
-    expect(encrypt).toHaveBeenCalledTimes(4);
+    // Manifest, snapshot pointer, latest pointer, ID sets, summary: the two pointers carry the
+    // same JSON but live in different directories, and each is bound to its own (issue #350).
+    // The ID sets land before the summary row that relies on them (#921).
+    expect(encrypt).toHaveBeenCalledTimes(5);
     expect(put.mock.calls.map((call) => call[0])).toEqual([
       MANIFEST_KEY,
       SNAPSHOT_POINTER_KEY,
       LATEST_POINTER_KEY,
+      outlook_id_set_key('user@test.com', 'snap-1'),
       SUMMARY_KEY,
     ]);
   });

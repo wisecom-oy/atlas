@@ -22,6 +22,11 @@ import {
   build_outlook_aggregates,
   parse_outlook_aggregates,
 } from '@wisecom/atlas-core/services/catalog/outlook-snapshot-aggregates';
+import {
+  complete_chain_counts_for_read,
+  complete_chain_counts_for_write,
+} from '@wisecom/atlas-core/services/catalog/outlook-chain-counts';
+import { delete_outlook_id_sets } from '@wisecom/atlas-core/services/catalog/outlook-snapshot-id-sets';
 
 /** Directory of the per-mailbox manifest pointers, which the summary index sits beside. */
 export const OUTLOOK_MANIFEST_POINTER_PREFIX = '_meta/outlook-manifests';
@@ -50,8 +55,24 @@ export const OUTLOOK_SUMMARY_LAYOUT: SnapshotSummaryLayout<Manifest, OutlookSnap
   read_manifest: read_outlook_manifest,
   summarize: summarize_outlook_manifest,
   parse_details: parse_outlook_summary,
-  is_current: (summary) => summary.aggregates !== undefined,
+  is_current: is_current_outlook_row,
+  // The hashed message IDs live in one object per snapshot, so the summary does not grow with the
+  // mailbox; each row carries its chain's message count instead (#921).
+  complete_rows: (ctx, owner_id, rows, persist) =>
+    persist
+      ? complete_chain_counts_for_write(ctx, owner_id, rows, read_outlook_manifest)
+      : complete_chain_counts_for_read(ctx, owner_id, rows, read_outlook_manifest),
+  forget_rows: delete_outlook_id_sets,
 };
+
+/**
+ * A row is current when it has aggregates and either its chain count (#921) or, written before
+ * that, its inline hashed IDs to compute one from.
+ */
+function is_current_outlook_row(summary: OutlookSnapshotSummary): boolean {
+  if (summary.aggregates === undefined) return false;
+  return summary.chain_object_count !== undefined || summary.aggregates.object_ids !== undefined;
+}
 
 /** Builds the summary row recorded for an Outlook manifest. */
 export function summarize_outlook_manifest(
@@ -87,6 +108,7 @@ function parse_outlook_summary(
   const purpose = optional_string(row, 'mailbox_purpose');
   const total_objects = stored_count(row, 'total_objects');
   const removed_count = stored_count(row, 'removed_count');
+  const chain_object_count = stored_count(row, 'chain_object_count');
   const object_lock = parse_stored_object_lock(row.object_lock);
   const aggregates = parse_outlook_aggregates(row.aggregates);
   if (typeof owner_id !== 'string' || owner_email === null || owner_display_name === null) {
@@ -97,6 +119,7 @@ function parse_outlook_summary(
     return undefined;
   }
   if (aggregates === null) return undefined;
+  if (row.chain_object_count !== undefined && chain_object_count === undefined) return undefined;
   return {
     ...common,
     owner_id,
@@ -107,6 +130,7 @@ function parse_outlook_summary(
     removed_count,
     ...(object_lock ? { object_lock } : {}),
     ...(aggregates ? { aggregates } : {}),
+    ...(chain_object_count === undefined ? {} : { chain_object_count }),
   };
 }
 
