@@ -175,7 +175,7 @@ A file over 4 MiB, or an attachment of 3 MiB or more, is created by the final ch
 Report.docx: outcome unknown, the file may exist: the final upload chunk (bytes 10485760-12582911/12582912) ended with HTTP 504 after Microsoft 365 may have committed it. Check the target before restoring it again
 ```
 
-An attachment reads `the attachment may exist`. An error that starts `Resumable upload failed at range` instead means Microsoft 365 refused a chunk, and nothing was created. Ctrl+C does not hide an unknown outcome: the item is still named.
+An attachment reads `the attachment may exist`, and is reported only after about 30 s of reading the restored message or event did not find it. One those reads find counts as restored. See [Upload sessions](/operations/reliability#upload-sessions). An error that starts `Resumable upload failed at range` instead means Microsoft 365 refused a chunk, and nothing was created. Ctrl+C does not hide an unknown outcome: the item is still named.
 
 1. **Calendar or Contacts:** rerun the restore. A Calendar restore skips events already in the target calendar and recreates an event whose attachment failed, and a Contacts restore skips contacts it restored earlier, so the rerun fills the gap without duplicates.
 2. **Outlook:** check the reported message, and its attachments, in the restore folder before restoring it again.

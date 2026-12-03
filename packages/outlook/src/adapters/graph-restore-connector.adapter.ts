@@ -7,10 +7,12 @@ import {
   rethrow_if_access_denied,
   rethrow_if_mailbox_not_licensed,
   send_upload_chunk,
+  upload_confirming_commit,
   with_graph_retry,
 } from '@wisecom/atlas-m365-graph';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { create_folder_reader } from '@/adapters/graph-mail-folder-listing';
+import { message_attachment_commit_target } from '@/adapters/graph-message-attachment-count';
 import {
   find_child_folder_by_name,
   find_well_known_role,
@@ -270,7 +272,10 @@ export class GraphRestoreConnector implements RestoreConnector {
     return with_graph_retry((signal) => this._client.api(url).option('signal', signal).get());
   }
 
-  /** Handles large attachments by chunking through an upload session. */
+  /**
+   * Handles large attachments by chunking through an upload session. A final chunk that ended
+   * ambiguously is settled by reading the message's attachments before it is reported unknown.
+   */
   private async upload_large_attachment(
     tenant_id: string,
     owner_id: string,
@@ -280,7 +285,24 @@ export class GraphRestoreConnector implements RestoreConnector {
     logger.debug(
       `Large attachment "${attachment.name}" (${attachment.content.length} bytes) -- using upload session`,
     );
+    const target = message_attachment_commit_target(
+      this._client,
+      owner_id,
+      message_id,
+      attachment.name,
+    );
+    await upload_confirming_commit(target, () =>
+      this.send_attachment_session(tenant_id, owner_id, message_id, attachment),
+    );
+  }
 
+  /** Opens an upload session for one attachment and sends its content chunk by chunk. */
+  private async send_attachment_session(
+    tenant_id: string,
+    owner_id: string,
+    message_id: string,
+    attachment: AttachmentUpload,
+  ): Promise<void> {
     const session = await this.create_upload_session(
       tenant_id,
       owner_id,

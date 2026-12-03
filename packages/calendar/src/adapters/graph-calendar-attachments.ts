@@ -1,5 +1,10 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { send_upload_chunk, type UploadChunkRunner } from '@wisecom/atlas-m365-graph';
+import {
+  send_upload_chunk,
+  upload_confirming_commit,
+  type CommitCheckTarget,
+  type UploadChunkRunner,
+} from '@wisecom/atlas-m365-graph';
 import type { EventAttachmentUpload, GraphEventAttachment } from '@wisecom/atlas-types';
 import {
   CALENDARS_READ,
@@ -72,7 +77,10 @@ export async function fetch_attachment_content(
   return Buffer.from(body.contentBytes, 'base64');
 }
 
-/** Adds a file attachment to an event, through an upload session when it is 3 MiB or larger. */
+/**
+ * Adds a file attachment to an event, through an upload session when it is 3 MiB or larger. A
+ * session whose final chunk ended ambiguously is settled by reading the event's attachments.
+ */
 export async function upload_event_attachment(
   client: Client,
   mailbox_id: string,
@@ -85,8 +93,36 @@ export async function upload_event_attachment(
     await post_inline_attachment(client, url, attachment, content);
     return;
   }
-  const upload_url = await open_attachment_upload_session(client, url, attachment, content.length);
-  await put_attachment_chunks(client, upload_url, content);
+  const target = event_attachment_commit_target(client, mailbox_id, event_id, attachment.name);
+  await upload_confirming_commit(target, async () => {
+    const upload_url = await open_attachment_upload_session(
+      client,
+      url,
+      attachment,
+      content.length,
+    );
+    await put_attachment_chunks(client, upload_url, content);
+  });
+}
+
+/**
+ * The commit check for one attachment uploaded onto a restored event: the event's attachments that
+ * carry its name. The restore adds an event's attachments one at a time, so a higher count after an
+ * ambiguous commit can only be this upload.
+ */
+function event_attachment_commit_target(
+  client: Client,
+  mailbox_id: string,
+  event_id: string,
+  name: string,
+): CommitCheckTarget {
+  return {
+    label: `attachment "${name}"`,
+    count_items: async () =>
+      (await list_event_attachments(client, mailbox_id, event_id)).filter(
+        (attachment) => attachment.name === name,
+      ).length,
+  };
 }
 
 /** Creates an attachment below 3 MiB with one POST, sent once. */
