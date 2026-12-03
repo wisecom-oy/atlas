@@ -6,11 +6,11 @@ import {
   type TeamsChannelCheckpointHead,
   type TeamsChannelIndexEntry,
   type TeamsChannelShard,
-  type TeamsFilesFolderRef,
   type TeamsGraphResource,
 } from '@wisecom/atlas-types';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import { read_channel_pages } from '@/services/backup/channel-root-reader';
+import { resolve_files_folder } from '@/services/backup/files-folder-resolver';
 import { open_channel_run, type ChannelRunStart } from '@/services/backup/channel-run-state';
 import { channel_hosted_journal } from '@/services/backup/hosted-journal';
 import type { HostedRecheck } from '@/services/backup/hosted-recheck';
@@ -26,6 +26,8 @@ export interface ChannelStartState {
   readonly stored_link: string | undefined;
   readonly failed_roots: FailedItemLedger;
   readonly hosted_recheck: HostedRecheck;
+  /** The cursor's count of runs the channel's files folder has been unavailable (#897). */
+  readonly files_folder_refused_runs?: number | undefined;
   /** The previous shard's key when it could not be read and this run rebuilds the channel. */
   readonly unreadable_shard_key?: string | undefined;
 }
@@ -45,16 +47,12 @@ export interface ChannelBackupOutput {
   readonly checkpoint: TeamsChannelCheckpointHead | undefined;
   readonly failed_roots: FailedItemLedger;
   readonly hosted_recheck: HostedRecheck;
+  /** Runs in a row the files folder has been unavailable, for the cursor. Undefined once found. */
+  readonly files_folder_refused_runs?: number | undefined;
   readonly errors: string[];
   readonly warnings: string[];
   /** Carried from the start state, so the summary can report a shard repaired at the same key. */
   readonly unreadable_shard_key?: string | undefined;
-}
-
-/** The Files folder fields of a channel shard, as resolved for this run. */
-interface FilesFolderState {
-  readonly files_folder: TeamsFilesFolderRef | undefined;
-  readonly files_folder_unavailable: true | undefined;
 }
 
 /**
@@ -75,7 +73,12 @@ export async function backup_channel(
     ? []
     : await scope.connector.list_channel_members(tenant_id, team_id, channel.id);
   const tabs = await scope.connector.list_channel_tabs(tenant_id, team_id, channel.id);
-  const folder = await resolve_files_folder(scope, channel.id, start.previous_shard, warnings);
+  const folder = await resolve_files_folder(
+    scope,
+    channel.id,
+    { shard: start.previous_shard, refused_runs: start.files_folder_refused_runs },
+    warnings,
+  );
   const shared_with_teams = await resolve_shared_teams(
     scope,
     channel,
@@ -128,6 +131,7 @@ export async function backup_channel(
     checkpoint: run.head,
     failed_roots: run.state.failed_roots,
     hosted_recheck: run.state.hosted_recheck,
+    files_folder_refused_runs: folder.refused_runs,
     errors: run.state.errors,
     warnings,
     unreadable_shard_key: start.unreadable_shard_key,
@@ -149,48 +153,6 @@ function reused_entry(
     return undefined;
   }
   return { ...start.previous_entry, deleted_at: undefined };
-}
-
-/**
- * Reuses the stored files folder, or the stored unavailable marker, unless `--full`. A 403 sets the
- * marker so the lookup is not repeated every run. A lookup error keeps the previous state; an
- * exhausted retry budget is a Graph outage and fails the channel instead (issue #881).
- */
-async function resolve_files_folder(
-  scope: BackupRunScope,
-  channel_id: string,
-  previous: TeamsChannelShard | undefined,
-  warnings: string[],
-): Promise<FilesFolderState> {
-  if (!scope.force_full && previous?.files_folder !== undefined) {
-    return { files_folder: previous.files_folder, files_folder_unavailable: undefined };
-  }
-  if (!scope.force_full && previous?.files_folder_unavailable === true) {
-    return { files_folder: undefined, files_folder_unavailable: true };
-  }
-  try {
-    const found = await scope.connector.get_channel_files_folder(
-      scope.tenant_id,
-      scope.team_id,
-      channel_id,
-    );
-    if (found === 'unavailable') {
-      warnings.push(
-        `Channel ${channel_id}: files folder not accessible (403); not retried until a --full run`,
-      );
-      return { files_folder: undefined, files_folder_unavailable: true };
-    }
-    return { files_folder: found, files_folder_unavailable: undefined };
-  } catch (err) {
-    rethrow_if_retry_exhausted(err);
-    warnings.push(
-      `Channel ${channel_id}: files folder not resolved (${error_message(err)}); kept the previous value`,
-    );
-    return {
-      files_folder: previous?.files_folder,
-      files_folder_unavailable: previous?.files_folder_unavailable,
-    };
-  }
 }
 
 /**

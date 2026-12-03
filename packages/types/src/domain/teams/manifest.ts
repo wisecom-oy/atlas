@@ -158,7 +158,10 @@ export interface TeamsChannelShard {
   /** Teams a shared channel is shared with, from `/channels/{id}/sharedWithTeams`. */
   readonly shared_with_teams?: TeamsGraphResource[] | undefined;
   readonly files_folder?: TeamsFilesFolderRef | undefined;
-  /** Set when Graph refused the Files folder (403). Not retried until a `--full` run. */
+  /**
+   * Set when Graph refused the Files folder (403). Looked up again on a backoff counted by the
+   * cursor's `files_folder_refused_runs`, and on every `--full` run.
+   */
   readonly files_folder_unavailable?: true | undefined;
   readonly read_mode: TeamsChannelReadMode;
   /** Threads keyed by the channel-root message ID. */
@@ -184,5 +187,10 @@ export interface TeamsChannelCursor {
   readonly failed_roots?: FailedItemLedger | undefined;
   /** Roots whose hosted content Graph has not returned, keyed by root ID, with attempt counts. */
   readonly hosted_recheck?: Record<string, number> | undefined;
+  /**
+   * Runs in a row the channel's files folder has been unavailable, counting the run that stored
+   * the shard's marker. It decides when the folder is looked up again. Absent once one is found.
+   */
+  readonly files_folder_refused_runs?: number | undefined;
   readonly updated_at: string;
 }

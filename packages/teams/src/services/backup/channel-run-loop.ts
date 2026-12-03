@@ -272,6 +272,7 @@ async function channel_start_state(
   const tracking = {
     failed_roots: base?.failed_roots ?? {},
     hosted_recheck: base?.hosted_recheck ?? {},
+    files_folder_refused_runs: base?.files_folder_refused_runs,
   };
   const previous_entry = base?.previous_entry;
   if (previous_entry === undefined) {

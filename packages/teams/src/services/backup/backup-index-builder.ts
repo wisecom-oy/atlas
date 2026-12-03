@@ -35,6 +35,7 @@ export interface ChannelCursorInput {
   readonly baseline_shard_key: string;
   readonly failed_roots: FailedItemLedger;
   readonly hosted_recheck: Record<string, number>;
+  readonly files_folder_refused_runs?: number | undefined;
   readonly updated_at: string;
 }
 
@@ -94,6 +95,9 @@ export function build_channel_cursor(input: ChannelCursorInput): TeamsChannelCur
     baseline_shard_key: input.baseline_shard_key,
     failed_roots: input.failed_roots,
     hosted_recheck: input.hosted_recheck,
+    ...(input.files_folder_refused_runs !== undefined
+      ? { files_folder_refused_runs: input.files_folder_refused_runs }
+      : {}),
     updated_at: input.updated_at,
   };
 }
