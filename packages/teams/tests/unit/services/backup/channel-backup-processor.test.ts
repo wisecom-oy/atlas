@@ -85,8 +85,9 @@ describe('backup_channel files folder', () => {
 
     expect(output.shard.files_folder_unavailable).toBe(true);
     expect(output.shard.files_folder).toBeUndefined();
+    expect(output.files_folder_refused_runs).toBe(1);
     expect(output.warnings).toContain(
-      'Channel channel-1: files folder not accessible (403); not retried until a --full run',
+      'Channel channel-1: files folder not accessible (403); looked up again next run or on a --full run',
     );
   });
 
@@ -105,7 +106,7 @@ describe('backup_channel files folder', () => {
     expect(output.shard.files_folder).toEqual(FOLDER);
   });
 
-  it('skips the lookup for a stored unavailable marker and keeps the marker', async () => {
+  it('keeps a stored unavailable marker with a warning between rechecks', async () => {
     const connector = make_connector({ get_channel_files_folder: vi.fn() });
 
     const output = await backup_channel(
@@ -113,11 +114,16 @@ describe('backup_channel files folder', () => {
       CHANNEL,
       start({
         previous_shard: { ...previous_shard({}), files_folder_unavailable: true },
+        files_folder_refused_runs: 2,
       }),
     );
 
     expect(connector.get_channel_files_folder).not.toHaveBeenCalled();
     expect(output.shard.files_folder_unavailable).toBe(true);
+    expect(output.files_folder_refused_runs).toBe(3);
+    expect(output.warnings).toContain(
+      'Channel channel-1: files folder not accessible (403); looked up again next run or on a --full run',
+    );
   });
 
   it('ignores the stored folder and marker on a --full run', async () => {
