@@ -40,7 +40,8 @@ export function hash_object_id(object_id: string): string {
 /**
  * Builds the per-snapshot figures a summary row keeps, from the manifest in memory at save time.
  * Every total is accumulated the way `stats-aggregator` accumulates it, so sums over rows match
- * sums over manifests (#726).
+ * sums over manifests (#726). The hashed ID sets ride along only until the summary write moves them
+ * into the snapshot's ID-set object (#921).
  */
 export function build_outlook_aggregates(manifest: Manifest): OutlookSnapshotAggregates {
   const folders = new Map<string, FolderAccumulator>();
@@ -67,7 +68,8 @@ export function build_outlook_aggregates(manifest: Manifest): OutlookSnapshotAgg
 
 /**
  * Reads a stored row's aggregates. Undefined when the row has none (written before #726), and null
- * when they are malformed; the reader then decrypts the manifest rather than trust the row.
+ * when they are malformed; the reader then decrypts the manifest rather than trust the row. The
+ * hashed ID sets are present only on rows written before #921, and checked when present.
  */
 export function parse_outlook_aggregates(
   value: unknown,
@@ -83,8 +85,9 @@ export function parse_outlook_aggregates(
     entry_size_bytes === undefined ||
     attachment_count === undefined ||
     attachment_size_bytes === undefined ||
-    !is_hashed_ids(value.object_ids) ||
-    !is_hashed_ids(value.removed_ids)
+    !is_optional_hashed_ids(value.object_ids) ||
+    !is_optional_hashed_ids(value.removed_ids) ||
+    (value.object_ids === undefined) !== (value.removed_ids === undefined)
   ) {
     return null;
   }
@@ -93,8 +96,9 @@ export function parse_outlook_aggregates(
     attachment_count,
     attachment_size_bytes,
     folders,
-    object_ids: value.object_ids,
-    removed_ids: value.removed_ids,
+    ...(value.object_ids === undefined
+      ? {}
+      : { object_ids: value.object_ids, removed_ids: value.removed_ids }),
   };
 }
 
@@ -138,12 +142,17 @@ export function join_hashed_ids(object_ids: readonly string[]): string {
   return [...new Set(object_ids)].map(hash_object_id).join('');
 }
 
-function is_hashed_ids(value: unknown): value is string {
+/** Whether a value is a concatenation of 16-character hashed IDs. */
+export function is_hashed_ids(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     value.length % HASHED_OBJECT_ID_LENGTH === 0 &&
     HASHED_ID_PATTERN.test(value)
   );
+}
+
+function is_optional_hashed_ids(value: unknown): value is string | undefined {
+  return value === undefined || is_hashed_ids(value);
 }
 
 function parse_folder_totals(value: unknown): SnapshotFolderTotals[] | undefined {

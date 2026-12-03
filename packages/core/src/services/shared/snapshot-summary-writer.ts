@@ -2,7 +2,10 @@ import type { HeldOwnerLease, SnapshotSummary, TenantContext } from '@wisecom/at
 import { OwnerLeaseLostError } from '@wisecom/atlas-types';
 import { is_precondition_failure } from '@/services/shared/precondition-failure';
 import { reconcile_snapshot_summaries } from '@/services/shared/snapshot-summary-reconciler';
-import type { SnapshotSummaryLayout } from '@/services/shared/snapshot-summary-layout';
+import {
+  complete_summary_rows_for_write,
+  type SnapshotSummaryLayout,
+} from '@/services/shared/snapshot-summary-layout';
 import {
   load_snapshot_summaries,
   write_snapshot_summaries,
@@ -90,6 +93,13 @@ async function rewrite_with_summary<TManifest, TSummary extends SnapshotSummary>
     [...manifest_keys, summary.manifest_key],
     [summary, ...others],
   );
+  const rows = await complete_summary_rows_for_write(
+    ctx,
+    layout,
+    owner_id,
+    reconciled.summaries,
+    lease,
+  );
   lease?.assert_held();
-  await write_snapshot_summaries(ctx, layout, owner_id, reconciled.summaries, stored?.etag);
+  await write_snapshot_summaries(ctx, layout, owner_id, rows, stored?.etag);
 }
