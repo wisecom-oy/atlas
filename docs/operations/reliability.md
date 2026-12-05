@@ -162,7 +162,7 @@ Atlas paces requests below Microsoft's published limits rather than waiting for 
 | Outlook | Per mailbox: 9,600 requests per sliding 10-minute window (96% of Microsoft Graph's 10,000) and 4 concurrent requests |
 | Teams | 80% of the Microsoft Graph Teams limits, per tenant, per team, and per channel |
 
-A request that finds its mailbox's window spent waits until earlier requests age out of it, up to 10 minutes, and the run then continues. That wait keeps the CLI process running only while the command is still working, like a cooldown does.
+Every request counts against the window, including each page of a delta read and each retry attempt. A request that finds its mailbox's window spent waits until earlier requests age out of it, up to 10 minutes, and the run then continues. That wait keeps the CLI process running only while the command is still working, like a cooldown does.
 
 These waits pace requests and count against no retry budget. The first Ctrl+C, or the SDK `signal` option, ends them at once, like a cooldown wait, and the request is not sent.
 
