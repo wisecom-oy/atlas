@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalize_url } from './redact.mjs';
+import { header_value, pick_headers } from './headers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const work = mkdtempSync(join(tmpdir(), 'graph-tap-selfcheck-'));
@@ -332,6 +333,34 @@ check('tenant content in urls is templated (paths, sites, hosts, literals, tenan
     assert.equal(got, expected);
     assert.ok(!/contoso|finance|budget|jane/i.test(got), `tenant content survived: ${got}`);
   }
+});
+
+/**
+ * Response headers as undici publishes them over HTTP/2, which is how fetch reaches Graph. The
+ * local server above speaks HTTP/1.1 only, and an HTTP/2 server would need a TLS certificate, so
+ * this shape is checked directly against the header reader (issue #1026).
+ */
+check('http/2 response headers are read like http/1.1 ones', () => {
+  const allow = new Set(['retry-after', 'x-ms-throttle-scope']);
+  const h1 = ['Retry-After', '108', 'Content-Encoding', 'gzip', 'Request-Id', 'abc'].map((v) =>
+    Buffer.from(v),
+  );
+  const h2 = Object.assign(Object.create(null), {
+    'retry-after': '108',
+    'content-encoding': 'gzip',
+    'x-ms-throttle-scope': ['Mailbox/App', 'Mailbox/App/Concurrency'],
+    'request-id': 'abc',
+  });
+
+  assert.deepEqual(pick_headers(h1, allow), { 'retry-after': '108' });
+  assert.deepEqual(pick_headers(h2, allow), {
+    'retry-after': '108',
+    'x-ms-throttle-scope': 'Mailbox/App/Concurrency',
+  });
+  assert.equal(header_value(h1, 'content-encoding'), 'gzip');
+  assert.equal(header_value(h2, 'content-encoding'), 'gzip');
+  assert.equal(header_value(h2, 'location'), undefined);
+  assert.deepEqual(pick_headers(undefined, allow), {});
 });
 
 for (const name of checks) console.log(`  ok  ${name}`);
