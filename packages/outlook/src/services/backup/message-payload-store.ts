@@ -26,10 +26,6 @@ interface MessageMetadata {
   readonly from?: MailAddress | undefined;
   readonly received_at?: Date | undefined;
 }
-export interface StoredMessage {
-  readonly manifest_entry: ManifestEntry;
-  readonly was_new: boolean;
-}
 
 /** The result of one MIME capture. */
 export interface MimeCapture {
