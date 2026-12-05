@@ -2,7 +2,10 @@ import 'reflect-metadata';
 import { describe, it, expect, vi } from 'vitest';
 import type { FollowUpFlag, MailMessage, TenantContext } from '@wisecom/atlas-types';
 import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { store_single_message } from '@/services/backup/message-payload-store';
+import {
+  store_single_message,
+  with_extended_properties,
+} from '@/services/backup/message-payload-store';
 
 const FLAG: FollowUpFlag = {
   status: 'flagged',
@@ -41,14 +44,17 @@ function make_ctx(): TenantContext {
 /** Issue #579: a MIME entry kept neither the flag's status and dates nor the pin. */
 describe('flag and pin capture on backup', () => {
   it('records the flag and the pin on a MIME-backed entry', async () => {
-    const { manifest_entry } = await store_single_message(
+    const stored = await store_single_message(
       make_ctx(),
       make_message(FLAG),
       'owner',
       undefined,
       MIME,
-      { reaction_properties: [], pin_properties: PIN },
     );
+    const manifest_entry = with_extended_properties(stored.manifest_entry, {
+      reaction_properties: [],
+      pin_properties: PIN,
+    });
 
     expect(manifest_entry.payload_format).toBe('mime');
     expect(manifest_entry.flag).toEqual(FLAG);

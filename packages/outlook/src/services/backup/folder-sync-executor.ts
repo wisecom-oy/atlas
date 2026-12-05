@@ -1,23 +1,26 @@
-import type { TenantContext } from '@wisecom/atlas-types';
-import { capture_page_extended_properties } from '@/services/backup/message-payload-store';
-import { process_message } from '@/services/backup/folder-message-processor';
-import type { MailboxConnector, MailMessage } from '@wisecom/atlas-types';
-import type { ManifestEntry } from '@wisecom/atlas-types';
-import {
-  flush_pending_attachments,
-  type PendingAttachment,
-} from '@/services/backup/attachment-storage-sync';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
 import type {
   BackupProgressReporter,
+  DeltaPageCallback,
+  DeltaSyncResult,
+  MailboxConnector,
+  MailMessage,
+  ManifestEntry,
   ObjectLockPolicy,
   OperationControlOptions,
+  TenantContext,
 } from '@wisecom/atlas-types';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { DeltaPageLookahead } from '@/services/backup/delta-page-lookahead';
 import {
   assert_delta_round_finished,
   drop_entries_removed_later,
 } from '@/services/backup/delta-round-end';
+import {
+  create_folder_sync_state,
+  store_folder_page,
+  type FolderSyncState,
+} from '@/services/backup/folder-page-store';
 
 export interface FolderSyncResult {
   entries: ManifestEntry[];
@@ -99,216 +102,140 @@ function is_stale_delta_read(read: DeltaReadOutcome): boolean {
   );
 }
 
-/** Runs a delta sync for one folder, processing messages inline as pages arrive. */
+/** One delta page as the connector hands it over. */
+interface StreamedPage {
+  /** Messages the round has handed over so far, this page included. */
+  readonly total_items: number;
+  readonly messages: MailMessage[];
+}
+
+/** One delta round as read and stored. */
+interface DeltaRound {
+  readonly delta: DeltaSyncResult;
+  /** False when a stop left a page, or part of one, unstored; the delta link is then withheld. */
+  readonly stored_in_full: boolean;
+}
+
+/** The pieces one folder sync shares between its delta rounds. */
+interface FolderDeltaReader {
+  readonly params: FolderSyncParams;
+  readonly lookahead: DeltaPageLookahead<StreamedPage>;
+  readonly on_page: DeltaPageCallback;
+}
+
+/**
+ * Runs a delta sync for one folder, storing each page as it arrives while the connector reads the
+ * next one (issue #796).
+ *
+ * Pages are stored one at a time and in delta order, each page's messages with up to four in
+ * flight. The delta link is reported `complete` only once every page of the round is stored in
+ * full, so an interrupted or failed folder keeps its previous link and is read again.
+ */
 export async function sync_single_folder(params: FolderSyncParams): Promise<FolderSyncResult> {
-  const {
-    ctx,
-    connector,
-    tenant_id,
-    owner_id,
-    folder_id,
-    folder_index,
-    global_total,
-    global_processed_before,
-    sync_start,
-    progress,
-    is_interrupted,
-    is_hard_stopped,
-    operation_control,
-    prev_delta_link,
-    folder_total,
-    page_size,
-    object_lock_policy,
-  } = params;
-  const previous_manifest_entries = params.previous_manifest_entries ?? 0;
-
-  const entries: ManifestEntry[] = [];
-  const stats = { stored: 0, deduplicated: 0, att_stored: 0, reactions_failed: 0 };
-  const pending_attachments: PendingAttachment[] = [];
-  const message_errors: string[] = [];
-  const message_losses: string[] = [];
-  let folder_processed = 0;
+  const state = create_folder_sync_state();
+  const paging_start = Date.now();
   let streamed = false;
-  // Set whenever any page or message is skipped; blocks delta-link persistence (issue #23).
-  let aborted = false;
-  const page_start = Date.now();
 
-  const on_page = async (
-    _page: number,
-    total_items: number,
-    page_messages: MailMessage[],
-  ): Promise<boolean> => {
-    streamed = true;
-
-    if (is_hard_stopped()) {
-      aborted = true;
-      return false;
-    }
-
-    const elapsed_ms = Date.now() - page_start;
-    const page_rate = calc_rate(total_items, elapsed_ms);
-    const remaining = global_total - global_processed_before - total_items;
-    const eta = page_rate > 0 ? remaining / page_rate : 0;
-    progress.update_paging(folder_index, total_items, page_rate, eta);
-
-    if (is_interrupted()) {
-      aborted = true;
-      return false;
-    }
-
-    // Read for the page, not per message: reactions and pin belong to the manifest entry, so a message
-    // whose content dedups still needs them, and the batch costs one round trip per 20.
-    const properties = await capture_page_extended_properties(
-      connector,
-      tenant_id,
-      owner_id,
-      page_messages,
-    );
-    stats.reactions_failed += properties.failed;
-    for (const message of page_messages) {
-      if (is_interrupted()) {
-        aborted = true;
-        break;
-      }
-      await process_message(
-        ctx,
-        connector,
-        tenant_id,
-        owner_id,
-        message,
-        properties.by_message.get(message.message_id),
-        entries,
-        stats,
-        pending_attachments,
-        message_errors,
-        message_losses,
-        object_lock_policy,
-      );
-      folder_processed++;
-      const gp = global_processed_before + folder_processed;
-      const rate = calc_rate(gp, Date.now() - sync_start);
-      const msg_eta = rate > 0 ? (global_total - gp) / rate : 0;
-      progress.update_total(gp, global_total, rate, msg_eta);
-      progress.update_active(folder_index, folder_processed, rate, msg_eta);
-      emit_operation_progress(operation_control, {
-        operation: 'backup',
-        workload: 'outlook',
-        phase: 'processing',
-        processed: gp,
-        total: global_total,
-        current: message.subject ?? message.message_id,
-        rate,
-      });
-    }
-
-    const drained = await flush_pending_attachments(
-      ctx,
-      connector,
-      tenant_id,
-      owner_id,
-      entries,
-      stats,
-      pending_attachments,
-      message_errors,
-      is_interrupted,
-      object_lock_policy,
-    );
-    if (!drained) aborted = true;
-
-    return !aborted;
+  const lookahead = new DeltaPageLookahead<StreamedPage>((page) =>
+    store_streamed_page(params, state, page, paging_start),
+  );
+  const reader: FolderDeltaReader = {
+    params,
+    lookahead,
+    on_page: (_page, total_items, messages) => {
+      streamed = true;
+      return lookahead.hand_over({ total_items, messages });
+    },
   };
 
-  let delta = await connector.fetch_delta(
-    tenant_id,
-    owner_id,
-    folder_id,
-    prev_delta_link,
-    on_page,
-    page_size,
-  );
-
+  let round = await read_delta_round(reader, params.prev_delta_link);
   if (
     is_stale_delta_read({
-      aborted,
-      prev_delta_link,
-      folder_processed,
-      folder_total,
-      previous_manifest_entries,
+      aborted: !round.stored_in_full,
+      prev_delta_link: params.prev_delta_link,
+      folder_processed: state.folder_processed,
+      folder_total: params.folder_total,
+      previous_manifest_entries: params.previous_manifest_entries ?? 0,
     })
   ) {
+    round = await read_delta_round(reader, undefined);
+  }
+
+  // Set whenever any page or message is skipped; blocks delta-link persistence (issue #23).
+  let aborted = !round.stored_in_full;
+  if (!aborted) assert_delta_round_finished(round.delta);
+  // A connector that never called on_page returned the round's messages instead.
+  if (!streamed) aborted = !(await store_folder_page(params, state, round.delta.messages));
+
+  return build_folder_sync_result(state, round.delta, aborted);
+}
+
+/**
+ * Reads one delta round and waits until its last page is stored.
+ *
+ * A read that fails can leave the page before it still being stored. That page settles before the
+ * failure leaves here, so nothing of the folder is in flight when the caller records it as failed.
+ * The read's failure is the one reported, unless the page ran out of storage, which ends the run.
+ */
+async function read_delta_round(
+  reader: FolderDeltaReader,
+  delta_link: string | undefined,
+): Promise<DeltaRound> {
+  const { connector, tenant_id, owner_id, folder_id, page_size } = reader.params;
+  let delta: DeltaSyncResult;
+  try {
     delta = await connector.fetch_delta(
       tenant_id,
       owner_id,
       folder_id,
-      undefined,
-      on_page,
+      delta_link,
+      reader.on_page,
       page_size,
     );
+  } catch (err) {
+    throw_if_storage_full(await reader.lookahead.settle());
+    throw err;
   }
+  return { delta, stored_in_full: await reader.lookahead.drain() };
+}
 
-  if (!aborted) assert_delta_round_finished(delta);
+/**
+ * Stores a page the connector streamed, unless the run was stopped before it started. Resolves
+ * false when the page was not stored in full.
+ */
+async function store_streamed_page(
+  params: FolderSyncParams,
+  state: FolderSyncState,
+  page: StreamedPage,
+  paging_start: number,
+): Promise<boolean> {
+  if (params.is_hard_stopped()) return false;
+  report_paging_progress(params, page.total_items, paging_start);
+  if (params.is_interrupted()) return false;
+  return store_folder_page(params, state, page.messages);
+}
 
-  if (!streamed) {
-    const properties = await capture_page_extended_properties(
-      connector,
-      tenant_id,
-      owner_id,
-      delta.messages,
-    );
-    stats.reactions_failed += properties.failed;
-    for (const message of delta.messages) {
-      if (is_interrupted()) {
-        aborted = true;
-        break;
-      }
-      await process_message(
-        ctx,
-        connector,
-        tenant_id,
-        owner_id,
-        message,
-        properties.by_message.get(message.message_id),
-        entries,
-        stats,
-        pending_attachments,
-        message_errors,
-        message_losses,
-        object_lock_policy,
-      );
-      folder_processed++;
-      const gp = global_processed_before + folder_processed;
-      const rate = calc_rate(gp, Date.now() - sync_start);
-      const eta = rate > 0 ? (global_total - gp) / rate : 0;
-      progress.update_total(gp, global_total, rate, eta);
-      progress.update_active(folder_index, folder_processed, rate, eta);
-      emit_operation_progress(operation_control, {
-        operation: 'backup',
-        workload: 'outlook',
-        phase: 'processing',
-        processed: gp,
-        total: global_total,
-        current: message.subject ?? message.message_id,
-        rate,
-      });
-    }
+/** Reports how many messages the delta round has handed over and how fast they arrive. */
+function report_paging_progress(
+  params: FolderSyncParams,
+  total_items: number,
+  paging_start: number,
+): void {
+  const page_rate = calc_rate(total_items, Date.now() - paging_start);
+  const remaining = params.global_total - params.global_processed_before - total_items;
+  const eta = page_rate > 0 ? remaining / page_rate : 0;
+  params.progress.update_paging(params.folder_index, total_items, page_rate, eta);
+}
 
-    const drained = await flush_pending_attachments(
-      ctx,
-      connector,
-      tenant_id,
-      owner_id,
-      entries,
-      stats,
-      pending_attachments,
-      message_errors,
-      is_interrupted,
-      object_lock_policy,
-    );
-    if (!drained) aborted = true;
-  }
-
+/** Builds the folder's result from what was stored and how its delta round ended. */
+function build_folder_sync_result(
+  state: FolderSyncState,
+  delta: DeltaSyncResult,
+  aborted: boolean,
+): FolderSyncResult {
+  const { stats, message_errors, message_losses } = state;
   return {
-    entries: drop_entries_removed_later(entries, delta.removed_ids),
+    entries: drop_entries_removed_later(state.entries, delta.removed_ids),
     delta_link: delta.delta_link,
     removed_ids: delta.removed_ids,
     // A message stored without its MIME or attachments is not presented again by a delta link
@@ -318,7 +245,7 @@ export async function sync_single_folder(params: FolderSyncParams): Promise<Fold
     deduplicated: stats.deduplicated,
     attachments_stored: stats.att_stored,
     message_errors,
-    folder_processed,
+    folder_processed: state.folder_processed,
     message_losses,
     warnings:
       stats.reactions_failed > 0

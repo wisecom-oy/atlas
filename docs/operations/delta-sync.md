@@ -235,6 +235,22 @@ MIME is the only format for new snapshots. There is no `--fidelity` option.
 
 Incremental runs fetch MIME only for new and changed messages. The first backup of a large mailbox is the expensive case, and the [retry policy](/operations/reliability#microsoft-graph-requests) absorbs the throttling it causes.
 
+### Requests in flight
+
+Exchange allows an app four concurrent requests per mailbox, and a backup keeps up to four in flight:
+
+| Request | In flight at once |
+| --- | --- |
+| `/$value` reads of the page being stored | Up to four on a folder's last page, up to three while the folder has more pages |
+| The page's `$batch` for [reactions and the pin](#reactions-flag-and-pin) | One, beside the `/$value` reads |
+| The delta read of the next page | One, while the current page is stored |
+
+Reading a page ahead does not move the checkpoint. Pages are stored one at a time, in the order Microsoft Graph returned them, and a folder's delta link is saved only after every message of its last page is stored. A run that stops earlier reads the folder again from its previous checkpoint, and the messages it had stored deduplicate.
+
+A `429` on any of these requests pauses all of them: nothing is sent to the mailbox until the `Retry-After` has passed. See [Throttle handling](/operations/graph-rate-limits#throttle-handling).
+
+Folders of a mailbox are still read one after another. Each message being stored is held in memory as its MIME and as its ciphertext, so a mailbox backup holds up to four messages at once. Allow for that when several mailboxes run in parallel on a small host.
+
 ### When a message cannot be stored as MIME
 
 | Situation | What Atlas does |
@@ -276,7 +292,7 @@ Reactions and the pin live in MAPI properties, not in the MIME and not in the de
 GET /users/{id}/messages/{id}?$select=id&$expand=singleValueExtendedProperties($filter=...)
 ```
 
-The requests in a batch are chained with `dependsOn`, so Exchange runs them one at a time and the batch never exceeds the four concurrent requests a mailbox allows. Every message still counts once against the per-mailbox budget, because Microsoft Graph evaluates each request in a batch on its own. The batch saves round trips: at the default page size of 10, a first backup of N messages makes N `/$value` requests plus N/10 batch round trips. At `--page-size 100` it is N/20.
+The requests in a batch are chained with `dependsOn`, so Exchange runs them one at a time and the batch takes one of the four concurrent requests a mailbox allows. It runs beside the page's `/$value` reads, not after them. Every message still counts once against the per-mailbox budget, because Microsoft Graph evaluates each request in a batch on its own. The batch saves round trips: at the default page size of 10, a first backup of N messages makes N `/$value` requests plus N/10 batch round trips. At `--page-size 100` it is N/20.
 
 Every message in a page is read, including messages without reactions and messages whose content deduplicates, because reactions and the pin belong to the snapshot entry rather than to the stored object.
 :::

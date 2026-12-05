@@ -8,6 +8,7 @@ import {
 } from '@wisecom/atlas-types/testing/graph-outage-fault';
 import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
+import { MESSAGE_CAPTURE_CONCURRENCY } from '@/services/backup/message-page-capture';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
 
@@ -114,7 +115,9 @@ describe('an Outlook backup under a whole-run Graph outage', () => {
   it('fails the folder on an exhausted MIME read instead of storing JSON stand-ins', async () => {
     vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(async (_t, _o, folder_id) => {
       if (folder_id !== 'folder-1') return with_graph_retry(graph.send);
-      const page = ['msg-1', 'msg-2', 'msg-3'].map((id) => make_message(id, `{"id":"${id}"}`));
+      const page = ['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5', 'msg-6'].map((id) =>
+        make_message(id, `{"id":"${id}"}`),
+      );
       return make_delta(page, NEXT_LINK);
     });
     harness.mock_connector.fetch_mime = vi.fn(async (): Promise<Buffer | undefined> =>
@@ -124,8 +127,11 @@ describe('an Outlook backup under a whole-run Graph outage', () => {
     const outcome = await run_backup(harness);
 
     expect(outcome).toBeInstanceOf(GraphUnavailableError);
-    expect(graph.requests).toBe(ATTEMPTS_PER_RETRY_CHAIN);
-    expect(harness.mock_connector.fetch_mime).toHaveBeenCalledTimes(1);
+    // The reads in flight together share the one budget of time; no later message starts another.
+    expect(harness.mock_connector.fetch_mime).toHaveBeenCalledTimes(MESSAGE_CAPTURE_CONCURRENCY);
+    expect(graph.requests).toBeLessThanOrEqual(
+      MESSAGE_CAPTURE_CONCURRENCY * ATTEMPTS_PER_RETRY_CHAIN,
+    );
     expect(harness.mock_context.storage.put).not.toHaveBeenCalled();
     expect(committed_ids(harness)).toEqual([]);
     expect(saved_cursor_links(harness)).toEqual(PREVIOUS_LINKS);
