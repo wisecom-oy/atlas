@@ -28,7 +28,9 @@ import type {
 import {
   get_active_abort_signal,
   run_with_graph_operation,
+  run_with_request_pacing,
   run_with_throttle_coordinator,
+  type RequestPacing,
 } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { get_active_graph_outage_signal } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
 import { GRAPH_SERVICE_LIMITS, ThrottledError } from '@wisecom/atlas-types';
@@ -262,12 +264,17 @@ export class RateLimitedGraphConnector implements MailboxConnector {
    * sends `fn` with the cooldown wait charged to its retry budget (issue #884). Every wait ends at
    * once when the run is cancelled or has recorded a Graph outage, and `fn` is then never called,
    * so a stop never becomes an early request to a throttled mailbox (issue #874).
+   *
+   * `cost` pays for the call's first request. Each request it sends after that takes its own
+   * window token before it is sent (issue #796).
    */
   private async sendWhenAdmitted<T>(owner: string, cost: number, fn: () => Promise<T>): Promise<T> {
     const limiter = this.getLimiter(owner);
     const waited_ms = await this.waitForAdmission(limiter, cost);
     try {
-      return await run_with_uncharged_wait(waited_ms, fn);
+      return await run_with_uncharged_wait(waited_ms, () =>
+        run_with_request_pacing(further_request_pacing(limiter), fn),
+      );
     } finally {
       limiter.release();
     }
@@ -287,4 +294,31 @@ export class RateLimitedGraphConnector implements MailboxConnector {
       stop.release();
     }
   }
+}
+
+/**
+ * Charges the mailbox's request window for every request one connector call sends after its first.
+ *
+ * A call takes its window tokens once, before it is sent, but can go on to send many requests: a
+ * delta read sends one per page, a listing one per page, and a retry sends the request again.
+ * Exchange counts each of them against the mailbox's 10,000 requests per 10 minutes. Left
+ * uncounted, a delta round of ten-message pages sent about 5% more requests than the window had
+ * granted, which is more than the margin the window keeps below the limit (issue #796).
+ *
+ * The first request is free here because `acquire` already paid for it. Each call gets its own
+ * pacing, so a call made from inside another, such as a MIME read from a delta page callback, is
+ * charged for its own requests and not for its caller's.
+ */
+function further_request_pacing(limiter: MailboxRateLimiter): RequestPacing {
+  let first_request_paid = true;
+  return {
+    before_attempt: async (signal) => {
+      if (first_request_paid) {
+        first_request_paid = false;
+        return;
+      }
+      await limiter.charge(DEFAULT_REQUEST_COST, signal);
+    },
+    on_throttled: () => undefined,
+  };
 }
