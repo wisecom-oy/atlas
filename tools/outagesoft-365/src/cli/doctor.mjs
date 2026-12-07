@@ -1,6 +1,7 @@
 /**
  * `outagesoft-365 doctor`: checks the runtime can do what `run` relies on.
  */
+import { find_fetch_dispatcher } from './fetch-dispatcher-check.mjs';
 import { probe_reroutes } from './reroute-probe.mjs';
 
 const MIN_NODE = [22, 22, 2];
@@ -14,15 +15,15 @@ function node_supported() {
   return true;
 }
 
-/** Checks, in this process, that fetch's global dispatcher appears and can be composed. */
-function dispatcher_composable() {
-  try {
-    fetch('data:,warm').catch(() => {});
-  } catch {
-    /* checked below */
-  }
-  const dispatcher = globalThis[Symbol.for('undici.globalDispatcher.1')];
-  return Boolean(dispatcher) && typeof dispatcher.compose === 'function';
+/** The doctor line for the dispatcher fetch uses: passes only when fetch goes through a composable slot. */
+async function fetch_dispatcher_line() {
+  const { slots, used } = await find_fetch_dispatcher();
+  if (used.length) return { passed: true, text: `fetch uses ${used.join(', ')}, composable` };
+  const found = slots.length ? slots.join(', ') : 'none';
+  return {
+    passed: false,
+    text: `fetch uses no composable global dispatcher (slots found: ${found})`,
+  };
 }
 
 /** Prints the doctor report; resolves 0 when everything `run` needs works, 1 otherwise. */
@@ -35,11 +36,8 @@ export async function run_doctor() {
   };
   check('node', node_supported(), `${process.version} (needs >= v${MIN_NODE.join('.')})`);
   lines.push(`${'undici'.padEnd(18)}${process.versions.undici ?? 'unknown'} (bundled with node)`);
-  check(
-    'fetch dispatcher',
-    dispatcher_composable(),
-    dispatcher_composable() ? 'global dispatcher composable' : 'no composable global dispatcher',
-  );
+  const dispatcher = await fetch_dispatcher_line();
+  check('fetch dispatcher', dispatcher.passed, dispatcher.text);
   const probe = await probe_reroutes();
   check(
     'fetch re-route',

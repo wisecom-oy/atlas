@@ -14,6 +14,7 @@ import { keyed_digest } from '../run/identity-key-store.mjs';
 import { redact_request_url } from '../relay/journal.mjs';
 import { classify_kind, classify_service } from './m365-hosts.mjs';
 import { apply_library_service, learn_library_from_path } from './sharepoint-libraries.mjs';
+import { listing_identity } from './listing-identity.mjs';
 import {
   base_identity,
   compose_identity,
@@ -56,6 +57,8 @@ export function describe_request({ route, req, identity_secret, ordinals, librar
     // The identity before page, session, offset and body refinements: every page of one
     // listing shares it, so a restart of an enumeration can be told from a retried page.
     base_key: keyed_digest(identity_secret, base),
+    // Wider than base_key: a restart of the listing in another URL form shares it.
+    listing_key: keyed_digest(identity_secret, listing_identity(method, origin, path)),
     service,
     kind,
     cursor: cursor?.type ?? null,

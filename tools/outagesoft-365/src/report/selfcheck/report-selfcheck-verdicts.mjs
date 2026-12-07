@@ -93,6 +93,21 @@ export const verdict_checks = [
         'WARN',
       );
       assert.equal((await verdict_of(ws, 'v3-pass', 3, { lines: [lost] })).verdict, 'PASS');
+      // A read-only $batch is journaled idempotent, so its re-send after a lost response is no write.
+      const batch = { url: 'graph.microsoft.com/v1.0/$batch', kind: 'batch', idempotent: true };
+      const lost_batch = post(0, 'b', {
+        ...batch,
+        fault: 'lost_response',
+        forwarded: true,
+        upstream_status: 200,
+        status: null,
+        outcome: 'reset',
+      });
+      const resent_batch = post(2000, 'b', { ...batch, status: 200 });
+      assert.equal(
+        (await verdict_of(ws, 'v3-batch', 3, { lines: [lost_batch, resent_batch] })).verdict,
+        'NOT OBSERVED',
+      );
       const legacy = post(0, 'c', {
         fault: 'lost_response',
         forwarded: true,

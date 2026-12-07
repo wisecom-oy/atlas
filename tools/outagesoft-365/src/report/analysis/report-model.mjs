@@ -45,7 +45,7 @@ export function assemble_report_model(run_info, reader, first, second) {
     tool: 'outagesoft-365',
     run: run_header(run_info, first, second),
     input: { ...reader, ordering: second.ordering },
-    warnings: build_warnings(run_info, reader, attempts, second.ordering),
+    warnings: build_warnings(run_info, reader, attempts, second.ordering, first.traffic.services),
     observations: build_observations(second),
     verdicts: evaluate_verdicts(facts),
     requested: first.traffic,
@@ -89,6 +89,7 @@ export function build_report_model(run_info, attempts, reader_overrides = {}) {
     with_cursor: attempts.filter((a) => a.cursor !== undefined).length,
     with_idempotent: attempts.filter((a) => a.idempotent !== null).length,
     with_base_key: attempts.filter((a) => a.base_key).length,
+    with_listing_key: attempts.filter((a) => a.listing_key).length,
     non_get: attempts.filter((a) => a.method !== 'GET').length,
     non_get_with_body_key: attempts.filter((a) => a.method !== 'GET' && a.body_key !== undefined)
       .length,
