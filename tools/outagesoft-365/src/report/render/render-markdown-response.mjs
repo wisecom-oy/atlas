@@ -23,9 +23,9 @@ function window_metric_rows(windows) {
     ['Requests to the service', ...col((w) => w.requests)],
     ['Faulted by the outage', ...col((w) => w.outage_faulted)],
     ['Other faults inside', ...col((w) => w.other_faulted)],
-    ['Distinct URLs', ...col((w) => w.distinct_urls)],
+    ['Distinct requests', ...col((w) => w.distinct_urls)],
     [
-      'Attempts per URL (min / median / max)',
+      'Attempts per request (min / median / max)',
       ...col((w) =>
         w.attempts_per_url.count
           ? `${w.attempts_per_url.min} / ${w.attempts_per_url.median} / ${w.attempts_per_url.max}`
@@ -83,7 +83,7 @@ export function render_outage_section(model) {
       `Most attempted request shapes during the ${escape_cell(w.service)} window:`,
       '',
       render_table(
-        ['Request shape', 'Distinct URLs', 'Attempts', 'Most attempts on one URL'],
+        ['Request shape', 'Distinct requests', 'Attempts', 'Most attempts on one request'],
         rows,
         { align: ['', 'right', 'right', 'right'] },
       ),

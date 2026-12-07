@@ -287,8 +287,9 @@ lasting hours while the rest of Microsoft 365 stayed up; this is that case.
 - `--outage` repeats. Durations take a unit: `1500ms`, `30s`, `2m`, `1h`.
 
 The report gets an "Outage windows" table with the requests made to the service
-during the window, attempts per URL, and the time from the window's end to the
-first usable response.
+during the window, attempts per request identity (see
+[Deterministic replay](#deterministic-replay)), and the time from the window's end
+to the first usable response.
 
 Outage windows are timed, so the requests they hit depend on how fast the run went.
 When you need the same requests hit again, replay the run.
@@ -304,8 +305,12 @@ n-th attempt of a given request the same fault whatever the concurrency. Every
 seed is printed and recorded; without `--seed` a random one is chosen.
 
 The base identity is the method, host, path with real IDs, and the query with
-volatile parameters removed (delta and skip tokens, `tempauth`, SAS signatures) and
-the rest sorted. Three refinements make it match what a person would call "the
+volatile parameters removed (delta and skip tokens, `tempauth`, SAS signatures,
+`client-request-id`) and the rest sorted. MSAL adds a new `client-request-id` to the
+token URL for every token acquisition, so without that rule each retry of the token
+request would be a new request: verdict 7 would call it swallowed and replay would
+miss it. Retry chains in the report group token requests by this identity
+too, since their URLs differ. Three refinements make it match what a person would call "the
 same request":
 
 | Request                                       | Added to the identity                                                                                                             |
@@ -372,7 +377,7 @@ the full verdict table, then:
 | Run                         | Profile, seed, outages, filters, child and verify exit codes                                                                                       |
 | Timeline                    | Requests, faults, and failures in fixed buckets, with active outage windows                                                                        |
 | How the client responded    | Retry chains per fault, Retry-After compliance, backoff gaps, client timeouts, duplicate write risk, content faults, requests that never recovered |
-| Outage windows              | Per window: requests, attempts per URL, recovery time                                                                                              |
+| Outage windows              | Per window: requests, attempts per request, recovery time                                                                                          |
 | What was injected           | Faults by id, category, and service, plus skipped mutations with reasons                                                                           |
 | What was requested          | Request shapes, status mix as sent upstream and as received, latency unfaulted and faulted                                                         |
 | Compare with real behaviour | The same aggregates `graph-tap summary` prints, to lay beside a capture of a real incident                                                         |
@@ -646,6 +651,13 @@ following the repository's public-data rules.
 - **Ordinals follow first arrival.** Page and upload-session ordinals assume pages
   and fragments arrive in the same order in every run. A client that changes that
   order changes which request a replayed fault lands on.
+- **Token requests share one identity per endpoint.** Token request bodies are
+  never digested, so token requests for different scopes against one tenant's
+  token endpoint are one request with several occurrences.
+- **Older journals key token requests by `client-request-id`.** A run recorded
+  before this rule gave each token attempt its own identity, so its token faults
+  do not replay: verdict 9 reports them as not encountered. Graph identities did
+  not change, and their faults replay as before.
 - **Large write bodies are identified by URL.** A JSON body over 1 MiB, a chunked
   one, or a non-JSON one is not digested into the identity, so two such writes to
   one URL share an identity and are told apart only by occurrence.

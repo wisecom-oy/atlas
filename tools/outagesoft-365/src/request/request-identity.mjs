@@ -7,7 +7,8 @@
  * Real ids stay in, because "message A" and "message B" are different requests
  * that may deserve different faults. Volatile parameters (the ones
  * `ELIDE_PARAMS` matches: delta and skip tokens, tempauth, SAS signatures) come
- * out, and the remaining parameters are sorted.
+ * out, and so do per-call correlation ids (`CORRELATION_PARAMS`). The remaining
+ * parameters are sorted.
  *
  * Three refinements make the identity match what a person would call "the same
  * request", which replay, verdicts and compare all depend on:
@@ -28,6 +29,9 @@ import { ELIDE_PARAMS, template_path } from '../../../graph-tap/redact.mjs';
 
 const UPLOAD_SESSION_PATH = /uploadsession|attachmentsessions/i;
 const SESSION_PARAMS = /^guid$/i;
+// MSAL puts a fresh correlation id on the token URL for every getToken, so each client retry of
+// the token request would otherwise be a new request. It names the call, not the request.
+const CORRELATION_PARAMS = /^client-request-id$/i;
 
 /** Decodes a query key for matching; undecodable keys are matched as written. */
 function decode_key(key) {
@@ -67,7 +71,8 @@ export function base_identity(method, origin, raw_path, is_transfer = false) {
   const kept = pairs
     .filter((pair) => {
       const key = decode_key(pair.split('=')[0]);
-      return !ELIDE_PARAMS.test(key) && !(upload_session && SESSION_PARAMS.test(key));
+      if (ELIDE_PARAMS.test(key) || CORRELATION_PARAMS.test(key)) return false;
+      return !(upload_session && SESSION_PARAMS.test(key));
     })
     .sort();
   const stable_path = upload_session ? template_path(path) : path;

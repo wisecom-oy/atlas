@@ -63,9 +63,11 @@ function add_inside(w, a) {
   if (fault_applied(a) && a.fault_source === 'outage') w.outage_faulted += 1;
   else if (fault_applied(a)) w.other_faulted += 1;
   if (classify_attempt(a) === 'failure') w.failures += 1;
-  const url = w.urls.get(a.url_key) ?? { shape: a.shape_key, attempts: 0 };
+  // By request identity, not raw URL: a client's retries of one request are counted together
+  // even when it changes a per-call query value (MSAL's client-request-id on the token URL).
+  const url = w.urls.get(a.identity_group) ?? { shape: a.shape_key, attempts: 0 };
   url.attempts += 1;
-  w.urls.set(a.url_key, url);
+  w.urls.set(a.identity_group, url);
 }
 
 function add_after(w, a) {
@@ -78,7 +80,7 @@ function add_after(w, a) {
     w.first_usable_after_ms = done;
 }
 
-/** Groups per-URL attempt counts by request shape, so templated ids do not repeat one row per item. */
+/** Groups per-request attempt counts by request shape, so templated ids do not repeat one row per item. */
 function attempts_by_shape(urls) {
   const shapes = new Map();
   for (const u of urls.values()) {
