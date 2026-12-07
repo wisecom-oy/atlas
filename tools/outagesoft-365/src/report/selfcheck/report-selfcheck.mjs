@@ -15,6 +15,7 @@ import { verdict_checks } from './report-selfcheck-verdicts.mjs';
 import { robustness_checks } from './report-selfcheck-robustness.mjs';
 import { engine_field_checks } from './report-selfcheck-engine-fields.mjs';
 import { paging_checks } from './report-selfcheck-paging.mjs';
+import { overlap_checks } from './report-selfcheck-overlaps.mjs';
 
 /** Runs every report check, printing `ok` lines; throws on the first failure and returns the count. */
 export async function run_report_selfcheck() {
@@ -25,6 +26,7 @@ export async function run_report_selfcheck() {
     ...robustness_checks,
     ...engine_field_checks,
     ...paging_checks,
+    ...overlap_checks,
   ];
   try {
     for (const [name, check] of checks) {

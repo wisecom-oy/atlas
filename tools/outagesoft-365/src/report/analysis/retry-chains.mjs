@@ -17,10 +17,18 @@
  *   unrecovered   retried, and every attempt up to the end of the journal failed
  *   not_retried   the failing attempt was never requested again
  *
+ * Relations are separate from chains. Every failed or altered attempt is related to what came next
+ * on its URL. A clean answer that a delay fault held back is related only when the next attempt
+ * arrived while it was still open, which is a client timeout racing the request: it is reported as
+ * an inferred timeout, yet the attempt stays clean for data and never starts a chain. A clean
+ * exchange without a fault is never related, because two concurrent requests for one URL look the
+ * same as a re-send and nothing marks one of them as slow on purpose.
+ *
  * The builder is fed attempts in arrival order and keeps state only for URLs with an open chain
- * or an attempt awaiting its successor, so memory follows the number of open chains.
+ * or an attempt awaiting its successor, so memory follows the number of open chains and delayed
+ * answers.
  */
-import { classify_attempt } from './fault-knowledge.mjs';
+import { classify_attempt, fault_effect } from './fault-knowledge.mjs';
 import { fault_applied } from './traffic-aggregates.mjs';
 
 const MAX_ATTEMPTS_KEPT = 50;
@@ -85,10 +93,21 @@ function append_attempt(chain, a, cls) {
   if (chain.attempts.length < MAX_ATTEMPTS_KEPT) chain.attempts.push(compact_attempt(a, cls));
 }
 
+/** True for a clean answer that an applied fault held back, which a client timeout may have raced. */
+function is_delayed_clean(a, cls) {
+  return cls === 'clean' && fault_applied(a) && fault_effect(a.fault_id) === 'delay';
+}
+
+/** True when the attempt's successor on the same URL is worth relating to it. */
+function awaits_successor(a, cls) {
+  return cls !== 'clean' || is_delayed_clean(a, cls);
+}
+
 /**
  * Creates a streaming chain builder.
- * `on_chain(chain)` receives each finished chain; `on_relation(relation)` receives, for every failed
- * or altered attempt, what came next on the same URL (`next` is null when nothing did).
+ * `on_chain(chain)` receives each finished chain. `on_relation(relation)` receives, for every failed
+ * or altered attempt, what came next on the same URL (`next` is null when nothing did), and for a
+ * delayed clean answer, the next attempt only when it arrived while that answer was still open.
  */
 export function create_chain_builder(on_chain, on_relation) {
   const states = new Map();
@@ -96,17 +115,18 @@ export function create_chain_builder(on_chain, on_relation) {
   function relate(state, next) {
     const from = state.last;
     const gap_ms = next ? next.t - (from.t + from.total_ms) : null;
-    on_relation({
-      from,
-      next,
-      chain_index: state.last_chain_index,
-      gap_ms,
-      overlapped: gap_ms !== null && gap_ms < 0,
-    });
+    const overlapped = gap_ms !== null && gap_ms < 0;
+    if (state.last_cls === 'clean' && !overlapped) return;
+    on_relation({ from, next, chain_index: state.last_chain_index, gap_ms, overlapped });
   }
 
   function add(a) {
-    const state = states.get(a.retry_key) ?? { chain: null, last: null, last_chain_index: null };
+    const state = states.get(a.retry_key) ?? {
+      chain: null,
+      last: null,
+      last_cls: null,
+      last_chain_index: null,
+    };
     const cls = classify_attempt(a);
     if (state.last) relate(state, a);
     if (state.chain) {
@@ -120,7 +140,8 @@ export function create_chain_builder(on_chain, on_relation) {
     } else if (cls === 'failure') {
       state.chain = open_chain(a, cls);
     }
-    state.last = cls === 'clean' ? null : a;
+    state.last = awaits_successor(a, cls) ? a : null;
+    state.last_cls = cls;
     state.last_chain_index =
       state.chain && cls === 'failure' ? state.chain.attempt_count - 1 : null;
     if (state.chain || state.last) states.set(a.retry_key, state);
