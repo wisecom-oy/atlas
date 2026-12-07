@@ -160,7 +160,10 @@ verdicts alone; a slow exchange without a fault is never listed.
   request.
 - `--services a,b`: confine random faults to the workload under test. Every
   `$batch` is classified `directory`, so neither `--services outlook` nor an
-  `outlook` outage reaches batched mailbox calls.
+  `outlook` outage reaches batched mailbox calls. SharePoint library requests on
+  `/drives/{id}` count as `sharepoint` once the run has listed that library under
+  `/sites/`, which `atlas sharepoint backup` always does first; any other drive
+  stays `onedrive`.
 - `--faults a,b` / `--exclude-faults a,b`: narrow a profile, for example drop
   `lost_response` from `lossy` when writes are not under test.
 - `--upstream <url>`: a local fake Graph only (see safety rules).
