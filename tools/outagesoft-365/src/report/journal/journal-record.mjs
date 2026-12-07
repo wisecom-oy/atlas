@@ -85,12 +85,15 @@ function read_body_key(rec) {
 
 /**
  * Keys that group repeated sends of the same request. A body digest separates two different
- * POSTs to one URL (two $batch calls) and keeps a re-send of the same write together.
+ * POSTs to one URL (two $batch calls) and keeps a re-send of the same write together. Token
+ * requests group by identity: MSAL puts a new client-request-id in the URL for every token
+ * acquisition, so by URL each client retry would start a chain of its own.
  */
-function grouping_keys(url_key, identity_key, body_key) {
+function grouping_keys(url_key, identity_key, body_key, service) {
   const suffix = body_key ? `#${body_key}` : '';
+  const retry_base = service === 'identity' && identity_key ? identity_key : url_key;
   return {
-    retry_key: `${url_key}${suffix}`,
+    retry_key: `${retry_base}${suffix}`,
     identity_group: `${identity_key ?? url_key}${suffix}`,
   };
 }
@@ -155,7 +158,7 @@ export function normalise_attempt(rec) {
     listing_key: typeof rec.listing_key === 'string' ? clean_text(rec.listing_key, 64) : null,
     // Ordinal of the page within its listing; null when not paged, undefined in older journals.
     page: read_page(rec),
-    ...grouping_keys(url_key, identity_key, body_key),
+    ...grouping_keys(url_key, identity_key, body_key, clean_identifier(rec.service)),
     occurrence: Number.isInteger(rec.occurrence) && rec.occurrence > 0 ? rec.occurrence : null,
     cursor: read_cursor(rec),
     idempotent: typeof rec.idempotent === 'boolean' ? rec.idempotent : null,

@@ -1,7 +1,8 @@
 /**
  * Judges what the client did next after each failed or altered attempt on the same URL.
  *
- * Covers Retry-After compliance, re-sends while the previous exchange was still open, the
+ * Covers Retry-After compliance, re-sends while the previous exchange was still open (including a
+ * clean answer a delay fault held back, the only relation a clean attempt produces), the
  * duplicate-write risk of re-sending a write that may already have run, and whether a damaged or
  * altered response was requested again. Every figure is inferred from the order of requests on a
  * URL; nothing here observes the client's intent.

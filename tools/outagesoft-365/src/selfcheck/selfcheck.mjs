@@ -21,8 +21,10 @@ import { run_identity_checks } from './identity-checks.mjs';
 import { run_process_checks } from './process-checks.mjs';
 import { run_relay_error_check } from './relay-error-check.mjs';
 import { run_replay_checks } from './replay-checks.mjs';
+import { run_retry_after_cap_checks } from './retry-after-cap-checks.mjs';
 import { run_cli } from './run-harness.mjs';
 import { run_safety_unit_checks } from './safety-unit-checks.mjs';
+import { run_token_identity_checks } from './token-identity-checks.mjs';
 import { run_unit_checks } from './unit-checks.mjs';
 
 /** Checks that bad input fails before anything is spawned or any run directory is made. */
@@ -61,11 +63,13 @@ export async function run_selfcheck() {
     console.log('engine');
     await run_unit_checks(check);
     await run_safety_unit_checks(check);
+    await run_retry_after_cap_checks(check);
     await check_validation_before_spawn(work, check);
     const scenario = await run_fault_shape_checks({ work, fake, check });
     await run_fault_journal_checks({ work, fake, check, scenario });
     await run_identity_checks({ work, fake, check });
     await run_replay_checks({ work, fake, check });
+    await run_token_identity_checks({ work, fake, check });
     await run_relay_error_check({ work, fake, check });
     await run_process_checks({ work, check });
   } catch (error) {
