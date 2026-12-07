@@ -9,7 +9,11 @@
  *   kinds       request kinds it is limited to, or null for any
  *   methods     HTTP methods it is limited to, or null for any
  *   excluded_kinds  request kinds it must never hit, or null
- *   params      default parameters: a number, an [min, max] range, or { choice: [...] }
+ *   params      default parameters: a number, an [min, max] range, or { choice: [...] };
+ *               `code` alone is text, an error code or a choice of them
+ *   opt_in      true when no built-in profile draws it: it lands only through a profile file,
+ *               --outage or a replay. Faults added after `chaos` was defined are opt-in, so an
+ *               existing chaos seed keeps landing on the same requests.
  *   summary     what the client sees
  *   basis       the real-world behaviour it mirrors
  */
@@ -122,7 +126,14 @@ const FORWARDED_FAULTS = [
 export const FAULTS = [
   ...SYNTHETIC_FAULTS.map((f) => ({ ...f, forwards: false })),
   ...FORWARDED_FAULTS.map((f) => ({ ...f, forwards: true })),
-].map((f) => ({ kinds: null, methods: null, excluded_kinds: null, params: {}, ...f }));
+].map((f) => ({
+  kinds: null,
+  methods: null,
+  excluded_kinds: null,
+  params: {},
+  opt_in: false,
+  ...f,
+}));
 
 const BY_ID = new Map(FAULTS.map((f) => [f.id, f]));
 
@@ -146,6 +157,42 @@ export function fault_applies(fault, { service, kind, method }) {
 /** Parameter names whose values are waits, and so are capped by --max-hold. */
 export const WAIT_PARAMS = new Set(['delay_ms', 'hold_ms', 'max_ms', 'max_hold_ms']);
 
+/**
+ * Graph error codes Atlas reads as a missing grant on a 403, lower-cased: `accessDenied`,
+ * `ErrorAccessDenied`, `Authorization_RequestDenied`, and Teams' `Forbidden`
+ * (`packages/m365-graph/src/graph-permission-errors.ts`). A `code` parameter may not use one,
+ * or `transient_403` would test the missing-grant path instead of a refused request.
+ */
+const MISSING_GRANT_CODES = new Set([
+  'accessdenied',
+  'erroraccessdenied',
+  'authorization_requestdenied',
+  'forbidden',
+]);
+
+/** The shape a Graph error code takes on the wire, and the journal records. */
+const ERROR_CODE = /^[A-Za-z0-9_.-]{1,80}$/;
+
+/** Throws unless `spec` is an error code, or a choice of codes, that names no missing grant. */
+function validate_code_override(fault, spec) {
+  const codes = typeof spec === 'string' ? [spec] : spec?.choice;
+  if (!Array.isArray(codes) || !codes.length || !codes.every((c) => typeof c === 'string')) {
+    throw new Error(`parameter '${fault.id}.code' must be an error code or { "choice": [...] }`);
+  }
+  const malformed = codes.find((c) => !ERROR_CODE.test(c));
+  if (malformed !== undefined) {
+    throw new Error(
+      `parameter '${fault.id}.code' '${malformed}' is not an error code (letters, digits, _ . -)`,
+    );
+  }
+  const grant = codes.find((c) => MISSING_GRANT_CODES.has(c.toLowerCase()));
+  if (grant !== undefined) {
+    throw new Error(
+      `parameter '${fault.id}.code' '${grant}' is a permission code; Atlas reads it as a missing grant`,
+    );
+  }
+}
+
 /** Throws when `spec` is not a valid override for the default parameter `name` of `fault`. */
 export function validate_param_override(fault, name, spec) {
   if (!(name in fault.params)) {
@@ -155,6 +202,7 @@ export function validate_param_override(fault, name, spec) {
         (known.length ? ` (it takes: ${known.join(', ')})` : ' (it takes none)'),
     );
   }
+  if (name === 'code') return validate_code_override(fault, spec);
   const numbers = Array.isArray(spec) ? spec : (spec?.choice ?? [spec]);
   const shape_ok =
     typeof spec === 'number' ||

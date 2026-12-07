@@ -75,6 +75,18 @@ function not_found_body(rng, service) {
   return graph_body(rng, 'itemNotFound', 'The resource could not be found.');
 }
 
+/** Over-quota body by service: Exchange names a full mailbox its own way. */
+function quota_body(rng, service) {
+  if (service === 'outlook')
+    return graph_body(rng, 'ErrorQuotaExceeded', 'The mailbox has exceeded its quota.');
+  return graph_body(rng, 'quotaLimitReached', 'Insufficient Storage');
+}
+
+/** The drive throttling body, for a 509 over the SharePoint and OneDrive bandwidth cap. */
+function bandwidth_body(rng) {
+  return graph_body(rng, 'activityLimitReached', 'Bandwidth Limit Exceeded', 'throttledRequest');
+}
+
 /** The status, headers and body of each synthetic fault, keyed by fault id. */
 const BUILDERS = {
   throttle_429: (c) => json(429, throttle_body(c.rng, c.service), c.params.retry_after_s),
@@ -111,6 +123,13 @@ const BUILDERS = {
         `Target resource '${rng_guid(c.rng)}' hosted on database '${rng_guid(c.rng)}' is currently on backend 'Unknown'`,
       ),
     ),
+  request_timeout_408: (c) =>
+    json(408, graph_body(c.rng, 'UnknownError', 'The request timed out.')),
+  insufficient_storage_507: (c) => json(507, quota_body(c.rng, c.service)),
+  bandwidth_509: (c) => json(509, bandwidth_body(c.rng), c.params.retry_after_s),
+  bandwidth_509_no_retry_after: (c) => json(509, bandwidth_body(c.rng)),
+  transient_403: (c) =>
+    json(403, graph_body(c.rng, c.params.code ?? 'generalException', 'The request was refused.')),
   spurious_401: (c) => ({
     ...json(
       401,

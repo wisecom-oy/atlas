@@ -73,7 +73,10 @@ it. Do not work around a failing re-route; report it.
 | Everything at once                                        | `--profile chaos` (test tenant only)                                                          |
 
 `--faults` and `--exclude-faults` only filter the chosen profile's rates; they
-cannot add a fault the profile lacks. `./tools/outagesoft-365/outagesoft-365
+cannot add a fault the profile lacks. The opt-in faults (`transient_403` with a
+non-permission `code`, `request_timeout_408`, `insufficient_storage_507`,
+`bandwidth_509`, `bandwidth_509_no_retry_after`) are in no built-in profile, not even
+`chaos`: reach them with `--profile-file` or `--outage`. `./tools/outagesoft-365/outagesoft-365
 profiles` and `faults` print the rates and the catalog.
 
 ## Always record a seed
@@ -122,7 +125,7 @@ the evidence column before calling something a bug.
 | Verdict                                 | What a non-PASS means                                                                                                | Check next in Atlas                                                                                                  |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 1 Retry-After respected, FAIL           | A retry came more than 250 ms before the advised wait                                                                | `retry_delay_ms` and `extract_retry_after_ms` in `packages/m365-graph/src/`; a path that bypasses `with_graph_retry` |
-| 2 Backoff when no Retry-After, WARN     | Retries after 429/5xx without the header came immediately or never grew                                              | The same retry loop; a caller with its own retry                                                                     |
+| 2 Backoff when no Retry-After, WARN     | Retries after 408/429/5xx without the header came at once or never grew                                              | The same retry loop; a caller with its own retry                                                                     |
 | 3 Retries are safe, FAIL / WARN         | A POST, or PATCH without If-Match, was re-sent after an ambiguous outcome; FAIL means the first reached the upstream | Restore and write paths. Atlas retries 5xx and resets for writes too. Token requests never count here                |
 | 4 No duplicate processing, WARN         | Finished work was fetched again                                                                                      | Whether a retry restarted a whole loop instead of one page; polling endpoints also land here                         |
 | 5 Resumed from a valid checkpoint, WARN | A faulted paged request restarted or moved on without a 410 / `syncStateNotFound`, or was abandoned                  | Per-page retry and nextLink resume; `is_invalid_delta_error`                                                         |

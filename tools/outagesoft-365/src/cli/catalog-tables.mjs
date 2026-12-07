@@ -68,6 +68,7 @@ export function render_faults_table() {
       fault.kinds ? `kind ${fault.kinds.join('|')}` : null,
       fault.methods ? fault.methods.join('|') : null,
       fault.excluded_kinds ? `never kind ${fault.excluded_kinds.join('|')}` : null,
+      fault.opt_in ? 'opt-in (no built-in profile)' : null,
     ].filter(Boolean);
     const params = Object.entries(fault.params).map(
       ([name, spec]) => `${name}=${format_spec(spec)}`,

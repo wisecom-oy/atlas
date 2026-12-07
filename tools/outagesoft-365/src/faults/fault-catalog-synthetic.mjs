@@ -96,6 +96,53 @@ export const SYNTHETIC_FAULTS = [
       'Exchange Online returns MailboxInfoStale while a mailbox database moves between servers.',
   },
   {
+    id: 'request_timeout_408',
+    opt_in: true,
+    category: 'server',
+    services: GRAPH,
+    summary: '408 UnknownError "The request timed out."',
+    basis:
+      'Front ends and proxies answer 408 when they stop waiting for a request; Microsoft documents no Graph error code for it.',
+  },
+  {
+    id: 'insufficient_storage_507',
+    opt_in: true,
+    category: 'server',
+    services: GRAPH,
+    summary: '507 ErrorQuotaExceeded (Outlook) or quotaLimitReached (elsewhere)',
+    basis:
+      'Graph documents 507 for a reached storage quota. Real ones answer writes into a full mailbox or drive; waiting does not clear them.',
+  },
+  {
+    id: 'bandwidth_509',
+    opt_in: true,
+    category: 'throttle',
+    services: UPLOAD_HOSTS,
+    params: { retry_after_s: [5, 30] },
+    summary:
+      '509 activityLimitReached / throttledRequest with Retry-After (drive and transfer hosts)',
+    basis:
+      'Graph documents 509 for an app over the SharePoint and OneDrive bandwidth cap, to be retried after a wait.',
+  },
+  {
+    id: 'bandwidth_509_no_retry_after',
+    opt_in: true,
+    category: 'throttle',
+    services: UPLOAD_HOSTS,
+    summary: 'the same 509 without a Retry-After header (drive and transfer hosts)',
+    basis: 'Nothing documents that a 509 always advises a wait, so a client needs its own backoff.',
+  },
+  {
+    id: 'transient_403',
+    opt_in: true,
+    category: 'auth',
+    services: API,
+    params: { code: 'generalException' },
+    summary: '403 whose error code is not a permission refusal (code is a parameter)',
+    basis:
+      'Stress case: no transient 403 is documented, but a 403 whose code names no missing grant refuses one request, not the app.',
+  },
+  {
     id: 'spurious_401',
     category: 'auth',
     services: API,

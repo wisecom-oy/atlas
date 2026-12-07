@@ -158,7 +158,7 @@ function render_backoff(b) {
   return [
     '### Backoff between attempts',
     '',
-    `Gaps between attempts in multi-attempt chains (min / median / max): all ${format_spread(b.all_ms)}; chosen by the client without a Retry-After ${format_spread(b.self_chosen_ms)}. ${plural(b.hammering_chains, 'chain')} of ${b.chains_measured_without_retry_after} retried a 429 or 5xx without backing off.`,
+    `Gaps between attempts in multi-attempt chains (min / median / max): all ${format_spread(b.all_ms)}; chosen by the client without a Retry-After ${format_spread(b.self_chosen_ms)}. ${plural(b.hammering_chains, 'chain')} of ${b.chains_measured_without_retry_after} retried a 408, 429 or 5xx without backing off.`,
     '',
     render_table(['Step (no Retry-After)', 'Gaps', 'Median gap'], rows, {
       limit: 8,

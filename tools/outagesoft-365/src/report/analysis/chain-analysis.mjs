@@ -15,15 +15,16 @@ const IMMEDIATE_RETRY_MS = 100;
 const FAST_RETRY_MS = 1000;
 const EXAMPLE_LIMIT = 5;
 
+/** True for a failed 408, 429 or 5xx without Retry-After, after which a client must pick its own wait. */
 function is_backoff_trigger(attempt) {
   return (
     attempt.cls === 'failure' &&
     attempt.retry_after_s === null &&
-    (attempt.status === 429 || attempt.status >= 500)
+    (attempt.status === 408 || attempt.status === 429 || attempt.status >= 500)
   );
 }
 
-/** Gaps after each 429 or 5xx that carried no Retry-After, in chain order. */
+/** Gaps after each 408, 429 or 5xx that carried no Retry-After, in chain order. */
 export function gaps_without_retry_after(chain) {
   const gaps = [];
   for (let i = 0; i + 1 < chain.attempts.length; i += 1) {
@@ -34,7 +35,7 @@ export function gaps_without_retry_after(chain) {
 }
 
 /**
- * True when a chain's retries after 429/5xx without Retry-After show no backoff: one retry within
+ * True when a chain's retries after 408/429/5xx without Retry-After show no backoff: one retry within
  * 100 ms, or at least two retries all within one second whose gaps never grow.
  */
 export function is_hammering(gaps) {

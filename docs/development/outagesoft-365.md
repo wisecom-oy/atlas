@@ -139,7 +139,7 @@ non-GET), and `read`.
 | `inconsistent` | 3        | about 16 % | Wrong answers: duplicates, shuffles, bad JSON, empty bodies, dropped nextLink, expired delta state, spurious 4xx |
 | `brownout`     | 4        | about 30 % | Mixed 5xx including HTML 503s, throttling, resets, slowness                                                      |
 | `outage`       | 5        | about 3 %  | `flaky` plus a 60 s `unavailable_503` outage of `--service` (default `graph`) from 20 s                          |
-| `chaos`        | 5        | about 27 % | Every fault in the catalog at moderate rates                                                                     |
+| `chaos`        | 5        | about 27 % | Every fault in the catalog except the opt-in ones, at moderate rates                                             |
 
 Rates are per eligible request: a fault only lands where it applies, so a 2 %
 `delta_resync_410` hits 2 % of delta requests, not 2 % of all traffic. Each request
@@ -164,7 +164,34 @@ silently produce a clean run:
 ```
 
 `params` overrides a fault's defaults with a number, a `[min, max]` range, or
-`{ "choice": [...] }`. Outages in a profile file are in milliseconds.
+`{ "choice": [...] }`. The one text parameter, `transient_403`'s `code`, takes an
+error code or a choice of codes. Outages in a profile file are in milliseconds.
+
+### Opt-in faults
+
+`transient_403`, `request_timeout_408`, `insufficient_storage_507`, `bandwidth_509`,
+and `bandwidth_509_no_retry_after` are in no built-in profile, `chaos` included, so
+a seed recorded before they existed still lands its faults on the same requests. Use
+them through a profile file, an `--outage`, or a replay of a run that had them:
+
+```json
+{
+  "id": "status-faults",
+  "severity": 2,
+  "rates": { "transient_403": 0.02, "request_timeout_408": 0.02, "bandwidth_509": 0.02 },
+  "params": { "transient_403": { "code": { "choice": ["generalException", "notAllowed"] } } }
+}
+```
+
+```bash
+./tools/outagesoft-365/outagesoft-365 run --outage sharepoint:30s:2m:bandwidth_509 --seed 7 \
+  -- node packages/cli/dist/cli.mjs sharepoint backup --site https://contoso.sharepoint.com/sites/Engineering
+```
+
+A `code` override that Atlas reads as a missing grant is refused: `accessDenied`,
+`ErrorAccessDenied`, `Authorization_RequestDenied`, and Teams' `Forbidden`, compared
+without case (`packages/m365-graph/src/graph-permission-errors.ts`). Those test the
+missing-permission exit `4`, not a refused request.
 
 ## Fault catalog
 
@@ -179,8 +206,8 @@ Graph's wire shape, including the `innerError` block with `date`, `request-id`, 
 status, and whether Retry-After is present.
 
 Atlas's retry policy (`packages/m365-graph/src/graph-request-error-handler.ts`)
-decides what most of these test. It retries 429, 500, 502, 503, 504, and network
-errors such as `ECONNRESET`, `ETIMEDOUT`, and undici's `terminated`, up to 12
+decides what most of these test. It retries 408, 429, 500, 502, 503, 504, 509, and
+network errors such as `ECONNRESET`, `ETIMEDOUT`, and undici's `terminated`, up to 12
 times. Without Retry-After it backs off exponentially from 1 s with jitter, capped
 at 5 minutes per wait. A Retry-After up to 1 hour is waited out, followed by a
 random release delay of up to a tenth of the wait, kept between 1 and 5 s
@@ -200,27 +227,32 @@ fail-safes](/operations/reliability#microsoft-graph-requests) lists the full pol
 | `throttle_429_no_retry_after`   | The same 429 without Retry-After                                                                                                                                                                          | Some workloads return 429 without Retry-After.                                                                                                                                          |
 | `throttle_429_long_retry_after` | 429 with Retry-After 315 to 3570 s                                                                                                                                                                        | OneDrive and SharePoint have advised waits from minutes up to about an hour. Every value is under Atlas's 1-hour cap, so Atlas waits each one out.                                      |
 | `throttle_503`                  | 503 `serviceNotAvailable` with Retry-After 5 to 30 s; "Server Too Busy" on drives                                                                                                                         | OneDrive and SharePoint also throttle with 503 and Retry-After.                                                                                                                         |
+| `bandwidth_509`                 | 509 `activityLimitReached` with inner `throttledRequest`, Retry-After 5 to 30 s (drive and transfer hosts). Opt-in                                                                                        | Graph documents 509 Bandwidth Limit Exceeded for an app over the SharePoint and OneDrive bandwidth cap. Atlas retries it as a throttle and starts the pool cooldown.                    |
+| `bandwidth_509_no_retry_after`  | The same 509 without Retry-After. Opt-in                                                                                                                                                                  | Nothing documents that a 509 always carries Retry-After. Atlas falls back to its default throttle cooldown.                                                                             |
 | `batch_inner_429`               | A 200 `$batch` whose sub-responses include 429s with Retry-After                                                                                                                                          | Throttled sub-requests in a JSON batch come back as 429 inside a 200.                                                                                                                   |
 | `token_endpoint_429`            | 429 from the token endpoint, Retry-After 60, OAuth error body                                                                                                                                             | Stress case for token acquisition; identity requests only.                                                                                                                              |
 
 ### Server
 
-| Fault                 | Client sees                                                                       | Real-world behaviour                                                                        |
-| --------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `bad_gateway_502`     | 502 `UnknownError` with an empty message                                          | Heavy queries return 502 and 504 with `UnknownError` and an empty message.                  |
-| `gateway_timeout_504` | A wait of 5 to 20 s, then 504 `UnknownError` with an empty message                | As above.                                                                                   |
-| `html_503`            | 503 `text/html` IIS page "The application request queue is full.", no Retry-After | 503 responses with an HTML IIS body instead of JSON have been reported.                     |
-| `mailbox_backend_503` | 503 `MailboxInfoStale`, database on backend `Unknown` (Outlook only)              | `MailboxInfoStale` 503s have hit mail endpoints while other Graph endpoints stayed healthy. |
-| `unavailable_503`     | 503 `serviceNotAvailable`, no Retry-After                                         | Stress case. The default fault of an outage window.                                         |
-| `server_500`          | 500 `generalException` on drives, `InternalServerError` elsewhere                 | Stress case.                                                                                |
-| `token_endpoint_503`  | 503 `temporarily_unavailable` (AADSTS90033), no Retry-After                       | Stress case for token acquisition; identity requests only.                                  |
+| Fault                      | Client sees                                                                       | Real-world behaviour                                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bad_gateway_502`          | 502 `UnknownError` with an empty message                                          | Heavy queries return 502 and 504 with `UnknownError` and an empty message.                                                                            |
+| `gateway_timeout_504`      | A wait of 5 to 20 s, then 504 `UnknownError` with an empty message                | As above.                                                                                                                                             |
+| `html_503`                 | 503 `text/html` IIS page "The application request queue is full.", no Retry-After | 503 responses with an HTML IIS body instead of JSON have been reported.                                                                               |
+| `mailbox_backend_503`      | 503 `MailboxInfoStale`, database on backend `Unknown` (Outlook only)              | `MailboxInfoStale` 503s have hit mail endpoints while other Graph endpoints stayed healthy.                                                           |
+| `unavailable_503`          | 503 `serviceNotAvailable`, no Retry-After                                         | Stress case. The default fault of an outage window.                                                                                                   |
+| `server_500`               | 500 `generalException` on drives, `InternalServerError` elsewhere                 | Stress case.                                                                                                                                          |
+| `token_endpoint_503`       | 503 `temporarily_unavailable` (AADSTS90033), no Retry-After                       | Stress case for token acquisition; identity requests only.                                                                                            |
+| `request_timeout_408`      | 408 `UnknownError`, "The request timed out.", no Retry-After. Opt-in              | Stress case: Microsoft documents no Graph error code for 408. Atlas retries it with backoff.                                                          |
+| `insufficient_storage_507` | 507 `ErrorQuotaExceeded` (Outlook), `quotaLimitReached` elsewhere. Opt-in         | Graph documents 507 for a reached storage quota, which real writes into a full mailbox or drive get. Atlas does not retry it: waiting frees no space. |
 
 ### Auth
 
-| Fault                      | Client sees                                                                                | Real-world behaviour                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `spurious_401`             | 401 `InvalidAuthenticationToken`, "Lifetime validation failed", `WWW-Authenticate: Bearer` | Spurious 401s on fresh tokens are reported.                |
-| `download_url_expired_401` | 401 "JWT Token Expired" on a pre-authenticated download (GET, transfer hosts)              | Pre-authenticated download URLs can expire within minutes. |
+| Fault                      | Client sees                                                                                                                                   | Real-world behaviour                                                                                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spurious_401`             | 401 `InvalidAuthenticationToken`, "Lifetime validation failed", `WWW-Authenticate: Bearer`                                                    | Spurious 401s on fresh tokens are reported.                                                                                                                                              |
+| `download_url_expired_401` | 401 "JWT Token Expired" on a pre-authenticated download (GET, transfer hosts)                                                                 | Pre-authenticated download URLs can expire within minutes.                                                                                                                               |
+| `transient_403`            | 403 with the `code` parameter, default `generalException`, in Graph's JSON error shape (Graph API services, not transfer or identity). Opt-in | Stress case: no transient 403 is documented. Atlas fails only the one request for a code that names no missing grant, and a drive download records it as a failed item for the next run. |
 
 ### Consistency
 
@@ -390,7 +422,7 @@ default the newest run's:
 | #   | Check                                           | FAIL or WARN when                                                                                                                                                                                                                       | Judged from                |
 | --- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | 1   | Retry-After respected                           | FAIL: a retry arrived more than 250 ms before the advised wait had passed                                                                                                                                                               | traffic                    |
-| 2   | Backoff when no Retry-After                     | WARN: after a 429 or 5xx without Retry-After, one retry came within 100 ms, or two or more all came within 1 s with gaps that never grew                                                                                                | traffic                    |
+| 2   | Backoff when no Retry-After                     | WARN: after a 408, 429 or 5xx without Retry-After, one retry came within 100 ms, or two or more all came within 1 s with gaps that never grew                                                                                           | traffic                    |
 | 3   | Retries are safe                                | FAIL: a POST, or a PATCH without If-Match, was re-sent after an ambiguous outcome that had reached the upstream. WARN: re-sent, but the first never reached it                                                                          | traffic                    |
 | 4   | No duplicate processing                         | WARN: a GET that already completed cleanly was fetched again. Polling endpoints land here too, so never FAIL                                                                                                                            | traffic                    |
 | 5   | Resumed from a valid checkpoint                 | WARN: a faulted delta or skip-token page restarted or moved on without a 410 or `syncStateNotFound`, or was abandoned                                                                                                                   | traffic                    |

@@ -14,9 +14,9 @@ import { FAULT_IDS, WAIT_PARAMS, fault_applies, get_fault } from '../faults/faul
 import { active_outage, identity_outage_fault } from './outage-schedule.mjs';
 import { draw_sub_seed } from './seeded-random.mjs';
 
-/** Draws one parameter value from a spec: a number, an [min, max] range, or { choice }. */
+/** Draws one parameter value from a spec: a number, a text value, an [min, max] range, or { choice }. */
 function draw_param(spec, rng) {
-  if (typeof spec === 'number') return spec;
+  if (typeof spec === 'number' || typeof spec === 'string') return spec;
   if (Array.isArray(spec)) {
     const [min, max] = spec;
     if (Number.isInteger(min) && Number.isInteger(max)) return rng.int(min, max);
