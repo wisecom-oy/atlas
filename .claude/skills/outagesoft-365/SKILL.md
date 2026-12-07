@@ -109,7 +109,8 @@ $T compare .outagesoft-365/baseline .outagesoft-365/after-fix
   now makes different requests. Say so; it is not a faithful regression test.
 - Replay matches requests by identity: pages by their ordinal in the listing,
   upload fragments by session ordinal and offset, small JSON writes by a body
-  digest. Large or chunked write bodies match by URL only.
+  digest, token requests without MSAL's per-call `client-request-id`. Large or
+  chunked write bodies match by URL only.
 - Replays and compares only work on the same checkout (same identity key).
 
 ## Read the report: verdicts first
