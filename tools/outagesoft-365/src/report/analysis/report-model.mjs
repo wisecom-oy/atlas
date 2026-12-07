@@ -89,6 +89,7 @@ export function build_report_model(run_info, attempts, reader_overrides = {}) {
     with_cursor: attempts.filter((a) => a.cursor !== undefined).length,
     with_idempotent: attempts.filter((a) => a.idempotent !== null).length,
     with_base_key: attempts.filter((a) => a.base_key).length,
+    with_listing_key: attempts.filter((a) => a.listing_key).length,
     non_get: attempts.filter((a) => a.method !== 'GET').length,
     non_get_with_body_key: attempts.filter((a) => a.method !== 'GET' && a.body_key !== undefined)
       .length,

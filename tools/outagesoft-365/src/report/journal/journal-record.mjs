@@ -154,6 +154,8 @@ export function normalise_attempt(rec) {
     body_key,
     // Identity before the engine added page, fragment and body refinements; groups one listing.
     base_key: typeof rec.base_key === 'string' ? clean_text(rec.base_key, 64) : null,
+    // The listing read, the same across the URL forms a restart uses; null in older journals.
+    listing_key: typeof rec.listing_key === 'string' ? clean_text(rec.listing_key, 64) : null,
     // Ordinal of the page within its listing; null when not paged, undefined in older journals.
     page: read_page(rec),
     ...grouping_keys(url_key, identity_key, body_key, clean_identifier(rec.service)),
