@@ -109,7 +109,8 @@ $T compare .outagesoft-365/baseline .outagesoft-365/after-fix
   now makes different requests. Say so; it is not a faithful regression test.
 - Replay matches requests by identity: pages by their ordinal in the listing,
   upload fragments by session ordinal and offset, small JSON writes by a body
-  digest. Large or chunked write bodies match by URL only.
+  digest, token requests without MSAL's per-call `client-request-id`. Large or
+  chunked write bodies match by URL only.
 - Replays and compares only work on the same checkout (same identity key).
 
 ## Read the report: verdicts first
@@ -141,7 +142,9 @@ chains per fault, Retry-After gaps, inferred timeouts, duplicate write risk),
 and why). Atlas closes a request when its 60 s per-attempt timeout fires, so a
 client timeout shows as `client_closed` under "Client timeouts". An entry under
 "Inferred timeouts", a new attempt while the old one is still open, points at a
-request that bypassed its attempt's abort signal.
+request that bypassed its attempt's abort signal. It includes re-sends during a
+`slow_first_byte` or `slow_body` delay, which form no retry chain and leave the data
+verdicts alone; a slow exchange without a fault is never listed.
 
 ## When to reach for which option
 
@@ -161,7 +164,9 @@ request that bypassed its attempt's abort signal.
 - `--faults a,b` / `--exclude-faults a,b`: narrow a profile, for example drop
   `lost_response` from `lossy` when writes are not under test.
 - `--upstream <url>`: a local fake Graph only (see safety rules).
-- `--max-hold <dur>`: cap injected waits (default 120 s) to keep runs short.
+- `--max-hold <dur>`: cap injected waits and every advised Retry-After except
+  `throttle_429_retry_after_over_cap` (default 120 s) to keep runs short. Raise
+  it to test a Retry-After of minutes with `throttle_429_long_retry_after`.
 - `--quiet`: suppress per-request stderr lines on long runs.
 
 Ctrl-C at a terminal goes straight to the command (the tool does not forward a

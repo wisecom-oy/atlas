@@ -10,6 +10,8 @@
  *   methods     HTTP methods it is limited to, or null for any
  *   excluded_kinds  request kinds it must never hit, or null
  *   params      default parameters: a number, an [min, max] range, or { choice: [...] }
+ *   crosses_retry_after_cap  true when retry_after_s is meant to exceed the longest wait Atlas
+ *               honours; --max-hold then leaves it alone instead of capping it
  *   summary     what the client sees
  *   basis       the real-world behaviour it mirrors
  */
@@ -122,7 +124,14 @@ const FORWARDED_FAULTS = [
 export const FAULTS = [
   ...SYNTHETIC_FAULTS.map((f) => ({ ...f, forwards: false })),
   ...FORWARDED_FAULTS.map((f) => ({ ...f, forwards: true })),
-].map((f) => ({ kinds: null, methods: null, excluded_kinds: null, params: {}, ...f }));
+].map((f) => ({
+  kinds: null,
+  methods: null,
+  excluded_kinds: null,
+  crosses_retry_after_cap: false,
+  params: {},
+  ...f,
+}));
 
 const BY_ID = new Map(FAULTS.map((f) => [f.id, f]));
 
@@ -143,8 +152,14 @@ export function fault_applies(fault, { service, kind, method }) {
   return true;
 }
 
-/** Parameter names whose values are waits, and so are capped by --max-hold. */
+/** Parameter names whose values are waits in milliseconds, and so are capped by --max-hold. */
 export const WAIT_PARAMS = new Set(['delay_ms', 'hold_ms', 'max_ms', 'max_hold_ms']);
+
+/**
+ * The Retry-After parameter, in seconds. It asks the client to wait, so --max-hold caps it too,
+ * except on a fault marked `crosses_retry_after_cap`.
+ */
+export const RETRY_AFTER_PARAM = 'retry_after_s';
 
 /** Throws when `spec` is not a valid override for the default parameter `name` of `fault`. */
 export function validate_param_override(fault, name, spec) {
