@@ -21,8 +21,8 @@ Runs a command with its Microsoft 365 traffic re-routed through a local relay th
 injects faults, journals every exchange, and writes a report whose verdict table
 says whether the client behaved correctly. Atlas needs no change.
 
-`tools/outagesoft-365/outagesoft-365`. Tested on Linux (WSL Ubuntu), Node 22.22.2
-or later. Run directories and the identity key live in `.outagesoft-365/` at the
+`tools/outagesoft-365/outagesoft-365`. Needs Node 22.22.2 or later; tested on
+Linux with Node 22.22.2, 22.22.3, 24.11.0 and 26.13.1. Run directories and the identity key live in `.outagesoft-365/` at the
 repository root, wherever in the repository you start it. Depth:
 `docs/development/outagesoft-365.md`.
 
@@ -127,12 +127,12 @@ the evidence column before calling something a bug.
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 1 Retry-After respected, FAIL           | A retry came more than 250 ms before the advised wait                                                                | `retry_delay_ms` and `extract_retry_after_ms` in `packages/m365-graph/src/`; a path that bypasses `with_graph_retry` |
 | 2 Backoff when no Retry-After, WARN     | Retries after 408/429/5xx without the header came at once or never grew                                              | The same retry loop; a caller with its own retry                                                                     |
-| 3 Retries are safe, FAIL / WARN         | A POST, or PATCH without If-Match, was re-sent after an ambiguous outcome; FAIL means the first reached the upstream | Restore and write paths. Atlas retries 5xx and resets for writes too. Token requests never count here                |
+| 3 Retries are safe, FAIL / WARN         | A POST, or PATCH without If-Match, was re-sent after an ambiguous outcome; FAIL means the first reached the upstream | Restore and write paths. Atlas retries 5xx and resets for writes too. Token and all-GET `$batch` POSTs never count   |
 | 4 No duplicate processing, WARN         | Finished work was fetched again                                                                                      | Whether a retry restarted a whole loop instead of one page; polling endpoints also land here                         |
-| 5 Resumed from a valid checkpoint, WARN | A faulted paged request restarted or moved on without a 410 / `syncStateNotFound`, or was abandoned                  | Per-page retry and nextLink resume; `is_invalid_delta_error`                                                         |
+| 5 Resumed from a valid checkpoint, WARN | A faulted page restarted or moved on without a 410 / `syncStateNotFound`, reused a rejected link, or was abandoned   | Per-page retry and nextLink resume; `is_invalid_delta_error`                                                         |
 | 6 Corrupt answers, FAIL                 | A malformed, empty, or truncated body was never re-requested and the child exited 0                                  | Parse and length handling around the shapes listed                                                                   |
 | 6 Corrupt answers, NEEDS EVIDENCE       | `drop_next_link`, `duplicate_items` or `shuffle_items` applied; invisible on the wire                                | Run `compare` against a baseline; check `--verify-cmd`                                                               |
-| 7 Every faulted request satisfied, FAIL | A request never got a usable response yet the child exited 0: a swallowed failure                                    | Error handling that logs and continues; partial-failure exit codes                                                   |
+| 7 Every faulted request satisfied, FAIL | A request never got a usable response yet the child exited 0. A resync counts as satisfied once its listing is read  | Error handling that logs and continues; partial-failure exit codes                                                   |
 | 8 Backup verifiably complete            | NEEDS EVIDENCE: no `--verify-cmd`. FAIL: it exited non-zero                                                          | Re-run with `--verify-cmd`, then `compare`                                                                           |
 | 9 Replay fidelity, WARN                 | Scheduled faults were not applied                                                                                    | The client's request pattern changed; see `run.json` `replay`                                                        |
 
@@ -183,6 +183,8 @@ second one), and an interrupted run skips `--verify-cmd`.
 - **Do not claim a fix from one random run.** Use `--replay` of the failing run.
 - **Do not treat a zero-request run as a pass.** The report warns loudly when the
   preload did not engage; check `doctor` and that the command is a Node process.
+  The same goes for a run that relayed only token requests (`graph_not_relayed`):
+  its faults never touched Graph.
 
 ## If you change the tool
 

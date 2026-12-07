@@ -47,6 +47,7 @@ export function build_journal_entry(ex) {
     identity_key: ex.identity_key,
     occurrence: ex.occurrence,
     base_key: ex.base_key,
+    listing_key: ex.listing_key,
     page: ex.page ?? null,
     service: ex.service,
     kind: ex.kind,

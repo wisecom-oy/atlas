@@ -65,9 +65,12 @@ in the tree, so `pnpm`, workers, and the CLI are all covered. Atlas needs no cha
 and no flag.
 
 **Graph and transfer traffic.** Atlas reaches Graph and the pre-authenticated
-download and upload URLs through the global `fetch`, which in Node is undici. The
-preload replaces undici's global dispatcher with a composed one that rewrites
-requests for Microsoft 365 origins to the relay, prefixing the path with a per-run
+download and upload URLs through the global `fetch`, which in Node is undici. Its
+global dispatcher sits in a numbered slot, `Symbol.for('undici.globalDispatcher.<n>')`:
+Node 22 and 24 read `.1`, and Node 26 (undici 8) reads `.2` and keeps `.1` only for
+older userland undici copies. The preload replaces the dispatcher in every slot
+present with a composed one that rewrites requests for Microsoft 365 origins to the
+relay, prefixing the path with a per-run
 token and the original origin. Headers are untouched, `response.url` still reports
 the real URL, and redirects pass through the same dispatcher, so they are
 re-routed too.
@@ -100,6 +103,23 @@ says so in the report:
 ```text
 ! No requests were relayed. The preload did not engage, so the child reached Microsoft 365 directly or not at all, and nothing in this report describes how it handles faults.
 ```
+
+A run whose token requests were relayed but whose Graph requests were not means the
+`fetch` re-route failed while the `node:https` one worked. Its faults touched only
+token traffic, so the report says that too:
+
+```text
+! Only Entra ID token requests were relayed; no Microsoft Graph or file-transfer request reached the relay. If the command calls Graph, the fetch re-route did not engage (check `doctor`), so the client reached Graph directly and nothing in this report describes how it handles Graph faults.
+```
+
+`doctor` checks both re-routes before you run anything. Its `fetch dispatcher` line
+names the slot `fetch` actually dispatches through, found by marking every slot and
+sending one `fetch` to a loopback server, and fails when that slot cannot be
+composed. Its re-route probe asks for `graph.microsoft.com` and
+`login.microsoftonline.com` in a child process that may only open loopback
+connections. When a re-route is broken, the probe request fails with
+`EOUTAGESOFT_NOT_REROUTED` instead of reaching Microsoft 365, so `doctor` sends
+nothing off the machine.
 
 ### Classification
 
@@ -365,6 +385,17 @@ Ordinals are assigned in order of first arrival. Pages of one listing and
 fragments of one file arrive in sequence, so their ordinals are the same in every
 run of the same workload.
 
+**Listing identity.** A client that obeys a 410 `resyncRequired` or a
+`syncStateNotFound` never requests the rejected link again. It reads the listing
+from the start instead, and that request rarely has the rejected link's base
+identity. Graph writes continuation links as `mailFolders('id')` without the
+client's `$select`, a OneDrive drive is reached through `users/{id}/drives/{id}`
+or `drives/{id}`, and Atlas's Teams backup falls back from `messages/delta` to
+`messages`. The listing identity covers all of these: method, host and path, with
+the query dropped, OData keys written as path segments, segments decoded and
+lower-cased, a trailing `delta` function removed, and a drive path cut back to
+`drives/{id}`. Verdicts 5 and 7 follow restarts by it.
+
 **Exact replay.** `run --replay <run-dir>` reads that run's `run.json` and journal
 and applies exactly the faults it applied, with the same parameters, to the same
 attempt of the same request, outage-sourced faults included. Nothing else is
@@ -436,9 +467,9 @@ default the newest run's:
 | 2   | Backoff when no Retry-After                     | WARN: after a 408, 429 or 5xx without Retry-After, one retry came within 100 ms, or two or more all came within 1 s with gaps that never grew                                                                                           | traffic                    |
 | 3   | Retries are safe                                | FAIL: a POST, or a PATCH without If-Match, was re-sent after an ambiguous outcome that had reached the upstream. WARN: re-sent, but the first never reached it                                                                          | traffic                    |
 | 4   | No duplicate processing                         | WARN: a GET that already completed cleanly was fetched again. Polling endpoints land here too, so never FAIL                                                                                                                            | traffic                    |
-| 5   | Resumed from a valid checkpoint                 | WARN: a faulted delta or skip-token page restarted or moved on without a 410 or `syncStateNotFound`, or was abandoned                                                                                                                   | traffic                    |
+| 5   | Resumed from a valid checkpoint                 | WARN: a faulted delta or skip-token page restarted or moved on without a 410 or `syncStateNotFound`, requested a link the server had rejected again, or was abandoned                                                                   | traffic                    |
 | 6   | Corrupt answers were not accepted silently      | FAIL: a `malformed_json`, `empty_body_200`, or `truncated_body` response was never re-requested and the child exited 0. `drop_next_link`, `duplicate_items`, and `shuffle_items` are invisible on the wire, so they give NEEDS EVIDENCE | traffic                    |
-| 7   | Every faulted request was satisfied or surfaced | FAIL: a faulted request never got a usable response and the child exited 0, so a failure was swallowed                                                                                                                                  | traffic                    |
+| 7   | Every faulted request was satisfied or surfaced | FAIL: a faulted request never got a usable response and the child exited 0, so a failure was swallowed. After a fault that demands a restart, a usable response from the restarted listing satisfies it                                 | traffic                    |
 | 8   | Backup verifiably complete                      | FAIL: the `--verify-cmd` command exited non-zero. NEEDS EVIDENCE without it                                                                                                                                                             | `--verify-cmd` exit code   |
 | 9   | Replay fidelity                                 | WARN: a scheduled fault was not applied. Replay runs only                                                                                                                                                                               | `run.json` replay counters |
 
@@ -467,9 +498,13 @@ waited for is not listed. A slow exchange without a fault is never listed: two
 concurrent requests for one URL look the same as a re-send, and only a fault marks an
 exchange as deliberately slow.
 
-Verdict 3 treats POST, and PATCH without If-Match, as non-idempotent. Token
-requests are the exception: they change nothing, so a re-sent token request never
-counts against it.
+Verdict 3 treats POST, and PATCH without If-Match, as non-idempotent. Two kinds of
+POST change nothing, so their re-send never counts against it: token requests, and
+a `$batch` whose sub-requests are all GET. Atlas reads Outlook reactions and drive
+items in batches like that. The relay judges a batch from the body it pre-read for
+the identity digest, and keeps it non-idempotent when it has any doubt: a body over
+1 MiB, chunked, not JSON, or malformed, no non-empty `requests` array, or any
+sub-request whose `method` is missing or not GET (letter case aside).
 
 Completeness cannot be read from traffic. Verdict 8 needs `--verify-cmd`, and the
 loss detector is `compare`.
@@ -593,10 +628,11 @@ Journal fields:
 | `method`, `url`              | Method and redacted URL                                                                                                                            |
 | `url_key`                    | Keyed digest of method and raw URL: the exact request, token included                                                                              |
 | `base_key`                   | Keyed digest of the base identity, shared by every page of one listing                                                                             |
+| `listing_key`                | Keyed digest of the listing identity, shared by a listing and every restart of it                                                                  |
 | `identity_key`, `occurrence` | Keyed digest of the full identity, and which arrival of it this was (1 for the first, 2 for a retry)                                               |
 | `page`                       | Page ordinal within a listing, or `null` for a request without a delta or skip token                                                               |
 | `service`, `kind`, `cursor`  | Classification, and `delta`, `skip`, or `null`                                                                                                     |
-| `idempotent`                 | `false` for POST, and PATCH without If-Match; token requests count as idempotent                                                                   |
+| `idempotent`                 | `false` for POST, and PATCH without If-Match; token requests and a pre-read `$batch` of only GET sub-requests count as idempotent                  |
 | `req_bytes`, `body_key`      | Request body size and keyed digest; no digest for GET or token requests                                                                            |
 | `fault`                      | `id`, `category`, `source` (`profile`, `outage`, or `replay`), drawn `params`, and `skipped` with a reason                                         |
 | `forwarded`, `upstream`      | Whether the request reached the upstream; its status, timings, bytes, and transport error                                                          |
@@ -666,9 +702,10 @@ following the repository's public-data rules.
 
 ## Limitations
 
-- **Platform.** Tested on Linux (Ubuntu 22.04 under WSL) with Node 22.22.3 and
-  24.11.0. The wrapper is a bash script and needs Node 22.22.2 or later, which
-  `doctor` checks. macOS and native Windows are untested.
+- **Platform.** `doctor` and `selfcheck` pass on Linux (Ubuntu 24.04) with Node
+  22.22.2, 22.22.3, 24.11.0 and 26.13.1. The wrapper is a bash script and needs
+  Node 22.22.2 or later, which `doctor` checks. macOS and native Windows are
+  untested.
 - **Node only.** Interception is a Node preload. A process that is not Node is not
   intercepted, and there is no generic TCP tunnel mode for one.
 - **Two transports.** Graph traffic is re-routed when it uses global `fetch`;
@@ -740,7 +777,8 @@ apply to this tool.
 
 The selfcheck needs no network or credentials and finishes in seconds. It drives
 the real `run` path against a local fake Graph through `--upstream` and asserts
-that traffic is re-routed with `response.url` unchanged, that no bearer token or
+that traffic is re-routed with `response.url` unchanged, that `doctor` finds the
+dispatcher slot `fetch` really uses and its probe cannot leave the machine, that no bearer token or
 body content reaches any output, that a wrong relay token is refused, that
 synthetic faults carry Graph's wire shape and the transport and content faults do
 what they claim, that outage windows stay inside their service and time, that a

@@ -2,7 +2,10 @@
  * A self-contained check that both re-routes work in a fresh node process:
  * a local fake upstream, a passthrough relay pointed at it, and a child with
  * the preload that calls Graph through fetch and Entra ID through node:https.
- * Used by `doctor`. Needs no network and no credentials.
+ * Used by `doctor`. Needs no network and no credentials, and cannot use the
+ * network either: the child runs under probe-network-guard.mjs, so a request a
+ * broken re-route leaves on its real host fails with EOUTAGESOFT_NOT_REROUTED
+ * instead of reaching Microsoft 365.
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -14,9 +17,17 @@ import { node_options_with_preload } from '../run/child-process.mjs';
 import { open_journal } from '../relay/journal.mjs';
 import { start_relay } from '../relay/relay-server.mjs';
 
-const PROBE_CHILD = `
+/** URL of the guard module the probe child is started with. */
+export const GUARD_URL = new URL('./probe-network-guard.mjs', import.meta.url).href;
+
+/** The probe child script; it sends nothing unless probe-network-guard.mjs is loaded. */
+export const PROBE_CHILD = `
 import https from 'node:https';
 const out = {};
+if (!globalThis[Symbol.for('outagesoft-365.probe-guard.installed')]) {
+  process.stdout.write(JSON.stringify({ guard: 'not installed; probe not sent' }));
+  process.exit(0);
+}
 try {
   const res = await fetch('https://graph.microsoft.com/v1.0/probe');
   out.fetch_status = res.status;
@@ -29,6 +40,8 @@ try {
     req.end('grant_type=client_credentials');
   });
 } catch (error) { out.https_error = String(error.code ?? error.message); }
+const blocked = globalThis[Symbol.for('outagesoft-365.probe-guard.blocked')];
+if (blocked.length) out.refused_off_machine = blocked;
 process.stdout.write(JSON.stringify(out));
 `;
 
@@ -49,15 +62,19 @@ async function start_fake_upstream(seen) {
 /** Runs the probe child with the preload; resolves its parsed JSON output and stderr. */
 function run_probe_child(relay_url, token) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--input-type=module', '-e', PROBE_CHILD], {
-      env: {
-        ...process.env,
-        NODE_OPTIONS: node_options_with_preload(process.env.NODE_OPTIONS),
-        OUTAGESOFT_RELAY: relay_url,
-        OUTAGESOFT_TOKEN: token,
+    const child = spawn(
+      process.execPath,
+      ['--import', GUARD_URL, '--input-type=module', '-e', PROBE_CHILD],
+      {
+        env: {
+          ...process.env,
+          NODE_OPTIONS: node_options_with_preload(process.env.NODE_OPTIONS),
+          OUTAGESOFT_RELAY: relay_url,
+          OUTAGESOFT_TOKEN: token,
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
       },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    );
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => (stdout += d));
