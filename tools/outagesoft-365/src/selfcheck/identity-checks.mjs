@@ -124,6 +124,8 @@ export async function run_identity_checks({ work, fake, check }) {
     // Every page of the listing shares its base key, so a restart is distinguishable from a retry.
     assert.equal(new Set(pages.map((e) => e.base_key)).size, 1);
     assert.match(pages[0].base_key, /^[0-9a-f]{16}$/);
+    assert.equal(new Set(pages.map((e) => e.listing_key)).size, 1);
+    assert.match(pages[0].listing_key, /^[0-9a-f]{16}$/);
   });
   await check('identity keys are identical across two runs of the same sequential workload', () => {
     assert.deepEqual(

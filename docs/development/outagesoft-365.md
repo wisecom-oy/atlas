@@ -322,6 +322,17 @@ Ordinals are assigned in order of first arrival. Pages of one listing and
 fragments of one file arrive in sequence, so their ordinals are the same in every
 run of the same workload.
 
+**Listing identity.** A client that obeys a 410 `resyncRequired` or a
+`syncStateNotFound` never requests the rejected link again. It reads the listing
+from the start instead, and that request rarely has the rejected link's base
+identity. Graph writes continuation links as `mailFolders('id')` without the
+client's `$select`, a OneDrive drive is reached through `users/{id}/drives/{id}`
+or `drives/{id}`, and Atlas's Teams backup falls back from `messages/delta` to
+`messages`. The listing identity covers all of these: method, host and path, with
+the query dropped, OData keys written as path segments, segments decoded and
+lower-cased, a trailing `delta` function removed, and a drive path cut back to
+`drives/{id}`. Verdicts 5 and 7 follow restarts by it.
+
 **Exact replay.** `run --replay <run-dir>` reads that run's `run.json` and journal
 and applies exactly the faults it applied, with the same parameters, to the same
 attempt of the same request, outage-sourced faults included. Nothing else is
@@ -393,9 +404,9 @@ default the newest run's:
 | 2   | Backoff when no Retry-After                     | WARN: after a 429 or 5xx without Retry-After, one retry came within 100 ms, or two or more all came within 1 s with gaps that never grew                                                                                                | traffic                    |
 | 3   | Retries are safe                                | FAIL: a POST, or a PATCH without If-Match, was re-sent after an ambiguous outcome that had reached the upstream. WARN: re-sent, but the first never reached it                                                                          | traffic                    |
 | 4   | No duplicate processing                         | WARN: a GET that already completed cleanly was fetched again. Polling endpoints land here too, so never FAIL                                                                                                                            | traffic                    |
-| 5   | Resumed from a valid checkpoint                 | WARN: a faulted delta or skip-token page restarted or moved on without a 410 or `syncStateNotFound`, or was abandoned                                                                                                                   | traffic                    |
+| 5   | Resumed from a valid checkpoint                 | WARN: a faulted delta or skip-token page restarted or moved on without a 410 or `syncStateNotFound`, requested a link the server had rejected again, or was abandoned                                                                   | traffic                    |
 | 6   | Corrupt answers were not accepted silently      | FAIL: a `malformed_json`, `empty_body_200`, or `truncated_body` response was never re-requested and the child exited 0. `drop_next_link`, `duplicate_items`, and `shuffle_items` are invisible on the wire, so they give NEEDS EVIDENCE | traffic                    |
-| 7   | Every faulted request was satisfied or surfaced | FAIL: a faulted request never got a usable response and the child exited 0, so a failure was swallowed                                                                                                                                  | traffic                    |
+| 7   | Every faulted request was satisfied or surfaced | FAIL: a faulted request never got a usable response and the child exited 0, so a failure was swallowed. After a fault that demands a restart, a usable response from the restarted listing satisfies it                                 | traffic                    |
 | 8   | Backup verifiably complete                      | FAIL: the `--verify-cmd` command exited non-zero. NEEDS EVIDENCE without it                                                                                                                                                             | `--verify-cmd` exit code   |
 | 9   | Replay fidelity                                 | WARN: a scheduled fault was not applied. Replay runs only                                                                                                                                                                               | `run.json` replay counters |
 
@@ -542,6 +553,7 @@ Journal fields:
 | `method`, `url`              | Method and redacted URL                                                                                                                            |
 | `url_key`                    | Keyed digest of method and raw URL: the exact request, token included                                                                              |
 | `base_key`                   | Keyed digest of the base identity, shared by every page of one listing                                                                             |
+| `listing_key`                | Keyed digest of the listing identity, shared by a listing and every restart of it                                                                  |
 | `identity_key`, `occurrence` | Keyed digest of the full identity, and which arrival of it this was (1 for the first, 2 for a retry)                                               |
 | `page`                       | Page ordinal within a listing, or `null` for a request without a delta or skip token                                                               |
 | `service`, `kind`, `cursor`  | Classification, and `delta`, `skip`, or `null`                                                                                                     |
