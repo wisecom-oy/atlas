@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { write_report } from '../report/write-report.mjs';
+import { build_report_from_run_dir, write_report } from '../report/write-report.mjs';
 import { assert_clean, entry_for } from './journal-assertions.mjs';
 import { read_run, run_cli, write_script } from './run-harness.mjs';
 
@@ -28,6 +28,10 @@ await call('https://contoso.sharepoint.com/sites/finance-team/Shared%20Documents
 await call(G + '/$batch', json({ requests: [{ id: '1', url: '/me' }] }));
 await call(G + '/$batch', json({ requests: [{ id: '1', url: '/me' }] }));
 await call(G + '/$batch', json({ requests: [{ id: '2', url: '/users' }] }));
+const reads = { requests: [{ id: '1', method: 'GET', url: '/me' }, { id: '2', method: 'get', url: '/users' }] };
+await call(G + '/$batch', json(reads, { headers: { 'x-outagesoft-force': 'lost_response' } }));
+await call(G + '/$batch', json(reads));
+await call(G + '/$batch', json({ requests: [{ id: '1', method: 'GET', url: '/me' }, { id: '2', method: 'POST', url: '/me/sendMail' }] }));
 await call(G + '/users/jane@contoso.com/mailFolders/inbox/messages', json({ subject: 'budget' }, { headers: { 'x-outagesoft-force': 'connection_reset' } }));
 
 for (const session of ['1', '2']) {
@@ -86,7 +90,7 @@ export async function run_identity_checks({ work, fake, check }) {
     },
   );
   await check('JSON bodies split identities: same body repeats, different body is new', () => {
-    const batches = entries.filter((e) => e.kind === 'batch');
+    const batches = entries.filter((e) => e.kind === 'batch').slice(0, 3);
     assert.equal(batches.length, 3);
     assert.equal(batches[0].identity_key, batches[1].identity_key);
     assert.deepEqual(
@@ -97,6 +101,24 @@ export async function run_identity_checks({ work, fake, check }) {
     assert.ok(batches.every((e) => /^[0-9a-f]{16}$/.test(e.body_key)));
     assert.notEqual(batches[0].body_key, batches[2].body_key);
   });
+  await check(
+    'only a $batch of GET sub-requests is journaled idempotent and passes verdict 3',
+    async () => {
+      const batches = entries.filter((e) => e.kind === 'batch');
+      // Three without a sub-request method, the lost and re-sent read-only pair, then a mixed one.
+      assert.deepEqual(
+        batches.map((e) => e.idempotent),
+        [false, false, false, true, true, false],
+      );
+      assert.equal(batches[3].fault?.id, 'lost_response');
+      assert.equal(batches[3].forwarded, true);
+      assert.equal(batches[4].identity_key, batches[3].identity_key);
+      const model = await build_report_from_run_dir(first.run_dir);
+      const retry = model.verdicts.find((v) => v.number === 3);
+      assert.ok(!['FAIL', 'WARN'].includes(retry.verdict), JSON.stringify(retry));
+      assert.equal(retry.evidence.resent_after_reaching_upstream, 0);
+    },
+  );
   await check('a reset JSON POST still records its body_key', () => {
     const reset = entries.find((e) => e.fault?.id === 'connection_reset');
     assert.equal(reset.delivered.outcome, 'reset');

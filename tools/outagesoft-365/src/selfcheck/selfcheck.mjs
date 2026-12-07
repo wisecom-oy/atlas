@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { run_report_selfcheck } from '../report/selfcheck/report-selfcheck.mjs';
 import { create_check_list } from './check-list.mjs';
 import { start_fake_graph } from './fake-graph.mjs';
+import { run_batch_idempotency_checks } from './batch-idempotency-checks.mjs';
 import { run_fault_journal_checks } from './fault-journal-checks.mjs';
 import { run_fault_shape_checks } from './fault-shape-checks.mjs';
 import { run_identity_checks } from './identity-checks.mjs';
@@ -61,6 +62,7 @@ export async function run_selfcheck() {
     console.log('engine');
     await run_unit_checks(check);
     await run_safety_unit_checks(check);
+    await run_batch_idempotency_checks(check);
     await check_validation_before_spawn(work, check);
     const scenario = await run_fault_shape_checks({ work, fake, check });
     await run_fault_journal_checks({ work, fake, check, scenario });

@@ -416,9 +416,13 @@ previous exchange was still open is listed under "Inferred timeouts". Atlas shou
 produce none, so an entry there points at a request that bypasses the attempt's
 abort signal.
 
-Verdict 3 treats POST, and PATCH without If-Match, as non-idempotent. Token
-requests are the exception: they change nothing, so a re-sent token request never
-counts against it.
+Verdict 3 treats POST, and PATCH without If-Match, as non-idempotent. Two kinds of
+POST change nothing, so their re-send never counts against it: token requests, and
+a `$batch` whose sub-requests are all GET. Atlas reads Outlook reactions and drive
+items in batches like that. The relay judges a batch from the body it pre-read for
+the identity digest, and keeps it non-idempotent when it has any doubt: a body over
+1 MiB, chunked, not JSON, or malformed, no non-empty `requests` array, or any
+sub-request whose `method` is missing or not GET (letter case aside).
 
 Completeness cannot be read from traffic. Verdict 8 needs `--verify-cmd`, and the
 loss detector is `compare`.
@@ -545,7 +549,7 @@ Journal fields:
 | `identity_key`, `occurrence` | Keyed digest of the full identity, and which arrival of it this was (1 for the first, 2 for a retry)                                               |
 | `page`                       | Page ordinal within a listing, or `null` for a request without a delta or skip token                                                               |
 | `service`, `kind`, `cursor`  | Classification, and `delta`, `skip`, or `null`                                                                                                     |
-| `idempotent`                 | `false` for POST, and PATCH without If-Match; token requests count as idempotent                                                                   |
+| `idempotent`                 | `false` for POST, and PATCH without If-Match; token requests and a pre-read `$batch` of only GET sub-requests count as idempotent                  |
 | `req_bytes`, `body_key`      | Request body size and keyed digest; no digest for GET or token requests                                                                            |
 | `fault`                      | `id`, `category`, `source` (`profile`, `outage`, or `replay`), drawn `params`, and `skipped` with a reason                                         |
 | `forwarded`, `upstream`      | Whether the request reached the upstream; its status, timings, bytes, and transport error                                                          |
