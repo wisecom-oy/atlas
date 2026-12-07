@@ -92,3 +92,16 @@ describe('fatal storage-unavailable errors', () => {
     expect(process.exitCode).toBe(1);
   });
 });
+
+describe('fatal storage capacity errors of a multi-owner run', () => {
+  it('names the owner the refusal stopped (issue #1012)', () => {
+    handle_fatal_error(
+      new StorageFullError({ failed_owner: 'site-b', unattempted_owners: ['site-c'] }),
+    );
+
+    const output = diagnostics.join('\n');
+    expect(process.exitCode).toBe(13);
+    expect(output).toContain('Stopped at: site-b');
+    expect(output).toContain('site-c');
+  });
+});

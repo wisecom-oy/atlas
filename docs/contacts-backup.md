@@ -19,6 +19,9 @@ atlas contacts verify -m user@example.com -s ct-snap-1735689600000-a1b2c3
 # Restore a snapshot into another mailbox
 atlas contacts restore -m user@example.com -s ct-snap-1735689600000-a1b2c3 -T other@example.com
 
+# Restore one contact instead of the whole snapshot
+atlas contacts restore -m user@example.com -s ct-snap-1735689600000-a1b2c3 --contact <contact-id>
+
 # Export a snapshot as vCards, without Microsoft 365
 atlas contacts save -m <object-id> -s ct-snap-1735689600000-a1b2c3 --output contacts.zip
 ```
@@ -104,11 +107,13 @@ Restores a snapshot into the source mailbox, or with `-T` into another mailbox. 
 | `-s, --snapshot <id>`         | Snapshot to restore                                             | Required       |
 | `-T, --target <email or id>`  | Mailbox to restore into                                         | Source mailbox |
 | `--target-profile <name>`     | Tenant profile whose credentials perform a cross-tenant restore. Requires `-T` | None |
+| `--contact <id>`              | Restore only this contact, by its contact ID in the snapshot. Repeatable | Every contact |
 | `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
 
 ```bash
 atlas contacts restore -m user@example.com -s ct-snap-1735689600000-a1b2c3
 atlas contacts restore -m user@example.com -s ct-snap-123 --target other@example.com
+atlas contacts restore -m user@example.com -s ct-snap-123 --contact <contact-id> --contact <contact-id>
 ```
 
 How restore places contacts:
@@ -121,6 +126,15 @@ How restore places contacts:
 Anyone who can read the target mailbox can see the source tag, including the target mailbox owner in a restore with `-T`. Removing or changing it only makes the next restore create that contact again. See [Security](/security).
 
 Every object is checked against its recorded SHA-256 before it is written to the mailbox.
+
+### Restore selected contacts
+
+`--contact` (SDK `contactIds`) restores the listed contacts of a snapshot and nothing else, so bringing back one overwritten contact does not re-create every other contact deleted since the snapshot.
+
+- **IDs.** A contact ID is the `contact_id` the snapshot records: `contactId` in the entries `atlas.contacts.listSnapshots()` returns, or `contact_id` in the `contacts.json` of a `save` archive. IDs are matched exactly, case included, against the snapshot alone, before any request to Microsoft Graph.
+- **Folders.** Only folders that hold a selected contact are mapped or created, with the folders above them, because a missing folder is created inside its parent. A full restore creates every missing folder of the snapshot.
+- **Same rules.** Selected contacts follow every rule above: add-only and the same duplicate checks. An original contact the snapshot holds is still matched by ID only, whether or not it was selected. `Contacts restored` and `Contacts skipped` count only the selected contacts.
+- **Unmatched IDs.** An ID the snapshot does not hold is named on stderr and in `unmatchedContactIds`, while the matched contacts restore. The run exits `2`. When no ID matches, or the list is empty, the command stops with `ATLAS_NOT_FOUND` (exit `7`) before any request to Microsoft Graph.
 
 ### list
 
@@ -247,7 +261,7 @@ A restore prints `Contacts restored`, `Contacts skipped (already present)`, and 
 | Exit | Meaning                                                                       |
 | ---- | ----------------------------------------------------------------------------- |
 | `0`  | Complete                                                                      |
-| `2`  | Partial: a contact failed, or the run was interrupted                         |
+| `2`  | Partial: a contact failed, a `--contact` ID is not in the snapshot, or the run was interrupted |
 | `3`  | Microsoft Graph kept failing, or the folder listing kept answering `4xx` for a mailbox that exists. Nothing was written |
 | `4`  | Missing permission or unlicensed mailbox                                      |
 | `7`  | The mailbox's user does not exist in the tenant                               |
@@ -320,10 +334,10 @@ if (run.snapshot) {
 | Result             | Fields                                                                                                                       |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | `backup().summary` | `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `healthy`, `unreadableKeys` |
-| `restore()`        | `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`                                |
+| `restore()`        | `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, `unmatchedContactIds`         |
 | `save()`           | `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors`, `outputPath`, `totalBytes`, `interrupted`             |
 
-`readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
+`getSnapshot` returns one snapshot with its entries, reading only that manifest. `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
 
 ## See also
 

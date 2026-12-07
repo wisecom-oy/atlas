@@ -7,7 +7,7 @@
  * throttling and 503/504 are common, 410s, spurious 401s, lost responses and
  * HTML error pages occasional, long outages rare.
  */
-import { FAULT_IDS } from '../faults/fault-catalog.mjs';
+import { FAULT_IDS, get_fault } from '../faults/fault-catalog.mjs';
 
 const FLAKY_RATES = {
   throttle_429: 0.015,
@@ -17,7 +17,7 @@ const FLAKY_RATES = {
   slow_first_byte: 0.004,
 };
 
-/** Weighted rates for `chaos`: every fault, throttling and 5xx heavier than the rare ones. */
+/** Weighted rates for `chaos`: every fault but the opt-in ones, throttling and 5xx heavier. */
 function chaos_rates() {
   const heavy = new Set([
     'throttle_429',
@@ -29,6 +29,7 @@ function chaos_rates() {
   ]);
   const light = new Set([
     'throttle_429_long_retry_after',
+    'throttle_429_retry_after_over_cap',
     'html_503',
     'lost_response',
     'drop_next_link',
@@ -36,7 +37,10 @@ function chaos_rates() {
     'token_endpoint_429',
   ]);
   return Object.fromEntries(
-    FAULT_IDS.map((id) => [id, heavy.has(id) ? 0.02 : light.has(id) ? 0.003 : 0.006]),
+    FAULT_IDS.filter((id) => !get_fault(id).opt_in).map((id) => [
+      id,
+      heavy.has(id) ? 0.02 : light.has(id) ? 0.003 : 0.006,
+    ]),
   );
 }
 
@@ -140,7 +144,7 @@ export const PROFILES = [
     id: 'chaos',
     severity: 5,
     // Computed, so the summary cannot drift from the rates when the catalog grows.
-    summary: `every fault in the catalog at moderate rates, about ${Math.round(total_rate(chaos_rates()) * 100)} % in total`,
+    summary: `every fault in the catalog but the opt-in ones, at moderate rates, about ${Math.round(total_rate(chaos_rates()) * 100)} % in total`,
     rates: chaos_rates(),
   },
 ].map((p) => ({ params: {}, outages: [], ...p }));

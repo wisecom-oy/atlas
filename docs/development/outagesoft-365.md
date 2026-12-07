@@ -65,9 +65,12 @@ in the tree, so `pnpm`, workers, and the CLI are all covered. Atlas needs no cha
 and no flag.
 
 **Graph and transfer traffic.** Atlas reaches Graph and the pre-authenticated
-download and upload URLs through the global `fetch`, which in Node is undici. The
-preload replaces undici's global dispatcher with a composed one that rewrites
-requests for Microsoft 365 origins to the relay, prefixing the path with a per-run
+download and upload URLs through the global `fetch`, which in Node is undici. Its
+global dispatcher sits in a numbered slot, `Symbol.for('undici.globalDispatcher.<n>')`:
+Node 22 and 24 read `.1`, and Node 26 (undici 8) reads `.2` and keeps `.1` only for
+older userland undici copies. The preload replaces the dispatcher in every slot
+present with a composed one that rewrites requests for Microsoft 365 origins to the
+relay, prefixing the path with a per-run
 token and the original origin. Headers are untouched, `response.url` still reports
 the real URL, and redirects pass through the same dispatcher, so they are
 re-routed too.
@@ -101,16 +104,33 @@ says so in the report:
 ! No requests were relayed. The preload did not engage, so the child reached Microsoft 365 directly or not at all, and nothing in this report describes how it handles faults.
 ```
 
+A run whose token requests were relayed but whose Graph requests were not means the
+`fetch` re-route failed while the `node:https` one worked. Its faults touched only
+token traffic, so the report says that too:
+
+```text
+! Only Entra ID token requests were relayed; no Microsoft Graph or file-transfer request reached the relay. If the command calls Graph, the fetch re-route did not engage (check `doctor`), so the client reached Graph directly and nothing in this report describes how it handles Graph faults.
+```
+
+`doctor` checks both re-routes before you run anything. Its `fetch dispatcher` line
+names the slot `fetch` actually dispatches through, found by marking every slot and
+sending one `fetch` to a loopback server, and fails when that slot cannot be
+composed. Its re-route probe asks for `graph.microsoft.com` and
+`login.microsoftonline.com` in a child process that may only open loopback
+connections. When a re-route is broken, the probe request fails with
+`EOUTAGESOFT_NOT_REROUTED` instead of reaching Microsoft 365, so `doctor` sends
+nothing off the machine.
+
 ### Classification
 
-Every request is classified from its host and path, never its body, into a service
-and a kind. Faults, `--services`, and outage windows select on these.
+Every request is classified from its host and path into a service and a kind.
+Faults, `--services`, and outage windows select on these.
 
 | Service      | Requests                                                                   |
 | ------------ | -------------------------------------------------------------------------- |
 | `outlook`    | `users/{id}/` or `me/` messages, mail folders, events, calendars, contacts |
-| `onedrive`   | `/drives/`, `/shares/`, `users/{id}/drive`                                 |
-| `sharepoint` | `/sites/`                                                                  |
+| `onedrive`   | `/drives/` of any other drive, `/shares/`, `users/{id}/drive`              |
+| `sharepoint` | `/sites/`, and `/drives/{id}` of a document library named under `/sites/`  |
 | `teams`      | `/teams/`, `/chats/`, joined teams and channels                            |
 | `directory`  | anything else on `graph.microsoft.com`, including every `$batch`           |
 | `identity`   | `login.microsoftonline.com`                                                |
@@ -118,6 +138,37 @@ and a kind. Faults, `--services`, and outage windows select on these.
 
 Outlook resource segments also accept OData keys, such as `mailFolders('id')`,
 so Graph delta continuation links retain the `outlook` service.
+
+**SharePoint libraries.** A SharePoint document library is a drive, and
+`atlas sharepoint backup` reads it through the same `/drives/{id}/...` paths a
+OneDrive backup uses: the delta pages, item reads, version downloads, and download
+URL lookups. The path alone cannot tell the two apart, so the relay keeps, per run
+and in memory only, the drive ids SharePoint has named. It reads them from the
+response to `GET /sites/{site}/drives` or `GET /sites/{site}/drive` (JSON up to
+1 MiB, recorded before the response ends) and from any request path under
+`/sites/{site}/drives/{id}/`. A later `/drives/{id}` request for one of those ids
+is `sharepoint`; every other `/drives/` request stays `onedrive`.
+
+```bash
+./tools/outagesoft-365/outagesoft-365 run --profile flaky --services sharepoint --seed 1 \
+  -- node packages/cli/dist/cli.mjs sharepoint backup --site https://contoso.sharepoint.com/sites/Example
+```
+
+So `--services sharepoint` and a `sharepoint` outage reach a SharePoint backup's
+library traffic, and `--services onedrive` on a OneDrive backup still faults its
+drives. Atlas lists a site's libraries at the start of every SharePoint backup,
+so the ids are known before the first library request. A client that reads a
+library by an id it never listed in the run gets `onedrive` for it; target such
+a run with `--services onedrive,sharepoint` or `graph`. The file bytes themselves
+come from a pre-authenticated `*.sharepoint.com` URL, which is `transfer` for both
+workloads.
+
+Teams channel files live in the team's SharePoint site. A Teams backup records
+each channel's files folder through `/teams/.../filesFolder` and reads no drive;
+the files are backed up, and classified, by a SharePoint backup of that site.
+
+The service is not part of a request's identity, so this does not change
+identity keys, seeded draws, or `--replay`, which schedules by identity alone.
 
 The selector `graph` means every service except `identity`; `all` means everything.
 Kinds are `delta`, `batch`, `download`, `upload`, `token`, `write` (any other
@@ -129,17 +180,17 @@ non-GET), and `read`.
 ./tools/outagesoft-365/outagesoft-365 profiles
 ```
 
-| Profile        | Severity | Total rate | Mix                                                                                                              |
-| -------------- | -------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| `passthrough`  | 0        | 0 %        | No faults. The baseline for `compare`.                                                                           |
-| `flaky`        | 1        | about 3 %  | Mostly `throttle_429`, a few 503, 504, resets, slow first bytes. The default.                                    |
-| `throttled`    | 2        | about 15 % | 429 with and without Retry-After, 503 with Retry-After, rare long Retry-After, batch inner 429s                  |
-| `degraded`     | 3        | about 40 % | Latency: slow first bytes (20 %), slow bodies, 504s, hangs, reordering, light 5xx                                |
-| `lossy`        | 3        | about 12 % | Transport loss: resets, truncated bodies, hangs, lost responses                                                  |
-| `inconsistent` | 3        | about 16 % | Wrong answers: duplicates, shuffles, bad JSON, empty bodies, dropped nextLink, expired delta state, spurious 4xx |
-| `brownout`     | 4        | about 30 % | Mixed 5xx including HTML 503s, throttling, resets, slowness                                                      |
-| `outage`       | 5        | about 3 %  | `flaky` plus a 60 s `unavailable_503` outage of `--service` (default `graph`) from 20 s                          |
-| `chaos`        | 5        | about 27 % | Every fault in the catalog at moderate rates                                                                     |
+| Profile        | Severity | Total rate | Mix                                                                                                                                 |
+| -------------- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `passthrough`  | 0        | 0 %        | No faults. The baseline for `compare`.                                                                                              |
+| `flaky`        | 1        | about 3 %  | Mostly `throttle_429`, a few 503, 504, resets, slow first bytes. The default.                                                       |
+| `throttled`    | 2        | about 15 % | 429 with and without Retry-After, 503 with Retry-After, rare long Retry-After capped by `--max-hold`, batch inner 429s              |
+| `degraded`     | 3        | about 40 % | Latency: slow first bytes (20 %), slow bodies, 504s, hangs, reordering, light 5xx                                                   |
+| `lossy`        | 3        | about 12 % | Transport loss: resets, truncated bodies, hangs, lost responses                                                                     |
+| `inconsistent` | 3        | about 16 % | Wrong answers: duplicates, shuffles, bad JSON, empty bodies, dropped nextLink, expired delta state, spurious 4xx                    |
+| `brownout`     | 4        | about 30 % | Mixed 5xx including HTML 503s, throttling, resets, slowness                                                                         |
+| `outage`       | 5        | about 3 %  | `flaky` plus a 60 s `unavailable_503` outage of `--service` (default `graph`) from 20 s                                             |
+| `chaos`        | 5        | about 27 % | Every fault in the catalog except the opt-in ones, at moderate rates, including a rare Retry-After above 1 hour that fails the call |
 
 Rates are per eligible request: a fault only lands where it applies, so a 2 %
 `delta_resync_410` hits 2 % of delta requests, not 2 % of all traffic. Each request
@@ -164,7 +215,34 @@ silently produce a clean run:
 ```
 
 `params` overrides a fault's defaults with a number, a `[min, max]` range, or
-`{ "choice": [...] }`. Outages in a profile file are in milliseconds.
+`{ "choice": [...] }`. The one text parameter, `transient_403`'s `code`, takes an
+error code or a choice of codes. Outages in a profile file are in milliseconds.
+
+### Opt-in faults
+
+`transient_403`, `request_timeout_408`, `insufficient_storage_507`, `bandwidth_509`,
+and `bandwidth_509_no_retry_after` are in no built-in profile, `chaos` included, so
+a seed recorded before they existed still lands its faults on the same requests. Use
+them through a profile file, an `--outage`, or a replay of a run that had them:
+
+```json
+{
+  "id": "status-faults",
+  "severity": 2,
+  "rates": { "transient_403": 0.02, "request_timeout_408": 0.02, "bandwidth_509": 0.02 },
+  "params": { "transient_403": { "code": { "choice": ["generalException", "notAllowed"] } } }
+}
+```
+
+```bash
+./tools/outagesoft-365/outagesoft-365 run --outage sharepoint:30s:2m:bandwidth_509 --seed 7 \
+  -- node packages/cli/dist/cli.mjs sharepoint backup --site https://contoso.sharepoint.com/sites/Engineering
+```
+
+A `code` override that Atlas reads as a missing grant is refused: `accessDenied`,
+`ErrorAccessDenied`, `Authorization_RequestDenied`, and Teams' `Forbidden`, compared
+without case (`packages/m365-graph/src/graph-permission-errors.ts`). Those test the
+missing-permission exit `4`, not a refused request.
 
 ## Fault catalog
 
@@ -179,8 +257,8 @@ Graph's wire shape, including the `innerError` block with `date`, `request-id`, 
 status, and whether Retry-After is present.
 
 Atlas's retry policy (`packages/m365-graph/src/graph-request-error-handler.ts`)
-decides what most of these test. It retries 429, 500, 502, 503, 504, and network
-errors such as `ECONNRESET`, `ETIMEDOUT`, and undici's `terminated`, up to 12
+decides what most of these test. It retries 408, 429, 500, 502, 503, 504, 509, and
+network errors such as `ECONNRESET`, `ETIMEDOUT`, and undici's `terminated`, up to 12
 times. Without Retry-After it backs off exponentially from 1 s with jitter, capped
 at 5 minutes per wait. A Retry-After up to 1 hour is waited out, followed by a
 random release delay of up to a tenth of the wait, kept between 1 and 5 s
@@ -194,33 +272,39 @@ fail-safes](/operations/reliability#microsoft-graph-requests) lists the full pol
 
 ### Throttle
 
-| Fault                           | Client sees                                                                                                                                                                                               | Real-world behaviour                                                                                                                                                                    |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `throttle_429`                  | 429, Retry-After 5 to 30 s. Outlook: `ApplicationThrottled`, "Application is over its MailboxConcurrency limit." Drives: `activityLimitReached` with inner `throttledRequest`. Others: `TooManyRequests`. | Graph throttles with 429 and Retry-After, and Microsoft's guidance is to honour the delay. Outlook allows 10,000 requests per 10 minutes and 4 concurrent requests per app per mailbox. |
-| `throttle_429_no_retry_after`   | The same 429 without Retry-After                                                                                                                                                                          | Some workloads return 429 without Retry-After.                                                                                                                                          |
-| `throttle_429_long_retry_after` | 429 with Retry-After 315 to 3570 s                                                                                                                                                                        | OneDrive and SharePoint have advised waits from minutes up to about an hour. Every value is under Atlas's 1-hour cap, so Atlas waits each one out.                                      |
-| `throttle_503`                  | 503 `serviceNotAvailable` with Retry-After 5 to 30 s; "Server Too Busy" on drives                                                                                                                         | OneDrive and SharePoint also throttle with 503 and Retry-After.                                                                                                                         |
-| `batch_inner_429`               | A 200 `$batch` whose sub-responses include 429s with Retry-After                                                                                                                                          | Throttled sub-requests in a JSON batch come back as 429 inside a 200.                                                                                                                   |
-| `token_endpoint_429`            | 429 from the token endpoint, Retry-After 60, OAuth error body                                                                                                                                             | Stress case for token acquisition; identity requests only.                                                                                                                              |
+| Fault                               | Client sees                                                                                                                                                                                               | Real-world behaviour                                                                                                                                                                                                                                |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `throttle_429`                      | 429, Retry-After 5 to 30 s. Outlook: `ApplicationThrottled`, "Application is over its MailboxConcurrency limit." Drives: `activityLimitReached` with inner `throttledRequest`. Others: `TooManyRequests`. | Graph throttles with 429 and Retry-After, and Microsoft's guidance is to honour the delay. Outlook allows 10,000 requests per 10 minutes and 4 concurrent requests per app per mailbox.                                                             |
+| `throttle_429_no_retry_after`       | The same 429 without Retry-After                                                                                                                                                                          | Some workloads return 429 without Retry-After.                                                                                                                                                                                                      |
+| `throttle_429_long_retry_after`     | 429 with Retry-After 315 to 3570 s, capped by `--max-hold`                                                                                                                                                | OneDrive and SharePoint have advised waits from minutes up to about an hour. Every value is under Atlas's 1-hour cap, so Atlas waits each one out. At the default `--max-hold` every draw becomes 120 s; raise `--max-hold` to test the full range. |
+| `throttle_429_retry_after_over_cap` | 429 with Retry-After 3601 to 7200 s, never capped by `--max-hold`                                                                                                                                         | Tests the fail-fast path. Atlas fails the call at once with `ThrottledError` naming the value, and verdict 7 checks that the failure surfaces. A call held for the advised wait is the regression.                                                  |
+| `throttle_503`                      | 503 `serviceNotAvailable` with Retry-After 5 to 30 s; "Server Too Busy" on drives                                                                                                                         | OneDrive and SharePoint also throttle with 503 and Retry-After.                                                                                                                                                                                     |
+| `bandwidth_509`                     | 509 `activityLimitReached` with inner `throttledRequest`, Retry-After 5 to 30 s (drive and transfer hosts). Opt-in                                                                                        | Graph documents 509 Bandwidth Limit Exceeded for an app over the SharePoint and OneDrive bandwidth cap. Atlas retries it as a throttle and starts the pool cooldown.                                                                                |
+| `bandwidth_509_no_retry_after`      | The same 509 without Retry-After. Opt-in                                                                                                                                                                  | Nothing documents that a 509 always carries Retry-After. Atlas falls back to its default throttle cooldown.                                                                                                                                         |
+| `batch_inner_429`                   | A 200 `$batch` whose sub-responses include 429s with Retry-After                                                                                                                                          | Throttled sub-requests in a JSON batch come back as 429 inside a 200.                                                                                                                                                                               |
+| `token_endpoint_429`                | 429 from the token endpoint, Retry-After 60, OAuth error body                                                                                                                                             | Stress case for token acquisition; identity requests only.                                                                                                                                                                                          |
 
 ### Server
 
-| Fault                 | Client sees                                                                       | Real-world behaviour                                                                        |
-| --------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `bad_gateway_502`     | 502 `UnknownError` with an empty message                                          | Heavy queries return 502 and 504 with `UnknownError` and an empty message.                  |
-| `gateway_timeout_504` | A wait of 5 to 20 s, then 504 `UnknownError` with an empty message                | As above.                                                                                   |
-| `html_503`            | 503 `text/html` IIS page "The application request queue is full.", no Retry-After | 503 responses with an HTML IIS body instead of JSON have been reported.                     |
-| `mailbox_backend_503` | 503 `MailboxInfoStale`, database on backend `Unknown` (Outlook only)              | `MailboxInfoStale` 503s have hit mail endpoints while other Graph endpoints stayed healthy. |
-| `unavailable_503`     | 503 `serviceNotAvailable`, no Retry-After                                         | Stress case. The default fault of an outage window.                                         |
-| `server_500`          | 500 `generalException` on drives, `InternalServerError` elsewhere                 | Stress case.                                                                                |
-| `token_endpoint_503`  | 503 `temporarily_unavailable` (AADSTS90033), no Retry-After                       | Stress case for token acquisition; identity requests only.                                  |
+| Fault                      | Client sees                                                                       | Real-world behaviour                                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bad_gateway_502`          | 502 `UnknownError` with an empty message                                          | Heavy queries return 502 and 504 with `UnknownError` and an empty message.                                                                            |
+| `gateway_timeout_504`      | A wait of 5 to 20 s, then 504 `UnknownError` with an empty message                | As above.                                                                                                                                             |
+| `html_503`                 | 503 `text/html` IIS page "The application request queue is full.", no Retry-After | 503 responses with an HTML IIS body instead of JSON have been reported.                                                                               |
+| `mailbox_backend_503`      | 503 `MailboxInfoStale`, database on backend `Unknown` (Outlook only)              | `MailboxInfoStale` 503s have hit mail endpoints while other Graph endpoints stayed healthy.                                                           |
+| `unavailable_503`          | 503 `serviceNotAvailable`, no Retry-After                                         | Stress case. The default fault of an outage window.                                                                                                   |
+| `server_500`               | 500 `generalException` on drives, `InternalServerError` elsewhere                 | Stress case.                                                                                                                                          |
+| `token_endpoint_503`       | 503 `temporarily_unavailable` (AADSTS90033), no Retry-After                       | Stress case for token acquisition; identity requests only.                                                                                            |
+| `request_timeout_408`      | 408 `UnknownError`, "The request timed out.", no Retry-After. Opt-in              | Stress case: Microsoft documents no Graph error code for 408. Atlas retries it with backoff.                                                          |
+| `insufficient_storage_507` | 507 `ErrorQuotaExceeded` (Outlook), `quotaLimitReached` elsewhere. Opt-in         | Graph documents 507 for a reached storage quota, which real writes into a full mailbox or drive get. Atlas does not retry it: waiting frees no space. |
 
 ### Auth
 
-| Fault                      | Client sees                                                                                | Real-world behaviour                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `spurious_401`             | 401 `InvalidAuthenticationToken`, "Lifetime validation failed", `WWW-Authenticate: Bearer` | Spurious 401s on fresh tokens are reported.                |
-| `download_url_expired_401` | 401 "JWT Token Expired" on a pre-authenticated download (GET, transfer hosts)              | Pre-authenticated download URLs can expire within minutes. |
+| Fault                      | Client sees                                                                                                                                   | Real-world behaviour                                                                                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spurious_401`             | 401 `InvalidAuthenticationToken`, "Lifetime validation failed", `WWW-Authenticate: Bearer`                                                    | Spurious 401s on fresh tokens are reported.                                                                                                                                              |
+| `download_url_expired_401` | 401 "JWT Token Expired" on a pre-authenticated download (GET, transfer hosts)                                                                 | Pre-authenticated download URLs can expire within minutes.                                                                                                                               |
+| `transient_403`            | 403 with the `code` parameter, default `generalException`, in Graph's JSON error shape (Graph API services, not transfer or identity). Opt-in | Stress case: no transient 403 is documented. Atlas fails only the one request for a code that names no missing grant, and a drive download records it as a failed item for the next run. |
 
 ### Consistency
 
@@ -261,7 +345,12 @@ recorded as skipped with the reason and the response is forwarded unchanged.
 | `out_of_order`    | A finished response held until 2 later responses overtook it, or 3 s passed | Stress case for code that assumes responses arrive in request order.              |
 
 A wait parameter (`delay_ms`, `hold_ms`, `max_ms`, `max_hold_ms`) never exceeds
-`--max-hold`, which defaults to 120 s.
+`--max-hold`, which defaults to 120 s. Neither does an advised Retry-After, rounded
+down to whole seconds, because Atlas pauses the call and cools down its whole request
+pool for that long. The exception is `throttle_429_retry_after_over_cap`: capping it
+would bring it under Atlas's 1-hour cap, and Atlas would wait instead of failing the
+call. A profile file override of `retry_after_s` is capped the same way, so a
+`throttle_429_long_retry_after` override of 3000 s needs `--max-hold 50m` to take effect.
 
 ## Outage windows
 
@@ -287,8 +376,9 @@ lasting hours while the rest of Microsoft 365 stayed up; this is that case.
 - `--outage` repeats. Durations take a unit: `1500ms`, `30s`, `2m`, `1h`.
 
 The report gets an "Outage windows" table with the requests made to the service
-during the window, attempts per URL, and the time from the window's end to the
-first usable response.
+during the window, attempts per request identity (see
+[Deterministic replay](#deterministic-replay)), and the time from the window's end
+to the first usable response.
 
 Outage windows are timed, so the requests they hit depend on how fast the run went.
 When you need the same requests hit again, replay the run.
@@ -304,8 +394,12 @@ n-th attempt of a given request the same fault whatever the concurrency. Every
 seed is printed and recorded; without `--seed` a random one is chosen.
 
 The base identity is the method, host, path with real IDs, and the query with
-volatile parameters removed (delta and skip tokens, `tempauth`, SAS signatures) and
-the rest sorted. Three refinements make it match what a person would call "the
+volatile parameters removed (delta and skip tokens, `tempauth`, SAS signatures,
+`client-request-id`) and the rest sorted. MSAL adds a new `client-request-id` to the
+token URL for every token acquisition, so without that rule each retry of the token
+request would be a new request: verdict 7 would call it swallowed and replay would
+miss it. Retry chains in the report group token requests by this identity
+too, since their URLs differ. Three refinements make it match what a person would call "the
 same request":
 
 | Request                                       | Added to the identity                                                                                                             |
@@ -321,6 +415,17 @@ and streams everything else. Token request bodies are never digested.
 Ordinals are assigned in order of first arrival. Pages of one listing and
 fragments of one file arrive in sequence, so their ordinals are the same in every
 run of the same workload.
+
+**Listing identity.** A client that obeys a 410 `resyncRequired` or a
+`syncStateNotFound` never requests the rejected link again. It reads the listing
+from the start instead, and that request rarely has the rejected link's base
+identity. Graph writes continuation links as `mailFolders('id')` without the
+client's `$select`, a OneDrive drive is reached through `users/{id}/drives/{id}`
+or `drives/{id}`, and Atlas's Teams backup falls back from `messages/delta` to
+`messages`. The listing identity covers all of these: method, host and path, with
+the query dropped, OData keys written as path segments, segments decoded and
+lower-cased, a trailing `delta` function removed, and a drive path cut back to
+`drives/{id}`. Verdicts 5 and 7 follow restarts by it.
 
 **Exact replay.** `run --replay <run-dir>` reads that run's `run.json` and journal
 and applies exactly the faults it applied, with the same parameters, to the same
@@ -372,7 +477,7 @@ the full verdict table, then:
 | Run                         | Profile, seed, outages, filters, child and verify exit codes                                                                                       |
 | Timeline                    | Requests, faults, and failures in fixed buckets, with active outage windows                                                                        |
 | How the client responded    | Retry chains per fault, Retry-After compliance, backoff gaps, client timeouts, duplicate write risk, content faults, requests that never recovered |
-| Outage windows              | Per window: requests, attempts per URL, recovery time                                                                                              |
+| Outage windows              | Per window: requests, attempts per request, recovery time                                                                                          |
 | What was injected           | Faults by id, category, and service, plus skipped mutations with reasons                                                                           |
 | What was requested          | Request shapes, status mix as sent upstream and as received, latency unfaulted and faulted                                                         |
 | Compare with real behaviour | The same aggregates `graph-tap summary` prints, to lay beside a capture of a real incident                                                         |
@@ -390,12 +495,12 @@ default the newest run's:
 | #   | Check                                           | FAIL or WARN when                                                                                                                                                                                                                       | Judged from                |
 | --- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | 1   | Retry-After respected                           | FAIL: a retry arrived more than 250 ms before the advised wait had passed                                                                                                                                                               | traffic                    |
-| 2   | Backoff when no Retry-After                     | WARN: after a 429 or 5xx without Retry-After, one retry came within 100 ms, or two or more all came within 1 s with gaps that never grew                                                                                                | traffic                    |
+| 2   | Backoff when no Retry-After                     | WARN: after a 408, 429 or 5xx without Retry-After, one retry came within 100 ms, or two or more all came within 1 s with gaps that never grew                                                                                           | traffic                    |
 | 3   | Retries are safe                                | FAIL: a POST, or a PATCH without If-Match, was re-sent after an ambiguous outcome that had reached the upstream. WARN: re-sent, but the first never reached it                                                                          | traffic                    |
 | 4   | No duplicate processing                         | WARN: a GET that already completed cleanly was fetched again. Polling endpoints land here too, so never FAIL                                                                                                                            | traffic                    |
-| 5   | Resumed from a valid checkpoint                 | WARN: a faulted delta or skip-token page restarted or moved on without a 410 or `syncStateNotFound`, or was abandoned                                                                                                                   | traffic                    |
+| 5   | Resumed from a valid checkpoint                 | WARN: a faulted delta or skip-token page restarted or moved on without a 410 or `syncStateNotFound`, requested a link the server had rejected again, or was abandoned                                                                   | traffic                    |
 | 6   | Corrupt answers were not accepted silently      | FAIL: a `malformed_json`, `empty_body_200`, or `truncated_body` response was never re-requested and the child exited 0. `drop_next_link`, `duplicate_items`, and `shuffle_items` are invisible on the wire, so they give NEEDS EVIDENCE | traffic                    |
-| 7   | Every faulted request was satisfied or surfaced | FAIL: a faulted request never got a usable response and the child exited 0, so a failure was swallowed                                                                                                                                  | traffic                    |
+| 7   | Every faulted request was satisfied or surfaced | FAIL: a faulted request never got a usable response and the child exited 0, so a failure was swallowed. After a fault that demands a restart, a usable response from the restarted listing satisfies it                                 | traffic                    |
 | 8   | Backup verifiably complete                      | FAIL: the `--verify-cmd` command exited non-zero. NEEDS EVIDENCE without it                                                                                                                                                             | `--verify-cmd` exit code   |
 | 9   | Replay fidelity                                 | WARN: a scheduled fault was not applied. Replay runs only                                                                                                                                                                               | `run.json` replay counters |
 
@@ -416,9 +521,21 @@ previous exchange was still open is listed under "Inferred timeouts". Atlas shou
 produce none, so an entry there points at a request that bypasses the attempt's
 abort signal.
 
-Verdict 3 treats POST, and PATCH without If-Match, as non-idempotent. Token
-requests are the exception: they change nothing, so a re-sent token request never
-counts against it.
+"Inferred timeouts" covers the delay faults too (`slow_first_byte`, `slow_body`,
+`out_of_order`). Their answer is complete and correct, so they stay clean for the
+data verdicts and start no retry chain, but a re-send that arrives before the delayed
+answer finished is listed with the delay fault's id. A delayed answer the client
+waited for is not listed. A slow exchange without a fault is never listed: two
+concurrent requests for one URL look the same as a re-send, and only a fault marks an
+exchange as deliberately slow.
+
+Verdict 3 treats POST, and PATCH without If-Match, as non-idempotent. Two kinds of
+POST change nothing, so their re-send never counts against it: token requests, and
+a `$batch` whose sub-requests are all GET. Atlas reads Outlook reactions and drive
+items in batches like that. The relay judges a batch from the body it pre-read for
+the identity digest, and keeps it non-idempotent when it has any doubt: a body over
+1 MiB, chunked, not JSON, or malformed, no non-empty `requests` array, or any
+sub-request whose `method` is missing or not GET (letter case aside).
 
 Completeness cannot be read from traffic. Verdict 8 needs `--verify-cmd`, and the
 loss detector is `compare`.
@@ -483,7 +600,7 @@ is intact; it cannot know that a listing ended early, so pair it with `compare`.
 | `--faults <a,b>`                   | Keep only these fault ids from the profile                                                                       |
 | `--exclude-faults <a,b>`           | Remove these fault ids from the profile                                                                          |
 | `--upstream <url>`                 | Forward every request to this base URL instead of the real hosts. For testing; https, or http to loopback only   |
-| `--max-hold <dur>`                 | Cap for any single injected wait. Default `120s`                                                                 |
+| `--max-hold <dur>`                 | Cap for any single injected wait, including an advised Retry-After the client waits out. Default `120s`          |
 | `--out <dir>`                      | Run directory. Must not already hold a journal. Default `<repo>/.outagesoft-365/<UTC timestamp>/`                |
 | `--replay <run-dir>`               | Apply exactly the faults that run applied. Takes profile, seed, and filters from it                              |
 | `--verify-cmd "<command>"`         | After the command exits, run this without the relay and record its exit code. Skipped if the run was interrupted |
@@ -542,10 +659,11 @@ Journal fields:
 | `method`, `url`              | Method and redacted URL                                                                                                                            |
 | `url_key`                    | Keyed digest of method and raw URL: the exact request, token included                                                                              |
 | `base_key`                   | Keyed digest of the base identity, shared by every page of one listing                                                                             |
+| `listing_key`                | Keyed digest of the listing identity, shared by a listing and every restart of it                                                                  |
 | `identity_key`, `occurrence` | Keyed digest of the full identity, and which arrival of it this was (1 for the first, 2 for a retry)                                               |
 | `page`                       | Page ordinal within a listing, or `null` for a request without a delta or skip token                                                               |
 | `service`, `kind`, `cursor`  | Classification, and `delta`, `skip`, or `null`                                                                                                     |
-| `idempotent`                 | `false` for POST, and PATCH without If-Match; token requests count as idempotent                                                                   |
+| `idempotent`                 | `false` for POST, and PATCH without If-Match; token requests and a pre-read `$batch` of only GET sub-requests count as idempotent                  |
 | `req_bytes`, `body_key`      | Request body size and keyed digest; no digest for GET or token requests                                                                            |
 | `fault`                      | `id`, `category`, `source` (`profile`, `outage`, or `replay`), drawn `params`, and `skipped` with a reason                                         |
 | `forwarded`, `upstream`      | Whether the request reached the upstream; its status, timings, bytes, and transport error                                                          |
@@ -566,9 +684,11 @@ writes are deliberately separate.
 
 **In memory only.** Bearer tokens, client secrets in token requests, and request
 and response bodies (mail and file content) stream through the relay process. They
-are never written anywhere. Bodies are piped, not buffered, with two exceptions
+are never written anywhere. Bodies are piped, not buffered, with three exceptions
 held in memory: a JSON write body of up to 1 MiB, read for its identity digest,
-and a JSON response of up to 4 MiB, held for a content fault.
+a JSON response of up to 4 MiB, held for a content fault, and a copy of a
+SharePoint library listing of up to 1 MiB, read for its drive ids while it streams
+to the client. Those drive ids stay in memory for the run and are never written.
 
 **Never written.** No header, no body, no raw URL, and no argument of the command.
 `run.json` records only the executable's name and the argument count, because
@@ -615,9 +735,10 @@ following the repository's public-data rules.
 
 ## Limitations
 
-- **Platform.** Tested on Linux (Ubuntu 22.04 under WSL) with Node 22.22.3 and
-  24.11.0. The wrapper is a bash script and needs Node 22.22.2 or later, which
-  `doctor` checks. macOS and native Windows are untested.
+- **Platform.** `doctor` and `selfcheck` pass on Linux (Ubuntu 24.04) with Node
+  22.22.2, 22.22.3, 24.11.0 and 26.13.1. The wrapper is a bash script and needs
+  Node 22.22.2 or later, which `doctor` checks. macOS and native Windows are
+  untested.
 - **Node only.** Interception is a Node preload. A process that is not Node is not
   intercepted, and there is no generic TCP tunnel mode for one.
 - **Two transports.** Graph traffic is re-routed when it uses global `fetch`;
@@ -638,6 +759,13 @@ following the repository's public-data rules.
 - **Ordinals follow first arrival.** Page and upload-session ordinals assume pages
   and fragments arrive in the same order in every run. A client that changes that
   order changes which request a replayed fault lands on.
+- **Token requests share one identity per endpoint.** Token request bodies are
+  never digested, so token requests for different scopes against one tenant's
+  token endpoint are one request with several occurrences.
+- **Older journals key token requests by `client-request-id`.** A run recorded
+  before this rule gave each token attempt its own identity, so its token faults
+  do not replay: verdict 9 reports them as not encountered. Graph identities did
+  not change, and their faults replay as before.
 - **Large write bodies are identified by URL.** A JSON body over 1 MiB, a chunked
   one, or a non-JSON one is not digested into the identity, so two such writes to
   one URL share an identity and are told apart only by occurrence.
@@ -682,7 +810,8 @@ apply to this tool.
 
 The selfcheck needs no network or credentials and finishes in seconds. It drives
 the real `run` path against a local fake Graph through `--upstream` and asserts
-that traffic is re-routed with `response.url` unchanged, that no bearer token or
+that traffic is re-routed with `response.url` unchanged, that `doctor` finds the
+dispatcher slot `fetch` really uses and its probe cannot leave the machine, that no bearer token or
 body content reaches any output, that a wrong relay token is refused, that
 synthetic faults carry Graph's wire shape and the transport and content faults do
 what they claim, that outage windows stay inside their service and time, that a

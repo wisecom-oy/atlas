@@ -6,6 +6,7 @@ import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/st
 import {
   capture_page_extended_properties,
   store_single_message,
+  with_extended_properties,
 } from '@/services/backup/message-payload-store';
 
 const REACTIONS = [
@@ -41,27 +42,32 @@ function connector_with(fetch: () => Promise<unknown>): MailboxConnector {
 
 describe('reaction capture on backup (issues #481, #513)', () => {
   it('records reactions on the manifest entry', async () => {
-    const { manifest_entry } = await store_single_message(
-      make_ctx(),
-      PAGE[0]!,
-      'owner',
-      undefined,
-      undefined,
-      { reaction_properties: REACTIONS, pin_properties: [] },
-    );
-    expect(manifest_entry.reaction_properties).toEqual(REACTIONS);
+    const { manifest_entry } = await store_single_message(make_ctx(), PAGE[0]!, 'owner');
+
+    const entry = with_extended_properties(manifest_entry, {
+      reaction_properties: REACTIONS,
+      pin_properties: [],
+    });
+
+    expect(entry.reaction_properties).toEqual(REACTIONS);
+    expect(entry).toMatchObject(manifest_entry);
   });
 
   it('stores nothing extra for a message without reactions', async () => {
-    const { manifest_entry } = await store_single_message(
-      make_ctx(),
-      PAGE[0]!,
-      'owner',
-      undefined,
-      undefined,
-      { reaction_properties: [], pin_properties: [] },
-    );
-    expect(manifest_entry).not.toHaveProperty('reaction_properties');
+    const { manifest_entry } = await store_single_message(make_ctx(), PAGE[0]!, 'owner');
+
+    const entry = with_extended_properties(manifest_entry, {
+      reaction_properties: [],
+      pin_properties: [],
+    });
+
+    expect(entry).not.toHaveProperty('reaction_properties');
+  });
+
+  it('records nothing for a message whose properties could not be read', async () => {
+    const { manifest_entry } = await store_single_message(make_ctx(), PAGE[0]!, 'owner');
+
+    expect(with_extended_properties(manifest_entry, undefined)).toEqual(manifest_entry);
   });
 
   it('reads the whole page in one call and counts the messages it could not read', async () => {

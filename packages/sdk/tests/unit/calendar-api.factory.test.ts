@@ -18,7 +18,11 @@ const EMAIL = 'user@example.com';
 
 const backup = { backup_calendar: vi.fn() };
 const restore = { restore_calendar: vi.fn() };
-const catalog = { list_calendar_snapshots: vi.fn(), list_calendar_snapshot_summaries: vi.fn() };
+const catalog = {
+  list_calendar_snapshots: vi.fn(),
+  list_calendar_snapshot_summaries: vi.fn(),
+  get_calendar_snapshot: vi.fn(),
+};
 const verification = { verify_calendar_snapshot: vi.fn() };
 const deletion = { delete_mailbox_data: vi.fn(), delete_snapshot: vi.fn() };
 const identity = { resolve_user: vi.fn() };
@@ -78,6 +82,25 @@ describe('create_calendar_api', () => {
     );
   });
 
+  it('restore forwards the selected IDs and returns the unmatched ones in camelCase (issue #1011)', async () => {
+    restore.restore_calendar.mockResolvedValue({
+      snapshot_id: 'snap-1',
+      unmatched_event_ids: ['id-missing'],
+    });
+
+    const result = await create_calendar_api(TENANT_ID, container).restore(OBJECT_ID, {
+      snapshotId: 'snap-1',
+      eventIds: ['id-1', 'id-missing'],
+    });
+
+    expect(restore.restore_calendar).toHaveBeenCalledWith(
+      TENANT_ID,
+      OBJECT_ID,
+      expect.objectContaining({ snapshot_id: 'snap-1', event_ids: ['id-1', 'id-missing'] }),
+    );
+    expect(result.unmatchedEventIds).toEqual(['id-missing']);
+  });
+
   it('verify, listSnapshots, deleteMailboxData and deleteSnapshot bind tenant and object id', async () => {
     verification.verify_calendar_snapshot.mockResolvedValue({});
     catalog.list_calendar_snapshots.mockResolvedValue([]);
@@ -111,5 +134,19 @@ describe('create_calendar_api', () => {
 
     expect(catalog.list_calendar_snapshot_summaries).toHaveBeenCalledWith(TENANT_ID, OBJECT_ID);
     expect(summaries).toEqual([{ snapshotId: 'cal-snap-1', totalEvents: 3, mailboxId: OBJECT_ID }]);
+  });
+
+  it('getSnapshot reads one snapshot of the resolved mailbox and camelizes it (#1009)', async () => {
+    catalog.get_calendar_snapshot.mockResolvedValue({
+      snapshot_id: 'cal-snap-1',
+      mailbox_id: OBJECT_ID,
+    });
+    const api = create_calendar_api(TENANT_ID, container);
+
+    const snapshot = await api.getSnapshot(EMAIL, 'cal-snap-1');
+
+    expect(catalog.get_calendar_snapshot).toHaveBeenCalledWith(TENANT_ID, OBJECT_ID, 'cal-snap-1');
+    expect(catalog.list_calendar_snapshots).not.toHaveBeenCalled();
+    expect(snapshot).toEqual({ snapshotId: 'cal-snap-1', mailboxId: OBJECT_ID });
   });
 });

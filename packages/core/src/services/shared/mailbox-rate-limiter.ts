@@ -21,6 +21,12 @@ export interface MailboxRateLimiter {
    * holding no slot, so a cancelled run stops waiting at once (issue #874).
    */
   acquire(cost?: number, signal?: AbortSignal): Promise<void>;
+  /**
+   * Takes `cost` request-window tokens and no concurrency slot, for a further request sent under a
+   * slot the caller already holds: the next page of a listing, or a retry. Graph counts each of
+   * them against the mailbox. Rejects as soon as `signal` fires.
+   */
+  charge(cost?: number, signal?: AbortSignal): Promise<void>;
   release(): void;
   /** Stops a caller parked on the request window from keeping the process alive. */
   release_process_hold(): void;
@@ -52,6 +58,11 @@ export class DefaultMailboxRateLimiter implements MailboxRateLimiter {
       this._window.refund(grant);
       throw err;
     }
+  }
+
+  /** Takes window tokens only; the caller already holds the slot its request is sent under. */
+  async charge(cost = 1, signal?: AbortSignal): Promise<void> {
+    await this._window.acquire(cost, signal);
   }
 
   /** Releases one concurrency slot. Must be called after the Graph request completes. */

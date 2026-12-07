@@ -1,8 +1,10 @@
 import { inspect } from 'node:util';
 import { logger } from '@wisecom/atlas-core';
 import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
+import { is_tls_certificate_failure } from '@wisecom/atlas-core/services/shared/tls-certificate-failure';
 import {
   AtlasError,
+  GraphUnavailableError,
   StorageFullError,
   UnreadableObjectsError,
   UnreadableStateError,
@@ -105,6 +107,7 @@ export function handle_fatal_error(err: unknown): void {
     log_transport_details(error);
   }
   if (network_error) log_connection_hint(chain);
+  if (is_tls_certificate_failure(err)) log_certificate_hint();
   if (process.env.DEBUG && chain[0]?.stack) logger.error(String(chain[0].stack));
 }
 
@@ -122,9 +125,11 @@ function error_chain(err: unknown): ErrorFields[] {
 
 /**
  * A connection that failed, or a request that timed out, before any HTTP answer. A
- * `StorageUnavailableError` counts too, so a broad `StorageError` wrapping one still exits 3.
+ * `StorageUnavailableError` counts too, so a broad `StorageError` wrapping one still exits 3, and
+ * so does an exhausted Graph call whose last attempt got no response (issue #899).
  */
 function is_transport_failure(error: ErrorFields): boolean {
+  if (error instanceof GraphUnavailableError) return error.status_code === undefined;
   if (error instanceof AtlasError) return error.code === 'ATLAS_STORAGE_UNAVAILABLE';
   if (typeof error.code === 'string' && NETWORK_CODES[error.code] === true) return true;
   return error.name === 'TimeoutError' && http_status(error) === 0;
@@ -181,6 +186,9 @@ function log_transport_details(error: ErrorFields): void {
 }
 
 function log_remediation(error: AtlasError): void {
+  if (error instanceof StorageFullError && error.failed_owner !== undefined) {
+    logger.error(`  Stopped at: ${error.failed_owner}`);
+  }
   if (error instanceof StorageFullError && error.unattempted_owners.length > 0) {
     logger.error(`  Owners not attempted (${error.unattempted_owners.length}):`);
     for (const owner of error.unattempted_owners) logger.error(`    ${owner}`);
@@ -214,4 +222,15 @@ function log_connection_hint(chain: ErrorFields[]): void {
   } else {
     logger.error('Cannot reach the remote service. Check DNS, network connectivity and endpoints.');
   }
+}
+
+/**
+ * A certificate that failed verification is not retried and needs a person: usually a proxy that
+ * inspects TLS with its own certificate authority, or an expired or mismatched certificate.
+ */
+function log_certificate_hint(): void {
+  logger.error(
+    'The TLS certificate of the remote service did not verify. If a proxy inspects TLS, add its ' +
+      'CA certificate with NODE_EXTRA_CA_CERTS. Do not disable certificate validation.',
+  );
 }

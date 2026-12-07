@@ -1,6 +1,9 @@
 import type { HeldOwnerLease, SnapshotSummary, TenantContext } from '@wisecom/atlas-types';
 import { OwnerLeaseLostError } from '@wisecom/atlas-types';
-import type { SnapshotSummaryLayout } from '@/services/shared/snapshot-summary-layout';
+import {
+  complete_summary_rows_for_write,
+  type SnapshotSummaryLayout,
+} from '@/services/shared/snapshot-summary-layout';
 import {
   load_snapshot_summaries,
   write_snapshot_summaries,
@@ -89,6 +92,25 @@ async function forget_snapshot_rows<TManifest, TSummary extends SnapshotSummary>
   const stored = await load_snapshot_summaries(ctx, layout, owner_id);
   if (!stored?.summaries.some((summary) => manifest_keys.has(summary.manifest_key))) return;
   const remaining = stored.summaries.filter((summary) => !manifest_keys.has(summary.manifest_key));
+  const rows = await complete_summary_rows_for_write(ctx, layout, owner_id, remaining, lease);
   lease?.assert_held();
-  await write_snapshot_summaries(ctx, layout, owner_id, remaining, stored.etag);
+  await write_snapshot_summaries(ctx, layout, owner_id, rows, stored.etag);
+  await forget_row_objects_or_warn(ctx, layout, owner_id, snapshot_ids);
+}
+
+/** Removes what the layout stored beside the dropped rows; an orphan left behind is only clutter. */
+async function forget_row_objects_or_warn<TManifest, TSummary extends SnapshotSummary>(
+  ctx: TenantContext,
+  layout: SnapshotSummaryLayout<TManifest, TSummary>,
+  owner_id: string,
+  snapshot_ids: readonly string[],
+): Promise<void> {
+  try {
+    await layout.forget_rows?.(ctx, owner_id, snapshot_ids);
+  } catch (err) {
+    logger.warn(
+      `${layout.label} snapshot summary for ${owner_id}: could not remove the objects kept beside ` +
+        `${snapshot_ids.length} removed snapshot row(s); nothing reads them (${String(err)})`,
+    );
+  }
 }

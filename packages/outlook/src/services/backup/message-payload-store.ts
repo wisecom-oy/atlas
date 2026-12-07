@@ -13,6 +13,7 @@ import { logger } from '@wisecom/atlas-core/utils/logger';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
 import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
+import { run_one_upload_per_key } from '@/services/backup/content-upload-queue';
 import { parse_mime_envelope } from '@/services/shared/mime-message-parser';
 import type { MimeEnvelope } from '@/services/shared/mime-message-parser';
 
@@ -25,10 +26,6 @@ interface MessageMetadata {
   readonly subject: string;
   readonly from?: MailAddress | undefined;
   readonly received_at?: Date | undefined;
-}
-export interface StoredMessage {
-  readonly manifest_entry: ManifestEntry;
-  readonly was_new: boolean;
 }
 
 /** The result of one MIME capture. */
@@ -121,11 +118,6 @@ export interface PageExtendedProperties {
 
 const NO_PROPERTIES: PageExtendedProperties = { by_message: new Map(), failed: 0 };
 
-const NO_MESSAGE_PROPERTIES: MessageExtendedProperties = {
-  reaction_properties: [],
-  pin_properties: [],
-};
-
 /**
  * Captures the Outlook reaction and pin properties of a page of messages in one batched read
  * (issues #481, #513, #579). Access, licensing and outage failures propagate as for MIME. Any
@@ -155,8 +147,9 @@ export async function capture_page_extended_properties(
 /**
  * Content-addressed storage with keyed-hash dedup (issue #446): name -> check exists -> encrypt
  * -> upload. Stores `mime` when Graph produced it, otherwise the JSON payload
- * from the delta page; the manifest entry records which (issue #50). The follow-up flag, reactions
- * and pin go on the entry, since no payload format carries them all (issues #481, #579).
+ * from the delta page; the manifest entry records which (issue #50). The follow-up flag goes on
+ * the entry, since no payload format carries it; `with_extended_properties` adds the reactions and
+ * pin, which are read apart from the message (issues #481, #579).
  */
 export async function store_single_message(
   ctx: TenantContext,
@@ -164,15 +157,14 @@ export async function store_single_message(
   owner_id: string,
   object_lock_policy?: ObjectLockPolicy,
   mime?: Buffer,
-  properties: MessageExtendedProperties = NO_MESSAGE_PROPERTIES,
 ): Promise<StoredMessage> {
-  const { reaction_properties, pin_properties } = properties;
   const payload = mime ?? message.raw_body;
   const { checksum, content_name } = compute_content_digests(ctx, payload);
   const storage_key = `data/${owner_id}/${content_name}`;
 
-  const already_stored = await ctx.storage.exists(storage_key);
-  if (!already_stored) {
+  // Queued per key: messages are stored concurrently, and identical content must upload once.
+  const already_stored = await run_one_upload_per_key(ctx.storage, storage_key, async () => {
+    if (await ctx.storage.exists(storage_key)) return true;
     const ciphertext = ctx.encrypt(payload, storage_key);
     await ctx.storage.put(
       storage_key,
@@ -182,7 +174,8 @@ export async function store_single_message(
       },
       object_lock_policy,
     );
-  }
+    return false;
+  });
 
   const metadata = await resolve_message_metadata(message, mime);
   const manifest_entry: ManifestEntry = {
@@ -195,12 +188,29 @@ export async function store_single_message(
     ...(metadata.from ? { from: metadata.from } : {}),
     ...(mime ? { payload_format: 'mime' as const } : {}),
     ...(mime && metadata.received_at ? { received_at: metadata.received_at.toISOString() } : {}),
-    ...(reaction_properties.length > 0 ? { reaction_properties } : {}),
     ...(message.flag ? { flag: message.flag } : {}),
-    ...(pin_properties.length > 0 ? { pin_properties } : {}),
   };
 
   return { manifest_entry, was_new: !already_stored };
+}
+
+/**
+ * Returns the entry with the message's reaction and pin properties recorded on it, since no
+ * payload format carries them (issues #481, #579). They are read for the whole page while its
+ * messages are captured (issue #796), so they join the entry once both are done. Undefined, for a
+ * message whose properties could not be read, records none.
+ */
+export function with_extended_properties(
+  entry: ManifestEntry,
+  properties: MessageExtendedProperties | undefined,
+): ManifestEntry {
+  if (properties === undefined) return entry;
+  const { reaction_properties, pin_properties } = properties;
+  return {
+    ...entry,
+    ...(reaction_properties.length > 0 ? { reaction_properties } : {}),
+    ...(pin_properties.length > 0 ? { pin_properties } : {}),
+  };
 }
 
 /**

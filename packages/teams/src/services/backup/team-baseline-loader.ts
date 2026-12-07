@@ -31,6 +31,8 @@ export interface ChannelBaseline {
   readonly failed_roots: FailedItemLedger;
   /** Hosted-content recheck attempts from the channel's cursor. */
   readonly hosted_recheck: HostedRecheck;
+  /** Runs in a row the channel's files folder has been unavailable, from its cursor (#897). */
+  readonly files_folder_refused_runs?: number | undefined;
 }
 
 /** The state a run starts from: the latest readable index and each owned channel's baseline. */
@@ -79,6 +81,7 @@ export async function load_team_baseline(
       delta_link: usable_delta_link(cursor, previous_entry, channel_id, warnings),
       failed_roots: reopen_refused_roots(cursor?.failed_roots ?? {}),
       hosted_recheck: cursor?.hosted_recheck ?? {},
+      files_folder_refused_runs: cursor?.files_folder_refused_runs,
     });
   }
   return {

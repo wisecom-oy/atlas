@@ -118,10 +118,12 @@ Outlook limits apply per app ID per mailbox. Each request costs 1, whatever the 
 | Limit | Microsoft | Atlas |
 | --- | --- | --- |
 | API requests per 10-minute window | 10,000 | Paces each mailbox at 9,600 (96%), leaving headroom for requests in flight |
-| Concurrent requests per mailbox | 4 | 4 |
+| Concurrent requests per mailbox | 4 | 4. A mail backup uses all four, see [Requests in flight](/operations/delta-sync#requests-in-flight) |
 | Upload body size per 5-minute window (POST, PATCH, PUT) | 150 MB | |
 
 Microsoft Graph processes at most four requests from a `$batch` at a time, and a `dependsOn` chain runs them one at a time. Each request inside a batch counts against the window on its own, so Atlas charges its pacing one unit per request in the batch, not one per round trip. `graphCost` counts the same way, so reaction capture costs one request per stored message in both. A retried batch resends only the messages still pending, and `graphCost` counts those again.
+
+A call that sends several requests takes a unit of the window for each one before it is sent: every `@odata.nextLink` page of a delta read or a listing, and every retry attempt.
 
 ### Requests in the Outlook pool
 

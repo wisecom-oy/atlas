@@ -25,7 +25,13 @@ function client_for(route: (call: GraphCall) => unknown = session_route) {
 }
 
 function session_route(call: GraphCall): unknown {
+  if (call.method === 'get') return { value: [] };
   return call.url.endsWith('createUploadSession') ? { uploadUrl: SESSION_URL } : {};
+}
+
+/** The calls that write, leaving out the attachment count an upload session reads first. */
+function writes(calls: readonly GraphCall[]): GraphCall[] {
+  return calls.filter((c) => c.method !== 'get');
 }
 
 /** Deterministic bytes, so a reassembled upload can be compared with the original exactly. */
@@ -76,12 +82,13 @@ describe('upload_event_attachment at or above 3 MiB', () => {
 
     await upload_event_attachment(client, MAILBOX, EVENT, upload(bytes_of(3 * MIB)));
 
-    expect(calls[0]).toMatchObject({
+    expect(calls[0]).toMatchObject({ method: 'get', url: expect.stringContaining(ATTACHMENTS) });
+    expect(calls[1]).toMatchObject({
       method: 'post',
       url: `${ATTACHMENTS}/createUploadSession`,
       body: { AttachmentItem: { attachmentType: 'file', name: 'report.pdf', size: 3 * MIB } },
     });
-    expect(calls.slice(1).map((c) => c.method)).toEqual(['put']);
+    expect(calls.slice(2).map((c) => c.method)).toEqual(['put']);
   });
 
   it('sends the content in ranged chunks that reassemble to the original file', async () => {
@@ -117,7 +124,7 @@ describe('upload_event_attachment at or above 3 MiB', () => {
       upload_event_attachment(client, MAILBOX, EVENT, upload(bytes_of(3 * MIB))),
     ).rejects.toThrow('no uploadUrl');
 
-    expect(calls.map((c) => c.method)).toEqual(['post']);
+    expect(writes(calls).map((c) => c.method)).toEqual(['post']);
   });
 });
 
@@ -251,7 +258,7 @@ describe('upload_event_attachment contentId', () => {
       content_id: 'cid-logo',
     });
 
-    expect(calls[0]!.body).toMatchObject({
+    expect(writes(calls)[0]!.body).toMatchObject({
       AttachmentItem: { isInline: true, contentId: 'cid-logo' },
     });
   });
@@ -261,7 +268,8 @@ describe('upload_event_attachment contentId', () => {
 
     await upload_event_attachment(client, MAILBOX, EVENT, upload(bytes_of(3 * MIB)));
 
-    expect(calls[0]!.body).toHaveProperty('AttachmentItem');
-    expect(calls[0]!.body).not.toHaveProperty('AttachmentItem.contentId');
+    const [session] = writes(calls);
+    expect(session!.body).toHaveProperty('AttachmentItem');
+    expect(session!.body).not.toHaveProperty('AttachmentItem.contentId');
   });
 });

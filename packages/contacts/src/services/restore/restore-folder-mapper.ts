@@ -1,4 +1,8 @@
-import type { ContactFolderRecord, ContactsConnector } from '@wisecom/atlas-types';
+import type {
+  ContactFolderRecord,
+  ContactManifestEntry,
+  ContactsConnector,
+} from '@wisecom/atlas-types';
 
 import { error_message } from '@/services/shared/error-message';
 import { is_run_fatal } from '@/services/shared/run-fatal-error';
@@ -18,6 +22,27 @@ export interface FolderMapping {
  */
 function path_key(path: readonly string[]): string {
   return JSON.stringify(path.map((name) => name.toLowerCase()));
+}
+
+/** Whether `path` lies on the way down to `descendant`, or is `descendant` itself. */
+function is_on_path_to(path: readonly string[], descendant: readonly string[]): boolean {
+  return path_key(descendant.slice(0, path.length)) === path_key(path);
+}
+
+/**
+ * The snapshot folders that hold at least one of `entries`, with the snapshot folders above them,
+ * in snapshot order. A parent comes along because a missing folder is created inside it, so a
+ * selected contact in `Team/Sub` needs `Team` mapped first.
+ */
+export function folders_holding(
+  folders: readonly ContactFolderRecord[],
+  entries: readonly ContactManifestEntry[],
+): ContactFolderRecord[] {
+  const held = new Set(entries.map((entry) => entry.folder_id));
+  const held_paths = folders
+    .filter((folder) => held.has(folder.folder_id))
+    .map((folder) => folder.path);
+  return folders.filter((folder) => held_paths.some((path) => is_on_path_to(folder.path, path)));
 }
 
 /**

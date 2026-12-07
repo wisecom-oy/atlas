@@ -15,6 +15,7 @@ import {
 } from './report-selfcheck-fixtures.mjs';
 
 const ok = (t, key, extra = {}) => rec({ t, key, ...extra });
+const TOKEN_URL = 'login.microsoftonline.com/{tenant}/oauth2/v2.0/token';
 
 function noisy_run_lines() {
   const lines = [];
@@ -41,6 +42,24 @@ export const robustness_checks = [
       assert.ok(model.warnings.some((w) => w.code === 'zero_relayed' && w.level === 'loud'));
       assert.match(md, /\[!CAUTION\]\n> No requests were relayed/);
       assert.match(terminal, /No requests were relayed/);
+    },
+  ],
+  [
+    'token requests relayed without any Graph request produce a loud warning',
+    async (ws) => {
+      const token = { url: TOKEN_URL, service: 'identity', kind: 'token', method: 'POST' };
+      const { model, md } = await report_for(ws, 'tokens-only', {
+        run: run_json({ relayed_requests: 2 }),
+        lines: [ok(0, 't1', token), ok(10, 't2', token)],
+      });
+      const loud = model.warnings.find((w) => w.code === 'graph_not_relayed');
+      assert.equal(loud?.level, 'loud');
+      assert.ok(!model.warnings.some((w) => w.code === 'zero_relayed'));
+      assert.match(md, /\[!CAUTION\]\n> Only Entra ID token requests were relayed/);
+      const mixed = await report_for(ws, 'tokens-and-graph', {
+        lines: [ok(0, 't1', token), ok(10, 'a')],
+      });
+      assert.ok(!mixed.model.warnings.some((w) => w.code === 'graph_not_relayed'));
     },
   ],
   [

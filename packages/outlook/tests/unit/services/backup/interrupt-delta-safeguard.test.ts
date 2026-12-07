@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
 import { MailboxSyncService } from '@/services/backup/mailbox-sync.service';
+import { MESSAGE_CAPTURE_CONCURRENCY } from '@/services/backup/message-page-capture';
 import {
   MAILBOX_CONNECTOR_TOKEN,
   MANIFEST_REPOSITORY_TOKEN,
@@ -229,6 +230,28 @@ describe('interrupt delta-link safeguard (issue #23)', () => {
     // Interrupt flips after the first stored message: the single (final) page
     // carries the deltaLink, which the adapter captures before the callback
     // result is evaluated - completeness gating is the only protection here.
+    // The page holds more messages than are captured at once, so some are never started.
+    let interrupted = false;
+    vi.mocked(storage.put).mockImplementation(async () => {
+      interrupted = true;
+    });
+    const page = Array.from({ length: MESSAGE_CAPTURE_CONCURRENCY + 2 }, (_, index) =>
+      make_message(`m${index + 1}`),
+    );
+    connector.fetch_delta = make_streaming_fetch_delta([page], 'https://new-delta');
+
+    await service.sync_mailbox('t', 'user@test.com', {
+      should_interrupt: () => interrupted,
+    });
+
+    // The messages in flight when the interrupt landed finish; the rest are left for the next run.
+    expect(vi.mocked(storage.put).mock.calls.length).toBe(MESSAGE_CAPTURE_CONCURRENCY);
+    expect(saved_delta_links()).toEqual({ 'folder-1': 'https://prev-delta' });
+  });
+
+  it('persists the delta link when the interrupt lands with the whole final page in flight', async () => {
+    // Every message was already being captured, and what is in flight finishes, so nothing of the
+    // folder is missing and its link is safe to save.
     let interrupted = false;
     vi.mocked(storage.put).mockImplementation(async () => {
       interrupted = true;
@@ -236,11 +259,13 @@ describe('interrupt delta-link safeguard (issue #23)', () => {
     const pages = [[make_message('m1'), make_message('m2'), make_message('m3')]];
     connector.fetch_delta = make_streaming_fetch_delta(pages, 'https://new-delta');
 
-    await service.sync_mailbox('t', 'user@test.com', {
+    const result = await service.sync_mailbox('t', 'user@test.com', {
       should_interrupt: () => interrupted,
     });
 
-    expect(saved_delta_links()).toEqual({ 'folder-1': 'https://prev-delta' });
+    expect(vi.mocked(storage.put).mock.calls.length).toBe(3);
+    expect(saved_delta_links()).toEqual({ 'folder-1': 'https://new-delta' });
+    expect(result.interrupted).toBe(true);
   });
 
   it('persists the new delta link when the folder completes without interrupt', async () => {

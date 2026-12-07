@@ -118,6 +118,10 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
         ),
       );
     },
+    async getSnapshot(mailbox, snapshot_id) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(await catalog.get_calendar_snapshot(tenant_id, mailbox_id, snapshot_id));
+    },
     async listSnapshotSummaries(mailbox) {
       const resolved_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(

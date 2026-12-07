@@ -79,3 +79,5 @@ export {
   upload_chunk_timeout_ms,
 } from '@/graph-upload-session-chunk';
 export type { UploadChunk, UploadChunkRole, UploadChunkRunner } from '@/graph-upload-session-chunk';
+export { COMMIT_CHECK_DELAYS_MS, upload_confirming_commit } from '@/graph-upload-commit-check';
+export type { CommitCheckTarget, CommittedItemCounter } from '@/graph-upload-commit-check';

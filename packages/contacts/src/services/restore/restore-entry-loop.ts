@@ -91,18 +91,23 @@ async function restore_mapped_entry(
 }
 
 /**
- * Restores every manifest entry in order. A failed entry is recorded and the run continues;
+ * Restores the given manifest entries in order. A failed entry is recorded and the run continues;
  * auth and licence failures end the run. Interruption is checked before each entry.
+ *
+ * `snapshot_contact_ids` holds every contact id of the snapshot, not only the entries restored: an
+ * original contact the snapshot holds is matched by id, never by content, whichever entries a
+ * selected-contact restore picked.
  */
 export async function restore_all_entries(
   deps: RestoreWriteDeps,
   entries: readonly ContactManifestEntry[],
+  snapshot_contact_ids: ReadonlySet<string>,
   target_by_source: ReadonlyMap<string, string>,
   control: OperationControlOptions,
 ): Promise<RestoreLoopOutcome> {
   const scope: RestoreScope = {
     target_by_source,
-    snapshot_ids: new Set(entries.map((entry) => entry.contact_id)),
+    snapshot_ids: snapshot_contact_ids,
     listings: new Map(),
   };
   const errors: string[] = [];

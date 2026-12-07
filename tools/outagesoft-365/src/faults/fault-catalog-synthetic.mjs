@@ -5,6 +5,7 @@
  * can tell a simulated condition from an invented one. Wire shapes (status,
  * error code, headers) live in faults/graph-error-responses.mjs.
  */
+import { ATLAS_MAX_RETRY_AFTER_S } from './atlas-retry-after-cap.mjs';
 
 const API = ['outlook', 'onedrive', 'sharepoint', 'teams', 'directory'];
 const GRAPH = [...API, 'transfer'];
@@ -35,9 +36,20 @@ export const SYNTHETIC_FAULTS = [
     category: 'throttle',
     services: GRAPH,
     params: { retry_after_s: [315, 3570] },
-    summary: '429 with a Retry-After of 315 to 3570 s',
+    summary: '429 with a Retry-After of 315 to 3570 s, capped by --max-hold',
     basis:
-      'SharePoint sharing and tenant limits advise waits far beyond 300 s, where Atlas fails fast.',
+      'OneDrive and SharePoint advise waits from minutes up to about an hour; Atlas waits out every value up to its 1 hour cap.',
+  },
+  {
+    id: 'throttle_429_retry_after_over_cap',
+    category: 'throttle',
+    services: GRAPH,
+    // Never capped by --max-hold: a capped value would fall under Atlas's ceiling and be waited out.
+    crosses_retry_after_cap: true,
+    params: { retry_after_s: [ATLAS_MAX_RETRY_AFTER_S + 1, ATLAS_MAX_RETRY_AFTER_S * 2] },
+    summary: `429 with a Retry-After of ${ATLAS_MAX_RETRY_AFTER_S + 1} to ${ATLAS_MAX_RETRY_AFTER_S * 2} s, above the ${ATLAS_MAX_RETRY_AFTER_S} s Atlas waits out`,
+    basis:
+      'Nothing bounds the wait a server or proxy may advise; above its 1 hour cap Atlas fails the call at once.',
   },
   {
     id: 'throttle_503',
@@ -94,6 +106,53 @@ export const SYNTHETIC_FAULTS = [
     summary: '503 MailboxInfoStale: the mailbox database is on backend Unknown',
     basis:
       'Exchange Online returns MailboxInfoStale while a mailbox database moves between servers.',
+  },
+  {
+    id: 'request_timeout_408',
+    opt_in: true,
+    category: 'server',
+    services: GRAPH,
+    summary: '408 UnknownError "The request timed out."',
+    basis:
+      'Front ends and proxies answer 408 when they stop waiting for a request; Microsoft documents no Graph error code for it.',
+  },
+  {
+    id: 'insufficient_storage_507',
+    opt_in: true,
+    category: 'server',
+    services: GRAPH,
+    summary: '507 ErrorQuotaExceeded (Outlook) or quotaLimitReached (elsewhere)',
+    basis:
+      'Graph documents 507 for a reached storage quota. Real ones answer writes into a full mailbox or drive; waiting does not clear them.',
+  },
+  {
+    id: 'bandwidth_509',
+    opt_in: true,
+    category: 'throttle',
+    services: UPLOAD_HOSTS,
+    params: { retry_after_s: [5, 30] },
+    summary:
+      '509 activityLimitReached / throttledRequest with Retry-After (drive and transfer hosts)',
+    basis:
+      'Graph documents 509 for an app over the SharePoint and OneDrive bandwidth cap, to be retried after a wait.',
+  },
+  {
+    id: 'bandwidth_509_no_retry_after',
+    opt_in: true,
+    category: 'throttle',
+    services: UPLOAD_HOSTS,
+    summary: 'the same 509 without a Retry-After header (drive and transfer hosts)',
+    basis: 'Nothing documents that a 509 always advises a wait, so a client needs its own backoff.',
+  },
+  {
+    id: 'transient_403',
+    opt_in: true,
+    category: 'auth',
+    services: API,
+    params: { code: 'generalException' },
+    summary: '403 whose error code is not a permission refusal (code is a parameter)',
+    basis:
+      'Stress case: no transient 403 is documented, but a 403 whose code names no missing grant refuses one request, not the app.',
   },
   {
     id: 'spurious_401',

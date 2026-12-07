@@ -41,6 +41,7 @@ atlas-{tenant_id}/
 │   ├── outlook-manifests/
 │   │   ├── owners/{owner_id}/latest.json        # latest manifest pointer per mailbox
 │   │   ├── owners/{owner_id}/summary.json       # snapshot summary index per mailbox
+│   │   ├── owners/{owner_id}/id-sets/{snapshot_id}.json  # hashed message IDs of one snapshot
 │   │   └── snapshots/{snapshot_id}.json         # manifest key per snapshot
 │   ├── replication/                             # replication status records written by Atlas 6, inert
 │   │   ├── {owner_id}/                          # Outlook
@@ -126,7 +127,7 @@ The CLI's [tenant profiles](/configuration#tenant-profiles) share one S3 access 
 | Prefix | Contents | Notes |
 | --- | --- | --- |
 | `_meta/outlook-cursors/{owner_id}.json` | Delta cursor: one Graph delta link per mail folder | Encrypted, bound to its owner. Overwritten by every run |
-| `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`) and snapshot summary index (`summary.json`) | Lets backups and lists read one object, not the full history |
+| `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`), snapshot summary index (`summary.json`), and one hashed ID set per snapshot (`id-sets/`) | Lets backups and lists read one object, not the full history |
 | `_meta/outlook-manifests/snapshots/{snapshot}` | Pointer from a snapshot ID to its manifest | Direct lookup by snapshot ID |
 | `_meta/outlook-leases/{owner_id}.json` | Owner lease | See [Owner leases](#owner-leases) |
 | `data/{owner_id}/` | Messages as RFC 5322 MIME, named by keyed hash | Content encrypted; S3 metadata visible |
@@ -305,9 +306,22 @@ A manifest damaged after its row was written still appears in `list-snapshots`, 
 
 ### Outlook rows
 
-An Outlook row also holds the figures the mailbox overview and `stats` sum, computed from the manifest when the backup saves it: message and attachment bytes, and per-folder counts and sizes. It also holds the object IDs of the snapshot's entries and removals, each reduced to a 96-bit SHA-256 prefix (16 characters). From these, `atlas outlook list` derives a mailbox's merged object count from the rows alone: a message counts once, at its newest appearance, and a removal hides the same ID in every older snapshot.
+An Outlook row also holds the figures the mailbox overview and `stats` sum, computed from the manifest when the backup saves it: message and attachment bytes, and per-folder counts and sizes. It also holds `chain_object_count`, the number of messages the chain it heads holds: a message counts once, at its newest appearance, and a removal hides the same ID in every older snapshot. `atlas outlook list` and the mailbox overview read the counts from the rows, so the summary's size grows with the number of snapshots and not with the number of messages.
 
-A row written by an earlier release has none of these fields. The overview, `stats`, and `stats storage` decrypt that one manifest until the next backup that stores a snapshot rewrites the row.
+The counts are computed from each snapshot's ID set, stored in its own encrypted object at `_meta/outlook-manifests/owners/{owner_id}/id-sets/{snapshot_id}.json`. It holds the object IDs of the snapshot's entries and removals, each reduced to a 96-bit SHA-256 prefix (16 characters), so a mailbox of 500,000 messages has about 8 MB of them in total. Each ID set is written once, before the row that relies on it, and is not locked; a prune rewrites the one of the snapshot that becomes its baseline.
+
+| Operation | Reads | Writes |
+| --- | --- | --- |
+| `outlook list`, overview, `stats` | The summary | Nothing |
+| A backup that changes nothing | The summary | Nothing. The summary is not rewritten |
+| A backup that writes a snapshot | The summary and every ID set of the mailbox, 8 at a time | The new snapshot's ID set and the summary, with every row's count recomputed |
+| `delete -s`, `quarantine`, `prune` | The summary and the remaining ID sets | The summary, then deletes the removed snapshots' ID sets |
+
+Recomputing every count on each write keeps them right after a snapshot in the middle of the chain is quarantined. An ID set that is missing or does not decrypt is rebuilt from its manifest on the next write.
+
+Rows written by 7.4.0 or earlier hold the hashed IDs inline instead of a count. Reads count them from those IDs, so lists and `stats` give the same answers as before. The first backup that writes a snapshot moves them into ID sets. Atlas 7.4.0 or earlier, reading a summary written by a later release, finds rows without IDs and decrypts those manifests instead, with the same results.
+
+A row written before the figures existed has none of these fields. The overview, `stats`, and `stats storage` decrypt that one manifest until the next backup that stores a snapshot rewrites the row.
 
 ### How reads reconcile the index
 

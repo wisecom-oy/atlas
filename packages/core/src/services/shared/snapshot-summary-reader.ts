@@ -8,6 +8,7 @@ import { read_each_readable } from '@/services/shared/readable-object-listing';
 import { reconcile_snapshot_summaries } from '@/services/shared/snapshot-summary-reconciler';
 import {
   newest_summaries_first,
+  complete_summary_rows_for_read,
   type SnapshotSummaryLayout,
 } from '@/services/shared/snapshot-summary-layout';
 import { load_snapshot_summaries } from '@/services/shared/snapshot-summary-store';
@@ -110,5 +111,11 @@ async function reconcile_owner<TManifest, TSummary extends SnapshotSummary>(
         `of ${manifest_keys.length} manifest(s); decrypted them instead`,
     );
   }
-  return { summaries: reconciled.summaries, unreadable_keys: reconciled.unreadable_keys };
+  const summaries = await complete_summary_rows_for_read(
+    ctx,
+    layout,
+    owner_id,
+    reconciled.summaries,
+  );
+  return { summaries, unreadable_keys: reconciled.unreadable_keys };
 }

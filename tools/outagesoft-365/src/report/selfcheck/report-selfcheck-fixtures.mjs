@@ -91,6 +91,7 @@ export function rec(o) {
   if ('body_key' in o) record.body_key = o.body_key;
   if ('page' in o) record.page = o.page;
   if ('base_key' in o) record.base_key = o.base_key;
+  if ('listing_key' in o) record.listing_key = o.listing_key;
   if (record.fault && o.category) record.fault.category = o.category;
   return record;
 }

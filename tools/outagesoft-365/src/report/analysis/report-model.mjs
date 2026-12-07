@@ -15,6 +15,7 @@ const RETRY_CAVEAT_URL_ONLY =
   'A re-request of the same URL (same method and full URL, compared by url_key) is inferred to be a retry. This journal records no request body digest for some non-GET requests, so two different POSTs to one URL, such as two $batch calls, look like a retry of each other.';
 
 const CAVEATS = [
+  'Token requests are grouped by identity_key rather than url_key, because MSAL puts a new client-request-id in the token URL for every token acquisition.',
   'Atlas closes a timed-out request before it sends the next attempt, so a client timeout shows as `client_closed`. A new attempt arriving while the previous one is still open means a request that did not carry its attempt\'s abort signal.',
   'Gaps are measured from the end of the faulted exchange as the relay saw it to the arrival of the next attempt. Retry-After counts as honoured when the gap is at least the advised wait minus the stated tolerance.',
   'Latency percentiles come from a histogram that is exact below one second and within 1 % above it.',
@@ -44,7 +45,7 @@ export function assemble_report_model(run_info, reader, first, second) {
     tool: 'outagesoft-365',
     run: run_header(run_info, first, second),
     input: { ...reader, ordering: second.ordering },
-    warnings: build_warnings(run_info, reader, attempts, second.ordering),
+    warnings: build_warnings(run_info, reader, attempts, second.ordering, first.traffic.services),
     observations: build_observations(second),
     verdicts: evaluate_verdicts(facts),
     requested: first.traffic,
@@ -88,6 +89,7 @@ export function build_report_model(run_info, attempts, reader_overrides = {}) {
     with_cursor: attempts.filter((a) => a.cursor !== undefined).length,
     with_idempotent: attempts.filter((a) => a.idempotent !== null).length,
     with_base_key: attempts.filter((a) => a.base_key).length,
+    with_listing_key: attempts.filter((a) => a.listing_key).length,
     non_get: attempts.filter((a) => a.method !== 'GET').length,
     non_get_with_body_key: attempts.filter((a) => a.method !== 'GET' && a.body_key !== undefined)
       .length,

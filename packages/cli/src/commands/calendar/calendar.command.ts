@@ -19,6 +19,7 @@ import {
   type CalendarSaveCommandOptions,
 } from '@/commands/calendar/save.handlers';
 import {
+  collect_repeated_value,
   with_object_lock,
   with_output,
   with_overwrite_yes,
@@ -87,7 +88,12 @@ function register_calendar_restore(group: Command, get_container: ContainerFacto
     .command('restore')
     .description('Restore calendar events from a snapshot without overwriting existing events')
     .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION)
-    .option('-T, --target <email|id>', 'target mailbox (defaults to the source mailbox)');
+    .option('-T, --target <email|id>', 'target mailbox (defaults to the source mailbox)')
+    .option(
+      '--event <id>',
+      'restore only this event, by its event ID in the snapshot (repeatable)',
+      collect_repeated_value,
+    );
   with_required_snapshot(command, 'snapshot identifier to restore');
   with_target_profile(command);
   with_tenant(command).action((options: CalendarRestoreCommandOptions) =>

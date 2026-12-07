@@ -14,15 +14,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run_report_selfcheck } from '../report/selfcheck/report-selfcheck.mjs';
 import { create_check_list } from './check-list.mjs';
+import { run_doctor_checks } from './doctor-checks.mjs';
 import { start_fake_graph } from './fake-graph.mjs';
+import { run_batch_idempotency_checks } from './batch-idempotency-checks.mjs';
 import { run_fault_journal_checks } from './fault-journal-checks.mjs';
 import { run_fault_shape_checks } from './fault-shape-checks.mjs';
 import { run_identity_checks } from './identity-checks.mjs';
 import { run_process_checks } from './process-checks.mjs';
 import { run_relay_error_check } from './relay-error-check.mjs';
 import { run_replay_checks } from './replay-checks.mjs';
+import { run_retry_after_cap_checks } from './retry-after-cap-checks.mjs';
 import { run_cli } from './run-harness.mjs';
 import { run_safety_unit_checks } from './safety-unit-checks.mjs';
+import { run_sharepoint_library_checks } from './sharepoint-library-checks.mjs';
+import { run_status_fault_run_checks } from './status-fault-run-checks.mjs';
+import { run_status_fault_unit_checks } from './status-fault-unit-checks.mjs';
+import { run_token_identity_checks } from './token-identity-checks.mjs';
 import { run_unit_checks } from './unit-checks.mjs';
 
 /** Checks that bad input fails before anything is spawned or any run directory is made. */
@@ -61,11 +68,18 @@ export async function run_selfcheck() {
     console.log('engine');
     await run_unit_checks(check);
     await run_safety_unit_checks(check);
+    await run_status_fault_unit_checks(check);
+    await run_batch_idempotency_checks(check);
+    await run_retry_after_cap_checks(check);
     await check_validation_before_spawn(work, check);
+    await run_doctor_checks(check);
     const scenario = await run_fault_shape_checks({ work, fake, check });
     await run_fault_journal_checks({ work, fake, check, scenario });
     await run_identity_checks({ work, fake, check });
     await run_replay_checks({ work, fake, check });
+    await run_sharepoint_library_checks({ work, fake, check });
+    await run_status_fault_run_checks({ work, fake, check });
+    await run_token_identity_checks({ work, fake, check });
     await run_relay_error_check({ work, fake, check });
     await run_process_checks({ work, check });
   } catch (error) {

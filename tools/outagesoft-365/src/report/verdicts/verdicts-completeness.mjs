@@ -47,6 +47,13 @@ export function check_duplicate_processing(facts) {
   );
 }
 
+/** Which key followed one listing across its pages and restarts, for verdict 5's evidence. */
+function listing_key_name(reader) {
+  if (reader.with_listing_key) return 'listing_key';
+  if (reader.with_base_key) return 'base_key (journal has no listing_key)';
+  return 'identity_key (journal has no listing_key or base_key)';
+}
+
 /** Check 5: a faulted paged request resumed from its own page or restarted only when told to. */
 export function check_checkpoint_resume(facts) {
   const r = facts.second.identities.resume;
@@ -62,12 +69,7 @@ export function check_checkpoint_resume(facts) {
       {},
     );
   }
-  const evidence = {
-    ...r,
-    listing_keyed_by: facts.reader.with_base_key
-      ? 'base_key'
-      : 'identity_key (journal has no base_key)',
-  };
+  const evidence = { ...r, listing_keyed_by: listing_key_name(facts.reader) };
   delete evidence.examples;
   if (!r.faulted)
     return verdict_row(
@@ -78,12 +80,14 @@ export function check_checkpoint_resume(facts) {
       evidence,
     );
   const undemanded = r.restart_undemanded + r.other_token_undemanded;
-  if (undemanded || r.abandoned) {
+  if (undemanded || r.abandoned || r.rejected_link_reused) {
     const parts = [];
     if (r.restart_undemanded)
       parts.push(`${r.restart_undemanded} restarted the enumeration unprompted`);
     if (r.other_token_undemanded)
       parts.push(`${r.other_token_undemanded} continued with a different token`);
+    if (r.rejected_link_reused)
+      parts.push(`${r.rejected_link_reused} requested again a link the server had rejected`);
     if (r.abandoned) parts.push(`${r.abandoned} were never requested again`);
     return verdict_row(
       5,
@@ -169,6 +173,7 @@ export function check_faults_satisfied(facts) {
   const evidence = {
     injected_failure_chains: injected_failures,
     never_satisfied: u.count,
+    satisfied_by_restart: u.satisfied_by_restart,
     child: child_status(facts.run),
   };
   const title = 'Every faulted request was satisfied or surfaced';
@@ -185,7 +190,9 @@ export function check_faults_satisfied(facts) {
       7,
       title,
       'PASS',
-      `All ${injected_failures} injected failures were followed by a usable response for the same request.`,
+      u.satisfied_by_restart
+        ? `All ${injected_failures} injected failures were followed by a usable response; for ${u.satisfied_by_restart} that demanded a restart, it came from the restarted listing.`
+        : `All ${injected_failures} injected failures were followed by a usable response for the same request.`,
       evidence,
     );
   const faults = u.by_fault.map((f) => `${f.key} ${f.count}`).join(', ');

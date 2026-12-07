@@ -20,7 +20,11 @@ import { ResultSummary, type SummaryEntry } from '@/ui/components/result-summary
 import { render_static_view } from '@/ui/render';
 import { create_backup_progress } from '@/ui/dashboards/backup-progress-factory';
 import { build_object_lock_request } from '@/command-object-lock';
-import { report_backup_verdict, report_run_outcome } from '@/command-run-outcome';
+import {
+  report_backup_verdict,
+  report_run_outcome,
+  report_unmatched_item_ids,
+} from '@/command-run-outcome';
 import { run_interruptible } from '@/adapters/interruptible-run';
 import { resolve_under_gate } from '@/adapters/gated-resolution';
 import { resolve_tenant_id } from '@/commands/onedrive/command.handlers';
@@ -52,6 +56,7 @@ export interface ContactsRestoreCommandOptions extends ContactsTenantOptions {
   snapshot: string;
   target?: string;
   targetProfile?: string;
+  contact?: string[];
 }
 
 export interface ContactsVerifyCommandOptions extends ContactsTenantOptions {
@@ -149,6 +154,7 @@ export async function execute_contacts_restore(
     restore.restore_contacts(tenant_id, mailbox.object_id, {
       snapshot_id: options.snapshot,
       ...(target ? { target_mailbox_id: target.object_id } : {}),
+      ...(options.contact ? { contact_ids: options.contact } : {}),
       should_interrupt: gate.should_interrupt,
       abort_signal: gate.abort_signal,
     }),
@@ -173,6 +179,7 @@ export async function execute_contacts_restore(
     { errors: result.errors, warnings: [], interrupted: result.interrupted },
     'contact',
   );
+  report_unmatched_item_ids(result.unmatched_contact_ids, 'Contact');
 }
 
 /** Verifies every object a contacts snapshot references, optionally existence-only. */

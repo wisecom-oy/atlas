@@ -127,6 +127,7 @@ export async function persist_team_snapshot(
         baseline_shard_key: entry.shard_key,
         failed_roots: output.failed_roots,
         hosted_recheck: output.hosted_recheck,
+        files_folder_refused_runs: output.files_folder_refused_runs,
         updated_at,
       }),
     );

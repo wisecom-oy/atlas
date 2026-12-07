@@ -49,6 +49,7 @@ function create_reader_stats() {
     with_cursor: 0,
     with_idempotent: 0,
     with_base_key: 0,
+    with_listing_key: 0,
     non_get: 0,
     non_get_with_body_key: 0,
   };
@@ -74,6 +75,7 @@ function count_line(stats, parsed) {
     if (a.cursor !== undefined) stats.with_cursor += 1;
     if (a.idempotent !== null) stats.with_idempotent += 1;
     if (a.base_key) stats.with_base_key += 1;
+    if (a.listing_key) stats.with_listing_key += 1;
     if (a.method !== 'GET') stats.non_get += 1;
     if (a.method !== 'GET' && a.body_key !== undefined) stats.non_get_with_body_key += 1;
   }

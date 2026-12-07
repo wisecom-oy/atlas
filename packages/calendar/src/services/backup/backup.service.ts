@@ -195,7 +195,7 @@ export class CalendarBackupService implements CalendarBackupUseCase {
     }));
     const counts = compare_entries(previous?.entries ?? [], loop.entries);
     const changed =
-      counts.changed + counts.removed > 0 ||
+      counts.changed + counts.removed + counts.refreshed > 0 ||
       calendars_differ(previous?.calendars, calendar_records) ||
       unreadable_keys.length > 0;
     const has_content =

@@ -50,6 +50,7 @@ Every Microsoft Graph call goes through one retry loop. The Graph SDK's own retr
 | `401` | Repeated once per call, with a newly issued access token. A second `401` in the same call ends it |
 | Failed Graph token request | Retried like a `5xx` when Microsoft Entra ID did not answer, or answered `408`, `429`, a `5xx`, or `temporarily_unavailable`. After a `429` or `5xx`, the next attempt waits at least 60 s |
 | Retried transport errors | Node and undici codes such as `ECONNRESET`, `ETIMEDOUT`, `ENOTFOUND`, `EAI_AGAIN`, `UND_ERR_SOCKET`, and aborted or timed-out transfers |
+| TLS certificate failures | Not retried. A certificate that fails verification (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `CERT_HAS_EXPIRED`, `SELF_SIGNED_CERT_IN_CHAIN`, and the other OpenSSL verification codes) fails the call on its first attempt, since every retry meets the same certificate |
 | Maximum retries | 12, so at most 13 attempts per call |
 | Backoff without `Retry-After` | `min(1 s × 2^attempt + random(0 to 1 s), 5 min)` |
 | `Retry-After` | Honoured up to 1 hour, plus a release delay of up to a tenth of the wait, kept between 1 and 5 s. Both RFC 9110 forms are read: seconds or an HTTP date |
@@ -161,7 +162,7 @@ Atlas paces requests below Microsoft's published limits rather than waiting for 
 | Outlook | Per mailbox: 9,600 requests per sliding 10-minute window (96% of Microsoft Graph's 10,000) and 4 concurrent requests |
 | Teams | 80% of the Microsoft Graph Teams limits, per tenant, per team, and per channel |
 
-A request that finds its mailbox's window spent waits until earlier requests age out of it, up to 10 minutes, and the run then continues. That wait keeps the CLI process running only while the command is still working, like a cooldown does.
+Every request counts against the window, including each page of a delta read and each retry attempt. A request that finds its mailbox's window spent waits until earlier requests age out of it, up to 10 minutes, and the run then continues. That wait keeps the CLI process running only while the command is still working, like a cooldown does.
 
 These waits pace requests and count against no retry budget. The first Ctrl+C, or the SDK `signal` option, ends them at once, like a cooldown wait, and the request is not sent.
 
@@ -271,6 +272,8 @@ A final chunk that ends with a `408`, `500`, `502`, `504`, `509`, a `503` withou
 ```
 Report.docx: outcome unknown, the file may exist: the final upload chunk (bytes 10485760-12582911/12582912) ended with HTTP 504 after Microsoft 365 may have committed it. Check the target before restoring it again
 ```
+
+An Outlook or Calendar attachment is checked before it is reported this way. Atlas counts the attachments with that name on the restored message or event before it opens the session. After an ambiguous final chunk it reads them again at once and then 5, 10, and 15 s later, about 30 s in all. A higher count means Microsoft 365 committed the chunk, so the attachment counts as restored and the log records the ending it overcame. Atlas adds one attachment at a time to a message or event the restore created, so no other write can raise the count. When no read finds the attachment, or a read fails, it stays an unknown outcome, because Exchange can still finish a commit after the last read. Nothing is sent again either way, and Ctrl+C skips the reads. A OneDrive or SharePoint file is not checked.
 
 A `4xx` on the first send of the final chunk, or any failure of an intermediate chunk, is reported as `Resumable upload failed at range ...`: nothing was created. Either way the restore continues and exits `2`. See [Restore writes are sent once](/troubleshooting#restore-writes-are-sent-once) for what to check.
 

@@ -12,6 +12,7 @@ import { parse_outage_spec } from '../planning/outage-schedule.mjs';
 import { validate_profile } from '../planning/profile-file.mjs';
 import { decode_relay_path, encode_relay_path } from '../request/relay-route.mjs';
 import { is_idempotent, request_cursor, base_identity } from '../request/request-identity.mjs';
+import { listing_identity } from '../request/listing-identity.mjs';
 import { effective_rates } from '../run/run-plan.mjs';
 import { request_rng } from '../planning/seeded-random.mjs';
 import { build_error_response } from '../faults/graph-error-responses.mjs';
@@ -143,6 +144,36 @@ export async function run_unit_checks(check) {
     assert.equal(is_idempotent('PATCH', false, 'write'), false);
     assert.equal(is_idempotent('PATCH', true, 'write'), true);
     assert.equal(is_idempotent('POST', false, 'token'), true);
+  });
+  await check('a restart reads the same listing in every URL form Atlas and Graph use', () => {
+    const listing = (path) => listing_identity('GET', 'https://graph.microsoft.com', path);
+    const same = (paths) => assert.equal(new Set(paths.map(listing)).size, 1, paths.join(' '));
+    const channel = '/v1.0/teams/t1/channels/19%3Aabc%40thread.tacv2/messages';
+    same([
+      `${channel}/delta?$expand=replies`,
+      "/v1.0/teams('t1')/channels('19:abc@thread.tacv2')/messages/delta?$deltatoken=x",
+      `${channel}?$expand=replies`,
+    ]);
+    same([
+      '/v1.0/users/u1/mailFolders/f1/messages/delta?$select=id,subject',
+      "/v1.0/users('u1')/mailFolders('f1')/messages/delta?$skiptoken=x",
+    ]);
+    same([
+      '/v1.0/users/u1/drives/d1/root/delta?$select=id',
+      '/v1.0/drives/d1/root/delta?token=x',
+      "/v1.0/drives('d1')/root/microsoft.graph.delta()?token=x",
+    ]);
+    const others = [
+      '/v1.0/users/u1/mailFolders/f2/messages/delta',
+      '/v1.0/teams/t1/channels/19%3Aother%40thread.tacv2/messages',
+      `${channel}/m1`,
+      '/v1.0/drives/d2/root/delta',
+    ];
+    assert.equal(new Set([channel, ...others].map(listing)).size, others.length + 1);
+    assert.notEqual(
+      listing_identity('POST', 'https://graph.microsoft.com', channel),
+      listing(channel),
+    );
   });
   await check('journal URLs are redacted, including addresses in query values', () => {
     const url = redact_request_url(

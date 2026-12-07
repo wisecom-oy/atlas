@@ -114,6 +114,45 @@ describe('enumerate_subsite_tree', () => {
     await expect(enumerate_subsite_tree('root', fetch_direct)).rejects.toBeInstanceOf(AuthError);
   });
 
+  it('rethrows an AuthError raised by the listing unchanged', async () => {
+    const auth = new AuthError('token expired');
+    const fetch_direct = vi.fn(async (site_id: string) => {
+      if (site_id === 'root') return [site('a')];
+      throw auth;
+    });
+
+    await expect(enumerate_subsite_tree('root', fetch_direct)).rejects.toBe(auth);
+  });
+
+  it('names the site and keeps the cause when a 401 arrives as a plain object', async () => {
+    const rejection = { statusCode: 401 };
+    const fetch_direct = vi.fn(async (site_id: string) => {
+      if (site_id === 'root') return [site('a')];
+      throw rejection;
+    });
+
+    const failure = await enumerate_subsite_tree('root', fetch_direct).catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(AuthError);
+    expect((failure as AuthError).message).toContain(
+      'Microsoft Graph rejected the credentials while listing subsites of a',
+    );
+    expect((failure as AuthError).cause).toBe(rejection);
+  });
+
+  it('records a listing failure that is not an Error by its string form', async () => {
+    const fetch_direct = vi.fn(async (site_id: string) => {
+      if (site_id === 'root') return [site('a')];
+      throw 'socket hang up';
+    });
+
+    const result = await enumerate_subsite_tree('root', fetch_direct);
+
+    expect(result.errors).toEqual([
+      'Could not list subsites of a: socket hang up. Any subsites beneath it are NOT covered by this backup.',
+    ]);
+  });
+
   it('rethrows a cancellation raised inside the listing instead of recording it', async () => {
     const controller = new AbortController();
     const reason = new Error('operator cancelled');

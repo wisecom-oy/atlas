@@ -21,6 +21,7 @@ import { mkdirSync, openSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { brotliDecompressSync, constants, gunzipSync, inflateSync } from 'node:zlib';
 import { DEFAULT_HOSTS, normalize_url } from './redact.mjs';
+import { header_value, pick_headers } from './headers.mjs';
 
 /**
  * The only response headers kept. Everything else undici reports -- ags
@@ -69,26 +70,6 @@ const run_started = Date.now();
 /** Per-request state, keyed by the request object undici shares across channels. */
 const tracked = new WeakMap();
 const totals = { requests: 0, by_status: {}, rx: 0, tx: 0 };
-
-/** Picks an allowlisted subset out of undici's flat name/value header arrays. */
-function pick_headers(raw, allow) {
-  const out = {};
-  if (!Array.isArray(raw)) return out;
-  for (let i = 0; i < raw.length - 1; i += 2) {
-    const name = String(raw[i]).toLowerCase();
-    if (allow.has(name)) out[name] = String(raw[i + 1]);
-  }
-  return out;
-}
-
-/** Reads one header value out of undici's flat name/value array. */
-function header_value(raw, name) {
-  if (!Array.isArray(raw)) return undefined;
-  for (let i = 0; i < raw.length - 1; i += 2) {
-    if (String(raw[i]).toLowerCase() === name) return String(raw[i + 1]).toLowerCase();
-  }
-  return undefined;
-}
 
 /**
  * Decodes a response body captured off the wire.

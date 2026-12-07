@@ -55,6 +55,13 @@ export interface ContactsRestoreOptions extends OperationControlOptions {
   readonly snapshot_id: string;
   /** Mailbox to restore into. Defaults to the source mailbox. */
   readonly target_mailbox_id?: string | undefined;
+  /**
+   * Restore only these contacts, by the `contact_id` the snapshot records. Only the contact folders
+   * that hold a selected contact, and their parent folders, are mapped or created. Omitted, the
+   * whole snapshot is restored. An empty list, or a list none of whose IDs the snapshot holds,
+   * rejects with NotFoundError before any Graph request.
+   */
+  readonly contact_ids?: readonly string[] | undefined;
 }
 
 export interface ContactsRestoreResult {
@@ -65,6 +72,11 @@ export interface ContactsRestoreResult {
   readonly folders_created: number;
   readonly errors: string[];
   readonly interrupted: boolean;
+  /**
+   * `contact_ids` values the snapshot does not hold while other values matched. The run is
+   * partial, and the CLI exits 2. Absent when every value matched or no `contact_ids` were given.
+   */
+  readonly unmatched_contact_ids?: string[] | undefined;
 }
 
 export interface ContactsBackupUseCase {
@@ -97,6 +109,18 @@ export interface ContactsCatalogUseCase {
     tenant_id: string,
     mailbox_id: string,
   ): Promise<ContactsSnapshotSummary[]>;
+
+  /**
+   * Reads one snapshot's manifest, and no other. Reads storage only.
+   *
+   * @throws NotFoundError when the mailbox has no snapshot with this ID.
+   * @throws UnreadableObjectsError naming the key when the manifest is damaged.
+   */
+  get_contacts_snapshot(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+  ): Promise<ContactsSnapshotManifest>;
 
   /**
    * Reads one stored contact of a snapshot. Reads storage only.

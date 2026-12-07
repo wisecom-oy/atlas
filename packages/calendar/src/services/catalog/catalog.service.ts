@@ -72,6 +72,26 @@ export class CalendarCatalogService implements CalendarCatalogUseCase {
     }
   }
 
+  /**
+   * Reads one snapshot's manifest by its key, without listing or reading the mailbox's other
+   * snapshots (#1009).
+   *
+   * @throws NotFoundError when the mailbox has no snapshot with this ID.
+   * @throws UnreadableObjectsError naming the key when the manifest is damaged.
+   */
+  async get_calendar_snapshot(
+    tenant_id: string,
+    mailbox_id: string,
+    snapshot_id: string,
+  ): Promise<CalendarSnapshotManifest> {
+    return this.with_snapshot(
+      tenant_id,
+      mailbox_id,
+      snapshot_id,
+      async (_ctx, manifest) => manifest,
+    );
+  }
+
   /** Reads one stored event of a snapshot. */
   async read_event(
     tenant_id: string,

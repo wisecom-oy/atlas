@@ -267,7 +267,16 @@ export class MailboxSyncService implements BackupUseCase {
         manifest,
         snapshot,
         previous,
-        count_run_objects(chain_rows.summaries, manifest, previous),
+        await count_run_objects(
+          {
+            ctx,
+            owner_id,
+            rows: chain_rows.summaries,
+            read_manifest: (c, key) => this._manifests.read_manifest_at(c, key),
+          },
+          manifest,
+          previous,
+        ),
       );
 
       interrupted ||= should_interrupt();

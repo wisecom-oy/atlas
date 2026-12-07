@@ -85,6 +85,7 @@ const CURSOR_SHAPE: Shape = {
   baseline_shard_key: 'string',
   failed_roots: 'record?',
   hosted_recheck: 'record?',
+  files_folder_refused_runs: 'number?',
   updated_at: 'string',
 };
 
