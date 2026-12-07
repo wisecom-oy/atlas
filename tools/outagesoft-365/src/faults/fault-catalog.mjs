@@ -12,8 +12,10 @@
  *   params      default parameters: a number, an [min, max] range, or { choice: [...] };
  *               `code` alone is text, an error code or a choice of them
  *   opt_in      true when no built-in profile draws it: it lands only through a profile file,
- *               --outage or a replay. Faults added after `chaos` was defined are opt-in, so an
- *               existing chaos seed keeps landing on the same requests.
+ *               --outage or a replay. `chaos` leaves opt-in faults out, so adding one does
+ *               not move the requests an existing chaos seed lands on.
+ *   crosses_retry_after_cap  true when retry_after_s is meant to exceed the longest wait Atlas
+ *               honours; --max-hold then leaves it alone instead of capping it
  *   summary     what the client sees
  *   basis       the real-world behaviour it mirrors
  */
@@ -130,6 +132,7 @@ export const FAULTS = [
   kinds: null,
   methods: null,
   excluded_kinds: null,
+  crosses_retry_after_cap: false,
   params: {},
   opt_in: false,
   ...f,
@@ -154,7 +157,7 @@ export function fault_applies(fault, { service, kind, method }) {
   return true;
 }
 
-/** Parameter names whose values are waits, and so are capped by --max-hold. */
+/** Parameter names whose values are waits in milliseconds, and so are capped by --max-hold. */
 export const WAIT_PARAMS = new Set(['delay_ms', 'hold_ms', 'max_ms', 'max_hold_ms']);
 
 /**
@@ -192,6 +195,12 @@ function validate_code_override(fault, spec) {
     );
   }
 }
+
+/**
+ * The Retry-After parameter, in seconds. It asks the client to wait, so --max-hold caps it too,
+ * except on a fault marked `crosses_retry_after_cap`.
+ */
+export const RETRY_AFTER_PARAM = 'retry_after_s';
 
 /** Throws when `spec` is not a valid override for the default parameter `name` of `fault`. */
 export function validate_param_override(fault, name, spec) {

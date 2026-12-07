@@ -19,6 +19,7 @@ const FALLBACK_CATALOG = {
   throttle_429: ['throttle', 'error'],
   throttle_429_no_retry_after: ['throttle', 'error'],
   throttle_429_long_retry_after: ['throttle', 'error'],
+  throttle_429_retry_after_over_cap: ['throttle', 'error'],
   throttle_503: ['throttle', 'error'],
   bandwidth_509: ['throttle', 'error'],
   bandwidth_509_no_retry_after: ['throttle', 'error'],

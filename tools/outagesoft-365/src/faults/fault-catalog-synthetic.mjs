@@ -5,6 +5,7 @@
  * can tell a simulated condition from an invented one. Wire shapes (status,
  * error code, headers) live in faults/graph-error-responses.mjs.
  */
+import { ATLAS_MAX_RETRY_AFTER_S } from './atlas-retry-after-cap.mjs';
 
 const API = ['outlook', 'onedrive', 'sharepoint', 'teams', 'directory'];
 const GRAPH = [...API, 'transfer'];
@@ -35,9 +36,20 @@ export const SYNTHETIC_FAULTS = [
     category: 'throttle',
     services: GRAPH,
     params: { retry_after_s: [315, 3570] },
-    summary: '429 with a Retry-After of 315 to 3570 s',
+    summary: '429 with a Retry-After of 315 to 3570 s, capped by --max-hold',
     basis:
-      'SharePoint sharing and tenant limits advise waits far beyond 300 s, where Atlas fails fast.',
+      'OneDrive and SharePoint advise waits from minutes up to about an hour; Atlas waits out every value up to its 1 hour cap.',
+  },
+  {
+    id: 'throttle_429_retry_after_over_cap',
+    category: 'throttle',
+    services: GRAPH,
+    // Never capped by --max-hold: a capped value would fall under Atlas's ceiling and be waited out.
+    crosses_retry_after_cap: true,
+    params: { retry_after_s: [ATLAS_MAX_RETRY_AFTER_S + 1, ATLAS_MAX_RETRY_AFTER_S * 2] },
+    summary: `429 with a Retry-After of ${ATLAS_MAX_RETRY_AFTER_S + 1} to ${ATLAS_MAX_RETRY_AFTER_S * 2} s, above the ${ATLAS_MAX_RETRY_AFTER_S} s Atlas waits out`,
+    basis:
+      'Nothing bounds the wait a server or proxy may advise; above its 1 hour cap Atlas fails the call at once.',
   },
   {
     id: 'throttle_503',

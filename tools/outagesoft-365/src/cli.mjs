@@ -40,7 +40,7 @@ RUN OPTIONS
   --faults <a,b>             restrict random faults to these ids
   --exclude-faults <a,b>     remove these ids
   --upstream <url>           forward everything to this base URL instead of the real hosts (testing)
-  --max-hold <dur>           cap for any single injected wait (default 120s)
+  --max-hold <dur>           cap for any single injected wait or advised Retry-After (default 120s)
   --out <dir>                run directory (default <repo>/.outagesoft-365/<UTC timestamp>/)
   --replay <run-dir>         apply exactly the faults a previous run applied, to the same requests
                              (takes profile, seed and filters from that run; cannot be combined with them)

@@ -194,6 +194,23 @@ export async function run_safety_unit_checks(check) {
       compose_identity('POST b', { body_digest: 'bb' }),
     );
   });
+  await check('client-request-id is not identity; $select and $filter are', () => {
+    const token = (query) =>
+      base_identity(
+        'POST',
+        'https://login.microsoftonline.com',
+        `/organizations/oauth2/v2.0/token${query}`,
+      );
+    assert.equal(token('?client-request-id=a1'), token('?client-request-id=b2'));
+    assert.equal(token('?Client-Request-Id=a1'), token(''));
+    const users = (query) => base_identity('GET', GRAPH, `/v1.0/users${query}`);
+    assert.equal(
+      users('?$select=id&client-request-id=a1'),
+      users('?client-request-id=b2&$select=id'),
+    );
+    assert.notEqual(users('?$select=id'), users('?$select=displayName'));
+    assert.notEqual(users("?$filter=startswith(mail,'a')"), users("?$filter=startswith(mail,'b')"));
+  });
   await check('a signal exit maps to 128 plus its number', () => {
     assert.equal(exit_code_for({ exit_code: null, signal: 'SIGTERM' }), 143);
     assert.equal(exit_code_for({ exit_code: null, signal: 'SIGUSR1' }), 128 + 10);

@@ -129,17 +129,17 @@ non-GET), and `read`.
 ./tools/outagesoft-365/outagesoft-365 profiles
 ```
 
-| Profile        | Severity | Total rate | Mix                                                                                                              |
-| -------------- | -------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| `passthrough`  | 0        | 0 %        | No faults. The baseline for `compare`.                                                                           |
-| `flaky`        | 1        | about 3 %  | Mostly `throttle_429`, a few 503, 504, resets, slow first bytes. The default.                                    |
-| `throttled`    | 2        | about 15 % | 429 with and without Retry-After, 503 with Retry-After, rare long Retry-After, batch inner 429s                  |
-| `degraded`     | 3        | about 40 % | Latency: slow first bytes (20 %), slow bodies, 504s, hangs, reordering, light 5xx                                |
-| `lossy`        | 3        | about 12 % | Transport loss: resets, truncated bodies, hangs, lost responses                                                  |
-| `inconsistent` | 3        | about 16 % | Wrong answers: duplicates, shuffles, bad JSON, empty bodies, dropped nextLink, expired delta state, spurious 4xx |
-| `brownout`     | 4        | about 30 % | Mixed 5xx including HTML 503s, throttling, resets, slowness                                                      |
-| `outage`       | 5        | about 3 %  | `flaky` plus a 60 s `unavailable_503` outage of `--service` (default `graph`) from 20 s                          |
-| `chaos`        | 5        | about 27 % | Every fault in the catalog except the opt-in ones, at moderate rates                                             |
+| Profile        | Severity | Total rate | Mix                                                                                                                                 |
+| -------------- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `passthrough`  | 0        | 0 %        | No faults. The baseline for `compare`.                                                                                              |
+| `flaky`        | 1        | about 3 %  | Mostly `throttle_429`, a few 503, 504, resets, slow first bytes. The default.                                                       |
+| `throttled`    | 2        | about 15 % | 429 with and without Retry-After, 503 with Retry-After, rare long Retry-After capped by `--max-hold`, batch inner 429s              |
+| `degraded`     | 3        | about 40 % | Latency: slow first bytes (20 %), slow bodies, 504s, hangs, reordering, light 5xx                                                   |
+| `lossy`        | 3        | about 12 % | Transport loss: resets, truncated bodies, hangs, lost responses                                                                     |
+| `inconsistent` | 3        | about 16 % | Wrong answers: duplicates, shuffles, bad JSON, empty bodies, dropped nextLink, expired delta state, spurious 4xx                    |
+| `brownout`     | 4        | about 30 % | Mixed 5xx including HTML 503s, throttling, resets, slowness                                                                         |
+| `outage`       | 5        | about 3 %  | `flaky` plus a 60 s `unavailable_503` outage of `--service` (default `graph`) from 20 s                                             |
+| `chaos`        | 5        | about 27 % | Every fault in the catalog except the opt-in ones, at moderate rates, including a rare Retry-After above 1 hour that fails the call |
 
 Rates are per eligible request: a fault only lands where it applies, so a 2 %
 `delta_resync_410` hits 2 % of delta requests, not 2 % of all traffic. Each request
@@ -221,16 +221,17 @@ fail-safes](/operations/reliability#microsoft-graph-requests) lists the full pol
 
 ### Throttle
 
-| Fault                           | Client sees                                                                                                                                                                                               | Real-world behaviour                                                                                                                                                                    |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `throttle_429`                  | 429, Retry-After 5 to 30 s. Outlook: `ApplicationThrottled`, "Application is over its MailboxConcurrency limit." Drives: `activityLimitReached` with inner `throttledRequest`. Others: `TooManyRequests`. | Graph throttles with 429 and Retry-After, and Microsoft's guidance is to honour the delay. Outlook allows 10,000 requests per 10 minutes and 4 concurrent requests per app per mailbox. |
-| `throttle_429_no_retry_after`   | The same 429 without Retry-After                                                                                                                                                                          | Some workloads return 429 without Retry-After.                                                                                                                                          |
-| `throttle_429_long_retry_after` | 429 with Retry-After 315 to 3570 s                                                                                                                                                                        | OneDrive and SharePoint have advised waits from minutes up to about an hour. Every value is under Atlas's 1-hour cap, so Atlas waits each one out.                                      |
-| `throttle_503`                  | 503 `serviceNotAvailable` with Retry-After 5 to 30 s; "Server Too Busy" on drives                                                                                                                         | OneDrive and SharePoint also throttle with 503 and Retry-After.                                                                                                                         |
-| `bandwidth_509`                 | 509 `activityLimitReached` with inner `throttledRequest`, Retry-After 5 to 30 s (drive and transfer hosts). Opt-in                                                                                        | Graph documents 509 Bandwidth Limit Exceeded for an app over the SharePoint and OneDrive bandwidth cap. Atlas retries it as a throttle and starts the pool cooldown.                    |
-| `bandwidth_509_no_retry_after`  | The same 509 without Retry-After. Opt-in                                                                                                                                                                  | Nothing documents that a 509 always carries Retry-After. Atlas falls back to its default throttle cooldown.                                                                             |
-| `batch_inner_429`               | A 200 `$batch` whose sub-responses include 429s with Retry-After                                                                                                                                          | Throttled sub-requests in a JSON batch come back as 429 inside a 200.                                                                                                                   |
-| `token_endpoint_429`            | 429 from the token endpoint, Retry-After 60, OAuth error body                                                                                                                                             | Stress case for token acquisition; identity requests only.                                                                                                                              |
+| Fault                               | Client sees                                                                                                                                                                                               | Real-world behaviour                                                                                                                                                                                                                                |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `throttle_429`                      | 429, Retry-After 5 to 30 s. Outlook: `ApplicationThrottled`, "Application is over its MailboxConcurrency limit." Drives: `activityLimitReached` with inner `throttledRequest`. Others: `TooManyRequests`. | Graph throttles with 429 and Retry-After, and Microsoft's guidance is to honour the delay. Outlook allows 10,000 requests per 10 minutes and 4 concurrent requests per app per mailbox.                                                             |
+| `throttle_429_no_retry_after`       | The same 429 without Retry-After                                                                                                                                                                          | Some workloads return 429 without Retry-After.                                                                                                                                                                                                      |
+| `throttle_429_long_retry_after`     | 429 with Retry-After 315 to 3570 s, capped by `--max-hold`                                                                                                                                                | OneDrive and SharePoint have advised waits from minutes up to about an hour. Every value is under Atlas's 1-hour cap, so Atlas waits each one out. At the default `--max-hold` every draw becomes 120 s; raise `--max-hold` to test the full range. |
+| `throttle_429_retry_after_over_cap` | 429 with Retry-After 3601 to 7200 s, never capped by `--max-hold`                                                                                                                                         | Tests the fail-fast path. Atlas fails the call at once with `ThrottledError` naming the value, and verdict 7 checks that the failure surfaces. A call held for the advised wait is the regression.                                                  |
+| `throttle_503`                      | 503 `serviceNotAvailable` with Retry-After 5 to 30 s; "Server Too Busy" on drives                                                                                                                         | OneDrive and SharePoint also throttle with 503 and Retry-After.                                                                                                                                                                                     |
+| `bandwidth_509`                     | 509 `activityLimitReached` with inner `throttledRequest`, Retry-After 5 to 30 s (drive and transfer hosts). Opt-in                                                                                        | Graph documents 509 Bandwidth Limit Exceeded for an app over the SharePoint and OneDrive bandwidth cap. Atlas retries it as a throttle and starts the pool cooldown.                                                                                |
+| `bandwidth_509_no_retry_after`      | The same 509 without Retry-After. Opt-in                                                                                                                                                                  | Nothing documents that a 509 always carries Retry-After. Atlas falls back to its default throttle cooldown.                                                                                                                                         |
+| `batch_inner_429`                   | A 200 `$batch` whose sub-responses include 429s with Retry-After                                                                                                                                          | Throttled sub-requests in a JSON batch come back as 429 inside a 200.                                                                                                                                                                               |
+| `token_endpoint_429`                | 429 from the token endpoint, Retry-After 60, OAuth error body                                                                                                                                             | Stress case for token acquisition; identity requests only.                                                                                                                                                                                          |
 
 ### Server
 
@@ -293,7 +294,12 @@ recorded as skipped with the reason and the response is forwarded unchanged.
 | `out_of_order`    | A finished response held until 2 later responses overtook it, or 3 s passed | Stress case for code that assumes responses arrive in request order.              |
 
 A wait parameter (`delay_ms`, `hold_ms`, `max_ms`, `max_hold_ms`) never exceeds
-`--max-hold`, which defaults to 120 s.
+`--max-hold`, which defaults to 120 s. Neither does an advised Retry-After, rounded
+down to whole seconds, because Atlas pauses the call and cools down its whole request
+pool for that long. The exception is `throttle_429_retry_after_over_cap`: capping it
+would bring it under Atlas's 1-hour cap, and Atlas would wait instead of failing the
+call. A profile file override of `retry_after_s` is capped the same way, so a
+`throttle_429_long_retry_after` override of 3000 s needs `--max-hold 50m` to take effect.
 
 ## Outage windows
 
@@ -319,8 +325,9 @@ lasting hours while the rest of Microsoft 365 stayed up; this is that case.
 - `--outage` repeats. Durations take a unit: `1500ms`, `30s`, `2m`, `1h`.
 
 The report gets an "Outage windows" table with the requests made to the service
-during the window, attempts per URL, and the time from the window's end to the
-first usable response.
+during the window, attempts per request identity (see
+[Deterministic replay](#deterministic-replay)), and the time from the window's end
+to the first usable response.
 
 Outage windows are timed, so the requests they hit depend on how fast the run went.
 When you need the same requests hit again, replay the run.
@@ -336,8 +343,12 @@ n-th attempt of a given request the same fault whatever the concurrency. Every
 seed is printed and recorded; without `--seed` a random one is chosen.
 
 The base identity is the method, host, path with real IDs, and the query with
-volatile parameters removed (delta and skip tokens, `tempauth`, SAS signatures) and
-the rest sorted. Three refinements make it match what a person would call "the
+volatile parameters removed (delta and skip tokens, `tempauth`, SAS signatures,
+`client-request-id`) and the rest sorted. MSAL adds a new `client-request-id` to the
+token URL for every token acquisition, so without that rule each retry of the token
+request would be a new request: verdict 7 would call it swallowed and replay would
+miss it. Retry chains in the report group token requests by this identity
+too, since their URLs differ. Three refinements make it match what a person would call "the
 same request":
 
 | Request                                       | Added to the identity                                                                                                             |
@@ -404,7 +415,7 @@ the full verdict table, then:
 | Run                         | Profile, seed, outages, filters, child and verify exit codes                                                                                       |
 | Timeline                    | Requests, faults, and failures in fixed buckets, with active outage windows                                                                        |
 | How the client responded    | Retry chains per fault, Retry-After compliance, backoff gaps, client timeouts, duplicate write risk, content faults, requests that never recovered |
-| Outage windows              | Per window: requests, attempts per URL, recovery time                                                                                              |
+| Outage windows              | Per window: requests, attempts per request, recovery time                                                                                          |
 | What was injected           | Faults by id, category, and service, plus skipped mutations with reasons                                                                           |
 | What was requested          | Request shapes, status mix as sent upstream and as received, latency unfaulted and faulted                                                         |
 | Compare with real behaviour | The same aggregates `graph-tap summary` prints, to lay beside a capture of a real incident                                                         |
@@ -447,6 +458,14 @@ exchange under "Client timeouts", with the wait it took. A request re-sent while
 previous exchange was still open is listed under "Inferred timeouts". Atlas should
 produce none, so an entry there points at a request that bypasses the attempt's
 abort signal.
+
+"Inferred timeouts" covers the delay faults too (`slow_first_byte`, `slow_body`,
+`out_of_order`). Their answer is complete and correct, so they stay clean for the
+data verdicts and start no retry chain, but a re-send that arrives before the delayed
+answer finished is listed with the delay fault's id. A delayed answer the client
+waited for is not listed. A slow exchange without a fault is never listed: two
+concurrent requests for one URL look the same as a re-send, and only a fault marks an
+exchange as deliberately slow.
 
 Verdict 3 treats POST, and PATCH without If-Match, as non-idempotent. Token
 requests are the exception: they change nothing, so a re-sent token request never
@@ -515,7 +534,7 @@ is intact; it cannot know that a listing ended early, so pair it with `compare`.
 | `--faults <a,b>`                   | Keep only these fault ids from the profile                                                                       |
 | `--exclude-faults <a,b>`           | Remove these fault ids from the profile                                                                          |
 | `--upstream <url>`                 | Forward every request to this base URL instead of the real hosts. For testing; https, or http to loopback only   |
-| `--max-hold <dur>`                 | Cap for any single injected wait. Default `120s`                                                                 |
+| `--max-hold <dur>`                 | Cap for any single injected wait, including an advised Retry-After the client waits out. Default `120s`          |
 | `--out <dir>`                      | Run directory. Must not already hold a journal. Default `<repo>/.outagesoft-365/<UTC timestamp>/`                |
 | `--replay <run-dir>`               | Apply exactly the faults that run applied. Takes profile, seed, and filters from it                              |
 | `--verify-cmd "<command>"`         | After the command exits, run this without the relay and record its exit code. Skipped if the run was interrupted |
@@ -670,6 +689,13 @@ following the repository's public-data rules.
 - **Ordinals follow first arrival.** Page and upload-session ordinals assume pages
   and fragments arrive in the same order in every run. A client that changes that
   order changes which request a replayed fault lands on.
+- **Token requests share one identity per endpoint.** Token request bodies are
+  never digested, so token requests for different scopes against one tenant's
+  token endpoint are one request with several occurrences.
+- **Older journals key token requests by `client-request-id`.** A run recorded
+  before this rule gave each token attempt its own identity, so its token faults
+  do not replay: verdict 9 reports them as not encountered. Graph identities did
+  not change, and their faults replay as before.
 - **Large write bodies are identified by URL.** A JSON body over 1 MiB, a chunked
   one, or a non-JSON one is not digested into the identity, so two such writes to
   one URL share an identity and are told apart only by occurrence.
