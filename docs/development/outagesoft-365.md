@@ -416,6 +416,14 @@ previous exchange was still open is listed under "Inferred timeouts". Atlas shou
 produce none, so an entry there points at a request that bypasses the attempt's
 abort signal.
 
+"Inferred timeouts" covers the delay faults too (`slow_first_byte`, `slow_body`,
+`out_of_order`). Their answer is complete and correct, so they stay clean for the
+data verdicts and start no retry chain, but a re-send that arrives before the delayed
+answer finished is listed with the delay fault's id. A delayed answer the client
+waited for is not listed. A slow exchange without a fault is never listed: two
+concurrent requests for one URL look the same as a re-send, and only a fault marks an
+exchange as deliberately slow.
+
 Verdict 3 treats POST, and PATCH without If-Match, as non-idempotent. Token
 requests are the exception: they change nothing, so a re-sent token request never
 counts against it.

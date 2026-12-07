@@ -141,7 +141,9 @@ chains per fault, Retry-After gaps, inferred timeouts, duplicate write risk),
 and why). Atlas closes a request when its 60 s per-attempt timeout fires, so a
 client timeout shows as `client_closed` under "Client timeouts". An entry under
 "Inferred timeouts", a new attempt while the old one is still open, points at a
-request that bypassed its attempt's abort signal.
+request that bypassed its attempt's abort signal. It includes re-sends during a
+`slow_first_byte` or `slow_body` delay, which form no retry chain and leave the data
+verdicts alone; a slow exchange without a fault is never listed.
 
 ## When to reach for which option
 
