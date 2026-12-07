@@ -30,6 +30,7 @@ import { is_m365_host } from '../request/m365-hosts.mjs';
 import { decode_relay_path } from '../request/relay-route.mjs';
 import { attempt_key } from '../planning/replay-schedule.mjs';
 import { create_identity_ordinals } from '../request/identity-ordinals.mjs';
+import { create_library_registry } from '../request/sharepoint-libraries.mjs';
 import { mark_read_only_batch } from '../request/batch-idempotency.mjs';
 import {
   assign_identity,
@@ -90,6 +91,8 @@ export async function start_relay(config) {
     agents: create_upstream_agents(),
     upstream_base,
     reorder_gate: create_reorder_gate(),
+    // SharePoint library drive ids seen this run, so `/drives/{id}` can be told from OneDrive.
+    libraries: create_library_registry(),
   };
   let open_exchanges = 0;
   let drained = () => {};
@@ -182,6 +185,7 @@ export async function start_relay(config) {
       req,
       identity_secret,
       ordinals,
+      libraries: deps.libraries,
       seq: stats.relayed,
       t,
     });

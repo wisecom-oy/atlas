@@ -26,6 +26,7 @@ import { run_replay_checks } from './replay-checks.mjs';
 import { run_retry_after_cap_checks } from './retry-after-cap-checks.mjs';
 import { run_cli } from './run-harness.mjs';
 import { run_safety_unit_checks } from './safety-unit-checks.mjs';
+import { run_sharepoint_library_checks } from './sharepoint-library-checks.mjs';
 import { run_token_identity_checks } from './token-identity-checks.mjs';
 import { run_unit_checks } from './unit-checks.mjs';
 
@@ -73,6 +74,7 @@ export async function run_selfcheck() {
     await run_fault_journal_checks({ work, fake, check, scenario });
     await run_identity_checks({ work, fake, check });
     await run_replay_checks({ work, fake, check });
+    await run_sharepoint_library_checks({ work, fake, check });
     await run_token_identity_checks({ work, fake, check });
     await run_relay_error_check({ work, fake, check });
     await run_process_checks({ work, check });

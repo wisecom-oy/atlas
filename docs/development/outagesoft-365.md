@@ -123,14 +123,14 @@ nothing off the machine.
 
 ### Classification
 
-Every request is classified from its host and path, never its body, into a service
-and a kind. Faults, `--services`, and outage windows select on these.
+Every request is classified from its host and path into a service and a kind.
+Faults, `--services`, and outage windows select on these.
 
 | Service      | Requests                                                                   |
 | ------------ | -------------------------------------------------------------------------- |
 | `outlook`    | `users/{id}/` or `me/` messages, mail folders, events, calendars, contacts |
-| `onedrive`   | `/drives/`, `/shares/`, `users/{id}/drive`                                 |
-| `sharepoint` | `/sites/`                                                                  |
+| `onedrive`   | `/drives/` of any other drive, `/shares/`, `users/{id}/drive`              |
+| `sharepoint` | `/sites/`, and `/drives/{id}` of a document library named under `/sites/`  |
 | `teams`      | `/teams/`, `/chats/`, joined teams and channels                            |
 | `directory`  | anything else on `graph.microsoft.com`, including every `$batch`           |
 | `identity`   | `login.microsoftonline.com`                                                |
@@ -138,6 +138,37 @@ and a kind. Faults, `--services`, and outage windows select on these.
 
 Outlook resource segments also accept OData keys, such as `mailFolders('id')`,
 so Graph delta continuation links retain the `outlook` service.
+
+**SharePoint libraries.** A SharePoint document library is a drive, and
+`atlas sharepoint backup` reads it through the same `/drives/{id}/...` paths a
+OneDrive backup uses: the delta pages, item reads, version downloads, and download
+URL lookups. The path alone cannot tell the two apart, so the relay keeps, per run
+and in memory only, the drive ids SharePoint has named. It reads them from the
+response to `GET /sites/{site}/drives` or `GET /sites/{site}/drive` (JSON up to
+1 MiB, recorded before the response ends) and from any request path under
+`/sites/{site}/drives/{id}/`. A later `/drives/{id}` request for one of those ids
+is `sharepoint`; every other `/drives/` request stays `onedrive`.
+
+```bash
+./tools/outagesoft-365/outagesoft-365 run --profile flaky --services sharepoint --seed 1 \
+  -- node packages/cli/dist/cli.mjs sharepoint backup --site https://contoso.sharepoint.com/sites/Example
+```
+
+So `--services sharepoint` and a `sharepoint` outage reach a SharePoint backup's
+library traffic, and `--services onedrive` on a OneDrive backup still faults its
+drives. Atlas lists a site's libraries at the start of every SharePoint backup,
+so the ids are known before the first library request. A client that reads a
+library by an id it never listed in the run gets `onedrive` for it; target such
+a run with `--services onedrive,sharepoint` or `graph`. The file bytes themselves
+come from a pre-authenticated `*.sharepoint.com` URL, which is `transfer` for both
+workloads.
+
+Teams channel files live in the team's SharePoint site. A Teams backup records
+each channel's files folder through `/teams/.../filesFolder` and reads no drive;
+the files are backed up, and classified, by a SharePoint backup of that site.
+
+The service is not part of a request's identity, so this does not change
+identity keys, seeded draws, or `--replay`, which schedules by identity alone.
 
 The selector `graph` means every service except `identity`; `all` means everything.
 Kinds are `delta`, `batch`, `download`, `upload`, `token`, `write` (any other
@@ -621,9 +652,11 @@ writes are deliberately separate.
 
 **In memory only.** Bearer tokens, client secrets in token requests, and request
 and response bodies (mail and file content) stream through the relay process. They
-are never written anywhere. Bodies are piped, not buffered, with two exceptions
+are never written anywhere. Bodies are piped, not buffered, with three exceptions
 held in memory: a JSON write body of up to 1 MiB, read for its identity digest,
-and a JSON response of up to 4 MiB, held for a content fault.
+a JSON response of up to 4 MiB, held for a content fault, and a copy of a
+SharePoint library listing of up to 1 MiB, read for its drive ids while it streams
+to the client. Those drive ids stay in memory for the run and are never written.
 
 **Never written.** No header, no body, no raw URL, and no argument of the command.
 `run.json` records only the executable's name and the argument count, because

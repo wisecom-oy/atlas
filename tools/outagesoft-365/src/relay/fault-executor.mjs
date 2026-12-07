@@ -20,6 +20,7 @@ import {
 } from '../faults/graph-error-responses.mjs';
 import { deliver_mutated, MUTATION_FAULTS } from '../faults/response-mutations.mjs';
 import { deliver_reordered } from '../faults/response-reorder.mjs';
+import { tap_library_listing } from './library-listing-tap.mjs';
 import { stream_unchanged } from '../faults/response-streaming.mjs';
 import {
   deliver_slow_body,
@@ -59,7 +60,7 @@ function has_no_body(ex, up_res) {
 
 /** Delivers a forwarded response, through the fault's disturbance when one applies. */
 async function deliver_forwarded(ex, up_res, deps) {
-  const body = read_upstream_body(ex, up_res);
+  const body = tap_library_listing(ex, up_res, read_upstream_body(ex, up_res), deps.libraries);
   const id = ex.fault?.id;
   const headers = client_response_headers(up_res);
   if (id === 'lost_response') return lose_response(ex, body);
