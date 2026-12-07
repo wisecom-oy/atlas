@@ -81,6 +81,8 @@ const BUILDERS = {
   throttle_429_no_retry_after: (c) => json(429, throttle_body(c.rng, c.service)),
   throttle_429_long_retry_after: (c) =>
     json(429, throttle_body(c.rng, c.service), c.params.retry_after_s),
+  throttle_429_retry_after_over_cap: (c) =>
+    json(429, throttle_body(c.rng, c.service), c.params.retry_after_s),
   throttle_503: (c) =>
     json(
       503,

@@ -29,6 +29,7 @@ function chaos_rates() {
   ]);
   const light = new Set([
     'throttle_429_long_retry_after',
+    'throttle_429_retry_after_over_cap',
     'html_503',
     'lost_response',
     'drop_next_link',
