@@ -198,7 +198,7 @@ export function build_observations(second) {
     );
   if (chains.backoff.hammering_chains)
     out.push(
-      `${plural(chains.backoff.hammering_chains, 'retry chain')} retried a 429 or 5xx without backing off.`,
+      `${plural(chains.backoff.hammering_chains, 'retry chain')} retried a 408, 429 or 5xx without backing off.`,
     );
   if (ra.honoured && !ra.early)
     out.push(`All ${ra.honoured} retries after a Retry-After waited the advised time.`);

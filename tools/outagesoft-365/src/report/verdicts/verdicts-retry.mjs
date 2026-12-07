@@ -59,7 +59,7 @@ export function check_retry_after(facts) {
   );
 }
 
-/** Check 2: retries after 429 or 5xx without Retry-After back off instead of hammering. */
+/** Check 2: retries after 408, 429 or 5xx without Retry-After back off instead of hammering. */
 export function check_backoff(facts) {
   const b = facts.second.chains.backoff;
   const evidence = {
@@ -73,7 +73,7 @@ export function check_backoff(facts) {
       2,
       title,
       'NOT OBSERVED',
-      'No 429 or 5xx without Retry-After was retried.',
+      'No 408, 429 or 5xx without Retry-After was retried.',
       evidence,
     );
   }

@@ -9,7 +9,11 @@
  *   kinds       request kinds it is limited to, or null for any
  *   methods     HTTP methods it is limited to, or null for any
  *   excluded_kinds  request kinds it must never hit, or null
- *   params      default parameters: a number, an [min, max] range, or { choice: [...] }
+ *   params      default parameters: a number, an [min, max] range, or { choice: [...] };
+ *               `code` alone is text, an error code or a choice of them
+ *   opt_in      true when no built-in profile draws it: it lands only through a profile file,
+ *               --outage or a replay. `chaos` leaves opt-in faults out, so adding one does
+ *               not move the requests an existing chaos seed lands on.
  *   crosses_retry_after_cap  true when retry_after_s is meant to exceed the longest wait Atlas
  *               honours; --max-hold then leaves it alone instead of capping it
  *   summary     what the client sees
@@ -130,6 +134,7 @@ export const FAULTS = [
   excluded_kinds: null,
   crosses_retry_after_cap: false,
   params: {},
+  opt_in: false,
   ...f,
 }));
 
@@ -156,6 +161,42 @@ export function fault_applies(fault, { service, kind, method }) {
 export const WAIT_PARAMS = new Set(['delay_ms', 'hold_ms', 'max_ms', 'max_hold_ms']);
 
 /**
+ * Graph error codes Atlas reads as a missing grant on a 403, lower-cased: `accessDenied`,
+ * `ErrorAccessDenied`, `Authorization_RequestDenied`, and Teams' `Forbidden`
+ * (`packages/m365-graph/src/graph-permission-errors.ts`). A `code` parameter may not use one,
+ * or `transient_403` would test the missing-grant path instead of a refused request.
+ */
+const MISSING_GRANT_CODES = new Set([
+  'accessdenied',
+  'erroraccessdenied',
+  'authorization_requestdenied',
+  'forbidden',
+]);
+
+/** The shape a Graph error code takes on the wire, and the journal records. */
+const ERROR_CODE = /^[A-Za-z0-9_.-]{1,80}$/;
+
+/** Throws unless `spec` is an error code, or a choice of codes, that names no missing grant. */
+function validate_code_override(fault, spec) {
+  const codes = typeof spec === 'string' ? [spec] : spec?.choice;
+  if (!Array.isArray(codes) || !codes.length || !codes.every((c) => typeof c === 'string')) {
+    throw new Error(`parameter '${fault.id}.code' must be an error code or { "choice": [...] }`);
+  }
+  const malformed = codes.find((c) => !ERROR_CODE.test(c));
+  if (malformed !== undefined) {
+    throw new Error(
+      `parameter '${fault.id}.code' '${malformed}' is not an error code (letters, digits, _ . -)`,
+    );
+  }
+  const grant = codes.find((c) => MISSING_GRANT_CODES.has(c.toLowerCase()));
+  if (grant !== undefined) {
+    throw new Error(
+      `parameter '${fault.id}.code' '${grant}' is a permission code; Atlas reads it as a missing grant`,
+    );
+  }
+}
+
+/**
  * The Retry-After parameter, in seconds. It asks the client to wait, so --max-hold caps it too,
  * except on a fault marked `crosses_retry_after_cap`.
  */
@@ -170,6 +211,7 @@ export function validate_param_override(fault, name, spec) {
         (known.length ? ` (it takes: ${known.join(', ')})` : ' (it takes none)'),
     );
   }
+  if (name === 'code') return validate_code_override(fault, spec);
   const numbers = Array.isArray(spec) ? spec : (spec?.choice ?? [spec]);
   const shape_ok =
     typeof spec === 'number' ||
