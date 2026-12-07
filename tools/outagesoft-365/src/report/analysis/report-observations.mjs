@@ -112,8 +112,20 @@ function input_warnings(reader, ordering) {
   return out;
 }
 
-/** Warnings about the trustworthiness of the run, loudest first. */
-export function build_warnings(run_info, reader, attempts, ordering) {
+/** The loud warning for a run that relayed token requests but no Graph or transfer request. */
+function graph_not_relayed_warning(services) {
+  const relayed = (service) => services.some((s) => s.service === service && s.requests > 0);
+  const graph_relayed = services.some((s) => s.service !== 'identity' && s.requests > 0);
+  if (!relayed('identity') || graph_relayed) return null;
+  return warn(
+    'loud',
+    'graph_not_relayed',
+    'Only Entra ID token requests were relayed; no Microsoft Graph or file-transfer request reached the relay. If the command calls Graph, the fetch re-route did not engage (check `doctor`), so the client reached Graph directly and nothing in this report describes how it handles Graph faults.',
+  );
+}
+
+/** Warnings about the trustworthiness of the run, loudest first; `services` is the per-service traffic. */
+export function build_warnings(run_info, reader, attempts, ordering, services = []) {
   const { run, issues } = run_info;
   const out = [];
   if (!attempts && (run.relayed_requests === 0 || run.relayed_requests === null)) {
@@ -122,6 +134,8 @@ export function build_warnings(run_info, reader, attempts, ordering) {
       : 'No requests were relayed. The preload did not engage, so the child reached Microsoft 365 directly or not at all, and nothing in this report describes how it handles faults.';
     out.push(warn('loud', 'zero_relayed', text));
   }
+  const graph_missing = graph_not_relayed_warning(services);
+  if (graph_missing) out.push(graph_missing);
   const replay = replay_warning(run.replay);
   if (replay) out.push(replay);
   const child = child_warning(run);

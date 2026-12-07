@@ -65,9 +65,12 @@ in the tree, so `pnpm`, workers, and the CLI are all covered. Atlas needs no cha
 and no flag.
 
 **Graph and transfer traffic.** Atlas reaches Graph and the pre-authenticated
-download and upload URLs through the global `fetch`, which in Node is undici. The
-preload replaces undici's global dispatcher with a composed one that rewrites
-requests for Microsoft 365 origins to the relay, prefixing the path with a per-run
+download and upload URLs through the global `fetch`, which in Node is undici. Its
+global dispatcher sits in a numbered slot, `Symbol.for('undici.globalDispatcher.<n>')`:
+Node 22 and 24 read `.1`, and Node 26 (undici 8) reads `.2` and keeps `.1` only for
+older userland undici copies. The preload replaces the dispatcher in every slot
+present with a composed one that rewrites requests for Microsoft 365 origins to the
+relay, prefixing the path with a per-run
 token and the original origin. Headers are untouched, `response.url` still reports
 the real URL, and redirects pass through the same dispatcher, so they are
 re-routed too.
@@ -100,6 +103,23 @@ says so in the report:
 ```text
 ! No requests were relayed. The preload did not engage, so the child reached Microsoft 365 directly or not at all, and nothing in this report describes how it handles faults.
 ```
+
+A run whose token requests were relayed but whose Graph requests were not means the
+`fetch` re-route failed while the `node:https` one worked. Its faults touched only
+token traffic, so the report says that too:
+
+```text
+! Only Entra ID token requests were relayed; no Microsoft Graph or file-transfer request reached the relay. If the command calls Graph, the fetch re-route did not engage (check `doctor`), so the client reached Graph directly and nothing in this report describes how it handles Graph faults.
+```
+
+`doctor` checks both re-routes before you run anything. Its `fetch dispatcher` line
+names the slot `fetch` actually dispatches through, found by marking every slot and
+sending one `fetch` to a loopback server, and fails when that slot cannot be
+composed. Its re-route probe asks for `graph.microsoft.com` and
+`login.microsoftonline.com` in a child process that may only open loopback
+connections. When a re-route is broken, the probe request fails with
+`EOUTAGESOFT_NOT_REROUTED` instead of reaching Microsoft 365, so `doctor` sends
+nothing off the machine.
 
 ### Classification
 
@@ -615,9 +635,10 @@ following the repository's public-data rules.
 
 ## Limitations
 
-- **Platform.** Tested on Linux (Ubuntu 22.04 under WSL) with Node 22.22.3 and
-  24.11.0. The wrapper is a bash script and needs Node 22.22.2 or later, which
-  `doctor` checks. macOS and native Windows are untested.
+- **Platform.** `doctor` and `selfcheck` pass on Linux (Ubuntu 24.04) with Node
+  22.22.2, 22.22.3, 24.11.0 and 26.13.1. The wrapper is a bash script and needs
+  Node 22.22.2 or later, which `doctor` checks. macOS and native Windows are
+  untested.
 - **Node only.** Interception is a Node preload. A process that is not Node is not
   intercepted, and there is no generic TCP tunnel mode for one.
 - **Two transports.** Graph traffic is re-routed when it uses global `fetch`;
@@ -682,7 +703,8 @@ apply to this tool.
 
 The selfcheck needs no network or credentials and finishes in seconds. It drives
 the real `run` path against a local fake Graph through `--upstream` and asserts
-that traffic is re-routed with `response.url` unchanged, that no bearer token or
+that traffic is re-routed with `response.url` unchanged, that `doctor` finds the
+dispatcher slot `fetch` really uses and its probe cannot leave the machine, that no bearer token or
 body content reaches any output, that a wrong relay token is refused, that
 synthetic faults carry Graph's wire shape and the transport and content faults do
 what they claim, that outage windows stay inside their service and time, that a

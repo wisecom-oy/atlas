@@ -44,7 +44,7 @@ export function assemble_report_model(run_info, reader, first, second) {
     tool: 'outagesoft-365',
     run: run_header(run_info, first, second),
     input: { ...reader, ordering: second.ordering },
-    warnings: build_warnings(run_info, reader, attempts, second.ordering),
+    warnings: build_warnings(run_info, reader, attempts, second.ordering, first.traffic.services),
     observations: build_observations(second),
     verdicts: evaluate_verdicts(facts),
     requested: first.traffic,

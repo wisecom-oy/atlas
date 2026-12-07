@@ -21,8 +21,8 @@ Runs a command with its Microsoft 365 traffic re-routed through a local relay th
 injects faults, journals every exchange, and writes a report whose verdict table
 says whether the client behaved correctly. Atlas needs no change.
 
-`tools/outagesoft-365/outagesoft-365`. Tested on Linux (WSL Ubuntu), Node 22.22.2
-or later. Run directories and the identity key live in `.outagesoft-365/` at the
+`tools/outagesoft-365/outagesoft-365`. Needs Node 22.22.2 or later; tested on
+Linux with Node 22.22.2, 22.22.3, 24.11.0 and 26.13.1. Run directories and the identity key live in `.outagesoft-365/` at the
 repository root, wherever in the repository you start it. Depth:
 `docs/development/outagesoft-365.md`.
 
@@ -175,6 +175,8 @@ second one), and an interrupted run skips `--verify-cmd`.
 - **Do not claim a fix from one random run.** Use `--replay` of the failing run.
 - **Do not treat a zero-request run as a pass.** The report warns loudly when the
   preload did not engage; check `doctor` and that the command is a Node process.
+  The same goes for a run that relayed only token requests (`graph_not_relayed`):
+  its faults never touched Graph.
 
 ## If you change the tool
 
