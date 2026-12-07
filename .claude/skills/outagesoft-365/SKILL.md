@@ -158,7 +158,9 @@ request that bypassed its attempt's abort signal.
 - `--faults a,b` / `--exclude-faults a,b`: narrow a profile, for example drop
   `lost_response` from `lossy` when writes are not under test.
 - `--upstream <url>`: a local fake Graph only (see safety rules).
-- `--max-hold <dur>`: cap injected waits (default 120 s) to keep runs short.
+- `--max-hold <dur>`: cap injected waits and every advised Retry-After except
+  `throttle_429_retry_after_over_cap` (default 120 s) to keep runs short. Raise
+  it to test a Retry-After of minutes with `throttle_429_long_retry_after`.
 - `--quiet`: suppress per-request stderr lines on long runs.
 
 Ctrl-C at a terminal goes straight to the command (the tool does not forward a
