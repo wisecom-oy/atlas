@@ -7,6 +7,7 @@
  * `url_key` (method and full URL) plus the request body digest when the journal records one, so
  * two different POSTs to one URL stay apart and a re-sent write with the same body stays together.
  * Journals without `body_key` group by URL alone, and two distinct POSTs then look identical.
+ * Token requests use `identity_key` instead, which leaves out MSAL's per-call client-request-id.
  *
  * A re-request is inferred to be a retry. The relay's `occurrence` counter turns that into a count:
  * when every attempt in a chain carries the next occurrence of the same identity, no other request

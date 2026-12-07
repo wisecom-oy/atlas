@@ -10,7 +10,13 @@
  * Precedence: replay schedule (when replaying, nothing else applies), then a
  * forced fault (selfcheck only), then an active outage, then the profile draw.
  */
-import { FAULT_IDS, WAIT_PARAMS, fault_applies, get_fault } from '../faults/fault-catalog.mjs';
+import {
+  FAULT_IDS,
+  RETRY_AFTER_PARAM,
+  WAIT_PARAMS,
+  fault_applies,
+  get_fault,
+} from '../faults/fault-catalog.mjs';
 import { active_outage, identity_outage_fault } from './outage-schedule.mjs';
 import { draw_sub_seed } from './seeded-random.mjs';
 
@@ -25,15 +31,29 @@ function draw_param(spec, rng) {
   return rng.pick(spec.choice);
 }
 
-/** Caps every wait parameter at `max_hold_ms`, so no single injected wait outlasts --max-hold. */
-export function cap_waits(params, max_hold_ms) {
+/**
+ * Caps every wait parameter at `max_hold_ms`, so no single injected wait outlasts --max-hold.
+ *
+ * A Retry-After is capped too, rounded down to whole seconds because the header carries no
+ * fraction, unless the fault is marked `crosses_retry_after_cap`: its value exists to exceed
+ * Atlas's ceiling, and Atlas fails that call at once instead of waiting.
+ */
+export function cap_waits(params, max_hold_ms, fault_id) {
   const capped = { ...params };
   for (const name of Object.keys(capped)) {
     if (WAIT_PARAMS.has(name) && typeof capped[name] === 'number') {
       capped[name] = Math.min(capped[name], max_hold_ms);
     }
   }
+  if (caps_retry_after(fault_id) && typeof capped[RETRY_AFTER_PARAM] === 'number') {
+    capped[RETRY_AFTER_PARAM] = Math.min(capped[RETRY_AFTER_PARAM], Math.floor(max_hold_ms / 1000));
+  }
   return capped;
+}
+
+/** True unless the fault's Retry-After is meant to cross Atlas's cap; unknown ids are capped. */
+function caps_retry_after(fault_id) {
+  return !get_fault(fault_id)?.crosses_retry_after_cap;
 }
 
 /** Draws the full parameter set for a fault: catalog defaults, profile overrides, a sub-seed. */
@@ -45,7 +65,7 @@ export function draw_fault_params(fault_id, overrides, rng, max_hold_ms) {
   // Execution-time choices (which items to duplicate, request ids in error bodies)
   // derive from this, so a replay reproduces them from the journal alone.
   params.sub_seed = draw_sub_seed(rng);
-  return cap_waits(params, max_hold_ms);
+  return cap_waits(params, max_hold_ms, fault_id);
 }
 
 /** Picks a fault from the profile rates with one draw, or null; only faults that apply are eligible. */
@@ -72,7 +92,7 @@ export function plan_fault({ request, elapsed_ms, plan, rng, forced_id, replay_e
     return {
       id: replay_entry.id,
       source: 'replay',
-      params: cap_waits(replay_entry.params, plan.max_hold_ms),
+      params: cap_waits(replay_entry.params, plan.max_hold_ms, replay_entry.id),
     };
   }
 

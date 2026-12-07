@@ -154,7 +154,7 @@ function outage_observation(w) {
     w.first_usable_after_ms === null
       ? `no usable ${w.service} response followed the window`
       : `the first usable ${w.service} response completed ${format_ms(w.first_usable_after_ms)} after it ended`;
-  return `During the ${w.service} outage (${format_offset(w.start_ms)} for ${format_ms(w.duration_ms)}) the client made ${plural(w.requests, 'request')} to it, at most ${w.attempts_per_url.max ?? 0} attempts per URL; ${recovery}.`;
+  return `During the ${w.service} outage (${format_offset(w.start_ms)} for ${format_ms(w.duration_ms)}) the client made ${plural(w.requests, 'request')} to it, at most ${w.attempts_per_url.max ?? 0} attempts per request; ${recovery}.`;
 }
 
 /** The headline observations about how the client reacted, most important first. */
