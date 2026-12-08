@@ -36,6 +36,7 @@ import { adapt_operation_options, adapt_required_operation_options } from '@/ope
 import { canonical_site_id } from '@wisecom/atlas-types/domain/sharepoint/site-id';
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
 import { adapt_prune_options } from '@/snapshot-prune-options';
+import { resolve_sharepoint_restore_target } from '@/drive-restore-target';
 
 /** Builds the SharePointApi sub-namespace from the DI container. */
 export function create_sharepoint_api(tenant_id: string, container: Container): SharePointApi {
@@ -97,11 +98,12 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
           target_tenant,
           own?.targetSiteId,
           'sharepoint.restore()',
-          (side) => {
+          async (side) => {
             const use_case = side.container.get<SharePointRestoreUseCase>(
               SHAREPOINT_RESTORE_USE_CASE_TOKEN,
             );
-            return use_case.restore_sharepoint(tenant_id, site_id, adapted);
+            const resolved = await resolve_sharepoint_restore_target(side, tenant_id, adapted);
+            return use_case.restore_sharepoint(tenant_id, site_id, resolved);
           },
         ),
       );
