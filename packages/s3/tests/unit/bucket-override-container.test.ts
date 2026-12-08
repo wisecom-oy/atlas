@@ -16,7 +16,7 @@ import type {
 import { bind_s3_storage } from '@/container';
 
 // The probe writes objects and has its own tests; here it would only add requests.
-vi.mock('@/adapters/s3-conditional-write-probe', () => ({
+vi.mock('@/adapters/conditional-writes/s3-conditional-write-probe', () => ({
   probe_conditional_writes: vi.fn(async () => ({ support: 'supported' })),
 }));
 

@@ -18,36 +18,36 @@ import type {
   StorageObjectLockPolicy,
   StorageObjectVersion,
 } from '@wisecom/atlas-types';
-import { probe_bucket_immutability } from '@/adapters/s3-bucket-manager';
-import type { BucketCache } from '@/adapters/bucket-cache';
-import { abort_incomplete_multipart_uploads } from '@/adapters/s3-multipart-cleanup';
-import { S3MultipartUploadHandle } from '@/adapters/s3-multipart-upload-handle';
-import { delete_object } from '@/adapters/s3-object-delete';
+import { probe_bucket_immutability } from '@/adapters/bucket-management/s3-bucket-manager';
+import type { BucketCache } from '@/adapters/bucket-management/bucket-cache';
+import { abort_incomplete_multipart_uploads } from '@/adapters/multipart-uploads/s3-multipart-cleanup';
+import { S3MultipartUploadHandle } from '@/adapters/multipart-uploads/s3-multipart-upload-handle';
+import { delete_object } from '@/adapters/object-mutations/s3-object-delete';
 import {
   ObjectLockModeRejectedError,
   ObjectLockUnsupportedError,
   ObjectLockVersioningDisabledError,
-} from '@/adapters/object-lock.errors';
-import { is_backend_mode_rejection } from '@/adapters/s3-error-classifier';
-import { copy_object_server_side } from '@/adapters/s3-large-copy';
-import { list_object_keys, list_object_key_pages } from '@/adapters/s3-object-key-listing';
+} from '@/adapters/object-lock/object-lock.errors';
+import { is_backend_mode_rejection } from '@/adapters/error-classification/s3-error-classifier';
+import { copy_object_server_side } from '@/adapters/object-mutations/s3-large-copy';
+import { list_object_keys, list_object_key_pages } from '@/adapters/listing/s3-object-key-listing';
 import {
   list_object_version_pages,
   list_object_versions,
-} from '@/adapters/s3-object-version-listing';
-import { S3BatchDeleter } from '@/adapters/s3-batch-delete';
-import { is_conditional_put, send_put_object } from '@/adapters/s3-object-put';
-import { require_conditional_writes } from '@/adapters/conditional-write-guard';
+} from '@/adapters/listing/s3-object-version-listing';
+import { S3BatchDeleter } from '@/adapters/object-mutations/s3-batch-delete';
+import { is_conditional_put, send_put_object } from '@/adapters/object-mutations/s3-object-put';
+import { require_conditional_writes } from '@/adapters/conditional-writes/conditional-write-guard';
 import {
   STORAGE_LEASE_POLICY,
   type ConditionalWritePolicy,
-} from '@/adapters/conditional-write-policy';
-import { put_with_checked_condition } from '@/adapters/checked-conditional-put';
+} from '@/adapters/conditional-writes/conditional-write-policy';
+import { put_with_checked_condition } from '@/adapters/conditional-writes/checked-conditional-put';
 import {
   probe_conditional_writes,
   run_conditional_write_probe,
   type ConditionalWriteProbeTarget,
-} from '@/adapters/s3-conditional-write-probe';
+} from '@/adapters/conditional-writes/s3-conditional-write-probe';
 
 /**
  * S3-backed ObjectStorage scoped to a single bucket.
