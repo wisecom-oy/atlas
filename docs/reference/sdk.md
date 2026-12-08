@@ -984,8 +984,8 @@ await atlas.teams.pruneSnapshots(teamId, { before: cutoff, dryRun: true });
 | `status()`                             | `atlas teams status`                           | Newest snapshot of each team in the tenant                                          |
 | `delete(teamId, snapshotId?)`          | `atlas teams delete --team <id>`               | Delete all data of a team, or only one snapshot's index                             |
 | `pruneSnapshots(teamId, options)`      | `atlas teams prune --team <id>`                | Remove snapshots older than a cut-off and the shards and messages only they referenced. See [Pruning old snapshots](#pruning-old-snapshots) |
-| `readChannel(teamId, snapshotId, channelId, options?)` | None                           | One page of a channel's threads. See [Reading stored items](#reading-stored-items)  |
-| `readHostedContent(teamId, snapshotId, channelId, messageId, hostedContentId)` | None   | One captured inline image or file of a stored message                               |
+| `readChannel(teamId, snapshotId, channelId, options?)` | `atlas teams read --team <id> -s <snapshot> --channel <id>` | One page of a channel's threads. See [Reading stored items](#reading-stored-items)  |
+| `readHostedContent(teamId, snapshotId, channelId, messageId, hostedContentId)` | None. `atlas teams save` writes hosted contents to its archive | One captured inline image or file of a stored message                               |
 | `quarantine(storageKey)`               | `atlas teams quarantine --key <key>`           | Move an unreadable snapshot index aside                                             |
 
 ```ts
@@ -1043,11 +1043,11 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 | `verify(mailbox, snapshotId, options?)` | `atlas contacts verify -m`    | Verify a snapshot                                                         |
 | `listSnapshots(mailbox)`                | `atlas contacts list -m`      | Snapshots with entries. Decrypts every manifest                           |
 | `listSnapshotSummaries(mailbox)`        | `atlas contacts list -m`      | Snapshots without entries                                                 |
-| `getSnapshot(mailbox, snapshotId)`      | None                          | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items) |
+| `getSnapshot(mailbox, snapshotId)`      | `atlas contacts list -m -s`   | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items) |
 | `deleteMailboxData(mailbox)`            | `atlas contacts delete -m`    | Delete all contacts data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas contacts delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
-| `readContact(mailbox, snapshotId, contactId)` | None                    | One stored contact. See [Reading stored items](#reading-stored-items)     |
-| `readContactPhoto(mailbox, snapshotId, contactId)` | None               | The stored photo of one contact                                           |
+| `readContact(mailbox, snapshotId, contactId)` | `atlas contacts read -m -s --contact` | One stored contact. See [Reading stored items](#reading-stored-items) |
+| `readContactPhoto(mailbox, snapshotId, contactId)` | None. `atlas contacts save` writes photos to its archive | The stored photo of one contact          |
 | `save(mailbox, options)`                | `atlas contacts save -m`      | Export one snapshot as a zip of vCards. Reads storage only                |
 | `pruneSnapshots(mailbox, options)`      | `atlas contacts prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas contacts quarantine`   | Move an unreadable manifest aside                                         |
@@ -1077,11 +1077,11 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 | `verify(mailbox, snapshotId, options?)` | `atlas calendar verify -m`    | Verify a snapshot                                                         |
 | `listSnapshots(mailbox)`                | `atlas calendar list -m`      | Snapshots with entries. Decrypts every manifest                           |
 | `listSnapshotSummaries(mailbox)`        | `atlas calendar list -m`      | Snapshots without entries                                                 |
-| `getSnapshot(mailbox, snapshotId)`      | None                          | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items) |
+| `getSnapshot(mailbox, snapshotId)`      | `atlas calendar list -m -s`   | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items) |
 | `deleteMailboxData(mailbox)`            | `atlas calendar delete -m`    | Delete all calendar data of a mailbox                                     |
 | `deleteSnapshot(mailbox, snapshotId)`   | `atlas calendar delete -m -s` | Delete one snapshot and the mailbox's sync checkpoint                     |
-| `readEvent(mailbox, snapshotId, eventId)` | None                        | One stored event. See [Reading stored items](#reading-stored-items)       |
-| `readEventAttachment(mailbox, snapshotId, eventId, attachmentId)` | None | One captured file attachment of a stored event                           |
+| `readEvent(mailbox, snapshotId, eventId)` | `atlas calendar read -m -s --event` | One stored event. See [Reading stored items](#reading-stored-items)       |
+| `readEventAttachment(mailbox, snapshotId, eventId, attachmentId)` | None. `atlas calendar save` writes attachments to its archive | One captured file attachment of a stored event |
 | `save(mailbox, options)`                | `atlas calendar save -m`      | Export one snapshot as a zip of iCalendar files. Reads storage only       |
 | `pruneSnapshots(mailbox, options)`      | `atlas calendar prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas calendar quarantine`   | Move an unreadable manifest aside                                         |
@@ -1114,7 +1114,7 @@ See [Calendar backup](/calendar-backup) for the storage layout and restore behav
 
 ## Reading stored items
 
-A host that shows users what a backup holds reads single items from a snapshot. Each read takes an ID from `listSnapshots`, `listSnapshotSummaries`, or the Teams snapshot index, reads storage only, makes no Microsoft Graph request, takes no owner lease, and writes nothing, so it works while Microsoft 365 is unavailable and with read-only storage credentials.
+A host that shows users what a backup holds reads single items from a snapshot. From a shell, `atlas calendar list -s`, `atlas contacts list -s`, `atlas calendar read`, `atlas contacts read`, and `atlas teams read` call the same reads; see [CLI commands](/reference/cli#atlas-calendar). Each read takes an ID from `listSnapshots`, `listSnapshotSummaries`, or the Teams snapshot index, reads storage only, makes no Microsoft Graph request, takes no owner lease, and writes nothing, so it works while Microsoft 365 is unavailable and with read-only storage credentials.
 
 ```ts
 const [latest] = await atlas.calendar.listSnapshotSummaries('user@example.com');

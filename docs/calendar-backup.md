@@ -16,6 +16,10 @@ atlas calendar backup -m user@example.com
 atlas calendar list -m user@example.com
 atlas calendar verify -m user@example.com -s cal-snap-1735689600000-a1b2c3
 
+# List a snapshot's events with their IDs, then print one
+atlas calendar list -m user@example.com -s cal-snap-1735689600000-a1b2c3 -S
+atlas calendar read -m user@example.com -s cal-snap-1735689600000-a1b2c3 --event <event-id>
+
 # Restore a snapshot into another mailbox
 atlas calendar restore -m user@example.com -s cal-snap-1735689600000-a1b2c3 -T other@example.com
 
@@ -162,7 +166,7 @@ How restore places events:
 
 `--event` (SDK `eventIds`) restores the listed events of a snapshot and nothing else. Use it to bring back one deleted meeting without re-creating every other event the user deleted since the snapshot, some of which they may have deleted on purpose.
 
-- **IDs.** An event ID is the `event_id` the snapshot records: `eventId` in the entries `atlas.calendar.listSnapshots()` returns, or `event_id` in the `calendar.json` of a `save` archive. IDs are matched exactly, case included, against the snapshot alone, before any request to Microsoft Graph.
+- **IDs.** An event ID is the `event_id` the snapshot records. `atlas calendar list -m <mailbox> -s <snapshot>` prints it for every event, with its start, calendar, and subject (pass `-S` to show subjects), and `atlas calendar read` prints the event an ID names. The SDK returns it as `eventId` in the entries of `atlas.calendar.getSnapshot()`. IDs are matched exactly, case included, against the snapshot alone, before any request to Microsoft Graph.
 - **Series.** A series master's ID restores the series with its exceptions and cancelled occurrences, as a full restore does. The snapshot stores them inside the master, so they have no ID of their own.
 - **Calendars.** Only calendars that hold a selected event are mapped or created. A full restore creates every missing calendar of the snapshot, empty or not.
 - **Same rules.** Selected events follow every rule below: add-only, the same duplicate checks, the incomplete-event retry, and no attendee invitations. `Events restored` and `Events skipped` count only the selected events.
@@ -192,11 +196,29 @@ What changes for the user:
 
 ### list
 
-Lists the snapshots stored for a mailbox, newest first.
+Lists the snapshots stored for a mailbox, newest first. With `-s`, lists the events of one snapshot instead.
 
 ```bash
 atlas calendar list -m user@example.com
+atlas calendar list -m user@example.com -s cal-snap-123 -S
 ```
+
+```text
+<event-id>
+  2026-12-10 08:00 UTC  Calendar  series  Weekly planning
+<event-id>
+  2026-12-11 all day    Holidays  single  Office closed
+```
+
+| Flag                          | Description                                                       | Default        |
+| ----------------------------- | ----------------------------------------------------------------- | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                                           | Required       |
+| `-s, --snapshot <id>`         | List this snapshot's events instead of the snapshots              | None           |
+| `--all`                       | With `-s`, show every event                                       | First 50       |
+| `-S, --subjects`              | With `-s`, show subjects. They are hidden for data protection     | Hidden         |
+| `-t, --tenant <id>`           | Tenant identifier                                                 | Config default |
+
+Each event prints its ID whole on its own line, the ID `restore --event` and `read --event` take, and below it the start in UTC, the calendar, and whether it is a single event or a series. `-s` reads only that snapshot's manifest from storage. It makes no Microsoft Graph call beyond the mailbox lookup, which an object ID for `-m` skips.
 
 #### Event entries
 
@@ -221,6 +243,25 @@ Each snapshot entry records when its event takes place, so a host can draw a day
 - **Relation to `readEvent`.** For a single instance, `readEvent(...).event.start` holds the same value with `timeZone: "UTC"`. A series master is stored in its own zone, so `event.start` holds the same instant in the zone `event.start.timeZone` names, or for an all-day series the same date.
 - **Recurrence** says whether a series can have occurrences in a date window: none before `startDate`, and none after `endDate` for an `endDate` range. Its dates are in `timeZone`. It does not expand the series. The days of the week, exceptions, and cancelled occurrences are in the stored event.
 - **Older entries.** Snapshots written by 7.4.0 or earlier have only `startAt`. An unchanged event carries its entry forward, so its entry gains the new fields when the event changes, or on the next `--full` backup, which writes a new snapshot for that reason alone.
+
+### read
+
+Prints one stored event: subject, calendar, start and end with their time zone, location, organizer, attendees, recurrence, the body as text, and the name, type, and size of each captured attachment.
+
+```bash
+atlas calendar read -m user@example.com -s cal-snap-123 --event <event-id>
+atlas calendar read -m user@example.com -s cal-snap-123 --event <event-id> --json > event.json
+```
+
+| Flag                          | Description                                                    | Default        |
+| ----------------------------- | -------------------------------------------------------------- | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                                        | Required       |
+| `-s, --snapshot <id>`         | Snapshot holding the event                                     | Required       |
+| `--event <id>`                | Event ID from `list -s`                                        | Required       |
+| `--json`                      | Print the stored record, with the event as Graph returned it   | `false`        |
+| `-t, --tenant <id>`           | Tenant identifier                                              | Config default |
+
+`read` decrypts only that event and checks it against its recorded SHA-256. It makes no Microsoft Graph call beyond the mailbox lookup and writes nothing; attachment files are in a `save` archive. An event the snapshot does not hold exits `7`, and a damaged one exits `9`.
 
 ### verify
 
@@ -432,7 +473,7 @@ if (run.snapshot) {
 | `restore()`        | `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`, `unmatchedEventIds`                                        |
 | `save()`           | `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings`, `errors`, `outputPath`, `totalBytes`, `interrupted`                     |
 
-`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `getSnapshot` returns one snapshot with its entries, reading only that manifest, and `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
+`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `getSnapshot` returns one snapshot with its entries, reading only that manifest, as `atlas calendar list -s` does, and `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
 
 ## See also
 

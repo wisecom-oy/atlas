@@ -397,7 +397,7 @@ Read and write storage access are separate, so an operator who only browses neve
 
 | Command class | Required S3 actions | Provisioning |
 | --- | --- | --- |
-| Read-only: `outlook list`, `outlook read`, `outlook status`, `outlook verify`, `onedrive list`, `contacts list`, `calendar list`, `sharepoint list`, `teams list-snapshots`, `teams verify`, `teams status`, `stats`, `list-users` | `s3:GetObject`, `s3:ListBucket` | None |
+| Read-only: `outlook list`, `outlook read`, `outlook status`, `outlook verify`, `onedrive list`, `contacts list`, `contacts read`, `calendar list`, `calendar read`, `sharepoint list`, `teams list-snapshots`, `teams read`, `teams verify`, `teams status`, `stats`, `list-users` | `s3:GetObject`, `s3:ListBucket` | None |
 | Storage usage: `stats storage` | Read-only actions plus `s3:ListBucketVersions`, `s3:ListBucketMultipartUploads`, `s3:ListMultipartUploadParts` | None |
 | Restore and save: `restore`, `restore-version`, `save` | Read-only actions. The writes go to Microsoft 365 or a local file, not to the bucket | None |
 | Delete: `delete`, `keys rewrap` | Read-only actions plus `s3:PutObject`, `s3:DeleteObject`, `s3:DeleteObjectVersion` | None |
@@ -526,11 +526,12 @@ Channel messages hold personal data: what people wrote, who they addressed, and 
 
 ## Reading stored items
 
-The SDK reads `contacts.readContact`, `contacts.readContactPhoto`, `calendar.readEvent`, `calendar.readEventAttachment`, `teams.readChannel`, and `teams.readHostedContent` return decrypted items to the host process. They need read access to the bucket and the passphrase, and no Microsoft Graph permission, so they work with the read-only credentials in [S3 permissions by command class](#s3-permissions-by-command-class). They write nothing and take no owner lease.
+The SDK reads `contacts.readContact`, `contacts.readContactPhoto`, `calendar.readEvent`, `calendar.readEventAttachment`, `teams.readChannel`, and `teams.readHostedContent` return decrypted items to the host process. They need read access to the bucket and the passphrase, and no Microsoft Graph permission, so they work with the read-only credentials in [S3 permissions by command class](#s3-permissions-by-command-class). They write nothing and take no owner lease. The CLI commands `atlas calendar list -s`, `atlas calendar read`, `atlas contacts list -s`, `atlas contacts read`, and `atlas teams read` make the same reads and print the result to the terminal.
 
 - **The host decides who sees what.** Atlas has no notion of an end user. A backup portal that serves these reads must check that the signed-in user may see that mailbox or team before it calls them.
 - **Other people's data.** Events carry organizers, attendees, and bodies, and channel messages are other people's correspondence. Log the item IDs a host serves, not the payloads.
 - **Integrity first.** Each item is decrypted and checked against its recorded SHA-256 before it is returned. A damaged item rejects with `UnreadableObjectsError` naming its key and never returns partial bytes.
+- **Terminal output.** `list -s` hides event subjects and contact names unless you pass `-S` or `-N`, as `atlas outlook list -s` hides subjects. `read` prints the decrypted item, so anything that captures the terminal, such as a scheduler log or a redirected `--json`, holds personal data in clear text.
 
 ## Exports leave the encryption boundary
 
