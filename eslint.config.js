@@ -66,7 +66,7 @@ const structural_convention_rules = {
     },
   ],
   'max-lines-per-function': [
-    'warn',
+    'error',
     { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
   ],
   // Run-scoped values travel in a context object, not as a run of positional IDs (#1042).
