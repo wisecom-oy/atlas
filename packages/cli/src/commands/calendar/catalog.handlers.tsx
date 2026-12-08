@@ -55,7 +55,9 @@ export async function execute_calendar_list_entries(
     manifest.entries.map((entry) => event_entry_line(entry, manifest, reveal)),
     options.all === true,
   );
-  if (!reveal) logger.info('Subjects hidden for data protection. Use -S to reveal.');
+  if (!reveal) {
+    logger.info('Subjects and calendar names hidden for data protection. Use -S to reveal.');
+  }
 }
 
 /** Prints which snapshot is listed and what it holds. */

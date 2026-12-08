@@ -12,20 +12,25 @@ import { render_static_view } from '@/ui/render';
 /** What a folder path reads as for the default Contacts folder, whose path is empty. */
 const DEFAULT_FOLDER_LABEL = 'Contacts';
 
-/** The listing line of one contact: its ID, then folder, name, and whether a photo is stored. */
+/**
+ * The listing line of one contact: its ID, then with `reveal_labels` its folder path and name, and
+ * whether a photo is stored. Folder names are chosen by the user and can be as personal as a
+ * contact's name, so `-N` reveals both or neither.
+ */
 export function contact_entry_line(
   entry: ContactManifestEntry,
   manifest: ContactsSnapshotManifest,
-  reveal_names: boolean,
+  reveal_labels: boolean,
 ): SnapshotEntryLine {
+  const photo = entry.photo_storage_key === undefined ? '' : 'photo';
+  if (!reveal_labels) return { id: entry.contact_id, fields: ['HIDDEN', photo] };
   const folder = manifest.folders.find((f) => f.folder_id === entry.folder_id);
-  const name = reveal_names ? (entry.display_name ?? '(no name)') : 'HIDDEN';
   return {
     id: entry.contact_id,
     fields: [
       folder ? format_folder_path(folder.path) : entry.folder_id,
-      name,
-      entry.photo_storage_key === undefined ? '' : 'photo',
+      entry.display_name ?? '(no name)',
+      photo,
     ],
   };
 }

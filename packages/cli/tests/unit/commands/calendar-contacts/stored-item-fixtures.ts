@@ -37,7 +37,7 @@ function calendar_manifest(count: number): CalendarSnapshotManifest {
     created_at: '2026-05-01T08:00:00.000Z',
     total_events: count,
     total_size_bytes: 2048,
-    calendars: [{ calendar_id: 'cal-1', display_name: 'Calendar', is_default: true }],
+    calendars: [{ calendar_id: 'cal-1', display_name: 'Board meetings', is_default: true }],
     entries: Array.from({ length: count }, (_, i) => ({
       event_id: long_id('AAMkEVENT', i),
       calendar_id: 'cal-1',
@@ -137,6 +137,7 @@ export const STORED_ITEM_WORKLOADS = [
     snapshot: 'cal-snap-1-abc',
     manifest: calendar_manifest,
     label: (i: number) => `Planning ${i}`,
+    container_label: 'Board meetings',
     stored: STORED_EVENT,
     read_id: 'event-1',
     read_view: [
@@ -162,6 +163,7 @@ export const STORED_ITEM_WORKLOADS = [
     snapshot: 'ct-snap-1-abc',
     manifest: contacts_manifest,
     label: (i: number) => `Contact ${i}`,
+    container_label: 'Team',
     stored: STORED_CONTACT,
     read_id: 'contact-1',
     read_view: [

@@ -23,21 +23,32 @@ const EVENT_TYPE_LABELS: Readonly<Record<string, string>> = {
   seriesMaster: 'series',
 };
 
-/** The listing line of one event: its ID, then start, calendar, type, and subject. */
+/** `single` or `series` for the Graph event type, or the type itself when it is another. */
+function event_type_label(event_type: string): string {
+  return EVENT_TYPE_LABELS[event_type] ?? event_type;
+}
+
+/**
+ * The listing line of one event: its ID, then start and type, and with `reveal_labels` its
+ * calendar and subject. Calendar names are chosen by the user and can be as personal as a
+ * subject, so `-S` reveals both or neither.
+ */
 export function event_entry_line(
   entry: CalendarEventEntry,
   manifest: CalendarSnapshotManifest,
-  reveal_subjects: boolean,
+  reveal_labels: boolean,
 ): SnapshotEntryLine {
+  const start = format_entry_start(entry);
+  const type = event_type_label(entry.event_type);
+  if (!reveal_labels) return { id: entry.event_id, fields: [start, type, 'HIDDEN'] };
   const calendar = manifest.calendars.find((c) => c.calendar_id === entry.calendar_id);
-  const subject = reveal_subjects ? (entry.subject ?? '(no subject)') : 'HIDDEN';
   return {
     id: entry.event_id,
     fields: [
-      format_entry_start(entry),
+      start,
       calendar?.display_name ?? entry.calendar_id,
-      EVENT_TYPE_LABELS[entry.event_type] ?? entry.event_type,
-      subject,
+      type,
+      entry.subject ?? '(no subject)',
     ],
   };
 }
@@ -70,7 +81,7 @@ function event_detail_items(stored: CalendarStoredEvent): KeyValueItem[] {
   const items: KeyValueItem[] = [
     { label: 'Subject', value: read_string(event['subject']) || '(no subject)' },
     { label: 'Calendar', value: stored.calendar_name ?? stored.calendar_id },
-    { label: 'Type', value: stored.event_type },
+    { label: 'Type', value: event_type_label(stored.event_type) },
     { label: 'Start', value: format_event_time(event['start']) },
     { label: 'End', value: format_event_time(event['end']) },
   ];

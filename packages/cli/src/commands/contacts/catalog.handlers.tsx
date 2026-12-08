@@ -55,7 +55,9 @@ export async function execute_contacts_list_entries(
     manifest.entries.map((entry) => contact_entry_line(entry, manifest, reveal)),
     options.all === true,
   );
-  if (!reveal) logger.info('Names hidden for data protection. Use -N to reveal.');
+  if (!reveal) {
+    logger.info('Names and folder paths hidden for data protection. Use -N to reveal.');
+  }
 }
 
 /** Prints which snapshot is listed and what it holds. */

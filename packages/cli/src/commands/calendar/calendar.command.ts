@@ -114,7 +114,7 @@ function register_calendar_list(group: Command, get_container: ContainerFactory)
     .option('--all', 'with -s, show all events (default caps at 50)')
     .option(
       '-S, --subjects',
-      'with -s, reveal event subjects (hidden by default for data protection)',
+      'with -s, reveal event subjects and calendar names (hidden by default for data protection)',
     );
   with_snapshot(command, 'list the events of this snapshot, with the IDs --event takes');
   with_tenant(command).action((options: CalendarListCommandOptions) =>

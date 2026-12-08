@@ -81,14 +81,18 @@ describe.each(STORED_ITEM_WORKLOADS)('atlas $name list -s', (workload) => {
     }
   });
 
-  it(`hides ${workload.name === 'calendar' ? 'subjects' : 'names'} unless ${workload.reveal_flag} is given`, async () => {
+  it(`hides item and ${workload.name === 'calendar' ? 'calendar' : 'folder'} names unless ${workload.reveal_flag} is given`, async () => {
     await list_entries(workload, catalog_with(workload, 1));
-    expect(console_lines.join('\n')).not.toContain(workload.label(0));
-    expect(console_lines.join('\n')).toContain('HIDDEN');
+    const hidden = console_lines.join('\n');
+    expect(hidden).not.toContain(workload.label(0));
+    expect(hidden).not.toContain(workload.container_label);
+    expect(hidden).toContain('HIDDEN');
 
     console_lines.length = 0;
     await list_entries(workload, catalog_with(workload, 1), workload.reveal_flag);
-    expect(console_lines.join('\n')).toContain(workload.label(0));
+    const revealed = console_lines.join('\n');
+    expect(revealed).toContain(workload.label(0));
+    expect(revealed).toContain(workload.container_label);
   });
 
   it('caps the listing at 50 entries, and --all lifts the cap', async () => {
@@ -135,8 +139,16 @@ describe('calendar entry columns', () => {
     await list_entries(calendar, catalog_with(calendar, 2), '-S');
 
     const text = console_lines.join('\n');
-    expect(text).toMatch(/2026-12-10 08:00 UTC\s+Calendar\s+series\s+Planning 0/);
-    expect(text).toMatch(/2026-12-10 08:00 UTC\s+Calendar\s+single\s+Planning 1/);
+    expect(text).toMatch(/2026-12-10 08:00 UTC\s+Board meetings\s+series\s+Planning 0/);
+    expect(text).toMatch(/2026-12-10 08:00 UTC\s+Board meetings\s+single\s+Planning 1/);
+  });
+
+  it('keeps the start and type, and drops the calendar column, while labels are hidden', async () => {
+    const calendar = STORED_ITEM_WORKLOADS[0];
+
+    await list_entries(calendar, catalog_with(calendar, 1));
+
+    expect(console_lines).toContain('  2026-12-10 08:00 UTC  series  HIDDEN');
   });
 });
 
@@ -149,5 +161,14 @@ describe('contacts entry columns', () => {
     const text = console_lines.join('\n');
     expect(text).toMatch(/Team\s+Contact 0\s+photo/);
     expect(text).toMatch(/Contacts\s+Contact 1$/m);
+  });
+
+  it('keeps the photo marker, and drops the folder column, while labels are hidden', async () => {
+    const contacts = STORED_ITEM_WORKLOADS[1];
+
+    await list_entries(contacts, catalog_with(contacts, 2));
+
+    expect(console_lines).toContain('  HIDDEN  photo');
+    expect(console_lines).toContain('  HIDDEN');
   });
 });

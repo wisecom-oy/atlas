@@ -137,6 +137,7 @@ describe('calendar read view', () => {
     await read_item(calendar, catalog_reading(calendar, vi.fn().mockResolvedValue(series)));
 
     const text = stdout.text();
+    expect(text).toMatch(/Type:\s+series\n/);
     expect(text).toMatch(/agenda\.pdf\s+application\/pdf\s+2(\.0)? KB/);
     expect(text).toContain(
       'weekly, interval 2, 2026-01-05 to 2026-06-29, 1 changed occurrence(s), 2 cancelled occurrence(s)',

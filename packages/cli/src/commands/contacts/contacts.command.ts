@@ -112,7 +112,10 @@ function register_contacts_list(group: Command, get_container: ContainerFactory)
     .description('List contacts snapshots for one mailbox, or the contacts of one snapshot')
     .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION)
     .option('--all', 'with -s, show all contacts (default caps at 50)')
-    .option('-N, --names', 'with -s, reveal contact names (hidden by default for data protection)');
+    .option(
+      '-N, --names',
+      'with -s, reveal contact names and folder paths (hidden by default for data protection)',
+    );
   with_snapshot(command, 'list the contacts of this snapshot, with the IDs --contact takes');
   with_tenant(command).action((options: ContactsListCommandOptions) =>
     execute_contacts_list(get_container(), options),
