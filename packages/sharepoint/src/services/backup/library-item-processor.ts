@@ -39,15 +39,12 @@ import {
   carry_forward_unread_permissions,
   record_permission_read_failure,
 } from '@wisecom/atlas-drive/backup/unread-permissions';
-import {
-  create_item_metadata_capture,
-  type DriveItemMetadataCapture,
-} from '@wisecom/atlas-drive/backup/item-metadata-capture';
+import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
 import {
   capture_owed_file_versions,
   forget_pending_versions,
-  type RunVersionCollector,
 } from '@/services/versioning/version-sync';
+import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 
 export interface FileTrackingState {
   previous_path_by_file_id: Record<string, string>;
@@ -88,18 +85,12 @@ export type ProcessedItemRef = Pick<SharePointDeltaItem, 'file_name' | 'kind'> &
 
 /** Processes a single delta item and updates library and tracking state. */
 export async function process_delta_item(
-  connector: SharePointSiteConnector,
+  run: SiteBackupRun,
   item: SharePointDeltaItem,
-  site_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
-  tracking: FileTrackingState,
   library_state: LibraryProcessingState,
-  versions: RunVersionCollector,
-  version_stats: VersionStatsState,
-  abort_signal?: AbortSignal,
-  capture: DriveItemMetadataCapture = create_item_metadata_capture(connector),
 ): Promise<void> {
+  const { connector, site_id, ctx, tracking, versions, version_stats, capture } = run;
+  const abort_signal = run.options.abort_signal;
   const effective_kind = resolve_backed_up_kind(item, tracking.previous_kind_by_file_id);
   if (effective_kind !== 'file') {
     const entry = await process_folder_item(item, tracking, capture);
@@ -176,7 +167,7 @@ export async function process_delta_item(
     connector,
     item,
     site_id,
-    snapshot_id,
+    run.snapshot_id,
     ctx,
     versions,
     result.deduplicated,
@@ -237,32 +228,13 @@ function record_unread_permissions(
 
 /** Processes one item, recording a ledger failure instead of failing the library. */
 export async function process_item_guarded(
-  connector: SharePointSiteConnector,
+  run: SiteBackupRun,
   item: SharePointDeltaItem,
-  site_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
-  tracking: FileTrackingState,
   library_state: LibraryProcessingState,
-  versions: RunVersionCollector,
-  version_stats: VersionStatsState,
-  abort_signal?: AbortSignal,
-  capture?: DriveItemMetadataCapture,
 ): Promise<void> {
+  const abort_signal = run.options.abort_signal;
   try {
-    await process_delta_item(
-      connector,
-      item,
-      site_id,
-      snapshot_id,
-      ctx,
-      tracking,
-      library_state,
-      versions,
-      version_stats,
-      abort_signal,
-      capture,
-    );
+    await process_delta_item(run, item, library_state);
   } catch (err) {
     // A cancelled transfer is the run stopping, not the item failing. Recording it would spend one
     // of the item's five ledger attempts and eventually skip the file for good (issue #344). A Graph

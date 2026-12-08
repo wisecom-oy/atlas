@@ -3,7 +3,6 @@ import type {
   DrivePermission,
   SharePointDeltaItem,
   SharePointSiteConnector,
-  TenantContext,
 } from '@wisecom/atlas-types';
 import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
 import { create_item_metadata_capture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
@@ -15,6 +14,7 @@ import {
   type LibraryProcessingState,
 } from '@/services/backup/library-item-processor';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 vi.mock('@/services/backup/backup-file-processor', () => ({ process_backup_file: vi.fn() }));
 vi.mock('@/services/versioning/version-sync', () => ({
@@ -84,17 +84,15 @@ async function process(
     ...stub_folder_color_reader().connector,
   });
   await process_item_guarded(
-    {} as SharePointSiteConnector,
+    make_site_backup_run({
+      connector: {} as SharePointSiteConnector,
+      snapshot_id: 'sp-snap-2',
+      tracking: file_tracking,
+      versions: { watermarks: {}, pending: {}, rows: new Map() },
+      capture,
+    }),
     item,
-    'site-1',
-    'sp-snap-2',
-    {} as TenantContext,
-    file_tracking,
     state,
-    { watermarks: {}, pending: {}, rows: new Map() },
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    undefined,
-    capture,
   );
 }
 

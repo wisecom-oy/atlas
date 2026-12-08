@@ -22,6 +22,7 @@ import {
   type VersionStatsState,
 } from '@/services/backup/library-item-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 function make_item(overrides: Partial<SharePointDeltaItem> = {}): SharePointDeltaItem {
   return {
@@ -90,15 +91,15 @@ async function run(item: SharePointDeltaItem) {
   };
 
   await process_delta_item(
-    connector,
+    make_site_backup_run({
+      connector,
+      ctx: make_context(),
+      tracking: make_tracking(),
+      versions,
+      version_stats,
+    }),
     item,
-    'site-1',
-    'snap-1',
-    make_context(),
-    make_tracking(),
     library_state,
-    versions,
-    version_stats,
   );
 
   return { library_state, download };

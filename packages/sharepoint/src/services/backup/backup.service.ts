@@ -26,7 +26,6 @@ import { SHAREPOINT_KEYS } from '@/services/shared/storage-keys';
 import { build_version_errors } from '@wisecom/atlas-drive/backup/version-failure-errors';
 import type {
   HeldOwnerLease,
-  ManifestObjectLockPolicy,
   OwnerLeasePort,
   SharePointBackupOptions,
   SharePointBackupResult,
@@ -56,7 +55,10 @@ import {
   build_snapshot_manifest,
   build_success_result,
   persist_snapshot_backup,
+  type SiteRunFigures,
+  type SiteSnapshotDetails,
 } from '@/services/backup/backup-builders';
+import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 import { load_run_version_collector } from '@/services/versioning/run-version-collector';
 import {
   scan_all_libraries,
@@ -167,21 +169,25 @@ export class SharePointBackupService implements SharePointBackupUseCase {
         site_id,
         resume.watermark_cursor,
       );
-      const scan = await scan_all_libraries({
+      const run: SiteBackupRun = {
         connector: this._connector,
-        versions,
-        initial_failed_items: previous_cursor?.failed_items ?? {},
         tenant_id,
         site_id,
         snapshot_id,
-        libraries,
-        options,
-        previous_cursor,
-        tracking,
-        delta_link_by_drive,
         ctx,
+        options,
+        tracking,
+        previous_cursor,
+        delta_link_by_drive,
+        versions,
+        version_stats: {
+          total_versions_stored: 0,
+          total_versions_unavailable: 0,
+          total_versions_failed: 0,
+        },
         capture: create_run_metadata_capture(this._connector, this._manifests, ctx, site_id, head),
-      });
+      };
+      const scan = await scan_all_libraries(run, libraries, previous_cursor?.failed_items ?? {});
       const skipped_manifests = await append_recrawl_tombstones(scan, () =>
         this._manifests.list_readable_snapshots_by_site(ctx, site_id),
       );
@@ -194,11 +200,9 @@ export class SharePointBackupService implements SharePointBackupUseCase {
       });
       scan.interrupted ||= options.should_interrupt?.() === true;
       const cursor = build_delta_cursor(
-        site_id,
-        delta_link_by_drive,
+        run,
         tracking,
         scan.failed_items,
-        versions,
         // The snapshot this run writes, or the one it leaves as the newest when nothing changed.
         await resolve_saved_cursor_binding(
           scan.entries.length > 0 ? snapshot_id : undefined,
@@ -220,6 +224,18 @@ export class SharePointBackupService implements SharePointBackupUseCase {
       ];
       const healthy =
         !scan.interrupted && errors.length === 0 && Object.keys(scan.failed_items).length === 0;
+      const figures: SiteRunFigures = {
+        libraries_scanned: scan.libraries_scanned,
+        files_stored: scan.files_stored,
+        files_deduplicated: scan.files_deduplicated,
+        deleted_items: scan.deleted_items,
+        versions_stored: scan.version_stats.total_versions_stored,
+        versions_unavailable: scan.version_stats.total_versions_unavailable,
+        errors,
+        warnings,
+        interrupted: scan.interrupted,
+        healthy,
+      };
 
       let result: SharePointBackupResult;
       if (scan.entries.length === 0) {
@@ -232,22 +248,13 @@ export class SharePointBackupService implements SharePointBackupUseCase {
           ctx,
           site_id,
           snapshot_id,
-          build_run_version_indexes(site_id, snapshot_id, [], scan.version_rows),
+          build_run_version_indexes(run, [], scan.version_rows),
         );
         lease.assert_held();
         await this._cursors.save(ctx, cursor);
         result = build_empty_result(
           site_id,
-          scan.libraries_scanned,
-          scan.files_stored,
-          scan.files_deduplicated,
-          scan.deleted_items,
-          scan.version_stats.total_versions_stored,
-          scan.version_stats.total_versions_unavailable,
-          errors,
-          warnings,
-          healthy,
-          scan.interrupted,
+          figures,
           true, // cursor_updated: the cursor was saved just above
           // `healthy`, not just `!interrupted`: a failed item still counts as processed, so a run
           // whose every file failed would otherwise read as `no_changes` when the truth is that
@@ -261,22 +268,10 @@ export class SharePointBackupService implements SharePointBackupUseCase {
             : undefined,
         );
       } else {
-        result = await this.finalize_snapshot(
-          ctx,
-          lease,
-          tenant_id,
-          site_id,
-          scan,
-          snapshot_id,
-          manifest_created_at,
-          scan.libraries_scanned,
-          options,
-          cursor,
-          errors,
-          warnings,
-          healthy,
-          retention.object_lock,
-        );
+        result = await this.finalize_snapshot(run, lease, scan, cursor, figures, {
+          created_at: manifest_created_at,
+          object_lock: retention.object_lock,
+        });
       }
       emit_operation_progress(options, {
         operation: 'backup',
@@ -293,53 +288,37 @@ export class SharePointBackupService implements SharePointBackupUseCase {
     }
   }
 
+  /** Writes the snapshot manifest, its version index and the cursor, then builds the result. */
   private async finalize_snapshot(
-    ctx: Awaited<ReturnType<TenantContextFactory['create']>>,
+    run: SiteBackupRun,
     lease: HeldOwnerLease,
-    tenant_id: string,
-    site_id: string,
     scan: SharePointLibraryScanResult,
-    snapshot_id: string,
-    manifest_created_at: Date,
-    libraries_scanned: number,
-    options: SharePointBackupOptions,
     cursor: SharePointDeltaCursor,
-    errors: string[],
-    warnings: string[],
-    healthy: boolean,
-    object_lock: ManifestObjectLockPolicy | undefined,
+    figures: SiteRunFigures,
+    stamp: Pick<SiteSnapshotDetails, 'created_at' | 'object_lock'>,
   ): Promise<SharePointBackupResult> {
-    const snapshot = build_snapshot_manifest(
-      tenant_id,
-      site_id,
-      scan.entries,
-      snapshot_id,
-      manifest_created_at,
-      options.site_url,
-      options.site_display_name,
-      object_lock,
-    );
+    const snapshot = build_snapshot_manifest(run, scan.entries, {
+      created_at: stamp.created_at,
+      site_url: run.options.site_url,
+      site_display_name: run.options.site_display_name,
+      object_lock: stamp.object_lock,
+    });
     await persist_snapshot_backup(
-      this._manifests,
-      this._file_indexes,
-      this._cursors,
-      ctx,
-      lease,
-      site_id,
-      snapshot,
-      scan.entries,
-      cursor,
-      scan.version_rows,
+      run,
+      {
+        manifests: this._manifests,
+        file_indexes: this._file_indexes,
+        cursors: this._cursors,
+        lease,
+      },
+      {
+        snapshot,
+        entries: scan.entries,
+        cursor,
+        collected_rows: scan.version_rows,
+      },
     );
 
-    return build_success_result(
-      site_id,
-      snapshot,
-      scan,
-      libraries_scanned,
-      errors,
-      warnings,
-      healthy,
-    );
+    return build_success_result(run.site_id, snapshot, figures);
   }
 }

@@ -7,6 +7,7 @@ import {
   type VersionStats,
 } from '@/services/backup/delta-item-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 // Issue #139: a removed item arrives with no name and no download URL. It must
 // become a deleted manifest entry, never a download attempt, and never a
@@ -79,15 +80,16 @@ describe('process_delta_item deletion handling (issue #139)', () => {
     });
 
     const outcome = await process_delta_item(
-      connector,
+      make_drive_backup_run({
+        connector,
+        owner_id: OWNER_ID,
+        snapshot_id: SNAPSHOT_ID,
+        ctx: make_ctx(),
+        tracking_state: state,
+        version_stats: version_stats(),
+        versions: EMPTY_VERSIONS,
+      }),
       deleted_item('i1'),
-      OWNER_ID,
-      SNAPSHOT_ID,
-      make_ctx(),
-      state,
-      version_stats(),
-      () => {},
-      EMPTY_VERSIONS,
     );
 
     expect(outcome.error).toBeUndefined();
@@ -106,15 +108,16 @@ describe('process_delta_item deletion handling (issue #139)', () => {
     });
 
     const outcome = await process_delta_item(
-      connector,
+      make_drive_backup_run({
+        connector,
+        owner_id: OWNER_ID,
+        snapshot_id: SNAPSHOT_ID,
+        ctx: make_ctx(),
+        tracking_state: state,
+        version_stats: version_stats(),
+        versions: EMPTY_VERSIONS,
+      }),
       deleted_item('i1'),
-      OWNER_ID,
-      SNAPSHOT_ID,
-      make_ctx(),
-      state,
-      version_stats(),
-      () => {},
-      EMPTY_VERSIONS,
     );
 
     expect(outcome.entry?.file_name).toBe('Budget.xlsx');
@@ -124,15 +127,16 @@ describe('process_delta_item deletion handling (issue #139)', () => {
     const { connector, downloads } = make_connector();
 
     const outcome = await process_delta_item(
-      connector,
+      make_drive_backup_run({
+        connector,
+        owner_id: OWNER_ID,
+        snapshot_id: SNAPSHOT_ID,
+        ctx: make_ctx(),
+        tracking_state: make_state(),
+        version_stats: version_stats(),
+        versions: EMPTY_VERSIONS,
+      }),
       deleted_item('unknown-item'),
-      OWNER_ID,
-      SNAPSHOT_ID,
-      make_ctx(),
-      make_state(),
-      version_stats(),
-      () => {},
-      EMPTY_VERSIONS,
     );
 
     expect(outcome.deleted_items).toBe(1);
@@ -144,7 +148,15 @@ describe('process_delta_item deletion handling (issue #139)', () => {
     const { connector, downloads } = make_connector();
 
     const outcome = await process_delta_item(
-      connector,
+      make_drive_backup_run({
+        connector,
+        owner_id: OWNER_ID,
+        snapshot_id: SNAPSHOT_ID,
+        ctx: make_ctx(),
+        tracking_state: make_state(),
+        version_stats: version_stats(),
+        versions: EMPTY_VERSIONS,
+      }),
       {
         item_id: 'i2',
         drive_id: 'd1',
@@ -156,13 +168,6 @@ describe('process_delta_item deletion handling (issue #139)', () => {
         etag: 'etag-1',
         download_url: 'https://example.invalid/content',
       },
-      OWNER_ID,
-      SNAPSHOT_ID,
-      make_ctx(),
-      make_state(),
-      version_stats(),
-      () => {},
-      EMPTY_VERSIONS,
     );
 
     expect(downloads).toEqual(['i2']);

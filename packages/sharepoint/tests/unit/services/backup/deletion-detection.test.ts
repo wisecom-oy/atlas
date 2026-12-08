@@ -10,6 +10,7 @@ import {
   type FileTrackingState,
   type LibraryProcessingState,
 } from '@/services/backup/library-item-processor';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 // Issue #139: removals arrive with the `deleted` facet, no name, and no download
 // URL. They must produce a deleted entry, skip the download, and clear any
@@ -67,19 +68,20 @@ describe('SharePoint deletion handling (issue #139)', () => {
     const library_state = make_library_state();
 
     await process_delta_item(
-      connector,
-      deleted_item('i1'),
-      SITE_ID,
-      SNAPSHOT_ID,
-      make_ctx(),
-      make_tracking({
-        previous_name_by_file_id: { i1: 'Budget.xlsx' },
-        previous_path_by_file_id: { i1: '/Shared Documents' },
-        previous_kind_by_file_id: { i1: 'file' },
+      make_site_backup_run({
+        connector,
+        site_id: SITE_ID,
+        snapshot_id: SNAPSHOT_ID,
+        ctx: make_ctx(),
+        tracking: make_tracking({
+          previous_name_by_file_id: { i1: 'Budget.xlsx' },
+          previous_path_by_file_id: { i1: '/Shared Documents' },
+          previous_kind_by_file_id: { i1: 'file' },
+        }),
+        versions: { watermarks: {}, pending: {}, rows: new Map() },
       }),
+      deleted_item('i1'),
       library_state,
-      { watermarks: {}, pending: {}, rows: new Map() },
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
     );
 
     expect(library_state.library_deleted_items).toBe(1);
@@ -106,18 +108,19 @@ describe('SharePoint deletion handling (issue #139)', () => {
     const library_state = make_library_state(poisoned);
 
     await process_delta_item(
-      connector,
-      deleted_item('i1'),
-      SITE_ID,
-      SNAPSHOT_ID,
-      make_ctx(),
-      make_tracking({
-        previous_name_by_file_id: { i1: 'Report.docx' },
-        previous_kind_by_file_id: { i1: 'file' },
+      make_site_backup_run({
+        connector,
+        site_id: SITE_ID,
+        snapshot_id: SNAPSHOT_ID,
+        ctx: make_ctx(),
+        tracking: make_tracking({
+          previous_name_by_file_id: { i1: 'Report.docx' },
+          previous_kind_by_file_id: { i1: 'file' },
+        }),
+        versions: { watermarks: {}, pending: {}, rows: new Map() },
       }),
+      deleted_item('i1'),
       library_state,
-      { watermarks: {}, pending: {}, rows: new Map() },
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
     );
 
     expect(library_state.failed_items.i1).toBeUndefined();

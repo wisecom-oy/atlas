@@ -1,12 +1,8 @@
 import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import type {
-  SharePointBackupOptions,
-  SharePointDeltaCursor,
   SharePointDeltaResult,
   SharePointDocumentLibrary,
   SharePointManifestEntry,
-  SharePointSiteConnector,
-  TenantContext,
 } from '@wisecom/atlas-types';
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
 import { retry_failed_items } from '@/services/backup/library-item-retry';
@@ -15,9 +11,8 @@ import {
   type FileTrackingState,
   type LibraryProcessingState,
   type ProcessedItemRef,
-  type VersionStatsState,
 } from '@/services/backup/library-item-processor';
-import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 import {
   summarize_package_items,
   type PackageReport,
@@ -28,10 +23,6 @@ import {
 } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
 import { permission_digests } from '@wisecom/atlas-drive/backup/sharing-capture';
 import { assert_delta_listing_complete } from '@wisecom/atlas-drive/backup/delta-listing-end';
-import {
-  create_item_metadata_capture,
-  type DriveItemMetadataCapture,
-} from '@wisecom/atlas-drive/backup/item-metadata-capture';
 
 export interface LibraryProcessingResult {
   entries: SharePointManifestEntry[];
@@ -88,29 +79,19 @@ export function clear_file_tracking_on_reset(
  * references, and the next run would see no work to redo (issue #339).
  */
 export async function process_single_library(
-  connector: SharePointSiteConnector,
-  versions: RunVersionCollector,
-  tenant_id: string,
-  site_id: string,
-  snapshot_id: string,
+  run: SiteBackupRun,
   library: SharePointDocumentLibrary,
-  options: SharePointBackupOptions,
-  previous_cursor: SharePointDeltaCursor | undefined,
-  tracking: FileTrackingState,
-  delta_link_by_drive: Record<string, string>,
-  ctx: TenantContext,
-  version_stats: VersionStatsState,
   failed_items: FailedItemLedger,
   on_item_processed?: (item: ProcessedItemRef) => void,
-  capture: DriveItemMetadataCapture = create_item_metadata_capture(connector),
 ): Promise<LibraryProcessingResult> {
+  const { options, tracking, capture } = run;
   const prev_delta =
     options.force_full === true
       ? undefined
-      : previous_cursor?.delta_link_by_drive[library.drive_id];
-  const delta: SharePointDeltaResult = await connector.fetch_delta(
-    tenant_id,
-    site_id,
+      : run.previous_cursor?.delta_link_by_drive[library.drive_id];
+  const delta: SharePointDeltaResult = await run.connector.fetch_delta(
+    run.tenant_id,
+    run.site_id,
     library.drive_id,
     prev_delta,
   );
@@ -135,20 +116,10 @@ export async function process_single_library(
   };
 
   let interrupted = await retry_failed_items(
-    connector,
-    tenant_id,
-    site_id,
-    snapshot_id,
+    run,
     library.drive_id,
-    ctx,
-    tracking,
     library_state,
-    versions,
-    version_stats,
-    options.should_interrupt,
     on_item_processed,
-    options.abort_signal,
-    capture,
   );
 
   // `$batch` reads of 20 shared items or folders, ahead of the loop that would read them one by one.
@@ -160,19 +131,7 @@ export async function process_single_library(
       break;
     }
     try {
-      await process_item_guarded(
-        connector,
-        item,
-        site_id,
-        snapshot_id,
-        ctx,
-        tracking,
-        library_state,
-        versions,
-        version_stats,
-        options.abort_signal,
-        capture,
-      );
+      await process_item_guarded(run, item, library_state);
     } catch (err) {
       throw_if_storage_full(err);
       // The guard records a failed item and carries on, except for a cancelled transfer, which it
@@ -193,7 +152,7 @@ export async function process_single_library(
   }
   const package_report = summarize_package_items(delta.items, incomplete_item_ids);
 
-  if (!interrupted) delta_link_by_drive[library.drive_id] = delta.delta_link;
+  if (!interrupted) run.delta_link_by_drive[library.drive_id] = delta.delta_link;
 
   return {
     entries: library_state.library_entries,

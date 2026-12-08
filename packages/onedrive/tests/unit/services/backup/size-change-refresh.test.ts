@@ -6,6 +6,7 @@ import {
   process_delta_item,
   type DriveTrackingState,
 } from '@/services/backup/delta-item-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 // Issue #759: OneDrive gets the same refresh as SharePoint. The entry must record the stored size.
 
@@ -56,15 +57,13 @@ describe('OneDrive file that grows on its first download (issue #759)', () => {
     };
 
     const outcome = await process_delta_item(
-      connector,
+      make_drive_backup_run({
+        connector,
+        ctx,
+        tracking_state: state,
+        versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+      }),
       make_item(),
-      'owner-1',
-      'snap-1',
-      ctx,
-      state,
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-      () => {},
-      { watermarks: {}, pending: {}, rows: new Map() } as never,
     );
 
     expect(connector.fetch_item_by_id).toHaveBeenCalledWith(

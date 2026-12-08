@@ -11,6 +11,7 @@ import {
   type FileTrackingState,
   type LibraryProcessingState,
 } from '@/services/backup/library-item-processor';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 // Issue #895, SharePoint twin of the OneDrive test: a file below 64 MiB whose URL expired and whose
 // refresh and /content fallback failed too is recorded without spending an attempt. The file
@@ -81,15 +82,13 @@ async function run_once(
     previous_kind_by_file_id: {},
   };
   const pending = process_delta_item(
-    connector,
+    make_site_backup_run({
+      connector,
+      tracking,
+      versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+    }),
     ITEM,
-    'site-1',
-    'snap-1',
-    {} as never,
-    tracking,
     library,
-    { watermarks: {}, pending: {}, rows: new Map() } as never,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
   );
   await vi.runAllTimersAsync();
   await pending;

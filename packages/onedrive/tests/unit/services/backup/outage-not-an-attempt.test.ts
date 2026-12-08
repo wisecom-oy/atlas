@@ -17,6 +17,7 @@ import {
 import { record_item_outcome_failure } from '@/services/backup/drive-item-outcome';
 import { resolve_retry_items } from '@/services/backup/failed-item-retry';
 import type { SingleDriveResult } from '@/services/backup/backup-drive-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 // Issue #857: a download or a re-read that fails because Microsoft 365 is down, throttling, or the
 // connection dropped must not spend one of the file's five attempts. Five scheduled runs inside one
@@ -65,15 +66,11 @@ async function run_once(
     previous_kind_by_file_id: {},
   };
   const outcome = await process_delta_item(
-    {} as never,
+    make_drive_backup_run({
+      tracking_state: tracking,
+      versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+    }),
     ITEM,
-    'owner-1',
-    'snap-1',
-    {} as never,
-    tracking,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    () => {},
-    { watermarks: {}, pending: {}, rows: new Map() } as never,
   );
   record_item_outcome_failure(result, new Set(), 'drive-1', ITEM, outcome);
 }
@@ -130,7 +127,12 @@ describe('OneDrive re-read of a listed file during an outage (issue #857)', () =
     const connector = {
       fetch_item_by_id: vi.fn().mockRejectedValue(err),
     } as unknown as OneDriveConnector;
-    return resolve_retry_items(connector, 'tenant-1', 'owner-1', 'drive-1', ledger, new Set());
+    return resolve_retry_items(
+      { connector, tenant_id: 'tenant-1', owner_id: 'owner-1', control: {} },
+      'drive-1',
+      ledger,
+      new Set(),
+    );
   }
 
   it('does not spend an attempt on a connection reset', async () => {

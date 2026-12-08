@@ -12,6 +12,7 @@ import { process_single_library } from '@/services/backup/backup-library-process
 import type { LibraryProcessingResult } from '@/services/backup/backup-library-processor';
 import type { FileTrackingState } from '@/services/backup/library-item-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 vi.mock('@/services/backup/backup-library-processor', () => ({
   process_single_library: vi.fn(),
@@ -46,20 +47,26 @@ describe('scan_all_libraries', () => {
     const entries = Array.from({ length: BEYOND_ARGUMENT_LIMIT }, (_, i) => make_entry(i));
     vi.mocked(process_single_library).mockResolvedValue(library_result(entries));
 
-    const result = await scan_all_libraries({
-      connector: {} as SharePointSiteConnector,
-      versions: { rows: new Map(), watermarks: {}, pending: {} } as unknown as RunVersionCollector,
-      tenant_id: 't',
-      site_id: 'site-1',
-      snapshot_id: 'snap-1',
-      libraries: [{ drive_id: 'lib-1', drive_name: 'Documents' } as SharePointDocumentLibrary],
-      options: {} as SharePointBackupOptions,
-      previous_cursor: undefined,
-      tracking: {} as FileTrackingState,
-      delta_link_by_drive: {},
-      ctx: {} as TenantContext,
-      initial_failed_items: {} as FailedItemLedger,
-    });
+    const result = await scan_all_libraries(
+      make_site_backup_run({
+        connector: {} as SharePointSiteConnector,
+        versions: {
+          rows: new Map(),
+          watermarks: {},
+          pending: {},
+        } as unknown as RunVersionCollector,
+        tenant_id: 't',
+        site_id: 'site-1',
+        snapshot_id: 'snap-1',
+        options: {} as SharePointBackupOptions,
+        previous_cursor: undefined,
+        tracking: {} as FileTrackingState,
+        delta_link_by_drive: {},
+        ctx: {} as TenantContext,
+      }),
+      [{ drive_id: 'lib-1', drive_name: 'Documents' } as SharePointDocumentLibrary],
+      {} as FailedItemLedger,
+    );
 
     expect(result.errors).toEqual([]);
     expect(result.entries).toHaveLength(BEYOND_ARGUMENT_LIMIT);

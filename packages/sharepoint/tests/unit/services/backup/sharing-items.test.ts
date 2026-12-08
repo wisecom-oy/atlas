@@ -3,7 +3,6 @@ import type {
   DrivePermission,
   SharePointDeltaItem,
   SharePointSiteConnector,
-  TenantContext,
 } from '@wisecom/atlas-types';
 import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
 import { DriveSharingCapture } from '@wisecom/atlas-drive/backup/sharing-capture';
@@ -15,6 +14,7 @@ import {
   type LibraryProcessingState,
 } from '@/services/backup/library-item-processor';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 vi.mock('@/services/backup/backup-file-processor', () => ({ process_backup_file: vi.fn() }));
 
@@ -67,17 +67,15 @@ const capture = new DriveItemMetadataCapture(
 
 async function process(item: SharePointDeltaItem, state: LibraryProcessingState): Promise<void> {
   await process_delta_item(
-    {} as SharePointSiteConnector,
+    make_site_backup_run({
+      connector: {} as SharePointSiteConnector,
+      snapshot_id: 'sp-snap-2',
+      tracking: tracking(),
+      versions: { watermarks: {}, pending: {}, rows: new Map() },
+      capture,
+    }),
     item,
-    'site-1',
-    'sp-snap-2',
-    {} as TenantContext,
-    tracking(),
     state,
-    { watermarks: {}, pending: {}, rows: new Map() },
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    undefined,
-    capture,
   );
 }
 

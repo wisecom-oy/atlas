@@ -1,10 +1,6 @@
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
 import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
-import type {
-  SharePointDeltaItem,
-  SharePointSiteConnector,
-  TenantContext,
-} from '@wisecom/atlas-types';
+import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 import { AuthError } from '@wisecom/atlas-types';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import {
@@ -14,16 +10,14 @@ import {
 } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
 import { is_transient_drive_failure } from '@wisecom/atlas-drive/backup/transient-download-failure';
 import { resolve_retry_read_not_found } from '@wisecom/atlas-drive/backup/retry-read-not-found';
-import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
 import { is_permission_read_failure } from '@wisecom/atlas-drive/backup/unread-permissions';
 import {
   process_item_guarded,
   type FileTrackingState,
   type LibraryProcessingState,
   type ProcessedItemRef,
-  type VersionStatsState,
 } from '@/services/backup/library-item-processor';
-import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 
 /**
  * Re-fetches items this drive failed on previously, before new delta changes.
@@ -31,31 +25,15 @@ import type { RunVersionCollector } from '@/services/versioning/version-sync';
  * second chance; items past the retry budget are reported but not re-fetched.
  */
 export async function retry_failed_items(
-  connector: SharePointSiteConnector,
-  tenant_id: string,
-  site_id: string,
-  snapshot_id: string,
+  run: SiteBackupRun,
   drive_id: string,
-  ctx: TenantContext,
-  tracking: FileTrackingState,
   library_state: LibraryProcessingState,
-  versions: RunVersionCollector,
-  version_stats: VersionStatsState,
-  should_interrupt?: () => boolean,
   on_item_processed?: (item: ProcessedItemRef) => void,
-  abort_signal?: AbortSignal,
-  capture?: DriveItemMetadataCapture,
 ): Promise<boolean> {
+  const { should_interrupt, abort_signal } = run.options;
   for (const record of retryable_items(library_state.failed_items, drive_id)) {
     if (should_interrupt?.() === true) return true;
-    const item = await refetch_or_record(
-      connector,
-      tenant_id,
-      site_id,
-      drive_id,
-      record,
-      library_state,
-    );
+    const item = await refetch_or_record(run, drive_id, record, library_state);
 
     if (!item) {
       on_item_processed?.({ file_name: record.name, kind: 'file' });
@@ -67,21 +45,9 @@ export async function retry_failed_items(
     // classify as "no change" and leave the item stuck in the ledger. An item
     // listed for its permission read had its content stored, so it keeps its
     // tracking and only its permissions are read again, as on OneDrive (#856).
-    if (!is_permission_read_failure(record)) forget_item_tracking(tracking, record.item_id);
+    if (!is_permission_read_failure(record)) forget_item_tracking(run.tracking, record.item_id);
     try {
-      await process_item_guarded(
-        connector,
-        item,
-        site_id,
-        snapshot_id,
-        ctx,
-        tracking,
-        library_state,
-        versions,
-        version_stats,
-        abort_signal,
-        capture,
-      );
+      await process_item_guarded(run, item, library_state);
     } catch (err) {
       throw_if_storage_full(err);
       // Cancelled mid-retry: the item keeps the attempt count it already had, and the caller
@@ -111,13 +77,12 @@ export async function retry_failed_items(
  * having updated the ledger itself.
  */
 async function refetch_or_record(
-  connector: SharePointSiteConnector,
-  tenant_id: string,
-  site_id: string,
+  run: Pick<SiteBackupRun, 'connector' | 'tenant_id' | 'site_id'>,
   drive_id: string,
   record: FailedItemRecord,
   library_state: LibraryProcessingState,
 ): Promise<SharePointDeltaItem | undefined> {
+  const { connector, tenant_id, site_id } = run;
   try {
     const item = await connector.fetch_item_by_id(tenant_id, site_id, drive_id, record.item_id);
     if (item) return item;

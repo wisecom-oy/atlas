@@ -302,13 +302,10 @@ describe('OneDrive persistent item failure (issue #34)', () => {
     const connector = { fetch_item_by_id } as unknown as OneDriveConnector;
 
     const result = await resolve_retry_items(
-      connector,
-      't',
-      OWNER_ID,
+      { connector, tenant_id: 't', owner_id: OWNER_ID, control: { should_interrupt: () => true } },
       DRIVE_ID,
       { p1: make_failure('p1', 1) },
       new Set<string>(),
-      () => true,
     );
 
     expect(result.interrupted).toBe(true);

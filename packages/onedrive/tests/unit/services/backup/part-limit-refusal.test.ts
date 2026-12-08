@@ -15,6 +15,7 @@ import {
 } from '@/services/backup/delta-item-processor';
 import { record_item_outcome_failure } from '@/services/backup/drive-item-outcome';
 import type { SingleDriveResult } from '@/services/backup/backup-drive-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 // Issue #925: a file too large for the multipart part limit uploaded 78 GiB, failed, and spent one
 // of its five attempts per run. It is now refused before any upload and recorded as permanently
@@ -71,15 +72,11 @@ describe('a file too large for the multipart part limit (issue #925)', () => {
     vi.mocked(process_backup_file).mockRejectedValueOnce(refusal);
 
     const outcome = await process_delta_item(
-      {} as never,
+      make_drive_backup_run({
+        tracking_state: empty_state(),
+        versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+      }),
       ITEM,
-      'owner-1',
-      'snap-1',
-      {} as never,
-      empty_state(),
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-      () => {},
-      { watermarks: {}, pending: {}, rows: new Map() } as never,
     );
     const result = empty_result();
     record_item_outcome_failure(result, new Set(), 'drive-1', ITEM, outcome);
