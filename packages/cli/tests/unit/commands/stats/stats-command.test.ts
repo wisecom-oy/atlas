@@ -9,7 +9,10 @@ import {
   type StatsUseCase,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import { register_stats_command } from '@/commands/stats/stats.command';
 import { bucket_stats, drive_stats, mailbox_stats } from './stats-fixtures';
 

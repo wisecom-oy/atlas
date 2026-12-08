@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
-import { stub_graph_client, type GraphCall } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/drive/stub-folder-color-reader';
+import {
+  stub_graph_client,
+  type GraphCall,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import type { DriveDeltaItem } from '@/drive-ports';
 import { DriveFolderColorCapture } from '@/backup/metadata-capture/folder-color-capture';
 import { fetch_drive_folder_colors } from '@/graph/graph-folder-color-fetch';

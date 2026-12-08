@@ -5,7 +5,10 @@
  */
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { graph_error, stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  graph_error,
+  stub_graph_client,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { create_event } from '@/adapters/graph-calendar-events';
 import { create_calendar } from '@/adapters/graph-calendar-calendars';
 

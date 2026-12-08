@@ -18,7 +18,7 @@ import {
   make_manifests,
   make_service,
 } from './backup-determinism.fixtures';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 function stored_entry(file_id: string, drive_id = 'drive-1'): SharePointManifestEntry {
   return {

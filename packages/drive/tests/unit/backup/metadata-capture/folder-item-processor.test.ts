@@ -5,7 +5,7 @@ import {
   process_folder_item,
   type DriveItemTracking,
 } from '@/backup/metadata-capture/folder-item-processor';
-import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
+import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/drive/stub-folder-color-reader';
 import { DriveSharingCapture } from '@/backup/metadata-capture/sharing-capture';
 import { DriveFolderColorCapture } from '@/backup/metadata-capture/folder-color-capture';
 import { DriveItemMetadataCapture } from '@/backup/metadata-capture/item-metadata-capture';

@@ -12,7 +12,7 @@ import {
   TEAMS_SAVE_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
-import { pipe_stdin } from '@wisecom/atlas-types/testing/piped-stdin';
+import { pipe_stdin } from '@wisecom/atlas-types/testing/process-io/piped-stdin';
 import { register_onedrive_command } from '@/commands/onedrive/onedrive.command';
 import { register_sharepoint_command } from '@/commands/sharepoint/sharepoint.command';
 import { register_teams_command } from '@/commands/teams/teams.command';

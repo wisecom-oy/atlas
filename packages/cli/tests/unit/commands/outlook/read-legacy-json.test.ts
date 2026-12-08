@@ -3,7 +3,10 @@ import { Container } from 'inversify';
 import 'reflect-metadata';
 import { CATALOG_USE_CASE_TOKEN, type AttachmentEntry } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import { execute_outlook_read } from '@/commands/outlook/catalog.handlers';
 
 let read_message: ReturnType<typeof vi.fn>;

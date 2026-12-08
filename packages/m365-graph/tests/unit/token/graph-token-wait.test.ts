@@ -17,7 +17,7 @@ import {
   graph_json_response,
   held_graph_fetch,
   type HeldGraphFetch,
-} from '@wisecom/atlas-types/testing/held-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/held-graph-fetch';
 import { create_graph_client } from '@/client/graph-client.factory';
 import { with_graph_retry } from '@/retry/graph-request-error-handler';
 import { TypedTokenAuthProvider } from '@/token/graph-token-auth-provider';

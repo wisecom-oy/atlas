@@ -4,7 +4,7 @@ import type {
 } from '@/ports/storage/readable-listing.port';
 import type { TenantContext } from '@/ports/tenant/context.port';
 import type { DrivePermission } from '@/domain/drive/permission';
-import { stub_tenant_context } from '@/testing/stub-tenant-context';
+import { stub_tenant_context } from '@/testing/tenant-context/stub-tenant-context';
 
 /** A delta item both drive providers accept: a file, live or deleted. */
 export interface StubDriveItem {

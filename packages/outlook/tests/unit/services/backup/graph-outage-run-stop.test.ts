@@ -5,8 +5,8 @@ import {
   ATTEMPTS_PER_RETRY_CHAIN,
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { MESSAGE_CAPTURE_CONCURRENCY } from '@/services/backup/message-page-capture';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';

@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { send_upload_chunk, type UploadChunk } from '@/transfer/graph-upload-session-chunk';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({

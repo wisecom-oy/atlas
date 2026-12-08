@@ -1,6 +1,6 @@
 import type { TenantContext } from '@/ports/tenant/context.port';
-import { stub_object_storage } from '@/testing/stub-object-storage';
-import { stub_tenant_create_content_hmac } from '@/testing/stub-tenant-create-content-hmac';
+import { stub_object_storage } from '@/testing/object-storage/stub-object-storage';
+import { stub_tenant_create_content_hmac } from '@/testing/tenant-context/stub-tenant-create-content-hmac';
 
 /** A tenant context stub whose objects live in the `objects` map, stored in plaintext. */
 export interface StubTenantContext {

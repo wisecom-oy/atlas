@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import { print_calendar_stats, print_contacts_stats } from '@/commands/stats/full-snapshot.view';
 import { calendar_stats, contacts_stats } from './stats-fixtures';
 

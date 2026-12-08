@@ -4,7 +4,7 @@ import { RefusedWriteError, UnreadableObjectsError } from '@wisecom/atlas-types'
 import {
   in_memory_tenant_context,
   type InMemoryTenantContext,
-} from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+} from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import {
   READER_CHECKS_NOTHING,
   write_encrypted_json,

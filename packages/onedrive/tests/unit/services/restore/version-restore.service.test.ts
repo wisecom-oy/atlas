@@ -10,9 +10,9 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import { OneDriveVersionRestoreService } from '@/services/restore/version-restore.service';
-import { readable_indexes } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_indexes } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 const TENANT_ID = 'tenant-1';
 const OWNER_ID = '00000000-0000-0000-0000-000000000001';

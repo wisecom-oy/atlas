@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 import { CdnHttpError } from '@wisecom/atlas-drive/backup/download/cdn-chunk-errors';

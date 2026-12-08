@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { AuthError, StorageFullError } from '@wisecom/atlas-types';
 import type { MailboxConnector, MailMessage } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import {
   capture_page_messages,
   MESSAGE_CAPTURE_CONCURRENCY,

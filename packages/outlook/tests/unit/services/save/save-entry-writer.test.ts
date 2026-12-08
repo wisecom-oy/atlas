@@ -3,7 +3,7 @@ import { save_json_entry } from '@/services/save/save-entry-writer';
 import type { EntryResult } from '@/services/save/save-entry-writer';
 import type { SaveArchive } from '@/services/save/save-zip-writer';
 import type { AttachmentEntry, ManifestEntry, TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 interface AppendedEml {
   folder: string;

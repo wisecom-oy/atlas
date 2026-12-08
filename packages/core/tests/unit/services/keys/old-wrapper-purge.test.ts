@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TenantContextFactory, TenantStorageContext } from '@wisecom/atlas-types';
 import { ObjectLockRetainedError } from '@wisecom/atlas-types';
-import { in_memory_versioned_storage } from '@wisecom/atlas-types/testing/in-memory-versioned-storage';
+import { in_memory_versioned_storage } from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
 import { EnvelopeKeyService } from '@/adapters/keystore/envelope-key-service.adapter';
 import { OldWrapperPurgeService } from '@/services/keys/old-wrapper-purge.service';
 import { StorageOwnerLeases } from '@/services/lease/storage-owner-leases';

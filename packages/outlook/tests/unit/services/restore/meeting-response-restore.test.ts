@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { restore_one_entry } from '@/services/restore/restore-execution-orchestrator';
 import type { ManifestEntry, RestoreConnector } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { sha } from './mime-entry.fixtures';
 import {
   HTML_BODY_PART,

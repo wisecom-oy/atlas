@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StorageError, UnreadableContentError } from '@wisecom/atlas-types';
 import type { CalendarDeltaCursor } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { S3CalendarDeltaCursorRepository } from '@/adapters/s3-calendar-delta-cursor-repository.adapter';
 import { calendar_delta_cursor_key } from '@/services/shared/storage-keys';
 

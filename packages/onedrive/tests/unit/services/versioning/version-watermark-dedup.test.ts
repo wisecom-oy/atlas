@@ -5,11 +5,14 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 // Issue #161: version dedup used to preload the whole version index on every

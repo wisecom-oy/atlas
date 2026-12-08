@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import type { CatalogService } from '@/services/catalog/catalog.service';
 import type { ManifestRepository, TenantContext } from '@wisecom/atlas-types';
 import { build_catalog_harness, make_manifest, summary_listing } from './catalog-service.fixtures';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 function entries(...object_ids: string[]) {
   return object_ids.map((object_id) => ({

@@ -7,7 +7,7 @@ import type {
   MailboxSummary,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { CatalogService } from '@/services/catalog/catalog.service';
 import { merge_snapshot_entries } from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-entry-merger';
 import { StatsService } from '@wisecom/atlas-core/services/stats/stats.service';

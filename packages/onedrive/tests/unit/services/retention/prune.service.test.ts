@@ -10,7 +10,7 @@ import { OwnerBusyError } from '@wisecom/atlas-types';
 import {
   readable_indexes,
   readable_summaries,
-} from '@wisecom/atlas-types/testing/readable-listing';
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { OneDriveSnapshotPruneService } from '@/services/retention/prune.service';
 

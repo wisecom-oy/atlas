@@ -4,7 +4,7 @@ import type {
   SharePointDeltaItem,
   SharePointSiteConnector,
 } from '@wisecom/atlas-types';
-import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
+import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/drive/stub-folder-color-reader';
 import { process_single_library } from '@/services/backup/backup-library-processor';
 import { build_tracking_state } from '@/services/backup/file-tracking-state';
 import type { FileTrackingState } from '@/services/backup/library-item-processor';

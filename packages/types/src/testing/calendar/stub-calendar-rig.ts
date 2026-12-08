@@ -1,16 +1,16 @@
 import type { TenantContextFactory } from '@/ports/tenant/context.port';
-import { delta_of, fake_calendar_connector } from '@/testing/stub-calendar-ports';
-import type { FakeCalendarConnector } from '@/testing/stub-calendar-ports';
+import { delta_of, fake_calendar_connector } from '@/testing/calendar/stub-calendar-ports';
+import type { FakeCalendarConnector } from '@/testing/calendar/stub-calendar-ports';
 import {
   memory_calendar_cursors,
   memory_calendar_manifests,
-} from '@/testing/stub-calendar-repositories';
+} from '@/testing/calendar/stub-calendar-repositories';
 import type {
   MemoryCalendarCursors,
   MemoryCalendarManifests,
-} from '@/testing/stub-calendar-repositories';
-import { tenant_factory_for } from '@/testing/stub-contacts-ports';
-import { stub_tenant_context } from '@/testing/stub-tenant-context';
+} from '@/testing/calendar/stub-calendar-repositories';
+import { tenant_factory_for } from '@/testing/contacts/stub-contacts-ports';
+import { stub_tenant_context } from '@/testing/tenant-context/stub-tenant-context';
 
 /** In-memory stores a calendar service runs against. `objects` is the bucket behind the storage. */
 export interface CalendarStores extends FakeCalendarConnector {

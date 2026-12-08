@@ -6,11 +6,11 @@ import {
   graph_error_response,
   queued_graph_fetch,
   throttled_graph_response,
-} from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   recording_throttle_coordinator,
   type RecordingThrottleCoordinator,
-} from '@wisecom/atlas-types/testing/recording-throttle-coordinator';
+} from '@wisecom/atlas-types/testing/graph-traffic/recording-throttle-coordinator';
 import { fetch_contact_photo } from '@/adapters/graph-contacts-items';
 
 /**

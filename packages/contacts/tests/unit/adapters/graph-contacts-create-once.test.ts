@@ -5,7 +5,10 @@
  */
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { graph_error, stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  graph_error,
+  stub_graph_client,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { create_contact } from '@/adapters/graph-contacts-items';
 import { create_contact_folder } from '@/adapters/graph-contacts-folders';
 

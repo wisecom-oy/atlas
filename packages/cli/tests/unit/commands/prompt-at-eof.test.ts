@@ -7,7 +7,7 @@ import { Command } from 'commander';
 import { Container } from 'inversify';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
 import { DELETION_USE_CASE_TOKEN, SAVE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
-import { pipe_stdin } from '@wisecom/atlas-types/testing/piped-stdin';
+import { pipe_stdin } from '@wisecom/atlas-types/testing/process-io/piped-stdin';
 import { register_outlook_command } from '@/commands/outlook/outlook.command';
 import { register_tenant_delete_command } from '@/commands/tenant/delete.command';
 import { handle_fatal_error } from '@/fatal-error';

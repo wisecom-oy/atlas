@@ -6,9 +6,12 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
 

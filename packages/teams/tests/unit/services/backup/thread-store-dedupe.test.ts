@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamsGraphResource } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import { store_thread, type ThreadStoreResult } from '@/services/backup/thread-store';
 import { CHANNEL_ID, deleted, hosted_body, make_harness, message } from './thread-store-harness';

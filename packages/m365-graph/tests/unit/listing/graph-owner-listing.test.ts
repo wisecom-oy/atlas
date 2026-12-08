@@ -13,7 +13,7 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { read_owner_listing, read_user_exists } from '@/listing/graph-owner-listing';
 
 const OWNER = '00000000-0000-0000-0000-00000000abcd';

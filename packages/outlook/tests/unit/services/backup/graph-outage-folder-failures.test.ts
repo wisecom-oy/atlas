@@ -8,8 +8,8 @@ import type { MailboxDeltaCursor, Manifest, SyncResult } from '@wisecom/atlas-ty
 import {
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';

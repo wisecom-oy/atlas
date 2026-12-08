@@ -6,8 +6,8 @@ import type {
   TeamsStoredBlobRef,
   TenantContext,
 } from '@wisecom/atlas-types';
-import type { StubEncryptedObjectStore } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import type { StubEncryptedObjectStore } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import {
   empty_export_tally,
   type ExportTally,

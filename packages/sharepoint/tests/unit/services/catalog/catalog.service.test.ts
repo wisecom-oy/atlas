@@ -1,4 +1,4 @@
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type {
   SharePointFileVersionIndex,
@@ -10,12 +10,12 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { SharePointCatalogService } from '@/services/catalog/catalog.service';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import {
   latest_readable,
   readable_indexes,
   readable_manifests,
-} from '@wisecom/atlas-types/testing/readable-listing';
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 const TENANT_ID = 'tenant-1';
 const SITE_ID = 'site-abc';

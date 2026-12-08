@@ -3,9 +3,9 @@
  * revoked credential, failed every remaining file one by one and the restore exited 2. It now ends
  * the restore with the typed error, after the files restored before it, and sends nothing more.
  */
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -20,7 +20,7 @@ import {
   type TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { OneDriveRestoreService } from '@/services/restore/restore.service';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({

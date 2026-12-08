@@ -7,12 +7,12 @@ import type {
   SharePointFileVersion,
   SharePointSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
 import {
   stub_drive_stores,
   stub_graph_drive,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 import { SharePointBackupService } from '@/services/backup/backup.service';

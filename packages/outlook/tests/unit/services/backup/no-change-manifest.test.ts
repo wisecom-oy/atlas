@@ -5,7 +5,7 @@ import type {
   Manifest,
 } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness, make_delta } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issue #370. Outlook backup wrote a snapshot manifest on every run, including runs where the

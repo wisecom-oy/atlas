@@ -5,8 +5,8 @@ import type { CalendarEventEntry } from '@wisecom/atlas-types';
 import {
   in_memory_tenant_context,
   type InMemoryTenantContext,
-} from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-repositories';
+} from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/calendar/stub-calendar-repositories';
 import {
   MAILBOX,
   SNAPSHOT,
@@ -14,8 +14,8 @@ import {
   save_snapshot,
   stored_event,
   stored_file,
-} from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
 
 import { CalendarVerificationService } from '@/services/verification/verification.service';
 

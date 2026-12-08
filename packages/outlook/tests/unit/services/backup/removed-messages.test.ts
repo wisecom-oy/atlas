@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeltaSyncResult, Manifest } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issue #512. A delta run's `@removed` ids were dropped, so a snapshot chain brought back mail

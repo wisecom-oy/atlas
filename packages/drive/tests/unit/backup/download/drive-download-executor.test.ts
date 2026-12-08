@@ -1,4 +1,4 @@
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { classify_download_failure, DownloadRefusedError } from '@wisecom/atlas-m365-graph';
 import type { CdnChunkDownloader } from '@/backup/download/cdn-chunk-download';

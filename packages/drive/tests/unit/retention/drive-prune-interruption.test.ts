@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crash_after_writes } from '@wisecom/atlas-types/testing/crash-after-writes';
+import { crash_after_writes } from '@wisecom/atlas-types/testing/object-storage/crash-after-writes';
 import {
   current_state,
   prune,

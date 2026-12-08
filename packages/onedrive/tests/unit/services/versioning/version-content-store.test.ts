@@ -7,8 +7,8 @@ import type {
   OneDriveFileVersion,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { LARGE_FILE_THRESHOLD } from '@/services/backup/large-file-pipeline';
 import { sync_file_versions } from '@/services/versioning/version-sync';
 

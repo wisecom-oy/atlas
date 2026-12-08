@@ -4,7 +4,7 @@ import { UnreadableObjectsError } from '@wisecom/atlas-types';
 import {
   in_memory_tenant_context,
   type InMemoryTenantContext,
-} from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+} from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { read_encrypted_json } from '@/services/shared/stored-objects/stored-json-reader';
 import {
   stored_count,

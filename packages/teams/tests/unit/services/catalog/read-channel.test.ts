@@ -15,7 +15,7 @@ import {
   UnreadableContentError,
   UnreadableObjectsError,
 } from '@wisecom/atlas-types';
-import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import { TeamsCatalogService } from '@/services/catalog/catalog.service';
 import { message_ref, put_blob, put_message, stub_save_context, TEAM } from '../save/save-harness';
 import { channel_entry, channel_shard, snapshot_index } from '../save/save-service-harness';

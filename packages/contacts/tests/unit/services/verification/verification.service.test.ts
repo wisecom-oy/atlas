@@ -7,8 +7,8 @@ import type { ContactManifestEntry, ContactsSnapshotManifest } from '@wisecom/at
 import {
   memory_manifests,
   tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { ContactsVerificationService } from '@/services/verification/verification.service';
 

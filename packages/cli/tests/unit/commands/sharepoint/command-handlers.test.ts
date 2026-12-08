@@ -8,7 +8,10 @@ import {
   SHAREPOINT_VERIFICATION_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import {
   execute_sharepoint_backup,
   execute_sharepoint_list_sites,

@@ -3,7 +3,7 @@ import {
   classify_empty_run,
   type EmptyRunEvidence,
 } from '@/backup/run-outcome/empty-run-classifier';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 // Issue #572: folders and the library root are delta items but not content, so a full crawl that
 // walked only those must report `no_content`. Only walked files distinguish `no_changes`.

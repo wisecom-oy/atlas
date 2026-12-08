@@ -5,11 +5,11 @@ import type {
   CalendarSnapshotManifest,
   CalendarSnapshotSummary,
 } from '@wisecom/atlas-types';
-import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-repositories';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/calendar/stub-calendar-repositories';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { describe, expect, it } from 'vitest';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 import { CalendarCatalogService } from '@/services/catalog/catalog.service';
 

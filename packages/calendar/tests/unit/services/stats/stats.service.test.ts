@@ -3,9 +3,12 @@ import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import type { CalendarSnapshotManifest } from '@wisecom/atlas-types';
 import { UnreadableObjectsError } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { MAILBOX, SOURCE_CALENDARS } from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import {
+  MAILBOX,
+  SOURCE_CALENDARS,
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 import { S3CalendarManifestRepository } from '@/adapters/s3-calendar-manifest-repository.adapter';
 import { CalendarStatsService } from '@/services/stats/stats.service';
 import { calendar_manifest_key, calendar_summary_key } from '@/services/shared/storage-keys';

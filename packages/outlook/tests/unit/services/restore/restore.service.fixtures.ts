@@ -3,7 +3,7 @@ import {
   type StubOwnerLeases,
 } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { OWNER_LEASE_TOKEN } from '@wisecom/atlas-types';
-import { outlook_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { vi } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
@@ -22,12 +22,15 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/stub-tenant-create-decipher';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-decipher';
 import { createHash } from 'node:crypto';
 import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /** Builds a minimal Outlook manifest entry for restore service tests. */
 export function make_restore_entry(id: string, folder_id: string): ManifestEntry {

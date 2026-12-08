@@ -1,4 +1,4 @@
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type {
@@ -12,7 +12,7 @@ import { SharePointBackupService } from '@/services/backup/backup.service';
 import { SharePointRestoreService } from '@/services/restore/restore.service';
 import { SharePointSaveService } from '@/services/save/save.service';
 import { SharePointVerificationService } from '@/services/verification/verification.service';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 vi.mock('@wisecom/atlas-drive/restore/streaming-restore', () => ({

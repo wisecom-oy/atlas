@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import {
   graph_error_response,
   queued_graph_fetch,
-} from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import { create_graph_client } from '@/client/graph-client.factory';
 import { with_graph_retry } from '@/retry/graph-request-error-handler';
 import { TypedTokenAuthProvider } from '@/token/graph-token-auth-provider';

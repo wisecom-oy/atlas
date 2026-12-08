@@ -9,7 +9,7 @@ import {
   ATTEMPTS_PER_RETRY_CHAIN,
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
 import { backup_channel } from '@/services/backup/channel-backup-processor';
 import { channel_output, make_ports, TEAM_ID, TENANT_ID } from './backup-service-harness';
 

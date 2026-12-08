@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ThrottledError } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import {
   UploadChunkTransportError,
   is_upload_chunk_retry_safe,

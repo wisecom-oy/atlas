@@ -10,16 +10,16 @@ import {
   contact,
   memory_manifests,
   tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
 import {
   CONTACTS_MAILBOX,
   CONTACTS_SNAPSHOT,
   contacts_snapshot,
   contacts_target,
   stored_contact,
-} from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { ContactsCatalogService } from '@/services/catalog/catalog.service';
 import { ContactsRestoreService } from '@/services/restore/restore.service';

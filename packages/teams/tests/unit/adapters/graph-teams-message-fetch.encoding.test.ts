@@ -1,6 +1,6 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { describe, expect, it } from 'vitest';
-import { stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { stub_graph_client } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import {
   fetch_message_delta_page,
   list_channel_messages_page,

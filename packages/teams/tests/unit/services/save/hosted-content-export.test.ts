@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamsHostedRef } from '@wisecom/atlas-types';
-import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import { export_hosted_contents } from '@/services/save/hosted-content-export';
 import { put_blob, stub_save_context, thread_context } from './save-harness';
 

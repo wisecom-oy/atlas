@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { append_recrawl_tombstones } from '@/backup/delta-scan/recrawl-tombstones';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issue #626. `push(...tombstones)` passes every tombstone as a call argument and throws

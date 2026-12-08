@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ManifestObjectLockPolicy, SharePointSnapshotManifest } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { S3SharePointManifestRepository } from '@/adapters/s3-sharepoint-manifest-repository.adapter';
 import { SHAREPOINT_KEYS } from '@/services/shared/storage-keys';
 

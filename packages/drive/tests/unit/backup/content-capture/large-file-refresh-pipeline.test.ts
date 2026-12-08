@@ -2,7 +2,7 @@ import { createCipheriv, randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { DownloadRefusedError } from '@wisecom/atlas-m365-graph';
 import type { TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import type { DriveDeltaItem } from '@/drive-ports';
 import { CHUNK_SIZE_BYTES } from '@/backup/download/cdn-chunk-request';
 import { CdnHttpError, ChunkDownloadError } from '@/backup/download/cdn-chunk-errors';

@@ -8,7 +8,7 @@ import { ConfigError, NotFoundError } from '@wisecom/atlas-types';
 import {
   CONTACTS_MAILBOX,
   CONTACTS_SNAPSHOT,
-} from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
 import {
   JPEG,
   collecting_stream,

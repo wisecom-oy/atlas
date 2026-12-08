@@ -15,7 +15,7 @@ import {
   make_manifests,
   make_service,
 } from './backup-determinism.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /** A cursor from an earlier run that knows the site holds one file. */
 function cursor_knowing_a_file(): SharePointDeltaCursor {

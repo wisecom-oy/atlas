@@ -3,8 +3,8 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 import { GraphSharePointConnector } from '@/adapters/graph-sharepoint-connector.adapter';
 

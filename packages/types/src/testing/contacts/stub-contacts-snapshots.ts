@@ -6,7 +6,7 @@ import type {
   ContactsSnapshotManifest,
 } from '@/domain/contacts/manifest';
 import type { ContactsConnector, GraphContactPayload } from '@/ports/contacts/connector.port';
-import { fake_connector, folder } from '@/testing/stub-contacts-ports';
+import { fake_connector, folder } from '@/testing/contacts/stub-contacts-ports';
 
 export const CONTACTS_MAILBOX = '00000000-0000-0000-0000-00000000abcd';
 export const CONTACTS_SNAPSHOT = 'ct-snap-1-abc';

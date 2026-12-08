@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { once } from 'node:events';
 import { read_prompt_line } from '@/ui/prompt-line-reader';
-import { pipe_stdin } from '@wisecom/atlas-types/testing/piped-stdin';
+import { pipe_stdin } from '@wisecom/atlas-types/testing/process-io/piped-stdin';
 
 describe('read_prompt_line (issue #706)', () => {
   let restore_stdin: () => void = () => {};

@@ -1,4 +1,4 @@
-import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { describe, expect, it, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import type {
   MailboxConnector,

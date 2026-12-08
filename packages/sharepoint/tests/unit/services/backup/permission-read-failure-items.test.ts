@@ -4,7 +4,7 @@ import type {
   SharePointDeltaItem,
   SharePointSiteConnector,
 } from '@wisecom/atlas-types';
-import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
+import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/drive/stub-folder-color-reader';
 import { create_item_metadata_capture } from '@wisecom/atlas-drive/backup/metadata-capture/item-metadata-capture';
 import { PERMISSION_READ_FAILURE_REASON } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import { digest_permissions } from '@wisecom/atlas-drive/permissions/permission-digest';

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AuthError, StorageFullError } from '@wisecom/atlas-types';
 import type { MailboxConnector, MessageExtendedProperties } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { sync_single_folder } from '@/services/backup/folder-sync-executor';
 import {
   deferred,

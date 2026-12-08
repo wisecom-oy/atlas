@@ -3,8 +3,8 @@ import type { TenantContext } from '@wisecom/atlas-types';
 import { process_drive_backup_file } from '@wisecom/atlas-drive/backup/content-capture/file-processor';
 import type { DriveContentConnector, DriveDeltaItem } from '@wisecom/atlas-drive/drive-ports';
 import type { DriveLargeFileDeps } from '@wisecom/atlas-drive/backup/content-capture/large-file-pipeline';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/content-capture/large-file-threshold';
 
 /**

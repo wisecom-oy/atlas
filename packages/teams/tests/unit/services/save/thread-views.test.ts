@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamsThread } from '@wisecom/atlas-types';
-import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import { load_saved_thread } from '@/services/save/thread-views';
 import {
   message_ref,

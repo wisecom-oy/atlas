@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarEventEntry, CalendarSnapshotManifest } from '@wisecom/atlas-types';
 import type { FullSnapshotStatsInput } from '@wisecom/atlas-core/services/stats/full-snapshot-stats';
-import { MAILBOX, SOURCE_CALENDARS } from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+import {
+  MAILBOX,
+  SOURCE_CALENDARS,
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 import { aggregate_calendar_stats } from '@/services/stats/stats-aggregator';
 
 function event(

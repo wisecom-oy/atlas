@@ -11,7 +11,7 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { upload_event_attachment } from '@/adapters/graph-calendar-attachments';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({

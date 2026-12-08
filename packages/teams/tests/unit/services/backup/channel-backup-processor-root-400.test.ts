@@ -4,7 +4,7 @@ import {
   MAX_FAILED_ITEM_ATTEMPTS,
 } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import type { FailedItemLedger } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { backup_channel, type ChannelStartState } from '@/services/backup/channel-backup-processor';
 import { store_thread } from '@/services/backup/thread-store';
 import {

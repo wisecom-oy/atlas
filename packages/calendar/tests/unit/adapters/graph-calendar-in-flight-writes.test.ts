@@ -11,7 +11,7 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { create_calendar } from '@/adapters/graph-calendar-calendars';
 import { create_event, delete_event, update_event } from '@/adapters/graph-calendar-events';
 

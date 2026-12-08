@@ -5,9 +5,9 @@ import type {
   OneDriveSnapshotManifest,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { record_lock_policies } from '@wisecom/atlas-types/testing/lock-policy-recorder';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { record_lock_policies } from '@wisecom/atlas-types/testing/object-storage/lock-policy-recorder';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
 import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { store_version_content } from '@wisecom/atlas-drive/versioning/version-content-store';
 import type { DriveContentConnector, DriveDeltaItem } from '@wisecom/atlas-drive/drive-ports';

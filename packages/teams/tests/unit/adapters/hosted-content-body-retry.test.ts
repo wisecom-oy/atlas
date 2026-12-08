@@ -6,13 +6,13 @@ import {
   graph_error_response,
   queued_graph_fetch,
   type QueuedGraphFetch,
-} from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   controlled_response_body,
   streamed_graph_response,
   terminated_body_error,
   type ControlledResponseBody,
-} from '@wisecom/atlas-types/testing/controlled-response-body';
+} from '@wisecom/atlas-types/testing/graph-traffic/controlled-response-body';
 import type { TeamsHostedContent } from '@wisecom/atlas-types';
 import { download_hosted_content } from '@/adapters/graph-teams-thread-fetch';
 

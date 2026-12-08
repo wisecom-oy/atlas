@@ -3,7 +3,10 @@ import 'reflect-metadata';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { describe, expect, it } from 'vitest';
 import { ListingIncompleteError } from '@wisecom/atlas-types';
-import { stub_graph_client, type GraphCall } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  stub_graph_client,
+  type GraphCall,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 
 import { create_calendar, list_calendars } from '@/adapters/graph-calendar-calendars';
 

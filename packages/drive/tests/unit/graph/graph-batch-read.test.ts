@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
-import { stub_graph_client, type GraphCall } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  stub_graph_client,
+  type GraphCall,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import {
   ATTEMPTS_PER_RETRY_CHAIN,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { batch_read_each, type BatchReadRequest } from '@/graph/graph-batch-read';
 

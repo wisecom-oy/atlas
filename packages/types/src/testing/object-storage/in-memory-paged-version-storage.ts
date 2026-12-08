@@ -4,7 +4,7 @@ import type {
   StorageDeleteTarget,
   StorageObjectVersion,
 } from '@/index';
-import type { InMemoryVersionedStorage } from '@/testing/in-memory-versioned-storage';
+import type { InMemoryVersionedStorage } from '@/testing/object-storage/in-memory-versioned-storage';
 
 /** A versioned in-memory bucket that pages its version listing and can delete in batches. */
 export interface InMemoryPagedVersionStorage extends InMemoryVersionedStorage {

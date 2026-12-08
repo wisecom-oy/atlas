@@ -5,7 +5,7 @@ import type {
   OneDriveDeltaCursor,
   OneDriveDeltaItem,
 } from '@wisecom/atlas-types';
-import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
+import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/drive/stub-folder-color-reader';
 import { scan_all_drives } from '@/services/backup/backup-drive-processor';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import { build_tracking_state } from '@/services/backup/run-metadata-capture';

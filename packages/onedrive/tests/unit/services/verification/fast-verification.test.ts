@@ -6,7 +6,7 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { OneDriveVerificationService } from '@/services/verification/verification.service';
 import type { DriveManifestEntry, DriveSnapshotManifest } from '@wisecom/atlas-drive/drive-ports';
 import { verify_drive_snapshot } from '@wisecom/atlas-drive/verification/verify-snapshot';
@@ -15,7 +15,7 @@ import {
   readable_indexes,
   readable_manifests,
   readable_summaries,
-} from '@wisecom/atlas-types/testing/readable-listing';
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 const OWNER_ID = '00000000-0000-0000-0000-000000000001';
 

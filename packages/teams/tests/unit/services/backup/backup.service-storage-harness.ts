@@ -11,7 +11,7 @@ import type {
 import {
   in_memory_tenant_context,
   type InMemoryTenantContext,
-} from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+} from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { InMemoryTeamsChannelCheckpointRepository } from '@wisecom/atlas-types/testing/in-memory-teams-channel-checkpoint-repository';
 import { S3TeamsChannelCursorRepository } from '@/adapters/s3-teams-channel-cursor-repository.adapter';
 import { S3TeamsChannelShardRepository } from '@/adapters/s3-teams-channel-shard-repository.adapter';

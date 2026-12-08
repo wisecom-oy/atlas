@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
-import { recording_throttle_coordinator } from '@wisecom/atlas-types/testing/recording-throttle-coordinator';
+import { recording_throttle_coordinator } from '@wisecom/atlas-types/testing/graph-traffic/recording-throttle-coordinator';
 import {
   report_transfer_throttle,
   wait_for_transfer_slot,
