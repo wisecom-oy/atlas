@@ -12,6 +12,7 @@ import {
 } from '@wisecom/atlas-types/testing/stub-contacts-ports';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek-limits';
 
 import { ContactsBackupService } from '@/services/backup/backup.service';
 import { ContactsStatusService } from '@/services/status/status.service';
@@ -81,9 +82,10 @@ describe('ContactsStatusService', () => {
 
     const result = await h.status();
 
+    const limit = { max_pages: STATUS_PEEK_MAX_PAGES };
     expect(h.delta_calls).toEqual([
-      { folder_id: 'f-default', delta_link: 'link-default-1' },
-      { folder_id: 'f-sub', delta_link: 'link-sub-1' },
+      { folder_id: 'f-default', delta_link: 'link-default-1', limit },
+      { folder_id: 'f-sub', delta_link: 'link-sub-1', limit },
     ]);
     expect(result.folders).toEqual([
       {
@@ -92,6 +94,8 @@ describe('ContactsStatusService', () => {
         has_backup: true,
         pending_new: 2,
         pending_removed: 1,
+        pending_capped: false,
+        checkpoint_expired: false,
         is_up_to_date: false,
       },
       {
@@ -100,6 +104,8 @@ describe('ContactsStatusService', () => {
         has_backup: true,
         pending_new: 0,
         pending_removed: 0,
+        pending_capped: false,
+        checkpoint_expired: false,
         is_up_to_date: true,
       },
     ]);
@@ -108,11 +114,12 @@ describe('ContactsStatusService', () => {
       last_snapshot_id: h.manifests.saved[0]?.snapshot_id,
       total_folders: 2,
       total_pending_changes: 3,
+      pending_capped: false,
       is_up_to_date: false,
     });
   });
 
-  it('writes no cursor, manifest or storage object, and the next backup reads the same links', async () => {
+  it('writes no cursor, manifest or storage object, so the next backup reads the changes the peek counted', async () => {
     const h = await backed_up();
     h.script.deltas = {
       'f-default': delta('link-default-2', ['c3']),
@@ -123,17 +130,21 @@ describe('ContactsStatusService', () => {
     const manifest_save = vi.spyOn(h.manifests, 'save');
 
     const status = await h.status();
-    const status_reads = h.delta_calls.splice(0);
+    const status_reads = h.delta_calls
+      .splice(0)
+      .map(({ folder_id, delta_link }) => ({ folder_id, delta_link }));
 
     expect(cursor_save).not.toHaveBeenCalled();
     expect(manifest_save).not.toHaveBeenCalled();
     expect(h.objects).toEqual(objects_before);
 
+    // Same links, read without the peek's page limit. Each delta item here is a distinct change
+    // the backup stores, so the totals agree; in general the peek counts delta items, which can
+    // exceed what the backup changes (a contact created and deleted since the last run).
     const run = await h.backup();
     expect(h.delta_calls).toEqual(status_reads);
-    expect(run.summary.contacts_changed + run.summary.contacts_removed).toBe(
-      status.total_pending_changes,
-    );
+    expect(status.total_pending_changes).toBe(2);
+    expect(run.summary.contacts_changed + run.summary.contacts_removed).toBe(2);
   });
 
   it('reports every folder as never backed up, reading no delta, for a mailbox never backed up', async () => {
@@ -164,7 +175,7 @@ describe('ContactsStatusService', () => {
     expect(h.delta_calls.map((c) => c.folder_id)).toEqual(['f-default', 'f-sub']);
   });
 
-  it('counts the full re-read when Graph rejected the stored link', async () => {
+  it('counts the full re-read and flags the expired checkpoint when Graph rejected the stored link', async () => {
     const h = await backed_up();
     h.script.deltas = {
       'f-default': delta('link-default-fresh', ['c1', 'c4'], [], true),
@@ -173,8 +184,28 @@ describe('ContactsStatusService', () => {
 
     const result = await h.status();
 
-    expect(result.folders[0]).toMatchObject({ has_backup: true, pending_new: 2 });
+    expect(result.folders[0]).toMatchObject({
+      has_backup: true,
+      pending_new: 2,
+      checkpoint_expired: true,
+      is_up_to_date: false,
+    });
+    expect(result.folders[1]?.checkpoint_expired).toBe(false);
     expect(h.cursors.saved.at(-1)?.delta_link_by_folder['f-default']).toBe('link-default-1');
+  });
+
+  it('reports a folder whose read stopped at the page cap as a lower bound', async () => {
+    const h = await backed_up();
+    h.script.deltas = {
+      'f-default': { ...delta('', ['c3', 'c4'], ['c1']), capped: true },
+      'f-sub': delta('link-sub-2'),
+    };
+
+    const result = await h.status();
+
+    expect(result.folders[0]).toMatchObject({ pending_new: 2, pending_capped: true });
+    expect(result.folders[1]?.pending_capped).toBe(false);
+    expect(result).toMatchObject({ total_pending_changes: 3, pending_capped: true });
   });
 
   it('records a folder whose peek failed and still checks the others', async () => {

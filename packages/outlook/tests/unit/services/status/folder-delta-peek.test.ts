@@ -6,10 +6,8 @@ import type {
   MailFolder,
   MailMessage,
 } from '@wisecom/atlas-types';
-import {
-  peek_folder_or_record_error,
-  STATUS_PEEK_MAX_PAGES,
-} from '@/services/status/folder-delta-peek';
+import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek-limits';
+import { peek_folder_or_record_error } from '@/services/status/folder-delta-peek';
 
 const FOLDER: MailFolder = {
   folder_id: 'f1',

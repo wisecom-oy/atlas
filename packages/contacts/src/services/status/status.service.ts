@@ -4,7 +4,7 @@ import {
   peek_delta_containers,
   resumable_container_links,
   summarize_delta_peeks,
-} from '@wisecom/atlas-core/services/shared/mailbox-container-delta-peek';
+} from '@wisecom/atlas-core/services/shared/full-snapshot-status-peek';
 import { inject, injectable } from 'inversify';
 import type {
   ContactFolderStatus,
@@ -63,8 +63,8 @@ export class ContactsStatusService implements ContactsStatusUseCase {
           cursor?.snapshot_id,
           latest,
         ),
-        fetch_delta: (folder_id, delta_link) =>
-          this._connector.fetch_contact_delta(tenant_id, owner_id, folder_id, delta_link),
+        fetch_delta: (folder_id, delta_link, limit) =>
+          this._connector.fetch_contact_delta(tenant_id, owner_id, folder_id, delta_link, limit),
         item_label: 'contact folder',
       });
       const previous = latest.manifest;

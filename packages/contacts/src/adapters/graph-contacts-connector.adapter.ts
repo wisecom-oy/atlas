@@ -3,6 +3,7 @@ import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
 import type {
   ContactFolderDelta,
   ContactsConnector,
+  DeltaPageLimit,
   GraphContactFolder,
   GraphContactPayload,
 } from '@wisecom/atlas-types';
@@ -36,8 +37,9 @@ export class GraphContactsConnector implements ContactsConnector {
     mailbox_id: string,
     folder_id: string,
     delta_link?: string,
+    limit?: DeltaPageLimit,
   ): Promise<ContactFolderDelta> {
-    return fetch_folder_delta(this._client, mailbox_id, folder_id, delta_link);
+    return fetch_folder_delta(this._client, mailbox_id, folder_id, delta_link, limit);
   }
 
   /** Lists the ids of a folder's contacts that carry an attachment and so may have a photo. */

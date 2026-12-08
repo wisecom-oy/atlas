@@ -6,10 +6,20 @@ export interface CalendarStatus {
   readonly calendar_name: string;
   /** False when the next backup has no delta link to resume and reads the calendar in full. */
   readonly has_backup: boolean;
-  /** Events created or changed since the last backup. */
+  /** Events the delta reports as created or changed since the last backup. */
   readonly pending_new: number;
-  /** Events deleted since the last backup. */
+  /** Events the delta reports as deleted since the last backup. */
   readonly pending_removed: number;
+  /**
+   * True when the peek stopped at its page cap before the end of the delta, so `pending_new` and
+   * `pending_removed` are a lower bound.
+   */
+  readonly pending_capped: boolean;
+  /**
+   * True when Graph rejected the stored delta link as expired. The next backup re-reads the
+   * calendar in full, `pending_new` counts its current content, and the calendar is not up to date.
+   */
+  readonly checkpoint_expired: boolean;
   readonly is_up_to_date: boolean;
   /** `<ErrorClass>: <message>` when the delta peek failed; the calendar then reports not up to date. */
   readonly peek_error?: string | undefined;
@@ -24,6 +34,8 @@ export interface CalendarStatusResult {
   readonly calendars: CalendarStatus[];
   readonly is_up_to_date: boolean;
   readonly total_pending_changes: number;
+  /** True when any row's count is a lower bound, so `total_pending_changes` is one too. */
+  readonly pending_capped: boolean;
   /**
    * Snapshot manifests that could not be read, by storage key. `last_snapshot_id` is then the
    * newest readable snapshot. Present only when a manifest was skipped (issue #631).

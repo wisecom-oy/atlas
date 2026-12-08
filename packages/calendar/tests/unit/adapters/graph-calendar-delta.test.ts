@@ -49,7 +49,7 @@ describe('fetch_calendar_delta full reads', () => {
 
     await fetch_calendar_delta(client, MAILBOX, CALENDAR);
 
-    // Status peeks through this same call, so it counts every event a backup would read and
+    // Status peeks through this same call, so it counts the events a backup would read and
     // changes nothing in the mailbox: the delta is per calendar and not bounded by a date range.
     const first = new URL(calls[0]!.url, 'https://graph.example.com');
     expect(first.pathname).toBe(FULL_PATH);

@@ -1,3 +1,4 @@
+import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
 import type {
   CalendarConnector,
   CalendarEventDelta,
@@ -49,6 +50,8 @@ export interface CalendarScript {
 export interface DeltaCall {
   readonly calendar_id: string;
   readonly delta_link: string | undefined;
+  /** The page limit a status peek passes. Absent on a backup read, which reads every page. */
+  readonly limit?: DeltaPageLimit;
 }
 
 /** Every write and read the restore and backup paths made, in call order. */
@@ -222,8 +225,8 @@ function throw_hooked_error<A extends unknown[]>(
 function build_backup_read_methods({ script, calls }: FakeCalendarState): BackupReadMethods {
   const methods: BackupReadMethods = {
     list_calendars: async () => script.calendars,
-    fetch_event_delta: async (_tenant, _mailbox, calendar_id, delta_link) => {
-      calls.delta.push({ calendar_id, delta_link });
+    fetch_event_delta: async (_tenant, _mailbox, calendar_id, delta_link, limit) => {
+      calls.delta.push({ calendar_id, delta_link, ...(limit === undefined ? {} : { limit }) });
       throw_hooked_error(script.hooks.delta, calendar_id, delta_link);
       return script.deltas[calendar_id] ?? no_script(`delta for ${calendar_id}`);
     },

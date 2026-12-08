@@ -102,10 +102,11 @@ export interface ContactsApi {
    */
   quarantine(storageKey: string): Promise<SdkQuarantineResult>;
   /**
-   * Counts each contact folder's pending changes with a Graph delta read from the stored link,
-   * without saving the link it advances to, so the next `backup` still picks up every change.
-   * Writes no cursor, snapshot or lease. Rejects with `AuthError` or `MailboxNotLicensedError`
-   * when Graph refuses the peek.
+   * Counts each contact folder's pending delta items from the stored link, reading at most 5 pages
+   * (`pendingCapped` marks a lower bound) and never saving the link it advances to, so the next
+   * `backup` still picks up every change. `checkpointExpired` marks a link Graph rejected. Writes
+   * no cursor, snapshot or lease. Rejects with `AuthError` or `MailboxNotLicensedError` when Graph
+   * refuses the peek.
    */
   checkStatus(mailbox: string): Promise<ContactsSdkStatusResult>;
 }

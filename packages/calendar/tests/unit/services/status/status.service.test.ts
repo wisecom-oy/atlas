@@ -9,6 +9,7 @@ import {
 } from '@wisecom/atlas-types/testing/stub-calendar-ports';
 import { calendar_rig, type CalendarStores } from '@wisecom/atlas-types/testing/stub-calendar-rig';
 import { MAILBOX, TENANT } from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek-limits';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 import { CalendarBackupService } from '@/services/backup/backup.service';
@@ -61,9 +62,10 @@ describe('CalendarStatusService', () => {
 
     const result = await h.status();
 
+    const limit = { max_pages: STATUS_PEEK_MAX_PAGES };
     expect(h.calls.delta).toEqual([
-      { calendar_id: 'cal-default', delta_link: 'link-default-1' },
-      { calendar_id: 'cal-work', delta_link: 'link-work-1' },
+      { calendar_id: 'cal-default', delta_link: 'link-default-1', limit },
+      { calendar_id: 'cal-work', delta_link: 'link-work-1', limit },
     ]);
     expect(result.calendars).toEqual([
       {
@@ -72,6 +74,8 @@ describe('CalendarStatusService', () => {
         has_backup: true,
         pending_new: 2,
         pending_removed: 1,
+        pending_capped: false,
+        checkpoint_expired: false,
         is_up_to_date: false,
       },
       {
@@ -80,6 +84,8 @@ describe('CalendarStatusService', () => {
         has_backup: true,
         pending_new: 0,
         pending_removed: 0,
+        pending_capped: false,
+        checkpoint_expired: false,
         is_up_to_date: true,
       },
     ]);
@@ -88,6 +94,7 @@ describe('CalendarStatusService', () => {
       last_snapshot_id: h.manifests.saved[0]?.snapshot_id,
       total_calendars: 2,
       total_pending_changes: 3,
+      pending_capped: false,
       is_up_to_date: false,
     });
     expect(result.last_backup_at).toEqual(new Date(h.manifests.saved[0]!.created_at));
@@ -129,7 +136,7 @@ describe('CalendarStatusService', () => {
     expect(h.objects).toEqual(objects_before);
   });
 
-  it('counts what the next backup picks up, events far in the past and future included', async () => {
+  it('leaves the links in place, so the next backup reads the changes the peek counted, events far in the past and future included', async () => {
     const h = await backed_up();
     const old_event = calendar_event('e-2001', {
       start: { dateTime: '2001-03-01T09:00:00.0000000', timeZone: 'UTC' },
@@ -143,15 +150,20 @@ describe('CalendarStatusService', () => {
     h.script.deltas['cal-work'] = delta_of('link-work-2', [], ['e-work']);
 
     const status = await h.status();
-    const status_reads = h.calls.delta.splice(0);
+    const status_reads = h.calls.delta.splice(0).map(({ calendar_id, delta_link }) => ({
+      calendar_id,
+      delta_link,
+    }));
     const run = await h.backup();
 
-    // The backup reads the very links the peek read, because the peek left the cursor alone.
+    // The backup reads the very links the peek read, because the peek left the cursor alone, and
+    // without the peek's page limit. Here each delta item is a distinct change the backup stores,
+    // so the totals agree; in general the peek counts delta items, which can exceed what the
+    // backup changes (an event created and deleted since the last run counts once and stores
+    // nothing).
     expect(h.calls.delta).toEqual(status_reads);
     expect(status.total_pending_changes).toBe(3);
-    expect(run.summary.events_changed + run.summary.events_removed).toBe(
-      status.total_pending_changes,
-    );
+    expect(run.summary.events_changed + run.summary.events_removed).toBe(3);
   });
 
   it('reports every calendar as never backed up, reading no delta, for a mailbox never backed up', async () => {
@@ -195,8 +207,27 @@ describe('CalendarStatusService', () => {
 
     const result = await h.status();
 
-    expect(result.calendars[0]).toMatchObject({ has_backup: true, pending_new: 3 });
+    expect(result.calendars[0]).toMatchObject({
+      has_backup: true,
+      pending_new: 3,
+      checkpoint_expired: true,
+      is_up_to_date: false,
+    });
+    expect(result.calendars[1]?.checkpoint_expired).toBe(false);
     expect(h.cursors.saved.at(-1)?.delta_link_by_calendar['cal-default']).toBe('link-default-1');
+  });
+
+  it('reports a calendar whose read stopped at the page cap as a lower bound', async () => {
+    const h = await backed_up();
+    const first_pages = [calendar_event('e-a'), calendar_event('e-b')];
+    h.script.deltas['cal-default'] = { ...delta_of('', first_pages), capped: true };
+    h.script.deltas['cal-work'] = delta_of('link-work-2');
+
+    const result = await h.status();
+
+    expect(result.calendars[0]).toMatchObject({ pending_new: 2, pending_capped: true });
+    expect(result.calendars[1]?.pending_capped).toBe(false);
+    expect(result).toMatchObject({ total_pending_changes: 2, pending_capped: true });
   });
 
   it('records a calendar whose peek failed and still checks the others', async () => {

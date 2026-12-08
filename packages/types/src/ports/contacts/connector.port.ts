@@ -1,3 +1,5 @@
+import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
+
 /** Raw Graph contact JSON. Kept untyped past `id` so a backup preserves every property Graph returns. */
 export type GraphContactPayload = Readonly<Record<string, unknown>> & { readonly id: string };
 
@@ -11,7 +13,13 @@ export interface GraphContactFolder {
 export interface ContactFolderDelta {
   readonly upserted: readonly GraphContactPayload[];
   readonly removed_ids: readonly string[];
+  /** The link to resume from. Empty when `capped`, since only the final page carries one. */
   readonly delta_link: string;
+  /**
+   * True when a `DeltaPageLimit` stopped the read before its final page: the changes are then the
+   * first pages only. Never set on a read without a limit.
+   */
+  readonly capped?: boolean;
   /**
    * True when the stored delta link was rejected and the folder was re-read from scratch.
    * `upserted` is then the complete folder content and anything absent from it is gone.
@@ -30,6 +38,7 @@ export interface ContactsConnector {
     mailbox_id: string,
     folder_id: string,
     delta_link?: string,
+    limit?: DeltaPageLimit,
   ): Promise<ContactFolderDelta>;
 
   /**

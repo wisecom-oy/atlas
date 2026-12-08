@@ -50,11 +50,14 @@ const WORKLOADS = [
           has_backup: true,
           pending_new: 2,
           pending_removed: 1,
+          pending_capped: true,
+          checkpoint_expired: true,
           is_up_to_date: false,
         },
       ],
       is_up_to_date: false,
       total_pending_changes: 3,
+      pending_capped: true,
     },
     check: (c: Container, mailbox: string) =>
       create_calendar_api(TENANT_ID, c).checkStatus(mailbox),
@@ -75,11 +78,14 @@ const WORKLOADS = [
           has_backup: true,
           pending_new: 2,
           pending_removed: 1,
+          pending_capped: true,
+          checkpoint_expired: true,
           is_up_to_date: false,
         },
       ],
       is_up_to_date: false,
       total_pending_changes: 3,
+      pending_capped: true,
     },
     check: (c: Container, mailbox: string) =>
       create_contacts_api(TENANT_ID, c).checkStatus(mailbox),
@@ -98,10 +104,14 @@ describe.each(WORKLOADS)('$name.checkStatus()', ({ token, method, result, check 
       lastBackupAt: LAST_BACKUP,
       isUpToDate: false,
       totalPendingChanges: 3,
+      pendingCapped: true,
     });
     const { graphCost: _cost, ...fields } = status;
-    expect(JSON.stringify(fields)).not.toMatch(/"[a-z]+_[a-z_]+":/);
-    expect(JSON.stringify(fields)).toContain('"pendingNew":2');
+    const json = JSON.stringify(fields);
+    expect(json).not.toMatch(/"[a-z]+_[a-z_]+":/);
+    expect(json).toContain('"pendingNew":2');
+    expect(json).toContain('"pendingCapped":true');
+    expect(json).toContain('"checkpointExpired":true');
   });
 
   it('reports the Graph cost of the run, address lookup included', async () => {

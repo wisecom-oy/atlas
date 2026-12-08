@@ -3,6 +3,7 @@ import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
 import type {
   CalendarConnector,
   CalendarEventDelta,
+  DeltaPageLimit,
   EventAttachmentUpload,
   GraphCalendar,
   GraphEventAttachment,
@@ -41,8 +42,9 @@ export class GraphCalendarConnector implements CalendarConnector {
     mailbox_id: string,
     calendar_id: string,
     delta_link?: string,
+    limit?: DeltaPageLimit,
   ): Promise<CalendarEventDelta> {
-    return fetch_calendar_delta(this._client, mailbox_id, calendar_id, delta_link);
+    return fetch_calendar_delta(this._client, mailbox_id, calendar_id, delta_link, limit);
   }
 
   /** Reads a series master with its exceptions and cancellations, in `time_zone`. */

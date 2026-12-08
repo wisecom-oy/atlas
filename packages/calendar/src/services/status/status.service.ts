@@ -4,7 +4,7 @@ import {
   peek_delta_containers,
   resumable_container_links,
   summarize_delta_peeks,
-} from '@wisecom/atlas-core/services/shared/mailbox-container-delta-peek';
+} from '@wisecom/atlas-core/services/shared/full-snapshot-status-peek';
 import { inject, injectable } from 'inversify';
 import type {
   CalendarConnector,
@@ -64,8 +64,8 @@ export class CalendarStatusService implements CalendarStatusUseCase {
           cursor?.snapshot_id,
           latest,
         ),
-        fetch_delta: (calendar_id, delta_link) =>
-          this._connector.fetch_event_delta(tenant_id, owner_id, calendar_id, delta_link),
+        fetch_delta: (calendar_id, delta_link, limit) =>
+          this._connector.fetch_event_delta(tenant_id, owner_id, calendar_id, delta_link, limit),
         item_label: 'calendar',
       });
       const previous = latest.manifest;

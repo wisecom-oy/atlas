@@ -1,3 +1,4 @@
+import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
 import type { ReadableSnapshotSummaries } from '@/ports/storage/readable-listing.port';
 import type { ContactsSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { ContactsDeltaCursor, ContactsSnapshotManifest } from '@/domain/contacts/manifest';
@@ -35,6 +36,8 @@ export interface ConnectorScript {
 export interface DeltaCall {
   readonly folder_id: string;
   readonly delta_link: string | undefined;
+  /** The page limit a status peek passes. Absent on a backup read, which reads every page. */
+  readonly limit?: DeltaPageLimit;
 }
 
 export interface FakeConnector {
@@ -70,8 +73,8 @@ export function fake_connector(): FakeConnector {
   const delta_calls: DeltaCall[] = [];
   const connector: ContactsConnector = {
     list_contact_folders: async () => script.folders,
-    fetch_contact_delta: async (_tenant, _mailbox, folder_id, delta_link) => {
-      delta_calls.push({ folder_id, delta_link });
+    fetch_contact_delta: async (_tenant, _mailbox, folder_id, delta_link, limit) => {
+      delta_calls.push({ folder_id, delta_link, ...(limit === undefined ? {} : { limit }) });
       if (script.failing_delta_folders.has(folder_id)) throw new Error('delta unavailable');
       const delta = script.deltas[folder_id];
       if (delta === undefined) throw new Error(`no delta scripted for ${folder_id}`);
