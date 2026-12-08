@@ -44,6 +44,11 @@ function collect_team(value: string, previous: string[] = []): string[] {
   return [...previous, value];
 }
 
+/** The global `--profile`, the value `cli.ts` composes the container from, wherever it was given. */
+function global_profile(command: Command): string | undefined {
+  return command.optsWithGlobals<{ profile?: string }>().profile;
+}
+
 /** Registers `atlas teams` command group. */
 export function register_teams_command(program: Command, get_container: ContainerFactory): void {
   const group = program
@@ -138,15 +143,19 @@ function register_teams_save(group: Command, get_container: ContainerFactory): v
 function register_teams_read(group: Command, get_container: ContainerFactory): void {
   const command = group
     .command('read')
-    .description("Decrypt and display one page of a channel's stored threads")
+    .description("Decrypt and display one page of a channel's stored threads, or list the channels")
     .requiredOption(TEAM_FLAG, TEAM_DESCRIPTION)
-    .requiredOption('--channel <id>', 'channel ID')
+    .option('--channel <id>', "channel ID; omit it to list the snapshot's channels")
     .option('--limit <n>', 'threads per page, 1 to 200 (default 50)')
     .option('--cursor <cursor>', 'continue from the page a previous read ended on')
-    .option('--json', 'output the page record as JSON instead of the formatted view');
+    .option('-N, --names', 'without --channel, reveal channel names (hidden for data protection)')
+    .option('--json', 'output the page or channel list as JSON instead of the formatted view');
   with_required_snapshot(command, 'snapshot identifier');
-  with_tenant(command).action((options: TeamsReadOptions) =>
-    execute_teams_read(get_container(), options),
+  with_tenant(command).action((options: TeamsReadOptions, action: Command) =>
+    execute_teams_read(get_container(), {
+      ...options,
+      profile: global_profile(action),
+    }),
   );
 }
 

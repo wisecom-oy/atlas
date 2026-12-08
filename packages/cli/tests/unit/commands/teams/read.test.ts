@@ -67,16 +67,24 @@ let stdout: CapturedStdout;
 let log_lines: string[];
 let error_lines: string[];
 
-function run(...argv: string[]): Promise<Command> {
+/** Parses `atlas [global] teams read --team -s --channel [argv]`, with the root's `--profile`. */
+function run_with_globals(global: string[], channel: string, argv: string[]): Promise<Command> {
   const container = new Container();
   container.bind(ATLAS_CONFIG_TOKEN).toConstantValue({ tenant_id: TENANT });
   container.bind(TEAMS_CATALOG_USE_CASE_TOKEN).toConstantValue({ read_channel_page });
-  const program = new Command().exitOverride().configureOutput({ writeErr: () => {} });
+  const program = new Command()
+    .exitOverride()
+    .configureOutput({ writeErr: () => {} })
+    .option('--profile <name>');
   register_teams_command(program, () => container);
   return program.parseAsync(
-    ['teams', 'read', '--team', TEAM, '-s', SNAPSHOT, '--channel', CHANNEL, ...argv],
+    [...global, 'teams', 'read', '--team', TEAM, '-s', SNAPSHOT, '--channel', channel, ...argv],
     { from: 'user' },
   );
+}
+
+function run(...argv: string[]): Promise<Command> {
+  return run_with_globals([], CHANNEL, argv);
 }
 
 beforeEach(() => {
@@ -118,13 +126,21 @@ describe('atlas teams read', () => {
     });
   });
 
-  it('requires --channel', async () => {
-    const program = new Command().exitOverride().configureOutput({ writeErr: () => {} });
-    register_teams_command(program, () => new Container());
+  it('decodes a channel ID copied URL-encoded from a Teams link', async () => {
+    await run_with_globals([], encodeURIComponent(CHANNEL), []);
 
-    await expect(
-      program.parseAsync(['teams', 'read', '--team', TEAM, '-s', SNAPSHOT], { from: 'user' }),
-    ).rejects.toThrow('--channel');
+    expect(read_channel_page).toHaveBeenCalledWith(TENANT, TEAM, SNAPSHOT, CHANNEL, {
+      cursor: undefined,
+      limit: undefined,
+    });
+  });
+
+  it('refuses a channel ID that is not valid URL encoding, before reading storage', async () => {
+    const run_bad = run_with_globals([], '19%zz-channel', []);
+
+    await expect(run_bad).rejects.toBeInstanceOf(ConfigError);
+    await expect(run_bad).rejects.toThrow('not a channel ID or a valid URL-encoded one');
+    expect(read_channel_page).not.toHaveBeenCalled();
   });
 
   it('prints each root, its replies indented, and what a deleted reply kept', async () => {
@@ -148,6 +164,31 @@ describe('atlas teams read', () => {
 
     expect(log_lines).toContain(
       `  atlas teams read --team ${TEAM} -s ${SNAPSHOT} --channel ${CHANNEL} --limit 1 ` +
+        '--cursor next-cursor-1',
+    );
+  });
+
+  it('repeats -t in the next-page command', async () => {
+    read_channel_page.mockResolvedValue(page('next-cursor-1'));
+
+    await run('-t', 'tenant-2');
+
+    expect(log_lines).toContain(
+      `  atlas teams read --team ${TEAM} -s ${SNAPSHOT} --channel ${CHANNEL} -t tenant-2 ` +
+        '--cursor next-cursor-1',
+    );
+  });
+
+  it.each([
+    ['before the subcommand', ['--profile', 'fabrikam'], []],
+    ['after the subcommand', [], ['--profile', 'fabrikam']],
+  ])('repeats the global --profile given %s in the next-page command', async (_, global, argv) => {
+    read_channel_page.mockResolvedValue(page('next-cursor-1'));
+
+    await run_with_globals(global, CHANNEL, argv);
+
+    expect(log_lines).toContain(
+      `  atlas teams read --team ${TEAM} -s ${SNAPSHOT} --channel ${CHANNEL} --profile fabrikam ` +
         '--cursor next-cursor-1',
     );
   });
