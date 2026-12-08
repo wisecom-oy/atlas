@@ -6,8 +6,8 @@
  * internals were the SDK's vocabulary and any internal rename was a consumer's breaking change
  * (issue #45). Everything below is camelCase, converted at the boundary.
  */
-export { createAtlasInstance } from '@/atlas-instance.adapter';
-export { create_tenant as createTenant } from '@/target-tenant';
+export { createAtlasInstance } from '@/instance-lifecycle/atlas-instance.adapter';
+export { create_tenant as createTenant } from '@/restore-target/target-tenant';
 export { getGraphCost, getStorageUsageToken, GRAPH_SERVICE_LIMITS } from '@/public-values';
 export {
   MIN_PASSPHRASE_BYTES,

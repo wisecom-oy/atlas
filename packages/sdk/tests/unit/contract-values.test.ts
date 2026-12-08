@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError } from '@wisecom/atlas-types';
 import type { AtlasInstance, AtlasInstanceConfig } from '@wisecom/atlas-types';
 import { GRAPH_SERVICE_LIMITS } from '@wisecom/atlas-types';
-import { createAtlasInstance } from '@/atlas-instance.adapter';
+import { createAtlasInstance } from '@/instance-lifecycle/atlas-instance.adapter';
 import * as contract from '@/contract';
 import * as sdk from '@/index';
 
