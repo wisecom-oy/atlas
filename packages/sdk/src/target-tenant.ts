@@ -11,7 +11,6 @@ import { bind_graph_client } from '@wisecom/atlas-m365-graph';
 import { observe_storage_requests, S3_CLIENT_TOKEN } from '@wisecom/atlas-s3';
 import {
   ConfigError,
-  USER_IDENTITY_RESOLVER_TOKEN,
   type AtlasTenant,
   type AtlasTenantConfig,
   type OwnerExclusion,

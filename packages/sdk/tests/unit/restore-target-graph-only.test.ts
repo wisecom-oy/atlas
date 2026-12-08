@@ -109,6 +109,36 @@ describe.each(RESTORES)('$name same-tenant target', ({ run, method, field }) => 
   });
 });
 
+describe('outlook.restoreMailbox source and target', () => {
+  it('resolves the source email through the registry-backed resolver and the target through Graph', async () => {
+    const SOURCE_EMAIL = 'john.doe@example.com';
+    registry_backed.resolve_user.mockResolvedValue({ object_id: SOURCE_ID });
+    use_case.restore_mailbox = vi.fn().mockResolvedValue({ snapshot_id: 'mailbox' });
+
+    await create_outlook_api(TENANT_ID, container()).restoreMailbox(SOURCE_EMAIL, {
+      targetMailbox: TARGET_EMAIL,
+    });
+
+    expect(registry_backed.resolve_user).toHaveBeenCalledWith(TENANT_ID, SOURCE_EMAIL, {
+      purpose: 'microsoft_365',
+    });
+    expect(registry_backed.resolve_user).not.toHaveBeenCalledWith(
+      TENANT_ID,
+      TARGET_EMAIL,
+      expect.anything(),
+    );
+    expect(graph.resolve_user).toHaveBeenCalledTimes(1);
+    expect(graph.resolve_user).toHaveBeenCalledWith(TENANT_ID, TARGET_EMAIL, {
+      purpose: 'microsoft_365',
+    });
+    expect(use_case.restore_mailbox).toHaveBeenCalledWith(
+      TENANT_ID,
+      SOURCE_ID,
+      expect.objectContaining({ target_mailbox: TARGET_ID }),
+    );
+  });
+});
+
 describe('rethrow_target_not_found', () => {
   it("rewraps a resolver's own NotFoundError as the restore target's", async () => {
     const lookup = () => Promise.reject(new NotFoundError('Cannot resolve "x"'));
