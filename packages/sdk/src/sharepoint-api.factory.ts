@@ -37,9 +37,44 @@ import { canonical_site_id } from '@wisecom/atlas-types/domain/sharepoint/site-i
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
 import { adapt_prune_options } from '@/snapshot-prune-options';
 import { resolve_sharepoint_restore_target } from '@/drive-restore-target';
+import { build_quarantine_api } from '@/quarantine-api';
+
+/** What the SharePointApi capability builders read: the tenant, its container and use cases. */
+interface SharePointApiScope {
+  readonly tenant_id: string;
+  /** Resolves the restore side's container for each restore call. */
+  readonly container: Container;
+  readonly quarantine: QuarantineUseCase;
+  readonly backup: SharePointSiteTreeBackupUseCase;
+  readonly verification: SharePointVerificationUseCase;
+  readonly version_restore: SharePointVersionRestoreUseCase;
+  readonly save: SharePointSaveUseCase;
+  readonly catalog: SharePointCatalogUseCase;
+  readonly deletion: SharePointDeletionUseCase;
+  readonly prune: SnapshotPruneUseCase;
+  readonly status: SharePointStatusUseCase;
+  readonly connector: SharePointSiteConnector;
+  readonly stats: StatsUseCase;
+  /** Resolves a site URL, hostname or composite id to its canonical composite site id. */
+  readonly resolve_site_id: (site: string) => Promise<string>;
+}
 
 /** Builds the SharePointApi sub-namespace from the DI container. */
 export function create_sharepoint_api(tenant_id: string, container: Container): SharePointApi {
+  const scope = resolve_sharepoint_api_scope(tenant_id, container);
+  return {
+    ...build_sharepoint_backup_api(scope),
+    ...build_sharepoint_restore_api(scope),
+    ...build_sharepoint_save_api(scope),
+    ...build_sharepoint_catalog_api(scope),
+    ...build_sharepoint_deletion_api(scope),
+    ...build_sharepoint_status_api(scope),
+    ...build_quarantine_api(scope),
+  };
+}
+
+/** Resolves the SharePoint use cases from the container and binds the site id resolver. */
+function resolve_sharepoint_api_scope(tenant_id: string, container: Container): SharePointApiScope {
   const quarantine = container.get<QuarantineUseCase>(SHAREPOINT_QUARANTINE_USE_CASE_TOKEN);
   const backup = container.get<SharePointSiteTreeBackupUseCase>(
     SHAREPOINT_SITE_TREE_BACKUP_USE_CASE_TOKEN,
@@ -69,6 +104,29 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
   }
 
   return {
+    tenant_id,
+    container,
+    quarantine,
+    backup,
+    verification,
+    version_restore,
+    save,
+    catalog,
+    deletion,
+    prune,
+    status,
+    connector,
+    stats,
+    resolve_site_id,
+  };
+}
+
+/** Builds the SharePointApi backup methods: `backup` and `verify`. */
+function build_sharepoint_backup_api(
+  scope: SharePointApiScope,
+): Pick<SharePointApi, 'backup' | 'verify'> {
+  const { tenant_id, backup, verification, resolve_site_id } = scope;
+  return {
     async backup(site_input, options) {
       const site_id = await resolve_site_id(site_input);
       return camelize(
@@ -88,6 +146,15 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
           : await verification.verify_sharepoint_snapshot(tenant_id, site_id, snapshot_id, adapted),
       );
     },
+  };
+}
+
+/** Builds the SharePointApi restore methods: `restore` and `restoreVersion`. */
+function build_sharepoint_restore_api(
+  scope: SharePointApiScope,
+): Pick<SharePointApi, 'restore' | 'restoreVersion'> {
+  const { tenant_id, container, version_restore, resolve_site_id } = scope;
+  return {
     async restore(site_input, options) {
       const site_id = await resolve_site_id(site_input);
       const [target_tenant, own] = split_target_tenant(options);
@@ -118,6 +185,13 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
         ),
       );
     },
+  };
+}
+
+/** Builds the SharePointApi `save` method, which exports a snapshot to an archive. */
+function build_sharepoint_save_api(scope: SharePointApiScope): Pick<SharePointApi, 'save'> {
+  const { tenant_id, save, resolve_site_id } = scope;
+  return {
     async save(site_input, options) {
       const site_id = await resolve_site_id(site_input);
       return camelize(
@@ -128,6 +202,23 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
         ),
       );
     },
+  };
+}
+
+/** Builds the SharePointApi catalog methods, which read snapshots and list the tenant's sites. */
+function build_sharepoint_catalog_api(
+  scope: SharePointApiScope,
+): Pick<
+  SharePointApi,
+  | 'listSnapshots'
+  | 'listSnapshotSummaries'
+  | 'listFileVersions'
+  | 'listPermissions'
+  | 'listSites'
+  | 'resolveSite'
+> {
+  const { tenant_id, catalog, connector, resolve_site_id } = scope;
+  return {
     async listSnapshots(site_input) {
       const resolved_id = await resolve_site_id(site_input);
       return camelize(
@@ -162,6 +253,15 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
     async resolveSite(url_or_id) {
       return camelize(await connector.resolve_site(tenant_id, url_or_id));
     },
+  };
+}
+
+/** Builds the SharePointApi deletion methods, including snapshot pruning. */
+function build_sharepoint_deletion_api(
+  scope: SharePointApiScope,
+): Pick<SharePointApi, 'deleteSiteData' | 'deleteSnapshot' | 'pruneSnapshots'> {
+  const { tenant_id, deletion, prune, resolve_site_id } = scope;
+  return {
     async deleteSiteData(site_input) {
       return camelize(
         await deletion.delete_site_data(tenant_id, await resolve_site_id(site_input)),
@@ -176,6 +276,15 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
       const site_id = await resolve_site_id(site_input);
       return camelize(await prune.prune_snapshots(tenant_id, site_id, adapted));
     },
+  };
+}
+
+/** Builds the SharePointApi status methods: `checkStatus` and `getStats`. */
+function build_sharepoint_status_api(
+  scope: SharePointApiScope,
+): Pick<SharePointApi, 'checkStatus' | 'getStats'> {
+  const { tenant_id, status, stats, resolve_site_id } = scope;
+  return {
     async checkStatus(site_input) {
       return camelize(
         await status.check_sharepoint_status(tenant_id, await resolve_site_id(site_input)),
@@ -184,9 +293,6 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
     async getStats(site_input) {
       const site_id = site_input === undefined ? undefined : await resolve_site_id(site_input);
       return camelize(await stats.get_sharepoint_stats(tenant_id, site_id));
-    },
-    async quarantine(storage_key) {
-      return camelize(await quarantine.quarantine_unreadable_object(tenant_id, storage_key));
     },
   };
 }

@@ -36,9 +36,46 @@ import { resolve_owner_identity, resolve_owner_object_id } from '@/owner-resolut
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
 import { adapt_prune_options } from '@/snapshot-prune-options';
 import { resolve_onedrive_restore_target } from '@/drive-restore-target';
+import { build_quarantine_api } from '@/quarantine-api';
+
+/** What the OneDriveApi capability builders read: the tenant, its container and use cases. */
+interface OneDriveApiScope {
+  readonly tenant_id: string;
+  /** Resolves the restore side's container for each restore call. */
+  readonly container: Container;
+  readonly quarantine: QuarantineUseCase;
+  readonly backup: OneDriveBackupUseCase;
+  readonly verification: OneDriveVerificationUseCase;
+  readonly catalog: OneDriveCatalogUseCase;
+  readonly version_restore: OneDriveVersionRestoreUseCase;
+  readonly save: OneDriveSaveUseCase;
+  readonly deletion: OneDriveDeletionUseCase;
+  readonly prune: SnapshotPruneUseCase;
+  readonly status: OneDriveStatusUseCase;
+  readonly stats: StatsUseCase;
+  readonly identity: UserIdentityResolver;
+  /** Resolves an owner address to its Entra object id through Microsoft 365. */
+  readonly resolve_owner_id: (owner: string) => Promise<string>;
+  /** Resolves an owner address for a method that only reads backups already in storage. */
+  readonly resolve_stored_owner_id: (owner: string) => Promise<string>;
+}
 
 /** Builds the OneDriveApi sub-namespace from the DI container. */
 export function create_onedrive_api(tenant_id: string, container: Container): OneDriveApi {
+  const scope = resolve_onedrive_api_scope(tenant_id, container);
+  return {
+    ...build_onedrive_backup_api(scope),
+    ...build_onedrive_restore_api(scope),
+    ...build_onedrive_save_api(scope),
+    ...build_onedrive_catalog_api(scope),
+    ...build_onedrive_deletion_api(scope),
+    ...build_onedrive_status_api(scope),
+    ...build_quarantine_api(scope),
+  };
+}
+
+/** Resolves the OneDrive use cases from the container and binds the owner id resolvers. */
+function resolve_onedrive_api_scope(tenant_id: string, container: Container): OneDriveApiScope {
   const quarantine = container.get<QuarantineUseCase>(ONEDRIVE_QUARANTINE_USE_CASE_TOKEN);
   const backup = container.get<OneDriveBackupUseCase>(ONEDRIVE_BACKUP_USE_CASE_TOKEN);
   const verification = container.get<OneDriveVerificationUseCase>(
@@ -56,10 +93,31 @@ export function create_onedrive_api(tenant_id: string, container: Container): On
 
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
-  const resolve_owner_id = (owner: string) => resolve_owner_object_id(identity, tenant_id, owner);
-  const resolve_stored_owner_id = (owner: string) =>
-    resolve_owner_object_id(identity, tenant_id, owner, 'stored_backups');
+  return {
+    tenant_id,
+    container,
+    quarantine,
+    backup,
+    verification,
+    catalog,
+    version_restore,
+    save,
+    deletion,
+    prune,
+    status,
+    stats,
+    identity,
+    resolve_owner_id: (owner) => resolve_owner_object_id(identity, tenant_id, owner),
+    resolve_stored_owner_id: (owner) =>
+      resolve_owner_object_id(identity, tenant_id, owner, 'stored_backups'),
+  };
+}
 
+/** Builds the OneDriveApi backup methods: `backup` and `verify`. */
+function build_onedrive_backup_api(
+  scope: OneDriveApiScope,
+): Pick<OneDriveApi, 'backup' | 'verify'> {
+  const { tenant_id, backup, verification, identity, resolve_stored_owner_id } = scope;
   return {
     async backup(owner_input, options) {
       const resolved = await resolve_owner_identity(identity, tenant_id, owner_input);
@@ -85,6 +143,15 @@ export function create_onedrive_api(tenant_id: string, container: Container): On
           : await verification.verify_onedrive_snapshot(tenant_id, owner_id, snapshot_id, adapted),
       );
     },
+  };
+}
+
+/** Builds the OneDriveApi restore methods: `restore` and `restoreVersion`. */
+function build_onedrive_restore_api(
+  scope: OneDriveApiScope,
+): Pick<OneDriveApi, 'restore' | 'restoreVersion'> {
+  const { tenant_id, container, version_restore, resolve_owner_id } = scope;
+  return {
     async restore(owner_input, options) {
       const owner_id = await resolve_owner_id(owner_input);
       const [target_tenant, own] = split_target_tenant(options);
@@ -115,6 +182,13 @@ export function create_onedrive_api(tenant_id: string, container: Container): On
         ),
       );
     },
+  };
+}
+
+/** Builds the OneDriveApi `save` method, which exports a snapshot to an archive. */
+function build_onedrive_save_api(scope: OneDriveApiScope): Pick<OneDriveApi, 'save'> {
+  const { tenant_id, save, resolve_stored_owner_id } = scope;
+  return {
     async save(owner_input, options) {
       const owner_id = await resolve_stored_owner_id(owner_input);
       return camelize(
@@ -125,6 +199,18 @@ export function create_onedrive_api(tenant_id: string, container: Container): On
         ),
       );
     },
+  };
+}
+
+/** Builds the OneDriveApi catalog methods, which read snapshots, versions and permissions. */
+function build_onedrive_catalog_api(
+  scope: OneDriveApiScope,
+): Pick<
+  OneDriveApi,
+  'listSnapshots' | 'listSnapshotSummaries' | 'listFileVersions' | 'listPermissions'
+> {
+  const { tenant_id, catalog, resolve_stored_owner_id } = scope;
+  return {
     async listSnapshots(owner_input) {
       const resolved_id = await resolve_stored_owner_id(owner_input);
       return camelize(
@@ -153,6 +239,15 @@ export function create_onedrive_api(tenant_id: string, container: Container): On
       const owner_id = await resolve_stored_owner_id(owner_input);
       return camelize(await catalog.list_onedrive_permissions(tenant_id, owner_id, snapshot_id));
     },
+  };
+}
+
+/** Builds the OneDriveApi deletion methods, including snapshot pruning. */
+function build_onedrive_deletion_api(
+  scope: OneDriveApiScope,
+): Pick<OneDriveApi, 'deleteOwnerData' | 'deleteSnapshot' | 'pruneSnapshots'> {
+  const { tenant_id, deletion, prune, resolve_owner_id } = scope;
+  return {
     async deleteOwnerData(owner_input) {
       return camelize(
         await deletion.delete_owner_data(tenant_id, await resolve_owner_id(owner_input)),
@@ -167,6 +262,15 @@ export function create_onedrive_api(tenant_id: string, container: Container): On
       const owner_id = await resolve_owner_id(owner_input);
       return camelize(await prune.prune_snapshots(tenant_id, owner_id, adapted));
     },
+  };
+}
+
+/** Builds the OneDriveApi status methods: `checkStatus` and `getStats`. */
+function build_onedrive_status_api(
+  scope: OneDriveApiScope,
+): Pick<OneDriveApi, 'checkStatus' | 'getStats'> {
+  const { tenant_id, status, stats, resolve_owner_id, resolve_stored_owner_id } = scope;
+  return {
     async checkStatus(owner_input) {
       return camelize(
         await status.check_onedrive_status(tenant_id, await resolve_owner_id(owner_input)),
@@ -176,9 +280,6 @@ export function create_onedrive_api(tenant_id: string, container: Container): On
       const owner_id =
         owner_input === undefined ? undefined : await resolve_stored_owner_id(owner_input);
       return camelize(await stats.get_onedrive_stats(tenant_id, owner_id));
-    },
-    async quarantine(storage_key) {
-      return camelize(await quarantine.quarantine_unreadable_object(tenant_id, storage_key));
     },
   };
 }

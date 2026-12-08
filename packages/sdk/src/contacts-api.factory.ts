@@ -32,9 +32,41 @@ import { adapt_prune_options } from '@/snapshot-prune-options';
 import { resolve_target_owner_id } from '@/restore-target-lookup';
 import { resolve_owner_object_id } from '@/owner-resolution';
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
+import { build_quarantine_api } from '@/quarantine-api';
+
+/** What the ContactsApi capability builders read: the tenant, its container and use cases. */
+interface ContactsApiScope {
+  readonly tenant_id: string;
+  /** Resolves the restore side's container for each restore call. */
+  readonly container: Container;
+  readonly quarantine: QuarantineUseCase;
+  readonly backup: ContactsBackupUseCase;
+  readonly catalog: ContactsCatalogUseCase;
+  readonly verification: ContactsVerificationUseCase;
+  readonly deletion: ContactsDeletionUseCase;
+  readonly prune: SnapshotPruneUseCase;
+  readonly save: ContactsSaveUseCase;
+  /** Resolves a mailbox address to its Entra object id through Microsoft 365. */
+  readonly resolve_mailbox_id: (mailbox: string) => Promise<string>;
+  /** Resolves a mailbox address for a method that only reads backups already in storage. */
+  readonly resolve_stored_mailbox_id: (mailbox: string) => Promise<string>;
+}
 
 /** Builds the ContactsApi sub-namespace from the DI container. */
 export function create_contacts_api(tenant_id: string, container: Container): ContactsApi {
+  const scope = resolve_contacts_api_scope(tenant_id, container);
+  return {
+    ...build_contacts_backup_api(scope),
+    ...build_contacts_restore_api(scope),
+    ...build_contacts_save_api(scope),
+    ...build_contacts_catalog_api(scope),
+    ...build_contacts_deletion_api(scope),
+    ...build_quarantine_api(scope),
+  };
+}
+
+/** Resolves the contacts use cases from the container and binds the mailbox id resolvers. */
+function resolve_contacts_api_scope(tenant_id: string, container: Container): ContactsApiScope {
   const quarantine = container.get<QuarantineUseCase>(CONTACTS_QUARANTINE_USE_CASE_TOKEN);
   const backup = container.get<ContactsBackupUseCase>(CONTACTS_BACKUP_USE_CASE_TOKEN);
   const catalog = container.get<ContactsCatalogUseCase>(CONTACTS_CATALOG_USE_CASE_TOKEN);
@@ -46,11 +78,53 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
   const save = container.get<ContactsSaveUseCase>(CONTACTS_SAVE_USE_CASE_TOKEN);
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
-  const resolve_mailbox_id = (mailbox: string) =>
-    resolve_owner_object_id(identity, tenant_id, mailbox);
-  const resolve_stored_mailbox_id = (mailbox: string) =>
-    resolve_owner_object_id(identity, tenant_id, mailbox, 'stored_backups');
+  return {
+    tenant_id,
+    container,
+    quarantine,
+    backup,
+    catalog,
+    verification,
+    deletion,
+    prune,
+    save,
+    resolve_mailbox_id: (mailbox) => resolve_owner_object_id(identity, tenant_id, mailbox),
+    resolve_stored_mailbox_id: (mailbox) =>
+      resolve_owner_object_id(identity, tenant_id, mailbox, 'stored_backups'),
+  };
+}
 
+/** Builds the ContactsApi backup methods: `backup` and `verify`. */
+function build_contacts_backup_api(
+  scope: ContactsApiScope,
+): Pick<ContactsApi, 'backup' | 'verify'> {
+  const { tenant_id, backup, verification, resolve_mailbox_id, resolve_stored_mailbox_id } = scope;
+  return {
+    async backup(mailbox, options) {
+      const mailbox_id = await resolve_mailbox_id(mailbox);
+      return camelize(
+        await with_camelized_outage_result(() =>
+          backup.backup_contacts(tenant_id, mailbox_id, adapt_operation_options(options)),
+        ),
+      );
+    },
+    async verify(mailbox, snapshot_id, options) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(
+        await verification.verify_contacts_snapshot(
+          tenant_id,
+          mailbox_id,
+          snapshot_id,
+          adapt_operation_options(options),
+        ),
+      );
+    },
+  };
+}
+
+/** Builds the ContactsApi `restore` method, which can write to another mailbox or tenant. */
+function build_contacts_restore_api(scope: ContactsApiScope): Pick<ContactsApi, 'restore'> {
+  const { tenant_id, container, resolve_mailbox_id } = scope;
   // An email target is resolved to its object id, the key that mailbox's backups use. A
   // cross-tenant target resolves in its own tenant.
   const adapt_restore_options = async (
@@ -73,14 +147,6 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
   };
 
   return {
-    async backup(mailbox, options) {
-      const mailbox_id = await resolve_mailbox_id(mailbox);
-      return camelize(
-        await with_camelized_outage_result(() =>
-          backup.backup_contacts(tenant_id, mailbox_id, adapt_operation_options(options)),
-        ),
-      );
-    },
     async restore(mailbox, options) {
       const mailbox_id = await resolve_mailbox_id(mailbox);
       const [target_tenant, own] = split_target_tenant(options);
@@ -101,17 +167,31 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
         ),
       );
     },
-    async verify(mailbox, snapshot_id, options) {
+  };
+}
+
+/** Builds the ContactsApi `save` method, which exports a snapshot to an archive. */
+function build_contacts_save_api(scope: ContactsApiScope): Pick<ContactsApi, 'save'> {
+  const { tenant_id, save, resolve_stored_mailbox_id } = scope;
+  return {
+    async save(mailbox, options) {
+      // Checked before the mailbox lookup, so a call without a snapshot fails at the boundary.
+      const adapted = adapt_required_operation_options(options, 'contacts.save()');
       const mailbox_id = await resolve_stored_mailbox_id(mailbox);
-      return camelize(
-        await verification.verify_contacts_snapshot(
-          tenant_id,
-          mailbox_id,
-          snapshot_id,
-          adapt_operation_options(options),
-        ),
-      );
+      return camelize(await save.save_snapshot(tenant_id, mailbox_id, adapted));
     },
+  };
+}
+
+/** Builds the ContactsApi catalog methods, which read snapshots and stored contacts. */
+function build_contacts_catalog_api(
+  scope: ContactsApiScope,
+): Pick<
+  ContactsApi,
+  'listSnapshots' | 'getSnapshot' | 'listSnapshotSummaries' | 'readContact' | 'readContactPhoto'
+> {
+  const { tenant_id, catalog, resolve_stored_mailbox_id } = scope;
+  return {
     async listSnapshots(mailbox) {
       const resolved_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(
@@ -132,15 +212,6 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
         ),
       );
     },
-    async deleteMailboxData(mailbox) {
-      return camelize(
-        await deletion.delete_mailbox_data(tenant_id, await resolve_mailbox_id(mailbox)),
-      );
-    },
-    async deleteSnapshot(mailbox, snapshot_id) {
-      const mailbox_id = await resolve_mailbox_id(mailbox);
-      return camelize(await deletion.delete_snapshot(tenant_id, mailbox_id, snapshot_id));
-    },
     async readContact(mailbox, snapshot_id, contact_id) {
       const mailbox_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(await catalog.read_contact(tenant_id, mailbox_id, snapshot_id, contact_id));
@@ -151,19 +222,28 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
         await catalog.read_contact_photo(tenant_id, mailbox_id, snapshot_id, contact_id),
       );
     },
-    async save(mailbox, options) {
-      // Checked before the mailbox lookup, so a call without a snapshot fails at the boundary.
-      const adapted = adapt_required_operation_options(options, 'contacts.save()');
-      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
-      return camelize(await save.save_snapshot(tenant_id, mailbox_id, adapted));
+  };
+}
+
+/** Builds the ContactsApi deletion methods, including snapshot pruning. */
+function build_contacts_deletion_api(
+  scope: ContactsApiScope,
+): Pick<ContactsApi, 'deleteMailboxData' | 'deleteSnapshot' | 'pruneSnapshots'> {
+  const { tenant_id, deletion, prune, resolve_mailbox_id } = scope;
+  return {
+    async deleteMailboxData(mailbox) {
+      return camelize(
+        await deletion.delete_mailbox_data(tenant_id, await resolve_mailbox_id(mailbox)),
+      );
+    },
+    async deleteSnapshot(mailbox, snapshot_id) {
+      const mailbox_id = await resolve_mailbox_id(mailbox);
+      return camelize(await deletion.delete_snapshot(tenant_id, mailbox_id, snapshot_id));
     },
     async pruneSnapshots(mailbox, options) {
       const adapted = adapt_prune_options(options, 'contacts.pruneSnapshots');
       const mailbox_id = await resolve_mailbox_id(mailbox);
       return camelize(await prune.prune_snapshots(tenant_id, mailbox_id, adapted));
-    },
-    async quarantine(storage_key) {
-      return camelize(await quarantine.quarantine_unreadable_object(tenant_id, storage_key));
     },
   };
 }
