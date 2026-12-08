@@ -4,7 +4,7 @@ import type { SnapshotPruneUseCase } from '@wisecom/atlas-types';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
 import { confirm_deletion, render_delete_banner } from '@/commands/shared/deletion-presenter';
-import { parse_prune_cutoff } from '@/commands/shared/prune-cutoff';
+import { parse_prune_cutoff } from '@wisecom/atlas-types/domain/shared/prune-cutoff';
 import { print_prune_result } from '@/commands/shared/prune-presenter';
 import { with_tenant, with_yes } from '@/commands/shared/shared-options';
 

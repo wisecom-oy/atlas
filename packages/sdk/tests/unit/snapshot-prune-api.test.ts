@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Container } from 'inversify';
 import {
   CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
@@ -124,6 +124,8 @@ describe('pruneSnapshots', () => {
     ['no options', undefined],
     ['no cut-off', {}],
     ['an unparseable cut-off', { before: 'last spring' }],
+    ['a date string that is not ISO 8601', { before: 'Dec 1 2026' }],
+    ['an empty string', { before: '' }],
     ['an invalid Date', { before: new Date(Number.NaN) }],
     ['a non-boolean dryRun', { before: new Date(0), dryRun: 'yes' }],
   ])('refuses %s before doing anything', async (_label, options) => {
@@ -132,5 +134,34 @@ describe('pruneSnapshots', () => {
       create_outlook_api('t', container).pruneSnapshots(OWNER_ID, options as never),
     ).rejects.toThrow(/outlook\.pruneSnapshots requires/);
     expect(prune.prune_snapshots).not.toHaveBeenCalled();
+  });
+});
+
+describe('pruneSnapshots before forms match the CLI --before (issue #1055)', () => {
+  const NOW = new Date('2026-06-01T12:00:00Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['90d', '2026-03-03T12:00:00.000Z'],
+    ['12w', '2026-03-09T12:00:00.000Z'],
+    ['36h', '2026-05-31T00:00:00.000Z'],
+    ['2026-03-01', '2026-03-01T00:00:00.000Z'],
+    ['2026-03-01T08:30:00Z', '2026-03-01T08:30:00.000Z'],
+  ])('reads %s as %s', (before, expected) => {
+    expect(adapt_prune_options({ before }, 'm').before.toISOString()).toBe(expected);
+  });
+
+  it('keeps a Date as given, copied', () => {
+    const before = new Date('2026-03-01T00:00:00Z');
+    const adapted = adapt_prune_options({ before }, 'm');
+    expect(adapted.before).toEqual(before);
+    expect(adapted.before).not.toBe(before);
   });
 });

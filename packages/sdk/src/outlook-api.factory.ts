@@ -30,6 +30,7 @@ import {
   STATUS_USE_CASE_TOKEN,
   MAILBOX_DISCOVERY_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
+  ConfigError,
 } from '@wisecom/atlas-types';
 import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { adapt_operation_options } from '@/operation-options';
@@ -44,6 +45,7 @@ import type { SyncOptions } from '@wisecom/atlas-types/ports/backup/use-case.por
 import type { RestoreOptions } from '@wisecom/atlas-types';
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
 import { adapt_prune_options } from '@/snapshot-prune-options';
+import { resolve_target_owner_id } from '@/restore-target-lookup';
 import {
   refuse_blank_snapshot_message_ref,
   refuse_mailbox_message_ref,
@@ -77,10 +79,11 @@ export function create_outlook_api(tenant_id: string, container: Container): Out
     if (adapted?.target_mailbox === undefined || adapted.should_interrupt?.() === true) {
       return adapted;
     }
-    const target_mailbox = await resolve_owner_object_id(
+    const target_mailbox = await resolve_target_owner_id(
       target_identity,
       tenant_id,
       adapted.target_mailbox,
+      'mailbox',
     );
     return { ...adapted, target_mailbox };
   };
@@ -100,6 +103,7 @@ export function create_outlook_api(tenant_id: string, container: Container): Out
 
   return {
     async backup(mailbox, options) {
+      assert_page_size(options?.pageSize);
       // Resolution is a Graph call too, so it runs inside the tracked scope and counts in graphCost.
       const [result, cost_result] = await with_camelized_outage_result(() =>
         run_with_cost_tracking(async () => {
@@ -231,6 +235,30 @@ function adapt_backup_options(options?: OutlookBackupOptions): SyncOptions | und
   const adapted = derive_object_lock_policy(adapt_operation_options(rest));
   if (!hard_stop) return adapted;
   return { ...adapted, should_force_stop: () => hard_stop.aborted };
+}
+
+/** Microsoft Graph's mail delta page size. The CLI clamps `--page-size` to the same range. */
+const PAGE_SIZE_RANGE = { min: 1, max: 100 };
+
+/**
+ * Refuses a `pageSize` Graph would not take, before any Graph call. The CLI clamps instead; an
+ * SDK caller gets told, because a silently changed page size hides a bug in the caller.
+ */
+function assert_page_size(page_size: unknown): void {
+  if (page_size === undefined) return;
+  const { min, max } = PAGE_SIZE_RANGE;
+  if (
+    typeof page_size === 'number' &&
+    Number.isInteger(page_size) &&
+    page_size >= min &&
+    page_size <= max
+  ) {
+    return;
+  }
+  throw new ConfigError(
+    `outlook.backup() requires pageSize to be a whole number from ${min} to ${max}, ` +
+      `got ${String(page_size)}`,
+  );
 }
 
 /**

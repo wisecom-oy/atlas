@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Container } from 'inversify';
+import { GRAPH_IDENTITY_RESOLVER_TOKEN } from '@wisecom/atlas-core';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import {
   CONTACTS_BACKUP_USE_CASE_TOKEN,
@@ -25,6 +26,7 @@ const catalog = {
 const verification = { verify_contacts_snapshot: vi.fn() };
 const deletion = { delete_mailbox_data: vi.fn(), delete_snapshot: vi.fn() };
 const identity = { resolve_user: vi.fn() };
+const graph_identity = { resolve_user: vi.fn() };
 
 const by_token = new Map<symbol, unknown>([
   [CONTACTS_BACKUP_USE_CASE_TOKEN, backup],
@@ -33,6 +35,7 @@ const by_token = new Map<symbol, unknown>([
   [CONTACTS_VERIFICATION_USE_CASE_TOKEN, verification],
   [CONTACTS_DELETION_USE_CASE_TOKEN, deletion],
   [USER_IDENTITY_RESOLVER_TOKEN, identity],
+  [GRAPH_IDENTITY_RESOLVER_TOKEN, graph_identity],
 ]);
 const container = { get: (token: symbol) => by_token.get(token) } as unknown as Container;
 
@@ -40,6 +43,7 @@ describe('create_contacts_api', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     identity.resolve_user.mockResolvedValue({ object_id: OBJECT_ID });
+    graph_identity.resolve_user.mockResolvedValue({ object_id: OBJECT_ID });
   });
 
   it('backup resolves an email to its Entra object id and forwards options', async () => {

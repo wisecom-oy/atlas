@@ -42,17 +42,17 @@ function destination_with(target_graph: { resolve_user: ReturnType<typeof vi.fn>
 }
 
 let source_restore: { restore_onedrive: ReturnType<typeof vi.fn> };
-let source_identity: { resolve_user: ReturnType<typeof vi.fn> };
+let instance_graph: { resolve_user: ReturnType<typeof vi.fn> };
 let source: Container;
 
 beforeEach(() => {
   create_container_from_config.mockReset();
   source_restore = { restore_onedrive: vi.fn().mockResolvedValue({ snapshot_id: 'snap-1' }) };
-  source_identity = { resolve_user: vi.fn().mockResolvedValue({ object_id: TARGET_OWNER }) };
+  instance_graph = { resolve_user: vi.fn().mockResolvedValue({ object_id: TARGET_OWNER }) };
   source = fake_container({
     AtlasConfig: { tenant_id: TENANT_ID },
     OneDriveRestoreUseCase: source_restore,
-    UserIdentityResolver: source_identity,
+    GraphIdentityResolver: instance_graph,
   });
 });
 
@@ -68,7 +68,7 @@ describe('onedrive.restore() target resolution (issue #1053)', () => {
       targetOwnerId: TARGET_EMAIL,
     });
 
-    expect(source_identity.resolve_user).toHaveBeenCalledWith(TENANT_ID, TARGET_EMAIL, {
+    expect(instance_graph.resolve_user).toHaveBeenCalledWith(TENANT_ID, TARGET_EMAIL, {
       purpose: 'microsoft_365',
     });
     expect(forwarded_target(source_restore)).toBe(TARGET_OWNER);
@@ -80,7 +80,7 @@ describe('onedrive.restore() target resolution (issue #1053)', () => {
       targetOwnerId: TARGET_OWNER,
     });
 
-    expect(source_identity.resolve_user).not.toHaveBeenCalled();
+    expect(instance_graph.resolve_user).not.toHaveBeenCalled();
     expect(forwarded_target(source_restore)).toBe(TARGET_OWNER);
   });
 
@@ -94,13 +94,11 @@ describe('onedrive.restore() target resolution (issue #1053)', () => {
       signal: controller.signal,
     });
 
-    expect(source_identity.resolve_user).not.toHaveBeenCalled();
+    expect(instance_graph.resolve_user).not.toHaveBeenCalled();
   });
 
-  it('reports a target the identity resolver cannot find as NotFoundError naming it', async () => {
-    source_identity.resolve_user.mockRejectedValue(
-      new NotFoundError(`Cannot resolve "${TARGET_EMAIL}": user not found in Microsoft Graph`),
-    );
+  it("reports Graph's 404 for the target as NotFoundError naming it", async () => {
+    instance_graph.resolve_user.mockRejectedValue(graph_404());
 
     const run = create_onedrive_api(TENANT_ID, source).restore(SOURCE_OWNER, {
       snapshotId: 'snap-1',
@@ -114,7 +112,7 @@ describe('onedrive.restore() target resolution (issue #1053)', () => {
 
   it('passes a refusal through unchanged rather than calling it not found', async () => {
     const denied = Object.assign(new Error('Authorization_RequestDenied'), { statusCode: 403 });
-    source_identity.resolve_user.mockRejectedValue(denied);
+    instance_graph.resolve_user.mockRejectedValue(denied);
 
     await expect(
       create_onedrive_api(TENANT_ID, source).restore(SOURCE_OWNER, {
@@ -137,7 +135,7 @@ describe('onedrive.restore() target resolution (issue #1053)', () => {
     expect(target_graph.resolve_user).toHaveBeenCalledWith(TENANT_ID, TARGET_EMAIL, {
       purpose: 'microsoft_365',
     });
-    expect(source_identity.resolve_user).not.toHaveBeenCalled();
+    expect(instance_graph.resolve_user).not.toHaveBeenCalled();
     expect(forwarded_target(target_restore)).toBe(TARGET_OWNER);
   });
 

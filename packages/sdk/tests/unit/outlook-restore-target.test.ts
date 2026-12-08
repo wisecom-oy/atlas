@@ -17,7 +17,7 @@ function make_api() {
   const resolve_user = vi.fn(async () => ({ object_id: OBJECT_ID, email: 'jane.doe@example.com' }));
   const services: Record<string, unknown> = {
     RestoreUseCase: restore,
-    UserIdentityResolver: { resolve_user },
+    GraphIdentityResolver: { resolve_user },
   };
   const container = {
     get: (token: symbol) => services[token.description!] ?? {},

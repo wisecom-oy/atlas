@@ -4,7 +4,6 @@ import 'reflect-metadata';
 import type { SnapshotPruneResult } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
 import { execute_prune, type PruneCommandSpec } from '@/commands/shared/prune.command';
-import { parse_prune_cutoff } from '@/commands/shared/prune-cutoff';
 import { print_prune_result } from '@/commands/shared/prune-presenter';
 
 const TOKEN = Symbol.for('TestSnapshotPruneUseCase');
@@ -45,22 +44,6 @@ function prune_container(prune_snapshots = vi.fn(async () => result())): Contain
   container.bind(TOKEN).toConstantValue({ prune_snapshots });
   return container;
 }
-
-describe('parse_prune_cutoff', () => {
-  it.each([
-    ['90d', '2026-03-03T12:00:00.000Z'],
-    ['2w', '2026-05-18T12:00:00.000Z'],
-    ['36h', '2026-05-31T00:00:00.000Z'],
-    ['2026-03-01', '2026-03-01T00:00:00.000Z'],
-    ['2026-03-01T08:30:00Z', '2026-03-01T08:30:00.000Z'],
-  ])('reads %s as %s', (value, expected) => {
-    expect(parse_prune_cutoff(value, NOW)?.toISOString()).toBe(expected);
-  });
-
-  it.each(['last spring', '90', '90 days', '2026-13-45', ''])('refuses %s', (value) => {
-    expect(parse_prune_cutoff(value, NOW)).toBeUndefined();
-  });
-});
 
 describe('atlas <workload> prune', () => {
   beforeEach(() => {
