@@ -1373,9 +1373,10 @@ Each result has `lastBackupAt`, `lastSnapshotId`, `isUpToDate`, `totalPendingCha
 
 | Field              | On                                  | Meaning                                                                                                      |
 | ------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `pendingNew`, `pendingRemoved` | Each Outlook folder, contact folder, or calendar | Items added or changed, and items removed, since the last backup. Exact for Calendar and Contacts, which read the whole delta |
+| `pendingNew`, `pendingRemoved` | Each Outlook folder, contact folder, or calendar | Items the delta reports as added or changed, and as removed, since the last backup. This is what the next backup reads, which can exceed what it stores: an item created and deleted in between counts once |
 | `pendingChanges`   | Each drive or library               | Changed files. Counts files only, as backup does, and is exact                                               |
-| `pendingCapped`    | Each folder, and the mailbox result | The check stopped at 5 pages of 50 messages, so the pending counts are a lower bound                         |
+| `pendingCapped`    | Each folder or calendar, and the Outlook, Calendar, and Contacts results | The check stopped at 5 delta pages (of 50 messages for Outlook), so the pending counts are a lower bound |
+| `checkpointExpired` | Each calendar or contact folder    | Graph rejected the saved sync link as expired. The next backup re-reads the row in full, the counts are its current contents, and the row is not up to date |
 | `peekError`        | Each folder, drive, or library      | `<ErrorClass>: <message>` when the check failed for another reason. The row and the result are not up to date |
 | `failedItems`      | Each drive or library               | Files of that drive in the list of failed files                                                              |
 | `totalFailedItems` | OneDrive and SharePoint results     | Every failed file. Any makes `isUpToDate` false                                                              |

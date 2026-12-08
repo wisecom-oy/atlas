@@ -254,9 +254,10 @@ atlas contacts status -m user@example.com
 
 Status reads each folder's `contacts/delta` from its saved sync checkpoint, the same request the backup sends, and discards the checkpoint Microsoft Graph returns. It writes no snapshot, checkpoint, or lease, so the next backup still reads every change status counted. A scheduler can run it before each backup to skip mailboxes with nothing pending.
 
-- **Exact counts.** Status reads the whole delta: the folder listing, then one request per delta page of each folder. Photos are not read.
+- **Delta items, not stored changes.** `Pending` counts what each folder's delta reports: contacts created or changed, and contacts deleted. That is what the next backup reads, which can exceed what it stores. A contact created and deleted since the last backup counts once and leaves the snapshot unchanged.
+- **Bounded cost.** Status lists the folders, then reads at most 5 delta pages per folder, the cap `outlook status` uses. A folder with more pending changes shows the count it reached followed by `+` (`pendingCapped` in the SDK). Photos are not read.
 - **`never backed up`.** A folder with no usable checkpoint: the mailbox was never backed up, the folder is new, or `delete -s` or `quarantine` removed the checkpoint. The next backup reads it in full.
-- **An expired checkpoint.** When Microsoft Graph rejects the saved link, status reads the folder in full, as the backup would, and every contact in it counts as pending.
+- **An expired checkpoint.** When Microsoft Graph rejects the saved link, the folder shows `checkpoint expired, full re-read pending` and is never reported up to date (`checkpointExpired` in the SDK). Status then reads the folder from the start, as the backup would, so its contacts count as pending up to the page cap. The rejected request costs one extra call.
 
 Exit codes follow [`atlas outlook status`](/reference/cli#atlas-outlook-status): `0` when every folder was checked, `2` or `3` when one could not be, `4` for a missing permission or licence, `9` for a damaged manifest. See the [CLI reference](/reference/cli#atlas-contacts-status) for sample output.
 

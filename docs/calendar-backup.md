@@ -346,11 +346,12 @@ atlas calendar status -m user@example.com
 
 Status reads each calendar's `events/delta` from its saved sync checkpoint, the same request the backup sends, and discards the checkpoint Microsoft Graph returns. It writes no snapshot, checkpoint, or lease, so the next backup still reads every change status counted. A scheduler can run it before each backup to skip mailboxes with nothing pending.
 
-- **Exact counts.** Status reads the whole delta: one request to list the calendars, then one per delta page of each calendar. A calendar with many pending changes costs what the backup's own read of it costs, without the attachment downloads.
+- **Delta items, not stored changes.** `Pending` counts what each calendar's delta reports: events created or changed, and events deleted. That is what the next backup reads, which can exceed what it stores. An event created and deleted since the last backup counts once and leaves the snapshot unchanged.
+- **Bounded cost.** Status sends one request to list the calendars, then reads at most 5 delta pages per calendar, the cap `outlook status` uses. A calendar with more pending changes shows the count it reached followed by `+` (`pendingCapped` in the SDK). Attachments are never downloaded.
 - **No date window.** The delta covers the whole calendar, so an edit to an event years away counts the same as one this week.
 - **Same calendars as the backup.** Read-only calendars such as Birthdays are not checked; the default calendar always is.
 - **`never backed up`.** A calendar with no usable checkpoint: the mailbox was never backed up, the calendar is new, or `delete -s` or `quarantine` removed the checkpoint. The next backup reads it in full.
-- **An expired checkpoint.** When Microsoft Graph rejects the saved link, status reads the calendar in full, as the backup would, and every event in it counts as pending.
+- **An expired checkpoint.** When Microsoft Graph rejects the saved link, the calendar shows `checkpoint expired, full re-read pending` and is never reported up to date (`checkpointExpired` in the SDK). Status then reads the calendar from the start, as the backup would, so its events count as pending up to the page cap. The rejected request costs one extra call.
 
 Exit codes follow [`atlas outlook status`](/reference/cli#atlas-outlook-status): `0` when every calendar was checked, `2` or `3` when one could not be, `4` for a missing permission or licence, `9` for a damaged manifest. See the [CLI reference](/reference/cli#atlas-calendar-status) for sample output.
 
