@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client, HTTPMessageHandler } from '@microsoft/microsoft-graph-client';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
 import {
   graph_error_response,

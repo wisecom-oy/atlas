@@ -1,5 +1,5 @@
 import type { FolderFailure, MailFolder, ManifestEntry } from '@wisecom/atlas-types';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import type { FolderSyncFailure } from '@/services/backup/failed-folder-result';
 import type { FolderSyncResult } from '@/services/backup/folder-sync-executor';

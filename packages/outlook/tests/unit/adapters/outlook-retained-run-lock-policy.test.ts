@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Manifest, ObjectStorage, TenantContext } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { record_lock_policies } from '@wisecom/atlas-types/testing/lock-policy-recorder';
-import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { S3MailboxDeltaCursorRepository } from '@/adapters/s3-mailbox-delta-cursor-repository.adapter';
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 

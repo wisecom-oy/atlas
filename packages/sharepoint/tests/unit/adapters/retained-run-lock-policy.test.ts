@@ -8,7 +8,7 @@ import type {
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { record_lock_policies } from '@wisecom/atlas-types/testing/lock-policy-recorder';
 import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
-import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { store_version_content } from '@wisecom/atlas-drive/versioning/version-content-store';
 import type { DriveContentConnector, DriveDeltaItem } from '@wisecom/atlas-drive/drive-ports';
 import { S3SharePointDeltaCursorRepository } from '@/adapters/s3-sharepoint-delta-cursor-repository.adapter';

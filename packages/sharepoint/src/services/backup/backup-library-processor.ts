@@ -1,10 +1,10 @@
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type {
   SharePointDeltaResult,
   SharePointDocumentLibrary,
   SharePointManifestEntry,
 } from '@wisecom/atlas-types';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { retry_failed_items } from '@/services/backup/library-item-retry';
 import {
   process_item_guarded,
@@ -16,7 +16,7 @@ import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 import {
   summarize_package_items,
   type PackageReport,
-} from '@wisecom/atlas-core/services/shared/package-item-reporter';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/package-item-reporter';
 import {
   completed_recrawl,
   type DriveRecrawl,

@@ -5,16 +5,16 @@ import type {
   VerificationResult,
 } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
-import { is_absent_object_error } from '@/services/shared/absent-object';
-import { compute_content_digests } from '@/services/shared/content-digests';
-import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
+import { is_absent_object_error } from '@/services/shared/error-classification/absent-object';
+import { compute_content_digests } from '@/services/shared/stored-objects/content-digests';
+import { ConcurrencySemaphore } from '@/services/shared/graph-traffic/concurrency-semaphore';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';
 import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@/services/shared/operation-progress';
-import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot-manifest-store';
+} from '@/services/shared/run-lifecycle/operation-progress';
+import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 
 /** One stored object a manifest entry references, with the checksum recorded at backup. */
 export interface StoredObjectCheck {

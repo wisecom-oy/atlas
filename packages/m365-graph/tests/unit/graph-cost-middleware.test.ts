@@ -11,7 +11,7 @@ import {
   get_graph_cost,
   run_with_cost_tracking,
   run_with_graph_operation,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 /** Terminal handler standing in for HTTPMessageHandler. */
 function make_transport(): Middleware & { calls: number } {

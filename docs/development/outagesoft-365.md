@@ -262,7 +262,7 @@ network errors such as `ECONNRESET`, `ETIMEDOUT`, and undici's `terminated`, up 
 times. Without Retry-After it backs off exponentially from 1 s with jitter, capped
 at 5 minutes per wait. A Retry-After up to 1 hour is waited out, followed by a
 random release delay of up to a tenth of the wait, kept between 1 and 5 s
-(`packages/core/src/services/shared/cooldown-release-jitter.ts`), so no retry goes
+(`packages/core/src/services/shared/graph-traffic/cooldown-release-jitter.ts`), so no retry goes
 out before the advised time. A Retry-After above 1 hour fails the call at once with
 `ThrottledError` naming the value. Each attempt has a 60 s timeout. A timed-out
 attempt's request is closed before the next one is sent, and a request still waiting

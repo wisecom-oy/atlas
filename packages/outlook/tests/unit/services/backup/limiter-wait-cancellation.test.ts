@@ -8,8 +8,8 @@ import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector, MailMessage } from '@wisecom/atlas-types';
 import { RateLimitedGraphConnector } from '@wisecom/atlas-m365-graph';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 import { EXCHANGE_MAILBOX_RATE_LIMITS } from '@/adapters/exchange-mailbox-rate-limits';
 import {
   create_mailbox_sync_harness,

@@ -2,8 +2,8 @@ import { S3ServiceException } from '@aws-sdk/client-s3';
 import {
   has_storage_error_code,
   read_storage_http_status,
-} from '@wisecom/atlas-core/services/shared/storage-error-fields';
-import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
+} from '@wisecom/atlas-core/services/shared/error-classification/storage-error-fields';
+import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 
 /** True when the endpoint explicitly declined to implement the S3 operation. */
 export function is_s3_not_implemented(err: unknown): boolean {

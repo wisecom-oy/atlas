@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { resolve_under_gate } from '@/adapters/gated-resolution';
 import type { InterruptGate } from '@/adapters/interrupt-gate';
 

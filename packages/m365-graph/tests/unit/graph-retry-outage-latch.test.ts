@@ -5,8 +5,8 @@ import {
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
 } from '@wisecom/atlas-types/testing/graph-outage-fault';
-import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { with_graph_retry } from '@/graph-request-error-handler';
 
 /**

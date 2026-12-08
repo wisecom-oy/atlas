@@ -9,8 +9,8 @@ import type {
   OperationControlOptions,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { DeltaPageLookahead } from '@/services/backup/delta-page-lookahead';
 import {
   assert_delta_round_finished,

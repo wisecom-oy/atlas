@@ -7,9 +7,9 @@ import type {
 import {
   load_encrypted_json_bound_to_key,
   state_names_key_check,
-} from '@wisecom/atlas-core/services/shared/encrypted-state-reader';
-import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
-import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/run-object-lock';
+} from '@wisecom/atlas-core/services/shared/stored-objects/encrypted-state-reader';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
+import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 
 const CURSOR_PREFIX = '_meta/outlook-cursors';
 

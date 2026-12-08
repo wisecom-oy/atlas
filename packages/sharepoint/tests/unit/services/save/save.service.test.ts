@@ -16,26 +16,29 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
-vi.mock('@wisecom/atlas-core/services/shared/file-save-zip-writer', async (import_original) => {
-  const actual = await import_original<typeof FileSaveZipWriterModule>();
-  const mock_archive = {
-    append: vi.fn(),
-    finalize: vi.fn().mockResolvedValue(undefined),
-    pointer: vi.fn().mockReturnValue(8192),
-  };
-  return {
-    ...actual,
-    create_file_archive: vi.fn().mockReturnValue({
-      archive: mock_archive,
-      promise: Promise.resolve(8192),
-      publish: vi.fn().mockResolvedValue(undefined),
-      abort: vi.fn().mockResolvedValue(undefined),
-    }),
-    add_file_to_archive: vi.fn().mockResolvedValue(undefined),
-    finalize_file_archive: vi.fn().mockResolvedValue(undefined),
-  };
-});
+import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
+vi.mock(
+  '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer',
+  async (import_original) => {
+    const actual = await import_original<typeof FileSaveZipWriterModule>();
+    const mock_archive = {
+      append: vi.fn(),
+      finalize: vi.fn().mockResolvedValue(undefined),
+      pointer: vi.fn().mockReturnValue(8192),
+    };
+    return {
+      ...actual,
+      create_file_archive: vi.fn().mockReturnValue({
+        archive: mock_archive,
+        promise: Promise.resolve(8192),
+        publish: vi.fn().mockResolvedValue(undefined),
+        abort: vi.fn().mockResolvedValue(undefined),
+      }),
+      add_file_to_archive: vi.fn().mockResolvedValue(undefined),
+      finalize_file_archive: vi.fn().mockResolvedValue(undefined),
+    };
+  },
+);
 
 vi.mock('@wisecom/atlas-drive/restore/streaming-restore', () => ({
   should_stream_restore: vi.fn().mockReturnValue(false),

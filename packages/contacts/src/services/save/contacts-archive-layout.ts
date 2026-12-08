@@ -1,5 +1,5 @@
-import { readable_archive_name } from '@wisecom/atlas-core/services/shared/archive-entry-name';
-import type { ItemSaveVisit } from '@wisecom/atlas-core/services/shared/item-save-archive';
+import { readable_archive_name } from '@wisecom/atlas-core/services/shared/save-archive/archive-entry-name';
+import type { ItemSaveVisit } from '@wisecom/atlas-core/services/shared/save-archive/item-save-archive';
 import type {
   ContactFolderRecord,
   ContactManifestEntry,

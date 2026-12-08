@@ -29,7 +29,7 @@ import type {
   SnapshotPruneTarget,
 } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
 import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/snapshot-prune-run';
-import { summarize_manifest_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
+import { summarize_manifest_object_lock } from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
 import { TeamContentReferenceScan } from '@/services/retention/team-content-references';
 import { TEAMS_KEYS, teams_shard_prefix_for } from '@/services/shared/storage-keys';
 import { normalize_team_id } from '@/services/shared/team-id';

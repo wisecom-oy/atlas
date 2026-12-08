@@ -31,12 +31,12 @@ import {
 } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import {
   is_graph_outage,
   outage_with_partial_result,
-} from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { build_empty_result, unscanned_run_figures } from '@/services/backup/backup-builders';
 import { interrupted_before_scan } from '@/services/backup/interrupted-scan-result';
 

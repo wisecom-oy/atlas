@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { PassThrough, Readable, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/archive-stream-entry';
+import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/save-archive/archive-stream-entry';
 import { read_zip_entries } from '@wisecom/atlas-types/testing/zip-entry-reader';
 import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
 import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';

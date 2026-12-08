@@ -1,5 +1,5 @@
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { cancellable_sleep, is_unretryable_download_failure } from '@wisecom/atlas-m365-graph';
 import type { DriveContentConnector, DriveDeltaItem } from '@/drive-ports';
 import { is_download_size_changed } from '@/backup/download-integrity';

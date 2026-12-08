@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { get_active_request_pacing } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_request_pacing } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { pace_teams_connector } from '@/adapters/teams-connector-pacing';
 import { TeamsRequestPacer, type TeamsPacingRates } from '@/adapters/teams-request-pacer';
 import {

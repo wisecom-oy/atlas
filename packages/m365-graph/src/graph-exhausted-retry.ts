@@ -1,5 +1,5 @@
 import type { GraphUnavailableError, ThrottledError } from '@wisecom/atlas-types';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 
 /**
  * True for what `with_graph_retry` throws once a call has spent its retry budget: Graph kept

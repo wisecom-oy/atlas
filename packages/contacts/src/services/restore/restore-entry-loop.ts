@@ -1,9 +1,9 @@
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   list_target_once,
   type TargetListings,
-} from '@wisecom/atlas-core/services/shared/target-listing-once';
+} from '@wisecom/atlas-core/services/shared/restore-target/target-listing-once';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import type { ContactManifestEntry, OperationControlOptions } from '@wisecom/atlas-types';
 

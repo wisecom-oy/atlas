@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scope_connector_throttling, with_graph_retry } from '@wisecom/atlas-m365-graph';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { team_id_of_call } from '@/adapters/teams-call-target';
 
 /** A Graph 429 as the SDK delivers it, asking for a 10 second pause. */

@@ -7,14 +7,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import { ThrottledError } from '@wisecom/atlas-types';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 import { exchange_limits_with } from './exchange-owner-rate-limits.fixtures';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   record_graph_outage,
   run_stopping_on_graph_outage,
-} from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
 
 const MAILBOX = 'mailbox-a';

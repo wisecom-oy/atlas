@@ -1,5 +1,5 @@
 import { UnreadableContentError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-json-reader';
+import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
 import type { CursorItemMaps } from '@/shared/cursor-item-buckets';
 import type { DriveStorageKeys } from '@/shared/storage-keys';
 

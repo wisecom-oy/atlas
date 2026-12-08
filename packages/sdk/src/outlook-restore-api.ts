@@ -5,7 +5,7 @@ import type {
   UserIdentityResolver,
 } from '@wisecom/atlas-types';
 import { RESTORE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
-import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import type { OutlookRestoreOptions } from '@wisecom/atlas-types/ports/outlook/api.port';
 import { adapt_operation_options } from '@/operation-options';

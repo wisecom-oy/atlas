@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TeamsThread } from '@wisecom/atlas-types';
 import { apply_root_changes, type ChannelRootRead } from './channel-root-applier-harness';
-import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { MAX_HOSTED_RECHECK_ATTEMPTS } from '@/services/backup/hosted-recheck';
 import { store_thread } from '@/services/backup/thread-store';
 import {

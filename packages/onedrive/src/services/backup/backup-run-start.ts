@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import {
   apply_run_retention,
   type RunRetention,
-} from '@wisecom/atlas-core/services/shared/run-object-lock';
+} from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import {
   select_resumable_cursor,

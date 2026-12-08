@@ -17,7 +17,7 @@ import {
   require_configured_bucket,
 } from '@/adapters/configured-bucket-check';
 import { EnvelopeKeyService, ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { BUCKET_NAME_RESOLVER_TOKEN, NotFoundError, OWNER_LEASE_TOKEN } from '@wisecom/atlas-types';
 import type {

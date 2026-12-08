@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { GraphUnavailableError, ThrottledError } from '@wisecom/atlas-types';
 import {
   recording_throttle_coordinator,

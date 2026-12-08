@@ -7,11 +7,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthenticationProvider } from '@microsoft/microsoft-graph-client';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   record_graph_outage,
   run_stopping_on_graph_outage,
-} from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
 import {
   graph_json_response,

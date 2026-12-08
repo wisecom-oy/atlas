@@ -14,7 +14,7 @@
  * failure carries none of these: Graph and CDN errors keep their status on `statusCode`.
  */
 
-import { read_storage_http_status } from '@wisecom/atlas-core/services/shared/storage-error-fields';
+import { read_storage_http_status } from '@wisecom/atlas-core/services/shared/error-classification/storage-error-fields';
 import { StorageError, StorageFullError, StorageUnavailableError } from '@wisecom/atlas-types';
 
 /** How many `cause` links are followed; the bound also stops a cyclic chain. */

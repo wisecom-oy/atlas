@@ -1,6 +1,6 @@
 import type { BackupProgressReporter, OneDriveDeltaItem } from '@wisecom/atlas-types';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import type { DriveScanAccumulators } from '@/services/backup/backup-drive-processor';
 import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 

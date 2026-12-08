@@ -1,5 +1,5 @@
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import type { DriveManifestEntry } from '@/drive-ports';
 
 /** Finds the newest entry an earlier snapshot holds for a file, or undefined. */

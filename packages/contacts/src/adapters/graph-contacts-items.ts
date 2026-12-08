@@ -1,6 +1,6 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { get_graph_bytes } from '@wisecom/atlas-m365-graph';
-import { extended_properties_expand } from '@wisecom/atlas-core/services/shared/atlas-extended-property';
+import { extended_properties_expand } from '@wisecom/atlas-core/services/shared/restore-target/atlas-extended-property';
 import type { GraphContactPayload } from '@wisecom/atlas-types';
 import {
   CONTACTS_READ,

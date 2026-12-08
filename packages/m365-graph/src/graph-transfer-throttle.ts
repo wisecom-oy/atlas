@@ -1,5 +1,5 @@
 import type { GraphServicePool } from '@wisecom/atlas-types';
-import { get_active_throttle } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_throttle } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { FailOpenThrottleCoordinator } from '@/fail-open-throttle-coordinator';
 import { parse_retry_after_ms } from '@/graph-retry-after';
 import { announce_cooldown } from '@/graph-wait-notice';

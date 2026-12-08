@@ -4,7 +4,7 @@
  * timeout, and a timed-out PUT was left running beside its retry.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
 import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
 import { send_upload_chunk, type UploadChunk } from '@/graph-upload-session-chunk';

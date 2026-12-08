@@ -10,7 +10,7 @@ import {
   ThrottledError,
   WriteOutcomeUnknownError,
 } from '@wisecom/atlas-types';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { with_graph_retry } from '@/graph-request-error-handler';
 import { leaves_create_outcome_unknown } from '@/graph-send-once-outcome';
 import { RequestNotSentError } from '@/graph-attempt';

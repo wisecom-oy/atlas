@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { ThrottleCoordinator } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { FailOpenThrottleCoordinator } from '@/fail-open-throttle-coordinator';
 import { report_transfer_throttle } from '@/graph-transfer-throttle';
 

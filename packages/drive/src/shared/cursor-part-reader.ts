@@ -4,7 +4,7 @@ import {
   UnreadableContentError,
   UnsupportedFormatVersionError,
 } from '@wisecom/atlas-types';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import { BoundedTaskPool } from '@/shared/bounded-task-pool';
 import type { CursorItemMaps } from '@/shared/cursor-item-buckets';
 import {

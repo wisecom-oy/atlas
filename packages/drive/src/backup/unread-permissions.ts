@@ -13,7 +13,7 @@ import {
   record_item_failure,
   type FailedItemLedger,
   type FailedItemRecord,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { DriveDeltaItem } from '@/drive-ports';
 import type { DriveSharingCapture, PermissionObservation } from '@/backup/sharing-capture';

@@ -2,7 +2,7 @@ import { GRAPH_SERVICE_LIMITS as INTERNAL_GRAPH_SERVICE_LIMITS } from '@wisecom/
 import type { GraphServiceLimits as InternalGraphServiceLimits } from '@wisecom/atlas-types';
 import type { OperationCost as InternalOperationCost } from '@wisecom/atlas-types';
 import { camelize, type Camelize } from '@wisecom/atlas-types/public/case-convert';
-import { get_graph_cost as read_internal_graph_cost } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_graph_cost as read_internal_graph_cost } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { get_storage_usage_token } from '@wisecom/atlas-core/services/stats/storage-usage.service';
 
 /**

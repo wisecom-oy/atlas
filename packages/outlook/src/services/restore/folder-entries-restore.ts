@@ -3,13 +3,13 @@ import type {
   OutcomeUnknownMessage,
   RestoredMessageReport,
 } from '@wisecom/atlas-types';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
 import {
   is_run_fatal_error,
   type RunFatalError,
-} from '@wisecom/atlas-core/services/shared/run-fatal-error';
+} from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import {
   type EntryRestoreOutcome,

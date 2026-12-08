@@ -1,6 +1,6 @@
 import type { Container } from 'inversify';
 import { THROTTLE_COORDINATOR_TOKEN, type ThrottleCoordinator } from '@wisecom/atlas-types';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 
 /**
  * Drops the throttle cooldowns a run raised, once Ctrl+C has cancelled it.

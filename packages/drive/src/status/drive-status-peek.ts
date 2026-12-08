@@ -2,7 +2,7 @@ import type { DriveEntryKind, FailedItemLedger } from '@wisecom/atlas-types';
 import {
   describe_peek_error,
   rethrow_if_peek_fatal,
-} from '@wisecom/atlas-core/services/shared/status-peek-error';
+} from '@wisecom/atlas-core/services/shared/status-peek/status-peek-error';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { DriveDeltaItem, DriveStatus } from '@/drive-ports';
 import { resolve_backed_up_kind } from '@/backup/backed-up-item-kind';

@@ -1,4 +1,4 @@
-import { is_tls_certificate_failure } from '@wisecom/atlas-core/services/shared/tls-certificate-failure';
+import { is_tls_certificate_failure } from '@wisecom/atlas-core/services/shared/error-classification/tls-certificate-failure';
 import { GraphTransportError } from '@/graph-transport-failure';
 
 /**

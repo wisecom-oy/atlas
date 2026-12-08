@@ -3,8 +3,8 @@ import type { OneDriveDeltaCursor } from '@wisecom/atlas-types';
 import { UnreadableContentError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { record_lock_policies } from '@wisecom/atlas-types/testing/lock-policy-recorder';
-import { attach_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
-import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
+import { attach_run_retention } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
 import {
   load_drive_cursor,
   save_drive_cursor,

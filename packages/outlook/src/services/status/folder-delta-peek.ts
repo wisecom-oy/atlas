@@ -2,8 +2,8 @@ import type { FolderStatus, MailboxConnector, MailFolder } from '@wisecom/atlas-
 import {
   describe_peek_error,
   rethrow_if_peek_fatal,
-} from '@wisecom/atlas-core/services/shared/status-peek-error';
-import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek-limits';
+} from '@wisecom/atlas-core/services/shared/status-peek/status-peek-error';
+import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek/status-peek-limits';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 
 /**

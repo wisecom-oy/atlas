@@ -1,6 +1,6 @@
 import type { Container } from 'inversify';
 import type { OutlookApi } from '@wisecom/atlas-types';
-import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { camelize, snakeize } from '@wisecom/atlas-types/public/case-convert';
 import { with_camelized_partial_result } from '@/partial-listing';
 import { adapt_operation_options } from '@/operation-options';

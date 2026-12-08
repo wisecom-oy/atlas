@@ -13,7 +13,7 @@
 
 import type { RestoreConnector, AttachmentUpload, UploadSession } from '@wisecom/atlas-types';
 import type { MailFolder, WellKnownMailFolder } from '@wisecom/atlas-types';
-import { run_with_graph_operation } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_graph_operation } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 export class CostTrackingRestoreConnector implements RestoreConnector {
   private readonly _inner: RestoreConnector;

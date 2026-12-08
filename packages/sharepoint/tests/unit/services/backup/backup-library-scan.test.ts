@@ -6,7 +6,7 @@ import type {
   SharePointSiteConnector,
   TenantContext,
 } from '@wisecom/atlas-types';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { scan_all_libraries } from '@/services/backup/backup-library-scan';
 import { process_single_library } from '@/services/backup/backup-library-processor';
 import type { LibraryProcessingResult } from '@/services/backup/backup-library-processor';

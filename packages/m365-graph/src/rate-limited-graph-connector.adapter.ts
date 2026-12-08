@@ -24,15 +24,15 @@ import type { MailboxPurpose } from '@wisecom/atlas-types/domain/outlook/manifes
 import type {
   OwnerRateLimiter,
   OwnerRateLimiterFactory,
-} from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 import {
   get_active_abort_signal,
   run_with_graph_operation,
   run_with_request_pacing,
   run_with_throttle_coordinator,
   type RequestPacing,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { get_active_graph_outage_signal } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { get_active_graph_outage_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { GRAPH_SERVICE_LIMITS, ThrottledError } from '@wisecom/atlas-types';
 import type { ThrottleCoordinator } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';

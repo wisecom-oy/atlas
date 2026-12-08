@@ -1,7 +1,7 @@
 import type { TenantStorageContext } from '@wisecom/atlas-types';
 import { StorageError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { is_absent_object_error } from '@/services/shared/absent-object';
-import { is_precondition_failure } from '@/services/shared/precondition-failure';
+import { is_absent_object_error } from '@/services/shared/error-classification/absent-object';
+import { is_precondition_failure } from '@/services/shared/error-classification/precondition-failure';
 
 /** The lease body format this build writes and reads. */
 export const OWNER_LEASE_FORMAT_VERSION = 1;

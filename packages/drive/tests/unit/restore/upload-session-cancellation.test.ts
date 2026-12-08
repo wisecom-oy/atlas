@@ -4,7 +4,7 @@
  * upload leaves behind must be released, never completed into a partial file.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { SESSION_CLEANUP_TIMEOUT_MS, upload_content_to_session } from '@/restore/upload-session';
 

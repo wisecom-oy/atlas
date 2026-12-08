@@ -1,7 +1,7 @@
 import type { OutlookApi, ResolvedUserIdentity } from '@wisecom/atlas-types';
 import { ConfigError } from '@wisecom/atlas-types';
-import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { build_object_lock_policy } from '@wisecom/atlas-core/services/shared/object-lock-policy';
+import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { build_object_lock_policy } from '@wisecom/atlas-core/services/shared/object-lock/object-lock-policy';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import type { OutlookBackupOptions } from '@wisecom/atlas-types/ports/outlook/api.port';
 import type { SyncOptions } from '@wisecom/atlas-types/ports/backup/use-case.port';

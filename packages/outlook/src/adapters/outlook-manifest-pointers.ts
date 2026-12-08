@@ -1,9 +1,9 @@
 import type { Manifest, TenantContext } from '@wisecom/atlas-types';
 import { StorageError } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
-import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
-import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
+import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { OUTLOOK_MANIFEST_PREFIX } from '@/adapters/outlook-manifest-reader';
 import { OUTLOOK_MANIFEST_POINTER_PREFIX as MANIFEST_POINTER_PREFIX } from '@/adapters/outlook-snapshot-summary-layout';
 

@@ -8,11 +8,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import {
   run_with_abort_signal,
   run_with_throttle_coordinator,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { ThrottledError } from '@wisecom/atlas-types';
 import { with_graph_retry } from '@/graph-request-error-handler';
 

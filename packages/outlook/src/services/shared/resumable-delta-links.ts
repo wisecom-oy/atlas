@@ -1,5 +1,5 @@
 import type { MailboxDeltaCursor, Manifest } from '@wisecom/atlas-types';
-import { cursor_describes_head } from '@wisecom/atlas-core/services/shared/delta-cursor-binding';
+import { cursor_describes_head } from '@wisecom/atlas-core/services/shared/snapshot-manifests/delta-cursor-binding';
 
 /**
  * Picks the folder delta links a run or status peek may resume from.

@@ -4,7 +4,7 @@ import {
   MAX_FAILED_ITEM_ATTEMPTS,
   record_item_failure,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { DownloadRefusedError } from '@wisecom/atlas-m365-graph';
 import type { FailedItemLedger } from '@wisecom/atlas-types';
 import type { CdnChunkDownloader } from '@/backup/cdn-chunk-download';

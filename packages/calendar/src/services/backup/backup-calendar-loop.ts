@@ -4,7 +4,7 @@ import type {
   GraphCalendar,
   OperationControlOptions,
 } from '@wisecom/atlas-types';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   type CalendarSyncDeps,
   type CalendarSyncResult,

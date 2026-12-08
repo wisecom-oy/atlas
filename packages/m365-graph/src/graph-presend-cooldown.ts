@@ -9,7 +9,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { record_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { record_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { throw_if_cancelled } from '@/graph-attempt-cancellation';
 import { MAX_COOLDOWN_WAIT_MS, wait_out_throttle } from '@/graph-cooldown-wait';
 

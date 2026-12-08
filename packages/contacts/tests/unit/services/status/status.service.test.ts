@@ -12,7 +12,7 @@ import {
 } from '@wisecom/atlas-types/testing/stub-contacts-ports';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
-import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek-limits';
+import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek/status-peek-limits';
 
 import { ContactsBackupService } from '@/services/backup/backup.service';
 import { ContactsStatusService } from '@/services/status/status.service';

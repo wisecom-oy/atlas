@@ -2,7 +2,7 @@ import type { Manifest, TenantContext } from '@wisecom/atlas-types';
 import {
   is_json_record,
   read_encrypted_json,
-} from '@wisecom/atlas-core/services/shared/stored-json-reader';
+} from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
 import {
   InvalidManifestDateError,
   MalformedManifestError,

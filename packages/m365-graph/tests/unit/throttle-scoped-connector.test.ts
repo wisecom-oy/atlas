@@ -3,8 +3,8 @@ import type { GraphServicePool, ThrottleCoordinator } from '@wisecom/atlas-types
 import {
   get_active_throttle,
   run_with_graph_operation,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { scope_connector_throttling } from '@/throttle-scoped-connector';
 import { with_graph_retry } from '@/graph-request-error-handler';
 

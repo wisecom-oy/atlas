@@ -3,7 +3,7 @@ import {
   type AtlasErrorCode,
   type OperationControlOptions,
 } from '@wisecom/atlas-types';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import type { FolderSyncResult } from '@/services/backup/folder-sync-executor';
 
 /** Why a folder's sync failed as a whole: the message, and how Atlas classified the failure. */

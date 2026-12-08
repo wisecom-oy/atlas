@@ -1,5 +1,5 @@
 import { GetObjectCommand, HeadObjectCommand, type S3Client } from '@aws-sdk/client-s3';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import type { KeyedWriteSerializer } from '@/adapters/keyed-write-serializer';
 import { PreconditionFailedError } from '@/adapters/object-lock.errors';
 import { send_put_object, type S3PutRequest } from '@/adapters/s3-object-put';

@@ -1,13 +1,13 @@
-import { ArchiveDestinationError } from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+import { ArchiveDestinationError } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 import type { ManifestEntry } from '@wisecom/atlas-types';
 import type { ArchiveFolderSlot, EntryResult } from '@/services/save/save-entry-writer';
 import { save_json_entry, save_mime_entry } from '@/services/save/save-entry-writer';
 import { verify_checksum } from '@/services/save/save-integrity-validator';
 import type { SaveArchive } from '@/services/save/save-zip-writer';
 import type { MailboxSaveRun } from '@/services/save/mailbox-save-run';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 
 /** What the save has written across the folders it processed so far. */

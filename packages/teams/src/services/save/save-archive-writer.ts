@@ -4,8 +4,8 @@ import {
   finalize_file_archive,
   type ArchiveTarget,
   type FileArchive,
-} from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { mark_downloaded_from_internet } from '@wisecom/atlas-core/utils/zone-identifier';
 import type {
   TeamsChannelIndexEntry,

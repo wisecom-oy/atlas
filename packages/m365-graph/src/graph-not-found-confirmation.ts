@@ -17,7 +17,7 @@
  * reads over several runs because the decision there deletes stored data.
  */
 
-import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
 import { sleep } from '@/graph-attempt-cancellation';

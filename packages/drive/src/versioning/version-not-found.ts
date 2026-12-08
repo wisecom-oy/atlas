@@ -19,7 +19,7 @@ import {
   describe_not_found_streak,
   extend_not_found_streak,
   is_not_found_confirmed,
-} from '@wisecom/atlas-core/services/shared/not-found-streak';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/not-found-streak';
 import type { DriveContentConnector, DriveDeltaItem, DriveFileVersion } from '@/drive-ports';
 
 /** How a "not found" answer on a listed version's content was judged. */

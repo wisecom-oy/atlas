@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DrivePermission, OneDriveConnector, OneDriveDeltaItem } from '@wisecom/atlas-types';
 import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { PERMISSION_READ_FAILURE_REASON } from '@wisecom/atlas-drive/backup/unread-permissions';
 import { digest_permissions } from '@wisecom/atlas-drive/permissions/permission-digest';
 import { scan_all_drives } from '@/services/backup/backup-drive-processor';

@@ -15,24 +15,24 @@ import {
   read_each_readable,
   require_every_object_readable,
   type ReadableObjects,
-} from '@wisecom/atlas-core/services/shared/readable-object-listing';
+} from '@wisecom/atlas-core/services/shared/stored-objects/readable-object-listing';
 import {
   OUTLOOK_MANIFEST_PREFIX,
   outlook_manifest_key,
   read_outlook_manifest,
   require_outlook_manifest,
 } from '@/adapters/outlook-manifest-reader';
-import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
 import {
   forget_snapshot_summaries_or_warn,
   forget_snapshot_summary_or_warn,
-} from '@wisecom/atlas-core/services/shared/snapshot-summary-pruner';
+} from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-pruner';
 import { baseline_lock_policy } from '@wisecom/atlas-core/services/retention/baseline-lock-policy';
 import {
   list_snapshot_summaries,
   list_tenant_snapshot_summaries,
-} from '@wisecom/atlas-core/services/shared/snapshot-summary-reader';
-import { record_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary-writer';
+} from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-reader';
+import { record_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-writer';
 import {
   OUTLOOK_SUMMARY_LAYOUT,
   summarize_outlook_manifest,

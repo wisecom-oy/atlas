@@ -4,7 +4,7 @@ import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph
 import {
   MAX_FAILED_ITEM_ATTEMPTS,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { SHAREPOINT_DOWNLOAD_EXECUTOR } from '@/adapters/graph-sharepoint-download-executor';
 import {
   process_delta_item,

@@ -3,7 +3,7 @@ import { delete_scopes } from '@wisecom/atlas-core/services/deletion/shared/pref
 import {
   is_json_record,
   read_encrypted_json,
-} from '@wisecom/atlas-core/services/shared/stored-json-reader';
+} from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { DriveManifestLayout, DriveStoredManifest } from '@/shared/drive-manifest-document';
 import {

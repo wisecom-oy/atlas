@@ -2,12 +2,12 @@ import type {
   ObjectLockPolicy,
   ObjectLockRequest,
 } from '@wisecom/atlas-types/ports/backup/use-case.port';
-import type { ObjectLockSettings } from '@wisecom/atlas-core/services/shared/object-lock-policy';
+import type { ObjectLockSettings } from '@wisecom/atlas-core/services/shared/object-lock/object-lock-policy';
 import {
   build_object_lock_policy as build_policy,
   build_object_lock_request as build_request,
   parse_object_lock_mode,
-} from '@wisecom/atlas-core/services/shared/object-lock-policy';
+} from '@wisecom/atlas-core/services/shared/object-lock/object-lock-policy';
 
 /** CLI flags shared by every command that accepts Object Lock options. */
 export interface ObjectLockFlagOptions {

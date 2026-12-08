@@ -12,10 +12,10 @@ import { describe, it, expect, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import type { GraphOperation } from '@wisecom/atlas-types';
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 import { EXCHANGE_OWNER_RATE_LIMITS } from './exchange-owner-rate-limits.fixtures';
-import { get_active_operation } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_operation } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { GRAPH_SERVICE_LIMITS } from '@wisecom/atlas-types';
 
 /** Captures the operation visible to the inner connector, i.e. to the transport. */

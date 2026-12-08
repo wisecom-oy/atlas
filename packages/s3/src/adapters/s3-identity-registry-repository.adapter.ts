@@ -9,7 +9,7 @@ import { StorageError } from '@wisecom/atlas-types';
 import {
   load_encrypted_json,
   load_encrypted_json_with_etag,
-} from '@wisecom/atlas-core/services/shared/encrypted-state-reader';
+} from '@wisecom/atlas-core/services/shared/stored-objects/encrypted-state-reader';
 import { PreconditionFailedError } from '@/adapters/object-lock.errors';
 
 const REGISTRY_KEY = 'identity-registry.json';

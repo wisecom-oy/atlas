@@ -19,7 +19,7 @@ const RAW_PUT = /storage\s*\.put\(/;
 /** The only files that may call `storage.put(` directly, each with the reason it is not JSON metadata. */
 const RAW_PUT_ALLOWLIST: Record<string, string> = {
   // The guarded writer itself: the one place a metadata object reaches storage.
-  'core/src/services/shared/stored-object-put.ts': 'the guarded writer',
+  'core/src/services/shared/stored-objects/stored-object-put.ts': 'the guarded writer',
   // Content blobs: opaque bytes with no reader shape to check, verified by checksum on read.
   'calendar/src/services/shared/content-objects.ts': 'event and attachment content',
   'contacts/src/services/shared/content-objects.ts': 'contact and photo content',
@@ -72,7 +72,7 @@ describe('metadata write guard', () => {
   const raw_put_files = source_files().filter(calls_raw_put).sort();
 
   it('finds the source tree it scans', () => {
-    expect(raw_put_files).toContain('core/src/services/shared/stored-object-put.ts');
+    expect(raw_put_files).toContain('core/src/services/shared/stored-objects/stored-object-put.ts');
   });
 
   it('lets no file outside the allowlist call storage.put( directly', () => {
@@ -82,7 +82,7 @@ describe('metadata write guard', () => {
       offenders,
       `These files call storage.put( directly:\n  ${offenders.join('\n  ')}\n` +
         'Write an encrypted JSON metadata object with write_encrypted_json from ' +
-        '@wisecom/atlas-core/services/shared/stored-json-writer, which validates, verifies and ' +
+        '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer, which validates, verifies and ' +
         'confirms the write. Only content blobs and key material belong in RAW_PUT_ALLOWLIST ' +
         'in packages/sdk/tests/unit/metadata-write-guard.test.ts, each with its reason.',
     ).toEqual([]);

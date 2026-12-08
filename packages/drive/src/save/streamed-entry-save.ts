@@ -1,9 +1,9 @@
-import { add_stream_to_archive } from '@wisecom/atlas-core/services/shared/archive-stream-entry';
-import type { FileArchive } from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+import { add_stream_to_archive } from '@wisecom/atlas-core/services/shared/save-archive/archive-stream-entry';
+import type { FileArchive } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 import {
   stream_sha256_from_storage,
   stream_verified_plaintext,
-} from '@wisecom/atlas-core/services/shared/stream-decrypt';
+} from '@wisecom/atlas-core/services/shared/object-streaming/stream-decrypt';
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { DriveManifestEntry } from '@/drive-ports';
 import { verify_streaming_checksum } from '@/restore/streaming-restore';

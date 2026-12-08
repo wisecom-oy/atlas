@@ -2,12 +2,12 @@ import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifi
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
-import { apply_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
-import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
-import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/cancellable-run';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { apply_run_retention } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
+import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
+import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
-import { resumable_container_links } from '@wisecom/atlas-core/services/shared/delta-cursor-binding';
+import { resumable_container_links } from '@wisecom/atlas-core/services/shared/snapshot-manifests/delta-cursor-binding';
 import { inject, injectable } from 'inversify';
 import type {
   ContactFolderRecord,

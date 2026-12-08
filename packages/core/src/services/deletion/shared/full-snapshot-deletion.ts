@@ -11,7 +11,7 @@ import {
   merge_deletion_results,
 } from '@/services/deletion/shared/prefix-deleter';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';
-import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot-manifest-store';
+import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 
 /** Where one mailbox workload with full snapshots keeps a mailbox's objects. */
 export interface FullSnapshotDeletionLayout {

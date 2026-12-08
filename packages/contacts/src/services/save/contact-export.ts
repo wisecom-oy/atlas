@@ -1,5 +1,5 @@
-import type { ArchiveEntrySink } from '@wisecom/atlas-core/services/shared/item-save-archive';
-import { read_verified_content } from '@wisecom/atlas-core/services/shared/verified-content-read';
+import type { ArchiveEntrySink } from '@wisecom/atlas-core/services/shared/save-archive/item-save-archive';
+import { read_verified_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
 import {
   UnreadableContentError,
   type ContactManifestEntry,

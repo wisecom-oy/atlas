@@ -1,7 +1,7 @@
-import { describe_failed_items } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
-import { with_summary_unreadable_keys } from '@wisecom/atlas-core/services/shared/unreadable-object-report';
+import { describe_failed_items } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { with_summary_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import { merge_damaged_manifest_keys } from '@wisecom/atlas-drive/backup/damaged-manifest-report';
 import { build_version_errors } from '@wisecom/atlas-drive/backup/version-failure-errors';

@@ -3,8 +3,8 @@ import {
   type DeltaContainerPeek,
   peek_delta_containers,
   summarize_delta_peeks,
-} from '@wisecom/atlas-core/services/shared/full-snapshot-status-peek';
-import { resumable_container_links } from '@wisecom/atlas-core/services/shared/delta-cursor-binding';
+} from '@wisecom/atlas-core/services/shared/status-peek/full-snapshot-status-peek';
+import { resumable_container_links } from '@wisecom/atlas-core/services/shared/snapshot-manifests/delta-cursor-binding';
 import { inject, injectable } from 'inversify';
 import type {
   CalendarConnector,

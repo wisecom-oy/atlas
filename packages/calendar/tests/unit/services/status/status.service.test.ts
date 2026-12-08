@@ -9,7 +9,7 @@ import {
 } from '@wisecom/atlas-types/testing/stub-calendar-ports';
 import { calendar_rig, type CalendarStores } from '@wisecom/atlas-types/testing/stub-calendar-rig';
 import { MAILBOX, TENANT } from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
-import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek-limits';
+import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek/status-peek-limits';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 import { CalendarBackupService } from '@/services/backup/backup.service';

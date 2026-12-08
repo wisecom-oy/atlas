@@ -1,4 +1,4 @@
-import { retryable_items } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { retryable_items } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { rethrow_if_retry_exhausted } from '@wisecom/atlas-m365-graph';
 import {
   TEAMS_FORMAT_VERSION,

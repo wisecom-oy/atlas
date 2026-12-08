@@ -1,7 +1,7 @@
 import {
   clear_item_failure,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import {
   AuthError,
   type FailedItemLedger,
@@ -9,8 +9,8 @@ import {
   type TeamsRootFetchResult,
   type TeamsThread,
 } from '@wisecom/atlas-types';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import { MAX_HOSTED_RECHECK_ATTEMPTS } from '@/services/backup/hosted-recheck';
 import {

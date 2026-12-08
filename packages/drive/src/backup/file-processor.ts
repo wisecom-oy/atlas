@@ -1,6 +1,6 @@
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
-import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
+import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { is_unretryable_download_failure } from '@wisecom/atlas-m365-graph';
 import type { TenantContext } from '@wisecom/atlas-types';
 import { download_with_retry } from '@/backup/download-retry';

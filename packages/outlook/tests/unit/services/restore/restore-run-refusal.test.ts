@@ -14,7 +14,7 @@ import {
   type TenantContext,
   type TransferProgressReporter,
 } from '@wisecom/atlas-types';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { execute_restore_loop } from '@/services/restore/restore-loop-executor';
 

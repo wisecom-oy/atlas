@@ -1,6 +1,6 @@
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { stream_to_content_addressed_storage } from '@wisecom/atlas-core/services/shared/stream-encrypt-upload';
-import { assert_listed_size_fits_part_limit } from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+import { stream_to_content_addressed_storage } from '@wisecom/atlas-core/services/shared/object-streaming/stream-encrypt-upload';
+import { assert_listed_size_fits_part_limit } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import type { StorageObjectLockPolicy, TenantContext } from '@wisecom/atlas-types';
 import type { DriveDeltaItem } from '@/drive-ports';
 import { size_checked_chunks } from '@/backup/download-integrity';

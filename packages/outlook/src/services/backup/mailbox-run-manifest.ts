@@ -1,4 +1,4 @@
-import { build_manifest_object_lock_policy } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
+import { build_manifest_object_lock_policy } from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
 import type { Manifest, SyncOptions } from '@wisecom/atlas-types';
 import type { MailboxSyncPlan } from '@/services/backup/mailbox-sync-plan';
 import type { MailboxSyncTally } from '@/services/backup/mailbox-folder-sync-loop';

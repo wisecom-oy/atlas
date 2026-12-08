@@ -1,4 +1,4 @@
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { append_recrawl_tombstones } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
 import type { SharePointDocumentLibrary, SharePointManifestRepository } from '@wisecom/atlas-types';
 import {

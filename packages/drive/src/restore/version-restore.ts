@@ -4,10 +4,10 @@ import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   DriveRestoredVersion,

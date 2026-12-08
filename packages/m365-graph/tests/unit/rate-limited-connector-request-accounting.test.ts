@@ -13,13 +13,13 @@ import type {
 } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
 import { with_graph_retry } from '@/graph-request-error-handler';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import {
   DefaultOwnerRateLimiter,
   type OwnerRateLimiter,
   type OwnerRateLimiterFactory,
-} from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 import { exchange_limits_with } from './exchange-owner-rate-limits.fixtures';
 
 const TENANT = 'tenant-a';

@@ -1,6 +1,6 @@
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
-import { ByteQueue } from '@wisecom/atlas-core/services/shared/byte-queue';
-import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { ByteQueue } from '@wisecom/atlas-core/services/shared/object-streaming/byte-queue';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import type { LargeFileContent, StreamedFileContent } from '@wisecom/atlas-types';
 import { put_chunk_with_retry } from '@/restore/upload-session-chunk';
 import { cancel_upload_session, read_outstanding_ranges } from '@/restore/upload-session-cleanup';

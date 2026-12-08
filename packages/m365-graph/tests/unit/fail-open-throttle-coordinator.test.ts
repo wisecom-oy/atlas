@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ThrottleCoordinator } from '@wisecom/atlas-types';
-import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { FailOpenThrottleCoordinator } from '@/fail-open-throttle-coordinator';
 import { with_graph_retry } from '@/graph-request-error-handler';
 

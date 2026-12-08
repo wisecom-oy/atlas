@@ -1,5 +1,5 @@
-import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/concurrency-semaphore';
-import { read_stored_json_object } from '@wisecom/atlas-core/services/shared/stored-item-read';
+import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/graph-traffic/concurrency-semaphore';
+import { read_stored_json_object } from '@wisecom/atlas-core/services/shared/stored-objects/stored-item-read';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import {
   UnreadableObjectsError,

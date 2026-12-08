@@ -1,5 +1,5 @@
 import { classify_download_failure } from '@wisecom/atlas-m365-graph';
-import { is_run_fatal_error } from '@wisecom/atlas-core/services/shared/run-fatal-error';
+import { is_run_fatal_error } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { DriveWorkload } from '@/drive-ports';
 import { DRIVE_WORKLOAD_LABEL } from '@/backup/drive-workload-label';

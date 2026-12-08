@@ -7,7 +7,7 @@
  */
 
 import { GRAPH_SERVICE_LIMITS } from '@wisecom/atlas-types';
-import type { OwnerRateLimits } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import type { OwnerRateLimits } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 
 const EXCHANGE_WINDOW_HEADROOM = 0.96;
 

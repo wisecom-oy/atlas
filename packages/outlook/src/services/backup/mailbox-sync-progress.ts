@@ -1,5 +1,5 @@
 import type { SyncOptions, TenantContext } from '@wisecom/atlas-types';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { resolve_progress_reporter } from '@/services/shared/backup-progress-resolver';
 import type { MailboxSource, MailboxSyncRun } from '@/services/backup/mailbox-sync-run';
 import type { MailboxSyncPlan } from '@/services/backup/mailbox-sync-plan';

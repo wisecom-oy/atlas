@@ -1,4 +1,4 @@
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import { stop_restore_on_refusal } from '@wisecom/atlas-drive/restore/restore-run-refusal';
 import type { OutcomeUnknownFile } from '@wisecom/atlas-types';

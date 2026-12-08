@@ -1,6 +1,6 @@
 import { ConfigError, StorageError } from '@wisecom/atlas-types';
-import { is_precondition_failure } from '@/services/shared/precondition-failure';
-import { is_storage_access_denied } from '@/services/shared/storage-access-denied';
+import { is_precondition_failure } from '@/services/shared/error-classification/precondition-failure';
+import { is_storage_access_denied } from '@/services/shared/error-classification/storage-access-denied';
 
 /** Thrown when a tenant has no wrapped key to re-wrap. */
 export class DekWrapperMissingError extends ConfigError {

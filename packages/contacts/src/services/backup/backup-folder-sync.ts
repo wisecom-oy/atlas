@@ -7,7 +7,7 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { is_run_fatal } from '@/services/shared/run-fatal-error';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { store_contact_entry } from '@/services/backup/backup-contact-store';
 import { capture_contact_photo, is_photo_pending } from '@/services/backup/contact-photo-capture';
 import { error_message } from '@/services/shared/error-message';

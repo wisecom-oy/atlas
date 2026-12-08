@@ -1,6 +1,6 @@
 import type { S3Client } from '@aws-sdk/client-s3';
 import { StorageFullError, StorageUnavailableError } from '@wisecom/atlas-types';
-import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
+import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 
 /** Node socket codes for a connection that failed or broke before any HTTP answer arrived. */
 const TRANSPORT_FAILURE_CODES: ReadonlySet<string> = new Set([

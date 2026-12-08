@@ -1,5 +1,5 @@
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import {
   UnreadableContentError,
   type TeamsGraphResource,

@@ -1,4 +1,4 @@
-import { describe_failed_items } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { describe_failed_items } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import type {
   FailedItemLedger,
   TeamsBackupResult,

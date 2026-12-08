@@ -1,12 +1,12 @@
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import type { OneDriveDeltaItem } from '@wisecom/atlas-types';
 import { AuthError } from '@wisecom/atlas-types';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   record_item_failure,
   retryable_items,
   type FailedItemLedger,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { is_transient_drive_failure } from '@wisecom/atlas-drive/backup/transient-download-failure';
 import { resolve_retry_read_not_found } from '@wisecom/atlas-drive/backup/retry-read-not-found';
 import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
