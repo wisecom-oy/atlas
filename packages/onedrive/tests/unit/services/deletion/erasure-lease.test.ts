@@ -8,8 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OneDriveManifestRepository, TenantContextFactory } from '@wisecom/atlas-types';
 import { OwnerBusyError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { OneDriveDeletionService } from '@/services/deletion/onedrive-deletion.service';
-import { StorageOwnerLeases } from '@/services/lease/storage-owner-leases';
+import { StorageOwnerLeases } from '@wisecom/atlas-core/services/lease/storage-owner-leases';
+import { OneDriveDeletionService } from '@/services/deletion/deletion.service';
 
 const OWNER = '00000000-0000-0000-0000-00000000abcd';
 const LEASE_KEY = `onedrive/_meta/${OWNER}/lease.json`;

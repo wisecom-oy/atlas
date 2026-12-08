@@ -13,6 +13,7 @@ import {
   ONEDRIVE_RESTORE_USE_CASE_TOKEN,
   ONEDRIVE_SAVE_USE_CASE_TOKEN,
   ONEDRIVE_STATUS_USE_CASE_TOKEN,
+  ONEDRIVE_DELETION_USE_CASE_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
   THROTTLE_COORDINATOR_TOKEN,
 } from '@wisecom/atlas-types';
@@ -31,6 +32,7 @@ import { OneDriveVerificationService } from '@/services/verification/verificatio
 import { OneDriveStatusService } from '@/services/status/status.service';
 import { OneDriveQuarantineService } from '@/services/quarantine/quarantine.service';
 import { OneDriveSnapshotPruneService } from '@/services/retention/prune.service';
+import { OneDriveDeletionService } from '@/services/deletion/deletion.service';
 
 /** Registers OneDrive-specific DI bindings. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first. */
 export function bind_onedrive(container: Container): void {
@@ -94,4 +96,5 @@ export function bind_onedrive(container: Container): void {
     .bind(ONEDRIVE_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
     .to(OneDriveSnapshotPruneService)
     .inSingletonScope();
+  container.bind(ONEDRIVE_DELETION_USE_CASE_TOKEN).to(OneDriveDeletionService).inSingletonScope();
 }
