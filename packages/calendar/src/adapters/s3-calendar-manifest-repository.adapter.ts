@@ -3,14 +3,13 @@ import {
   find_latest_readable_full_snapshot,
   list_readable_full_snapshots,
   read_full_snapshot_manifest,
-  save_full_snapshot_manifest,
 } from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-store';
 import { forget_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary-pruner';
 import {
   list_snapshot_summaries,
   list_tenant_snapshot_summaries,
 } from '@wisecom/atlas-core/services/shared/snapshot-summary-reader';
-import { record_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary-writer';
+import { save_full_snapshot_with_summary } from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-save';
 import type {
   CalendarManifestRepository,
   CalendarSnapshotManifest,
@@ -22,12 +21,12 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { injectable } from 'inversify';
+import { calendar_manifest_key } from '@/services/shared/storage-keys';
 import { CALENDAR_MANIFEST_LAYOUT } from '@/adapters/calendar-manifest-layout';
 import {
   CALENDAR_SUMMARY_LAYOUT,
   summarize_calendar_manifest,
 } from '@/adapters/calendar-snapshot-summary-layout';
-import { calendar_manifest_key } from '@/services/shared/storage-keys';
 
 /** Persists calendar snapshot manifests as encrypted JSON in S3. */
 @injectable()
@@ -41,14 +40,12 @@ export class S3CalendarManifestRepository implements CalendarManifestRepository 
     manifest: CalendarSnapshotManifest,
     lease?: HeldOwnerLease,
   ): Promise<void> {
-    await save_full_snapshot_manifest(ctx, CALENDAR_MANIFEST_LAYOUT, manifest);
-    const owner_id = normalize_owner_id(manifest.mailbox_id);
-    const key = calendar_manifest_key(owner_id, manifest.snapshot_id);
-    await record_snapshot_summary_or_warn(
+    await save_full_snapshot_with_summary(
       ctx,
+      CALENDAR_MANIFEST_LAYOUT,
       CALENDAR_SUMMARY_LAYOUT,
-      owner_id,
-      summarize_calendar_manifest(manifest, key),
+      summarize_calendar_manifest,
+      manifest,
       lease,
     );
   }

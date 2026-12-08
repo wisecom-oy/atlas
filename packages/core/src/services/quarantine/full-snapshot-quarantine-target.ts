@@ -1,10 +1,11 @@
 import type { HeldOwnerLease, QuarantinedObjectKind, TenantContext } from '@wisecom/atlas-types';
 import type { QuarantineTarget } from '@/services/quarantine/stored-object-quarantine';
+import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot-manifest-store';
 
 /** Where one mailbox workload with full snapshots keeps its manifests and delta cursor. */
 export interface FullSnapshotQuarantineLayout {
   /** The workload, as its keys and the mailbox's lease name it. */
-  readonly workload: 'calendar' | 'contacts';
+  readonly workload: FullSnapshotWorkload;
   /** Workload name for operator-facing messages, e.g. `Calendar`. */
   readonly label: string;
   readonly manifest_key: (mailbox_id: string, snapshot_id: string) => string;

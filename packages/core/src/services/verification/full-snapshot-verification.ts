@@ -14,6 +14,7 @@ import {
   emit_operation_progress,
   finish_operation_progress,
 } from '@/services/shared/operation-progress';
+import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot-manifest-store';
 
 /** One stored object a manifest entry references, with the checksum recorded at backup. */
 export interface StoredObjectCheck {
@@ -21,10 +22,13 @@ export interface StoredObjectCheck {
   readonly checksum: string;
 }
 
-/** How one mailbox workload's full snapshots are verified: Contacts and Calendar differ in names. */
+/**
+ * How one mailbox workload's full snapshots are verified. Contacts and Calendar differ in names and
+ * in the objects each entry references.
+ */
 export interface FullSnapshotVerificationTarget<E> {
   /** The workload, as progress events and the not-found message name it. */
-  readonly workload: 'calendar' | 'contacts';
+  readonly workload: FullSnapshotWorkload;
   /** Loads the snapshot's manifest; `undefined` when the mailbox has no such snapshot. */
   readonly find_manifest: (
     ctx: TenantContext,

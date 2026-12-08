@@ -1,8 +1,16 @@
 import type {
   HeldOwnerLease,
   ReadableSnapshotSummaries,
+  SnapshotPruneOptions,
+  SnapshotPruneResult,
   TenantContext,
 } from '@wisecom/atlas-types';
+import {
+  run_owner_deletion,
+  type LeasedDeletionPorts,
+} from '@/services/deletion/shared/leased-owner-deletion';
+import { prune_owner_snapshots } from '@/services/retention/snapshot-prune-run';
+import { normalize_owner_id } from '@/services/shared/identifier-normalization';
 import {
   complete_snapshot_prune_target,
   type PrunableSnapshot,
@@ -11,7 +19,10 @@ import type {
   RetainableSnapshotSummary,
   SnapshotPruneTarget,
 } from '@/services/retention/snapshot-prune-target';
-import type { FullSnapshotManifest } from '@/services/shared/full-snapshot-manifest-store';
+import type {
+  FullSnapshotManifest,
+  FullSnapshotWorkload,
+} from '@/services/shared/full-snapshot-manifest-store';
 
 /** The manifest repository calls a full snapshot prune makes; Contacts and Calendar satisfy it. */
 export interface FullSnapshotPruneManifests<M extends FullSnapshotManifest> {
@@ -74,4 +85,23 @@ export function full_snapshot_prune_target<M extends FullSnapshotManifest>(
     },
     references_of: owner.references_of,
   });
+}
+
+/**
+ * Prunes one mailbox of a Contacts or Calendar workload under the mailbox's lease, as a snapshot
+ * delete does, so it is refused with `OwnerBusyError` while a backup or restore holds it. See
+ * `prune_owner_snapshots`.
+ */
+export async function prune_full_snapshot_mailbox<M extends FullSnapshotManifest>(
+  ports: LeasedDeletionPorts,
+  workload: FullSnapshotWorkload,
+  tenant_id: string,
+  mailbox_id: string,
+  options: SnapshotPruneOptions,
+  target_of: (ctx: TenantContext, mailbox: string) => SnapshotPruneTarget<PrunableSnapshot<M>>,
+): Promise<SnapshotPruneResult> {
+  const mailbox = normalize_owner_id(mailbox_id);
+  return run_owner_deletion(ports, tenant_id, { workload, owner_id: mailbox }, (ctx, lease) =>
+    prune_owner_snapshots(target_of(ctx, mailbox), lease, options),
+  );
 }
