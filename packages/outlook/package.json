@@ -17,7 +17,7 @@
     "build": "tsc --project tsconfig.json && tsc-alias --project tsconfig.json -f",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
-    "lint": "eslint --max-warnings 4 src/ tests/",
+    "lint": "eslint --max-warnings 0 src/ tests/",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
   },
   "dependencies": {

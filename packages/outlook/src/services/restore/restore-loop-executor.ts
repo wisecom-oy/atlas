@@ -12,7 +12,10 @@ import {
 } from '@wisecom/atlas-core/services/shared/operation-progress';
 import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 import { log_restore_summary } from '@/services/restore/restore-execution-orchestrator';
-import { restore_folder_entries } from '@/services/restore/folder-entries-restore';
+import {
+  restore_folder_entries,
+  type FolderRestoreTally,
+} from '@/services/restore/folder-entries-restore';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import {
   is_run_fatal_error,
@@ -73,6 +76,27 @@ function close_restore_run(
   if (refusal !== undefined) throw refusal;
 }
 
+/** What every folder of one restore shares: its total, start time and interruption check. */
+interface RestorePass {
+  readonly global_total: number;
+  readonly start: number;
+  readonly is_interrupted: () => boolean;
+}
+
+/** What the restore has gathered across the folders it restored so far. */
+interface RestoreRunTally {
+  restored: number;
+  attachments: number;
+  errors: number;
+  attachment_errors: number;
+  readonly all_errors: string[];
+  readonly messages: RestoredMessageReport[];
+  readonly warnings: string[];
+  readonly outcome_unknown: OutcomeUnknownMessage[];
+  /** A refusal for the whole mailbox that stopped the run (issue #871). */
+  refusal: RunFatalError | undefined;
+}
+
 /**
  * Iterates folder groups and restores messages with dashboard progress.
  *
@@ -87,15 +111,34 @@ export async function execute_restore_loop(
   run: MailboxRestoreRun,
   groups: Map<string, ManifestEntry[]>,
 ): Promise<RestoreResult> {
-  const { dashboard, control } = run;
-  let global_restored = 0;
-  let global_att = 0;
-  let global_errors = 0;
-  let global_att_errors = 0;
-  const all_errors: string[] = [];
-  const messages: RestoredMessageReport[] = [];
-  const warnings: string[] = [];
-  const outcome_unknown: OutcomeUnknownMessage[] = [];
+  const tally = create_restore_run_tally();
+  const pass = start_restore_pass(run, groups);
+  await restore_folder_groups(run, groups, pass, tally);
+  const was_interrupted = finish_restore_run(run, pass, tally);
+  return build_restore_result(run, tally, was_interrupted);
+}
+
+/** Starts an empty tally for the run. */
+function create_restore_run_tally(): RestoreRunTally {
+  return {
+    restored: 0,
+    attachments: 0,
+    errors: 0,
+    attachment_errors: 0,
+    all_errors: [],
+    messages: [],
+    warnings: [],
+    outcome_unknown: [],
+    refusal: undefined,
+  };
+}
+
+/** Counts the messages to restore and announces the processing phase. */
+function start_restore_pass(
+  run: MailboxRestoreRun,
+  groups: Map<string, ManifestEntry[]>,
+): RestorePass {
+  const { control } = run;
   const start = Date.now();
   const global_total = [...groups.values()].reduce((s, g) => s + g.length, 0);
 
@@ -108,8 +151,22 @@ export async function execute_restore_loop(
     processed: 0,
     total: global_total,
   });
+  return { global_total, start, is_interrupted };
+}
+
+/**
+ * Restores each folder group in turn into the tally, until the run is interrupted or refused. A
+ * folder that cannot be created is recorded and the next one is restored.
+ */
+async function restore_folder_groups(
+  run: MailboxRestoreRun,
+  groups: Map<string, ManifestEntry[]>,
+  pass: RestorePass,
+  tally: RestoreRunTally,
+): Promise<void> {
+  const { dashboard } = run;
+  const { is_interrupted } = pass;
   let folder_index = 0;
-  let refusal: RunFatalError | undefined;
   for (const [fid, folder_items] of groups) {
     if (is_interrupted()) break;
     dashboard.mark_active(folder_index);
@@ -122,73 +179,111 @@ export async function execute_restore_loop(
     // A create cut short by Ctrl+C is the run stopping, not a folder that cannot exist (#682).
     if (is_interrupted()) break;
     if ('refusal' in target) {
-      refusal = target.refusal;
+      tally.refusal = target.refusal;
       break;
     }
     if ('error' in target) {
-      all_errors.push(`${target.error}; ${folder_items.length} message(s) not restored`);
-      global_errors++;
+      record_unopened_folder(tally, target.error, folder_items.length);
       dashboard.mark_done(folder_index, 0, 0);
       folder_index++;
       continue;
     }
-    const target_fid = target.folder_id;
 
     const result = await restore_folder_entries(
       run,
-      target_fid,
+      target.folder_id,
       folder_items,
-      { folder_index, global_before: global_restored, global_total, start },
+      {
+        folder_index,
+        global_before: tally.restored,
+        global_total: pass.global_total,
+        start: pass.start,
+      },
       is_interrupted,
     );
+    record_restored_folder(tally, result);
+    report_restore_total(run, pass, tally.restored);
 
-    global_restored += result.restored;
-    global_att += result.attachments;
-    global_errors += result.errors.length;
-    append_all(all_errors, result.errors);
-    append_all(all_errors, result.attachment_errors);
-    global_att_errors += result.attachment_errors.length;
-    append_all(messages, result.messages);
-    append_all(warnings, result.warnings);
-    append_all(outcome_unknown, result.outcome_unknown);
-
-    const rate = calc_rate(global_restored, Date.now() - start);
-    const eta = rate > 0 ? (global_total - global_restored) / rate : 0;
-    dashboard.update_total(global_restored, global_total, rate, eta);
-
-    refusal = result.refusal;
-    if (refusal !== undefined || is_interrupted()) break;
+    tally.refusal = result.refusal;
+    if (tally.refusal !== undefined || is_interrupted()) break;
     dashboard.mark_done(folder_index, result.restored, result.attachments);
     folder_index++;
   }
+}
 
-  const interrupted_before_finalization = is_interrupted();
-  close_restore_run(dashboard, interrupted_before_finalization, refusal, {
-    restored: global_restored,
-    attachments: global_att,
-    errors: global_errors,
-    start,
+/** Records a folder that could not be created as one error covering its messages. */
+function record_unopened_folder(
+  tally: RestoreRunTally,
+  error: string,
+  message_count: number,
+): void {
+  tally.all_errors.push(`${error}; ${message_count} message(s) not restored`);
+  tally.errors++;
+}
+
+/** Adds one restored folder's counts, errors, reports, warnings and unknown outcomes to the tally. */
+function record_restored_folder(tally: RestoreRunTally, result: FolderRestoreTally): void {
+  tally.restored += result.restored;
+  tally.attachments += result.attachments;
+  tally.errors += result.errors.length;
+  append_all(tally.all_errors, result.errors);
+  append_all(tally.all_errors, result.attachment_errors);
+  tally.attachment_errors += result.attachment_errors.length;
+  append_all(tally.messages, result.messages);
+  append_all(tally.warnings, result.warnings);
+  append_all(tally.outcome_unknown, result.outcome_unknown);
+}
+
+/** Updates the dashboard's overall progress, rate and ETA. */
+function report_restore_total(run: MailboxRestoreRun, pass: RestorePass, restored: number): void {
+  const rate = calc_rate(restored, Date.now() - pass.start);
+  const eta = rate > 0 ? (pass.global_total - restored) / rate : 0;
+  run.dashboard.update_total(restored, pass.global_total, rate, eta);
+}
+
+/**
+ * Closes the dashboard and logs the summary, throwing the refusal that stopped the run if one did,
+ * then announces the terminal phase. Returns whether the run was interrupted.
+ */
+function finish_restore_run(
+  run: MailboxRestoreRun,
+  pass: RestorePass,
+  tally: RestoreRunTally,
+): boolean {
+  const interrupted_before_finalization = pass.is_interrupted();
+  close_restore_run(run.dashboard, interrupted_before_finalization, tally.refusal, {
+    restored: tally.restored,
+    attachments: tally.attachments,
+    errors: tally.errors,
+    start: pass.start,
   });
-  const was_interrupted = finish_operation_progress(
-    control,
+  return finish_operation_progress(
+    run.control,
     'restore',
     'outlook',
-    global_restored,
-    global_total,
+    tally.restored,
+    pass.global_total,
     interrupted_before_finalization,
   );
+}
 
+/** Builds the restore's result from its tally. */
+function build_restore_result(
+  run: MailboxRestoreRun,
+  tally: RestoreRunTally,
+  was_interrupted: boolean,
+): RestoreResult {
   return {
     snapshot_id: run.snapshot_id,
-    restored_count: global_restored,
-    attachment_count: global_att,
-    error_count: global_errors,
-    attachment_error_count: global_att_errors,
-    errors: all_errors,
-    verification_warnings: warnings,
-    messages,
+    restored_count: tally.restored,
+    attachment_count: tally.attachments,
+    error_count: tally.errors,
+    attachment_error_count: tally.attachment_errors,
+    errors: tally.all_errors,
+    verification_warnings: tally.warnings,
+    messages: tally.messages,
     restore_folder_name: run.root.display_name,
-    outcome_unknown,
+    outcome_unknown: tally.outcome_unknown,
     interrupted: was_interrupted,
   };
 }
