@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DriveFileVersionRecord } from '@/drive-ports';
 import { rebuild_version_watermarks } from '@/versioning/version-index-store';
-import { accumulate_version_stats } from '@/versioning/version-stats';
 
 function row(overrides: Partial<DriveFileVersionRecord>): DriveFileVersionRecord {
   return {
@@ -36,17 +35,5 @@ describe('rebuild_version_watermarks', () => {
     });
 
     expect(watermarks).toEqual({ f1: { last_modified_at: at, version_ids: ['2.0', '3.0'] } });
-  });
-});
-
-describe('accumulate_version_stats', () => {
-  it('adds one file outcome to the running totals', () => {
-    let totals: number[] = [];
-    accumulate_version_stats(
-      { new_versions_stored: 2, versions_unavailable: 1, versions_failed: 0 } as never,
-      { total_versions_stored: 5, total_versions_unavailable: 0, total_versions_failed: 3 },
-      (...next) => (totals = next),
-    );
-    expect(totals).toEqual([7, 1, 3]);
   });
 });

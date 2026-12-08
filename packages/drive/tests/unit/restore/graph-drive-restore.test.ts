@@ -12,7 +12,7 @@ describe('graph-drive-restore', () => {
   it('creates a folder under an item parent of the given drive path', async () => {
     const { client, calls } = stub_graph_client(() => ({ id: 'folder-1' }));
 
-    const id = await graph_drive_create_folder(client as never, SITE_LIBRARY, 'parent-9', 'Q1');
+    const id = await graph_drive_create_folder(client, SITE_LIBRARY, 'parent-9', 'Q1');
 
     expect(id).toBe('folder-1');
     expect(calls.map((c) => [c.method, c.url])).toEqual([
@@ -26,7 +26,7 @@ describe('graph-drive-restore', () => {
     );
 
     const id = await graph_drive_upload_small_file(
-      client as never,
+      client,
       SITE_LIBRARY,
       'root',
       'a b.txt',

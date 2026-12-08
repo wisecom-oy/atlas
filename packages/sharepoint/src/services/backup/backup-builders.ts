@@ -1,9 +1,11 @@
-// Deliberately not shared with the OneDrive copy (#306, re-measured in #1041): 575 lines
-// combined, about 90 differing once the different function order is set aside. 62 of those are in
-// `build_snapshot_manifest` and `build_success_result`, whose identity fields and result shape
-// belong to each provider, and the entry builders differ in the same fields.
-// `persist_snapshot_backup` is identical, but it writes through this provider's repository ports
-// and row builder, so sharing it would take every one of them as a parameter.
+// Not shared with the OneDrive copy yet (#306, re-measured in #1041): 585 lines combined, about
+// 92 differing when compared function by function. Most of that is drift rather than provider
+// identity: `build_success_result` takes a scan-figures object in SharePoint and positional
+// counts in OneDrive (about 41), the cursor tracking type differs (about 17, besides OneDrive's
+// `folder_scope`), SharePoint alone has `build_package_warnings`, and `build_empty_result` orders
+// its parameters differently. `build_snapshot_manifest` differs only in `owner_email` or
+// `site_url`. `persist_snapshot_backup` is identical but writes through this provider's
+// repository ports. #1070 tracks aligning the signatures so the common part can move to drive.
 import type {
   HeldOwnerLease,
   ManifestObjectLockPolicy,
