@@ -5,7 +5,7 @@ import type {
   CalendarSnapshotManifest,
   CalendarSnapshotSummary,
 } from '@wisecom/atlas-types';
-import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-ports';
+import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-repositories';
 import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
 import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
 import { describe, expect, it } from 'vitest';

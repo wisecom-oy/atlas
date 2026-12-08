@@ -6,7 +6,7 @@ import {
   in_memory_tenant_context,
   type InMemoryTenantContext,
 } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-ports';
+import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-repositories';
 import {
   MAILBOX,
   SNAPSHOT,

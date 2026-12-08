@@ -39,6 +39,14 @@ function precondition_failed(key: string): Error {
   return Object.assign(new Error(`PreconditionFailed: ${key}`), { name: 'PreconditionFailed' });
 }
 
+/** The bucket's contents, shared by every method group so a put is seen by every read. */
+interface VersionedBucketState {
+  readonly objects: Map<string, StoredVersion[]>;
+  readonly locked: Map<string, Error>;
+  /** The number of versions ever written, which names the next one. */
+  sequence: number;
+}
+
 /**
  * Builds a bucket where every put adds a version and a plain delete removes the key's history,
  * honouring `if_match` and `if_none_match` against the current version.
@@ -46,18 +54,37 @@ function precondition_failed(key: string): Error {
 export function in_memory_versioned_storage(
   options: InMemoryVersionedStorageOptions = {},
 ): InMemoryVersionedStorage {
-  const objects = new Map<string, StoredVersion[]>();
-  const locked = new Map<string, Error>();
-  let sequence = 0;
-
-  const current = (key: string): StoredVersion | undefined => objects.get(key)?.at(-1);
-  const read = (key: string): StoredVersion => {
-    const found = current(key);
-    if (!found) throw no_such_key(key);
-    return found;
+  const state: VersionedBucketState = { objects: new Map(), locked: new Map(), sequence: 0 };
+  const storage = {
+    ...build_conditional_put(state),
+    ...build_current_version_reads(state),
+    ...build_key_listing_and_delete(state),
+    ...build_version_operations(state, options),
   };
 
-  const storage = {
+  return {
+    storage: storage as unknown as ObjectStorage,
+    versions: (key) =>
+      (state.objects.get(key) ?? []).map((v) => ({ version_id: v.version_id, body: v.body })),
+    lock: (version_id, refusal) => state.locked.set(version_id, refusal),
+  };
+}
+
+/** The current version of `key`, or undefined when the key holds none. */
+function current_version(state: VersionedBucketState, key: string): StoredVersion | undefined {
+  return state.objects.get(key)?.at(-1);
+}
+
+/** The current version of `key`, throwing `NoSuchKey` when the key holds none. */
+function read_current_version(state: VersionedBucketState, key: string): StoredVersion {
+  const found = current_version(state, key);
+  if (!found) throw no_such_key(key);
+  return found;
+}
+
+/** `put`, which adds a version and honours `if_match` and `if_none_match`. */
+function build_conditional_put(state: VersionedBucketState): Pick<ObjectStorage, 'put'> {
+  return {
     async put(
       key: string,
       data: Buffer,
@@ -66,36 +93,61 @@ export function in_memory_versioned_storage(
       if_match?: string,
       if_none_match?: boolean,
     ): Promise<void> {
-      const held = current(key);
+      const held = current_version(state, key);
       if (if_none_match && held) throw precondition_failed(key);
       if (if_match !== undefined && held?.etag !== if_match) throw precondition_failed(key);
       const version: StoredVersion = {
-        version_id: `v${++sequence}`,
+        version_id: `v${++state.sequence}`,
         body: Buffer.from(data),
         etag: `"${randomBytes(8).toString('hex')}"`,
       };
-      objects.set(key, [...(objects.get(key) ?? []), version]);
+      state.objects.set(key, [...(state.objects.get(key) ?? []), version]);
     },
+  };
+}
+
+/** The reads that see only the current version of a key. */
+function build_current_version_reads(
+  state: VersionedBucketState,
+): Pick<ObjectStorage, 'get' | 'get_with_etag' | 'exists'> {
+  return {
     async get(key: string): Promise<Buffer> {
-      return Buffer.from(read(key).body);
+      return Buffer.from(read_current_version(state, key).body);
     },
     async get_with_etag(key: string): Promise<ObjectStorageEtagResult> {
-      const found = read(key);
+      const found = read_current_version(state, key);
       return { data: Buffer.from(found.body), etag: found.etag };
     },
     async exists(key: string): Promise<boolean> {
-      return current(key) !== undefined;
+      return current_version(state, key) !== undefined;
     },
+  };
+}
+
+/** Key listing, and the plain delete that removes a key's whole history. */
+function build_key_listing_and_delete(
+  state: VersionedBucketState,
+): Pick<ObjectStorage, 'delete' | 'list'> {
+  return {
     async delete(key: string): Promise<void> {
-      objects.delete(key);
+      state.objects.delete(key);
     },
     async list(prefix: string, limit?: number): Promise<string[]> {
-      const keys = [...objects.keys()].filter((k) => k.startsWith(prefix)).sort();
+      const keys = [...state.objects.keys()].filter((k) => k.startsWith(prefix)).sort();
       return limit === undefined ? keys : keys.slice(0, limit);
     },
+  };
+}
+
+/** Version listing, version delete and, unless `options` leaves it off, `get_version`. */
+function build_version_operations(
+  state: VersionedBucketState,
+  options: InMemoryVersionedStorageOptions,
+): Pick<ObjectStorage, 'list_versions' | 'delete_version' | 'get_version'> {
+  return {
     async list_versions(prefix: string): Promise<StorageObjectVersion[]> {
       const listed: StorageObjectVersion[] = [];
-      for (const [key, versions] of objects) {
+      for (const [key, versions] of state.objects) {
         if (!key.startsWith(prefix)) continue;
         versions.forEach((v, i) => {
           const base = {
@@ -111,28 +163,21 @@ export function in_memory_versioned_storage(
       return listed;
     },
     async delete_version(key: string, version_id: string): Promise<void> {
-      const refusal = locked.get(version_id);
+      const refusal = state.locked.get(version_id);
       if (refusal) throw refusal;
-      const remaining = (objects.get(key) ?? []).filter((v) => v.version_id !== version_id);
+      const remaining = (state.objects.get(key) ?? []).filter((v) => v.version_id !== version_id);
       // A key with no version left is gone, as S3 lists it.
-      if (remaining.length === 0) objects.delete(key);
-      else objects.set(key, remaining);
+      if (remaining.length === 0) state.objects.delete(key);
+      else state.objects.set(key, remaining);
     },
     ...(options.without_get_version
       ? {}
       : {
           async get_version(key: string, version_id: string): Promise<Buffer> {
-            const found = objects.get(key)?.find((v) => v.version_id === version_id);
+            const found = state.objects.get(key)?.find((v) => v.version_id === version_id);
             if (!found) throw no_such_key(key);
             return Buffer.from(found.body);
           },
         }),
-  };
-
-  return {
-    storage: storage as unknown as ObjectStorage,
-    versions: (key) =>
-      (objects.get(key) ?? []).map((v) => ({ version_id: v.version_id, body: v.body })),
-    lock: (version_id, refusal) => locked.set(version_id, refusal),
   };
 }
