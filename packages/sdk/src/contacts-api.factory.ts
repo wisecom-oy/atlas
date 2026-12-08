@@ -14,6 +14,7 @@ import type {
   ContactsRestoreUseCase,
   ContactsSaveUseCase,
   ContactsStatusUseCase,
+  ContactsStatsUseCase,
   ContactsSdkRestoreOptions,
   ContactsVerificationUseCase,
   UserIdentityResolver,
@@ -25,6 +26,7 @@ import {
   CONTACTS_RESTORE_USE_CASE_TOKEN,
   CONTACTS_SAVE_USE_CASE_TOKEN,
   CONTACTS_STATUS_USE_CASE_TOKEN,
+  CONTACTS_STATS_USE_CASE_TOKEN,
   CONTACTS_VERIFICATION_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
@@ -50,6 +52,7 @@ interface ContactsApiScope {
   readonly prune: SnapshotPruneUseCase;
   readonly save: ContactsSaveUseCase;
   readonly status: ContactsStatusUseCase;
+  readonly stats: ContactsStatsUseCase;
   /** Resolves a mailbox address to its Entra object id through Microsoft 365. */
   readonly resolve_mailbox_id: (mailbox: string) => Promise<string>;
   /** Resolves a mailbox address for a method that only reads backups already in storage. */
@@ -64,6 +67,7 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
     ...build_contacts_restore_api(scope),
     ...build_contacts_save_api(scope),
     ...build_contacts_status_api(scope),
+    ...build_contacts_stats_api(scope),
     ...build_contacts_catalog_api(scope),
     ...build_contacts_deletion_api(scope),
     ...build_quarantine_api(scope),
@@ -82,6 +86,7 @@ function resolve_contacts_api_scope(tenant_id: string, container: Container): Co
   const prune = container.get<SnapshotPruneUseCase>(CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
   const save = container.get<ContactsSaveUseCase>(CONTACTS_SAVE_USE_CASE_TOKEN);
   const status = container.get<ContactsStatusUseCase>(CONTACTS_STATUS_USE_CASE_TOKEN);
+  const stats = container.get<ContactsStatsUseCase>(CONTACTS_STATS_USE_CASE_TOKEN);
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
   return {
@@ -95,6 +100,7 @@ function resolve_contacts_api_scope(tenant_id: string, container: Container): Co
     prune,
     save,
     status,
+    stats,
     resolve_mailbox_id: (mailbox) => resolve_owner_object_id(identity, tenant_id, mailbox),
     resolve_stored_mailbox_id: (mailbox) =>
       resolve_owner_object_id(identity, tenant_id, mailbox, 'stored_backups'),
@@ -186,6 +192,17 @@ function build_contacts_status_api(scope: ContactsApiScope): Pick<ContactsApi, '
         status.check_contacts_status(tenant_id, await resolve_mailbox_id(mailbox)),
       );
       return camelize({ ...result, graph_cost });
+    },
+  };
+}
+
+/** Builds the ContactsApi `getStats` method, which reads stored backups only. */
+function build_contacts_stats_api(scope: ContactsApiScope): Pick<ContactsApi, 'getStats'> {
+  const { tenant_id, stats, resolve_stored_mailbox_id } = scope;
+  return {
+    async getStats(mailbox) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(await stats.get_contacts_stats(tenant_id, mailbox_id));
     },
   };
 }

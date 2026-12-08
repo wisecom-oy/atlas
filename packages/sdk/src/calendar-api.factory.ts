@@ -14,6 +14,7 @@ import type {
   CalendarRestoreUseCase,
   CalendarSaveUseCase,
   CalendarStatusUseCase,
+  CalendarStatsUseCase,
   CalendarSdkRestoreOptions,
   CalendarVerificationUseCase,
   UserIdentityResolver,
@@ -25,6 +26,7 @@ import {
   CALENDAR_RESTORE_USE_CASE_TOKEN,
   CALENDAR_SAVE_USE_CASE_TOKEN,
   CALENDAR_STATUS_USE_CASE_TOKEN,
+  CALENDAR_STATS_USE_CASE_TOKEN,
   CALENDAR_VERIFICATION_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
@@ -50,6 +52,7 @@ interface CalendarApiScope {
   readonly prune: SnapshotPruneUseCase;
   readonly save: CalendarSaveUseCase;
   readonly status: CalendarStatusUseCase;
+  readonly stats: CalendarStatsUseCase;
   /** Resolves a mailbox address to its Entra object id through Microsoft 365. */
   readonly resolve_mailbox_id: (mailbox: string) => Promise<string>;
   /** Resolves a mailbox address for a method that only reads backups already in storage. */
@@ -64,6 +67,7 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
     ...build_calendar_restore_api(scope),
     ...build_calendar_save_api(scope),
     ...build_calendar_status_api(scope),
+    ...build_calendar_stats_api(scope),
     ...build_calendar_catalog_api(scope),
     ...build_calendar_deletion_api(scope),
     ...build_quarantine_api(scope),
@@ -82,6 +86,7 @@ function resolve_calendar_api_scope(tenant_id: string, container: Container): Ca
   const prune = container.get<SnapshotPruneUseCase>(CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
   const save = container.get<CalendarSaveUseCase>(CALENDAR_SAVE_USE_CASE_TOKEN);
   const status = container.get<CalendarStatusUseCase>(CALENDAR_STATUS_USE_CASE_TOKEN);
+  const stats = container.get<CalendarStatsUseCase>(CALENDAR_STATS_USE_CASE_TOKEN);
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
   return {
@@ -95,6 +100,7 @@ function resolve_calendar_api_scope(tenant_id: string, container: Container): Ca
     prune,
     save,
     status,
+    stats,
     resolve_mailbox_id: (mailbox) => resolve_owner_object_id(identity, tenant_id, mailbox),
     resolve_stored_mailbox_id: (mailbox) =>
       resolve_owner_object_id(identity, tenant_id, mailbox, 'stored_backups'),
@@ -186,6 +192,17 @@ function build_calendar_status_api(scope: CalendarApiScope): Pick<CalendarApi, '
         status.check_calendar_status(tenant_id, await resolve_mailbox_id(mailbox)),
       );
       return camelize({ ...result, graph_cost });
+    },
+  };
+}
+
+/** Builds the CalendarApi `getStats` method, which reads stored backups only. */
+function build_calendar_stats_api(scope: CalendarApiScope): Pick<CalendarApi, 'getStats'> {
+  const { tenant_id, stats, resolve_stored_mailbox_id } = scope;
+  return {
+    async getStats(mailbox) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(await stats.get_calendar_stats(tenant_id, mailbox_id));
     },
   };
 }

@@ -90,6 +90,7 @@ export type {
   ContactsSdkSaveOptions,
   ContactsSdkSaveResult,
   ContactsSdkStatusResult,
+  ContactsSdkStats,
 } from '@wisecom/atlas-types';
 
 export type {
@@ -108,6 +109,7 @@ export type {
   CalendarSdkSaveOptions,
   CalendarSdkSaveResult,
   CalendarSdkStatusResult,
+  CalendarSdkStats,
 } from '@wisecom/atlas-types';
 
 export type {

@@ -3,7 +3,10 @@ import type { OperationCost } from '@/domain/graph/cost';
 /** One contact folder's pending changes, read from its delta link without saving the new one. */
 export interface ContactFolderStatus {
   readonly folder_id: string;
-  /** The folder's path below the default Contacts folder, or `Contacts` for the default folder. */
+  /**
+   * The folder's path below the default Contacts folder, or for the default folder its display
+   * name, which Outlook localises to the mailbox's language.
+   */
   readonly folder_name: string;
   /** False when the next backup has no delta link to resume and reads the folder in full. */
   readonly has_backup: boolean;

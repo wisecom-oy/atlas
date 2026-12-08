@@ -16,6 +16,7 @@ import type {
 } from '@/ports/calendar/stored-item.port';
 import type { CalendarSaveOptions, CalendarSaveResult } from '@/ports/calendar/save.port';
 import type { CalendarStatusResult } from '@/ports/calendar/status.port';
+import type { CalendarMailboxStats } from '@/domain/stats/full-snapshot-stats';
 import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
@@ -48,6 +49,7 @@ export type CalendarSdkSaveOptions = Camelize<
   SdkOperationOptions;
 export type CalendarSdkSaveResult = Camelize<CalendarSaveResult>;
 export type CalendarSdkStatusResult = Camelize<CalendarStatusResult>;
+export type CalendarSdkStats = Camelize<CalendarMailboxStats>;
 
 /** Mailbox arguments accept an Entra object ID or a mail address. */
 export interface CalendarApi {
@@ -109,4 +111,12 @@ export interface CalendarApi {
    * refuses the peek.
    */
   checkStatus(mailbox: string): Promise<CalendarSdkStatusResult>;
+  /**
+   * Reports the mailbox's backup statistics: snapshot count, first and latest backup, a monthly
+   * breakdown, and the newest snapshot's totals per calendar. Reads the summary index and the newest
+   * manifest only, and makes no Graph request beyond the address lookup. Rejects with
+   * `UnreadableObjectsError` when a manifest it needs could not be read, and with `NotFoundError`
+   * when the newest manifest is removed while the call reads it.
+   */
+  getStats(mailbox: string): Promise<CalendarSdkStats>;
 }

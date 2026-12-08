@@ -6,6 +6,7 @@ import {
   CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   CALENDAR_SAVE_USE_CASE_TOKEN,
   CALENDAR_STATUS_USE_CASE_TOKEN,
+  CALENDAR_STATS_USE_CASE_TOKEN,
   CALENDAR_BACKUP_USE_CASE_TOKEN,
   CALENDAR_CATALOG_USE_CASE_TOKEN,
   CALENDAR_CONNECTOR_TOKEN,
@@ -30,6 +31,7 @@ import { CalendarQuarantineService } from '@/services/quarantine/quarantine.serv
 import { CalendarSnapshotPruneService } from '@/services/retention/prune.service';
 import { CalendarSaveService } from '@/services/save/save.service';
 import { CalendarStatusService } from '@/services/status/status.service';
+import { CalendarStatsService } from '@/services/stats/stats.service';
 
 /** Registers calendar DI bindings. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first. */
 export function bind_calendar(container: Container): void {
@@ -85,6 +87,7 @@ export function bind_calendar(container: Container): void {
     .inSingletonScope();
   container.bind(CALENDAR_SAVE_USE_CASE_TOKEN).to(CalendarSaveService).inSingletonScope();
   container.bind(CALENDAR_STATUS_USE_CASE_TOKEN).to(CalendarStatusService).inSingletonScope();
+  container.bind(CALENDAR_STATS_USE_CASE_TOKEN).to(CalendarStatsService).inSingletonScope();
   container
     .bind(CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
     .to(CalendarSnapshotPruneService)

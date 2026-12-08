@@ -753,7 +753,7 @@ atlas onedrive backup -o user@example.com --full   # re-establish a complete new
 A manifest or version index is damaged when it exists but fails AES-256-GCM authentication, is not JSON, lacks the fields every such object carries, or names another owner or snapshot than its key. `status`, the listings, and every backup that reads it skip it, finish, print each key with the matching `quarantine` command, and exit `9`. Restores refuse only where skipping would change the answer. [Troubleshooting](../troubleshooting.md#damaged-manifests-and-version-indexes) has the per-command table and the recovery steps.
 
 ::: tip Schedule `verify` to find damage at rest
-For Outlook, OneDrive, SharePoint, Contacts, and Calendar, `status`, `list -m`, `list-snapshots`, and the drive `stats` answer from the owner's [snapshot summary index](/operations/storage-layout#snapshot-summary-index). Outlook `list`, Outlook `stats`, and the logical bytes of `stats storage` read the same index. They decrypt only manifests the index has no row for, and `status` decrypts only the newest, so a manifest damaged after its row was written is not named by them. `verify` decrypts every manifest in the chain it checks.
+For Outlook, OneDrive, SharePoint, Contacts, and Calendar, `status`, `list -m`, `list-snapshots`, and `stats` answer from the owner's [snapshot summary index](/operations/storage-layout#snapshot-summary-index). Outlook `list` and the logical bytes of `stats storage` read the same index. They decrypt only manifests the index has no row for, plus the newest one for `status` and the Calendar and Contacts `stats`, so an older manifest damaged after its row was written is not named by them. `verify` decrypts every manifest in the chain it checks.
 :::
 
 **What quarantine refuses:**
@@ -1780,32 +1780,84 @@ The `Writer exclusion` row names what keeps two writers off one owner:
 
 ## atlas stats
 
-Show storage statistics for Outlook, OneDrive, and SharePoint backups: snapshot counts, item counts (messages or files), encrypted storage size, and a monthly breakdown.
+Show backup statistics from the stored manifests: tenant-wide for Outlook, OneDrive, and SharePoint, and per mailbox for Outlook, Calendar, and Contacts. Each report has snapshot counts, item counts (messages, files, events, or contacts), logical size, and a monthly breakdown.
 
 ```bash
-atlas stats                            # all services
+atlas stats                            # Outlook, OneDrive, and SharePoint
 atlas stats --service outlook          # Outlook bucket-level overview only
 atlas stats -m user@example.com        # Outlook mailbox-level breakdown
+atlas stats -m user@example.com --service calendar   # Calendar statistics for one mailbox
+atlas stats -m user@example.com --service contacts   # Contacts statistics for one mailbox
 atlas stats -o user@example.com        # OneDrive statistics for one owner
 atlas stats --site https://contoso.sharepoint.com/sites/Engineering   # one site
 atlas stats --top 5                    # limit owner and site tables to 5 rows
 atlas stats --json                     # raw JSON output
 ```
 
-| Option                        | Description                                                                   |
-| ----------------------------- | ----------------------------------------------------------------------------- |
-| `-m, --mailbox <email-or-id>` | Outlook statistics for one mailbox (implies `--service outlook`)              |
-| `-o, --owner <email\|id>`     | OneDrive statistics for one owner (implies `--service onedrive`)              |
-| `--site <url\|id>`            | SharePoint statistics for one site (implies `--service sharepoint`)           |
-| `--service <name>`            | Limit output to `outlook`, `onedrive`, `sharepoint`, or `all` (default `all`) |
-| `--top <n>`                   | Maximum owner or site rows in the OneDrive and SharePoint tables (default 20) |
-| `--json`                      | Output raw JSON instead of formatted tables                                   |
-| `-t, --tenant <id>`           | Override the tenant ID from config                                            |
+| Option                        | Description                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `-m, --mailbox <email-or-id>` | Statistics for one mailbox: Outlook, or Calendar or Contacts with `--service`                                |
+| `-o, --owner <email\|id>`     | OneDrive statistics for one owner (implies `--service onedrive`)                                             |
+| `--site <url\|id>`            | SharePoint statistics for one site (implies `--service sharepoint`)                                          |
+| `--service <name>`            | `outlook`, `onedrive`, `sharepoint`, `calendar`, `contacts`, or `all` (default `all`). `calendar` and `contacts` need `-m` |
+| `--top <n>`                   | Maximum owner or site rows in the OneDrive and SharePoint tables (default 20)                                |
+| `--json`                      | Output raw JSON instead of formatted tables                                                                  |
+| `-t, --tenant <id>`           | Override the tenant ID from config                                                                           |
 
-- Use only one of `--mailbox`, `--owner`, or `--site` at a time. Each scopes the output to its service. `--owner` accepts an email or a raw object ID. `--site` accepts a site URL or a composite site ID.
+- Use only one of `--mailbox`, `--owner`, or `--site` at a time. Each scopes the output to its service, and `--mailbox` means Outlook unless `--service` names `calendar` or `contacts`. `--owner` accepts an email or a raw object ID. `--site` accepts a site URL or a composite site ID.
+- `all` covers Outlook, OneDrive, and SharePoint. Calendar and Contacts statistics are per mailbox only, so `--service calendar` or `--service contacts` without `-m` is refused before anything is read. For the bytes Calendar and Contacts occupy across the tenant, use [`atlas stats storage`](#atlas-stats-storage).
 - The statistics come from the encrypted snapshot manifests in the bucket. The only Graph call happens when `-m`, `-o`, or `--site` is given as an address or URL; pass an object ID or site ID to make none.
 - The OneDrive and SharePoint sections list per-owner and per-site rollups (snapshots, files, size, last backup time), largest first.
 - With several services, `--json` returns an object keyed by service name. With one service, it returns that service's stats object. Log lines from identity lookup go to stderr, so stdout carries only the JSON.
+
+### Calendar and Contacts statistics
+
+```text
+╭─────────────────────────────────────────────────╮
+│  Atlas · Calendar Statistics                    │
+│  Mailbox: 00000000-0000-0000-0000-00000000abcd  │
+╰─────────────────────────────────────────────────╯
+Overview
+Snapshots:        2
+First backup:     2026-04-01T00:00:00.000Z
+Latest backup:    2026-05-02T00:00:00.000Z
+Latest snapshot:  cal-snap-1777680000000-1a2b3c
+Events:           3
+Total size:       350 B
+Attachments:      1
+Attachment size:  50 B
+Aggregation time: 300 us
+
+Calendars (latest snapshot)
+Calendar  Events  Size   Att  Att size
+--------  ------  -----  ---  --------
+Calendar  3       350 B  1    50 B
+Work      0       0 B    0    0 B
+
+Monthly Breakdown
+Events and size of each month's newest snapshot
+Month    Snapshots  Events  Size
+-------  ---------  ------  -----
+2026-04  1          2       250 B
+2026-05  1          3       350 B
+```
+
+A Calendar or Contacts snapshot holds everything the mailbox had at that run, so the totals describe the newest snapshot rather than a sum over the history. Summing would count an unchanged event once per backup. Outlook manifests hold one run's changes each, which is why Outlook `stats` sums every snapshot instead.
+
+| JSON field | Calendar | Contacts |
+| --- | --- | --- |
+| `owner_id`, `snapshot_count`, `aggregation_us` | As in Outlook mailbox stats | As in Outlook mailbox stats |
+| `first_backup_at`, `latest_backup_at`, `latest_snapshot_id` | Oldest and newest snapshot. Absent when never backed up | The same |
+| Item count | `total_events` | `total_contacts` |
+| `total_size_bytes` | Event bytes plus attachment bytes | Contact bytes plus photo bytes |
+| Extras | `attachment_count`, `attachment_size_bytes` (captured file attachments) | `photo_count`, `photo_size_bytes` |
+| Breakdown | `calendars`: `calendar_id`, `calendar_name`, `event_count`, `total_size_bytes`, `attachment_count`, `attachment_size_bytes` | `folders`: `folder_id`, `folder_name` (the path below the default folder, or the default folder's display name, which Outlook localises), `contact_count`, `total_size_bytes`, `photo_count`, `photo_size_bytes` |
+| `monthly_breakdown` | `month`, `snapshot_count`, and the `event_count` and `size_bytes` of the month's newest snapshot | `month`, `snapshot_count`, `contact_count`, `size_bytes` |
+
+- **Cost.** The command lists the mailbox's manifest keys, reads its [snapshot summary index](/operations/storage-layout#snapshot-summary-index), and decrypts one manifest: the newest. A manifest the index has no row for is decrypted by the listing too, so when that is the newest one it is decrypted twice. It never contacts Microsoft Graph except to resolve an address given to `-m`.
+- **Read-only.** It opens storage read-only and writes nothing, so read-only bucket credentials are enough.
+- **Never backed up.** A mailbox with no snapshot reports `Snapshots: 0` and `never backed up`, and exits `0`.
+- **Exit codes.** `0` on success. `9` when a manifest it needs cannot be decrypted or parsed: the newest one, or one the index has no row for. The key is printed with the matching `quarantine` command. `7` when the newest manifest is deleted while the command reads it; run it again. `1` for a refused option combination. A failed address lookup exits as other commands do.
 
 ### atlas stats storage
 

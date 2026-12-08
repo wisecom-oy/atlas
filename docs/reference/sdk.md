@@ -299,6 +299,8 @@ const spStats = await atlas.sharepoint.getStats(site); // omit the site for ever
 // Calendar and Contacts: mailbox by email or Entra object ID
 const calendarStatus = await atlas.calendar.checkStatus('user@example.com');
 const contactsStatus = await atlas.contacts.checkStatus('user@example.com');
+const calendarStats = await atlas.calendar.getStats('user@example.com');
+const contactsStats = await atlas.contacts.getStats('user@example.com');
 
 // Teams: one team per call, by Graph team ID
 const teamRun = await atlas.teams.backup(teamId);
@@ -1056,6 +1058,7 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 | `pruneSnapshots(mailbox, options)`      | `atlas contacts prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas contacts quarantine`   | Move an unreadable manifest aside                                         |
 | `checkStatus(mailbox)`                  | `atlas contacts status -m`    | Count pending changes per folder without moving the sync checkpoint. See [Status results](#status-results) |
+| `getStats(mailbox)`                     | `atlas stats -m --service contacts` | Snapshot history and the newest snapshot's totals per folder. Reads storage only |
 
 ```ts
 const run = await atlas.contacts.backup('user@example.com');
@@ -1067,6 +1070,7 @@ await atlas.contacts.restore('user@example.com', { snapshotId: run.snapshot!.sna
 - `contactIds` restores only those contacts, by the `contactId` of the snapshot's entries, and creates only the folders that hold one, with their parents. IDs the snapshot does not hold are returned in `unmatchedContactIds` while the others restore; treat the run as partial. When none matches, or the list is empty, the call rejects with `NotFoundError` before any Graph request. Omit it to restore the whole snapshot. See [Restore selected contacts](/contacts-backup#restore-selected-contacts).
 - A target folder whose contacts cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - `verify` takes `fast` and returns the same fields as [`outlook.verify`](#outlook-verify).
+- `getStats` returns `ownerId`, `snapshotCount`, `firstBackupAt` and `latestBackupAt` (ISO strings, absent when never backed up), `latestSnapshotId`, `totalContacts`, `totalSizeBytes`, `photoCount`, `photoSizeBytes`, `folders` (`folderId`, `folderName`, `contactCount`, `totalSizeBytes`, `photoCount`, `photoSizeBytes`), `monthlyBreakdown` (`month`, `snapshotCount`, `contactCount`, `sizeBytes`), and `aggregationUs`. The totals describe the newest snapshot and each month row the newest snapshot of that month, since every snapshot holds every contact. It reads the summary index and the newest manifest. It rejects with `UnreadableObjectsError` when either a manifest without a summary row or the newest manifest is damaged, and with `NotFoundError` when the newest manifest is removed while it reads. See [Calendar and Contacts statistics](/reference/cli#calendar-and-contacts-statistics).
 - `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors` (one line per contact or photo left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Contacts backup](/contacts-backup#save) for the archive layout.
 
 See [Contacts backup](/contacts-backup) for the storage layout and restore behaviour.
@@ -1091,6 +1095,7 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 | `pruneSnapshots(mailbox, options)`      | `atlas calendar prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas calendar quarantine`   | Move an unreadable manifest aside                                         |
 | `checkStatus(mailbox)`                  | `atlas calendar status -m`    | Count pending changes per calendar without moving the sync checkpoint. See [Status results](#status-results) |
+| `getStats(mailbox)`                     | `atlas stats -m --service calendar` | Snapshot history and the newest snapshot's totals per calendar. Reads storage only |
 
 ```ts
 const run = await atlas.calendar.backup('user@example.com');
@@ -1101,6 +1106,7 @@ if (!run.summary.healthy) console.warn(run.summary.warnings);
 - The backup `summary` has `calendarsScanned`, `calendarsSkipped` (read-only calendars such as Birthdays), `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason` when no snapshot was written, `warnings` (for example item and reference attachments that are not captured), `attachmentsSkipped` (attachments the stored events carry but the backup does not capture), `errors`, `healthy`, and `unreadableKeys`. `healthy` is `false` when any event failed or `attachmentsSkipped` is above zero.
 - Each `listSnapshots` entry has `eventId`, `calendarId`, `eventType` (`singleInstance` or `seriesMaster`), `subject`, `startAt`, `endAt`, `isAllDay`, `recurrence` on series masters, `lastModifiedAt`, `storageKey`, `checksum`, `sizeBytes`, and `attachments`. `startAt` and `endAt` are Graph `dateTime` strings in UTC with no zone designator; an all-day event's are floating midnight dates with an exclusive end. Entries written by 7.4.0 or earlier have only `startAt`. See [Event entries](/calendar-backup#event-entries).
 - `restore` options: `snapshotId` (required), `targetMailboxId`, `eventIds`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`, and `unmatchedEventIds`. An event the target already holds is skipped.
+- `getStats` returns `ownerId`, `snapshotCount`, `firstBackupAt` and `latestBackupAt` (ISO strings, absent when never backed up), `latestSnapshotId`, `totalEvents`, `totalSizeBytes`, `attachmentCount`, `attachmentSizeBytes`, `calendars` (`calendarId`, `calendarName`, `eventCount`, `totalSizeBytes`, `attachmentCount`, `attachmentSizeBytes`), `monthlyBreakdown` (`month`, `snapshotCount`, `eventCount`, `sizeBytes`), and `aggregationUs`. The totals describe the newest snapshot and each month row the newest snapshot of that month, since every snapshot holds every event. It reads the summary index and the newest manifest. It rejects with `UnreadableObjectsError` when either a manifest without a summary row or the newest manifest is damaged, and with `NotFoundError` when the newest manifest is removed while it reads. See [Calendar and Contacts statistics](/reference/cli#calendar-and-contacts-statistics).
 - `eventIds` restores only those events, by the `eventId` of the snapshot's entries, and creates only the calendars that hold one. A series master's ID brings its exceptions and cancelled occurrences. IDs the snapshot does not hold are returned in `unmatchedEventIds` while the others restore; treat the run as partial. When none matches, or the list is empty, the call rejects with `NotFoundError` before any Graph request. Omit it to restore the whole snapshot. See [Restore selected events](/calendar-backup#restore-selected-events).
 
 ```ts
@@ -2002,6 +2008,7 @@ for (const key of status.unreadableKeys ?? []) {
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `listSnapshots`, `listMailboxes`, `listFileVersions` | Rejects with `UnreadableObjectsError`. `unreadable_keys` names the damaged objects, `partial_result` holds everything readable, in the call's camelCase shape      |
 | Calendar and Contacts `getSnapshot`                  | Rejects with `UnreadableObjectsError` naming the key only when the requested manifest is damaged                                                                  |
+| Calendar and Contacts `getStats`                     | Rejects with `UnreadableObjectsError` naming the newest manifest, or a manifest without a summary row, when it is damaged. Rejects with `NotFoundError` when the newest manifest is removed while it reads |
 | `checkStatus`, `checkMailboxStatus`                  | Resolves. `unreadableKeys` names the damaged manifests, and `lastSnapshotId` is the newest readable one                                                          |
 | `backup`                                             | Resolves. `summary.unreadableKeys` names the damaged manifests the run skipped                                                                                   |
 | OneDrive and SharePoint `restore`, `save`, `verify`  | Resolve with `unreadableKeys` when the damaged manifest is newer than the target. Reject with `UnreadableObjectsError` when the target's chain may need it        |

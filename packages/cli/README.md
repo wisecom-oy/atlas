@@ -80,7 +80,7 @@ atlas teams backup --team <team-id>
 | `atlas teams backup`      | Back up Teams channel messages to object storage                    |
 | `atlas teams read`        | List a snapshot's channels, or print a channel's stored threads a page at a time |
 | `atlas outlook prune`     | Remove snapshots older than a cut-off, e.g. `--before 90d`; also `onedrive` and `sharepoint` |
-| `atlas stats`             | Storage statistics                                                  |
+| `atlas stats`             | Backup statistics per workload; per mailbox for Outlook, Calendar, and Contacts with `-m` |
 | `atlas stats storage`     | Physical bytes in the bucket: versions, staging, incomplete uploads |
 | `atlas storage-check`     | Check Object Lock, conditional writes, the writer-exclusion mode, and lifecycle rules; `--apply-lifecycle` adds or repairs them |
 

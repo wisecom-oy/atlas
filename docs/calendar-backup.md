@@ -15,6 +15,9 @@ atlas calendar backup -m user@example.com
 # See what the next backup would pick up, without running it
 atlas calendar status -m user@example.com
 
+# Snapshot history and events per calendar, from stored backups only
+atlas stats -m user@example.com --service calendar
+
 # List snapshots, then check one
 atlas calendar list -m user@example.com
 atlas calendar verify -m user@example.com -s cal-snap-1735689600000-a1b2c3
@@ -355,6 +358,19 @@ Status reads each calendar's `events/delta` from its saved sync checkpoint, the 
 
 Exit codes follow [`atlas outlook status`](/reference/cli#atlas-outlook-status): `0` when every calendar was checked, `2` or `3` when one could not be, `4` for a missing permission or licence, `9` for a damaged manifest. See the [CLI reference](/reference/cli#atlas-calendar-status) for sample output.
 
+### Statistics
+
+Reports a mailbox's snapshot history and what its newest snapshot holds, per calendar.
+
+```bash
+atlas stats -m user@example.com --service calendar
+atlas stats -m user@example.com --service calendar --json
+```
+
+- **The newest snapshot, not a sum.** Every snapshot is complete, so the events, the size, and the file attachments reported are those of the newest one. The monthly breakdown counts each month's snapshots and shows the events and size of the newest snapshot that month.
+- **Storage only.** It reads the [snapshot summary index](/operations/storage-layout#snapshot-summary-index) and decrypts one manifest, the newest. It writes nothing and makes no Graph request beyond resolving an address given to `-m`.
+- **Exit codes.** `0`, also for a mailbox never backed up, and `9` when the newest manifest or one without a summary row cannot be read. See the [CLI reference](/reference/cli#calendar-and-contacts-statistics) for sample output and the JSON fields.
+
 ### delete
 
 | Flag                          | Description                                     | Default        |
@@ -495,7 +511,7 @@ if (run.snapshot) {
 | `restore()`        | `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`, `unmatchedEventIds`                                        |
 | `save()`           | `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings`, `errors`, `outputPath`, `totalBytes`, `interrupted`                     |
 
-`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `getSnapshot` returns one snapshot with its entries, reading only that manifest, as `atlas calendar list -s` does, and `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). `checkStatus` returns the [status result](/reference/sdk#status-results) with one row per calendar under `calendars`. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
+`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `getSnapshot` returns one snapshot with its entries, reading only that manifest, as `atlas calendar list -s` does, and `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). `checkStatus` returns the [status result](/reference/sdk#status-results) with one row per calendar under `calendars`. `getStats` returns the statistics `atlas stats -m --service calendar` prints. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
 
 ## See also
 
