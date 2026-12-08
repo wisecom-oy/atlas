@@ -1,12 +1,9 @@
-// Not shared with the SharePoint copy yet (#306, re-measured in #1041): 585 lines combined without
-// this comment, about 92 differing when compared function by function. Most of that is drift rather
-// than provider identity: `build_success_result` takes a scan-figures object in SharePoint and
-// positional counts in OneDrive (about 41), the cursor tracking type differs (about 17, besides
-// OneDrive's `folder_scope`), SharePoint alone has `build_package_warnings`, and
-// `build_empty_result` orders its parameters differently. `build_snapshot_manifest` differs only in
-// `owner_email` or `site_url`. `persist_snapshot_backup` is identical but writes through this
-// provider's repository ports. #1070 tracks aligning the signatures so the common part can move to
-// drive.
+// Not shared with the SharePoint copy yet (#306, re-measured in #1041). Most of the difference is
+// drift rather than provider identity: the cursor tracking type differs (besides OneDrive's
+// `folder_scope`), SharePoint alone has `build_package_warnings`, and the result figures name the
+// scanned unit (`drives_scanned` or `libraries_scanned`). `build_snapshot_manifest` differs only
+// in `owner_email` or `site_url`. `persist_snapshot_backup` is identical but writes through this
+// provider's repository ports. #1070 tracks aligning the rest so the common part can move to drive.
 import type {
   HeldOwnerLease,
   ManifestObjectLockPolicy,
@@ -22,13 +19,65 @@ import type {
   OneDriveManifestEntry,
   OneDriveManifestRepository,
   OneDriveSnapshotManifest,
-  TenantContext,
 } from '@wisecom/atlas-types';
-import type { RunVersionCollector } from '@/services/versioning/version-sync';
 import type { DriveTrackingState } from '@/services/backup/delta-item-processor';
+import type { DriveBackupRun, DriveRunIdentity } from '@/services/backup/drive-backup-run';
 import { count_file_entries, records_file_content } from '@wisecom/atlas-drive/shared/entry-kind';
 
 export { accumulate_version_stats } from '@wisecom/atlas-drive/versioning/version-stats';
+
+/** The counts and verdict every OneDrive backup result reports, whether or not it wrote a snapshot. */
+export interface DriveRunFigures {
+  drives_scanned: number;
+  files_stored: number;
+  files_deduplicated: number;
+  deleted_items: number;
+  versions_stored: number;
+  versions_unavailable: number;
+  errors: string[];
+  warnings: string[];
+  interrupted: boolean;
+  healthy: boolean;
+}
+
+/** The figures of a run that scanned nothing, carrying the verdict it reports. */
+export function unscanned_run_figures(
+  verdict: Pick<DriveRunFigures, 'errors' | 'warnings' | 'interrupted' | 'healthy'>,
+): DriveRunFigures {
+  return {
+    drives_scanned: 0,
+    files_stored: 0,
+    files_deduplicated: 0,
+    deleted_items: 0,
+    versions_stored: 0,
+    versions_unavailable: 0,
+    ...verdict,
+  };
+}
+
+/** The manifest fields a run takes from its options and clock rather than from its scan. */
+export interface DriveSnapshotDetails {
+  created_at: Date;
+  owner_email?: string | undefined;
+  owner_display_name?: string | undefined;
+  object_lock?: ManifestObjectLockPolicy | undefined;
+}
+
+/** The repositories and lease a run commits its snapshot through. */
+export interface DriveSnapshotStores {
+  manifests: OneDriveManifestRepository;
+  file_indexes: OneDriveFileVersionIndexRepository;
+  cursors: OneDriveDeltaCursorRepository;
+  lease: HeldOwnerLease;
+}
+
+/** What a run that created a snapshot commits: the manifest, its entries, cursor and version rows. */
+export interface DriveSnapshotCommit {
+  snapshot: OneDriveSnapshotManifest;
+  entries: OneDriveManifestEntry[];
+  cursor: OneDriveDeltaCursor;
+  collected_rows: Map<string, OneDriveFileVersionRecord[]>;
+}
 
 export function build_deleted_entry(
   item: OneDriveDeltaItem,
@@ -76,16 +125,14 @@ export function build_stored_entry(
   };
 }
 
+/** Builds the snapshot manifest a run writes for its entries. */
 export function build_snapshot_manifest(
-  tenant_id: string,
-  owner_id: string,
+  run: DriveRunIdentity,
   entries: OneDriveManifestEntry[],
-  snapshot_id: string,
-  created_at: Date,
-  owner_email?: string,
-  owner_display_name?: string,
-  object_lock?: ManifestObjectLockPolicy,
+  details: DriveSnapshotDetails,
 ): OneDriveSnapshotManifest {
+  const { tenant_id, owner_id, snapshot_id } = run;
+  const { created_at, owner_email, owner_display_name, object_lock } = details;
   return {
     id: `${owner_id}-${snapshot_id}`,
     tenant_id,
@@ -107,14 +154,12 @@ export function build_snapshot_manifest(
  * snapshot's manifest still exists (issue #725).
  */
 export function build_delta_cursor(
-  owner_id: string,
-  delta_link_by_drive: Record<string, string>,
+  run: Pick<DriveBackupRun, 'owner_id' | 'delta_link_by_drive' | 'versions' | 'folder_scope'>,
   tracking: Required<DriveTrackingState>,
   failed_items: NonNullable<OneDriveDeltaCursor['failed_items']>,
-  versions: Pick<RunVersionCollector, 'watermarks' | 'pending'>,
-  folder_scope: string | undefined,
   snapshot_id: string | null,
 ): OneDriveDeltaCursor {
+  const { owner_id, delta_link_by_drive, versions, folder_scope } = run;
   return {
     owner_id,
     delta_link_by_drive,
@@ -134,19 +179,12 @@ export function build_delta_cursor(
  */
 export function build_empty_result(
   owner_id: string,
-  drives_scanned: number,
-  files_stored: number,
-  files_deduplicated: number,
-  deleted_items: number,
-  versions_stored: number,
-  versions_unavailable: number,
-  errors: string[],
-  warnings: string[],
-  interrupted: boolean,
-  healthy: boolean,
+  figures: DriveRunFigures,
   cursor_updated: boolean,
   no_snapshot_reason?: NoSnapshotReason,
 ): OneDriveBackupResult {
+  const { drives_scanned, files_stored, files_deduplicated, deleted_items } = figures;
+  const { versions_stored, versions_unavailable, errors, warnings, interrupted, healthy } = figures;
   return {
     owner_id,
     snapshot: undefined,
@@ -175,11 +213,11 @@ export function build_empty_result(
  * change has no version of its own.
  */
 export function build_run_version_indexes(
-  owner_id: string,
-  snapshot_id: string,
+  run: Pick<DriveRunIdentity, 'owner_id' | 'snapshot_id'>,
   entries: OneDriveManifestEntry[],
   collected_rows: Map<string, OneDriveFileVersionRecord[]>,
 ): OneDriveFileVersionIndex[] {
+  const { owner_id, snapshot_id } = run;
   const versions_by_file = new Map<string, OneDriveFileVersionRecord[]>();
   const add = (file_id: string, record: OneDriveFileVersionRecord): void => {
     const rows = versions_by_file.get(file_id);
@@ -216,17 +254,10 @@ export function build_run_version_indexes(
 export function build_success_result(
   owner_id: string,
   snapshot: OneDriveSnapshotManifest,
-  drives_scanned: number,
-  files_stored: number,
-  files_deduplicated: number,
-  deleted_items: number,
-  versions_stored: number,
-  versions_unavailable: number,
-  errors: string[],
-  warnings: string[],
-  interrupted: boolean,
-  healthy: boolean,
+  figures: DriveRunFigures,
 ): OneDriveBackupResult {
+  const { drives_scanned, files_stored, files_deduplicated, deleted_items } = figures;
+  const { versions_stored, versions_unavailable, errors, warnings, interrupted, healthy } = figures;
   return {
     owner_id,
     snapshot,
@@ -248,30 +279,26 @@ export function build_success_result(
   };
 }
 
-/** Saves snapshot manifest, the run's single version index object, and the delta cursor. */
 /**
  * Saves the snapshot manifest, the run's version index and the delta cursor. Each write is
  * preceded by a lease check, so a run that lost its owner commits nothing (issue #623).
  */
 export async function persist_snapshot_backup(
-  manifests: OneDriveManifestRepository,
-  file_indexes: OneDriveFileVersionIndexRepository,
-  cursors: OneDriveDeltaCursorRepository,
-  ctx: TenantContext,
-  lease: HeldOwnerLease,
-  owner_id: string,
-  snapshot: OneDriveSnapshotManifest,
-  entries: OneDriveManifestEntry[],
-  cursor: OneDriveDeltaCursor,
-  collected_rows: Map<string, OneDriveFileVersionRecord[]>,
+  run: Pick<DriveBackupRun, 'ctx' | 'owner_id'>,
+  stores: DriveSnapshotStores,
+  commit: DriveSnapshotCommit,
 ): Promise<void> {
+  const { ctx, owner_id } = run;
+  const { manifests, file_indexes, cursors, lease } = stores;
+  const { snapshot, entries, cursor, collected_rows } = commit;
+  const index_scope = { owner_id, snapshot_id: snapshot.snapshot_id };
   lease.assert_held();
   await manifests.save(ctx, snapshot, lease);
   await file_indexes.write_run_index(
     ctx,
     owner_id,
     snapshot.snapshot_id,
-    build_run_version_indexes(owner_id, snapshot.snapshot_id, entries, collected_rows),
+    build_run_version_indexes(index_scope, entries, collected_rows),
   );
   lease.assert_held();
   await cursors.save(ctx, cursor);

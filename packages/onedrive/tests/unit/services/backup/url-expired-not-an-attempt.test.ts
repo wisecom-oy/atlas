@@ -13,6 +13,7 @@ import {
 } from '@/services/backup/delta-item-processor';
 import { record_item_outcome_failure } from '@/services/backup/drive-item-outcome';
 import type { SingleDriveResult } from '@/services/backup/backup-drive-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 // Issue #718: a file skipped because its download URL expired is retried without spending one of
 // its five ledger attempts. A refusal and an ordinary failure keep their existing handling.
@@ -57,15 +58,11 @@ function empty_result(): SingleDriveResult {
 async function outcome_for(error: unknown) {
   vi.mocked(process_backup_file).mockRejectedValueOnce(error);
   return process_delta_item(
-    {} as never,
+    make_drive_backup_run({
+      tracking_state: empty_state(),
+      versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+    }),
     ITEM,
-    'owner-1',
-    'snap-1',
-    {} as never,
-    empty_state(),
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    () => {},
-    { watermarks: {}, pending: {}, rows: new Map() } as never,
   );
 }
 
@@ -93,15 +90,11 @@ describe('expired download URL and the failed-item ledger (issue #718)', () => {
     // An ordinary failure reaches here as an undefined download, which the file processor returns.
     vi.mocked(process_backup_file).mockResolvedValueOnce(undefined);
     const failed = await process_delta_item(
-      {} as never,
+      make_drive_backup_run({
+        tracking_state: empty_state(),
+        versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+      }),
       ITEM,
-      'owner-1',
-      'snap-1',
-      {} as never,
-      empty_state(),
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-      () => {},
-      { watermarks: {}, pending: {}, rows: new Map() } as never,
     );
     expect(failed.consumes_attempt).toBeUndefined();
     record_item_outcome_failure(result, new Set(), 'drive-1', ITEM, failed);

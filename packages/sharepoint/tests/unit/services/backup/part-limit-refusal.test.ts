@@ -14,6 +14,7 @@ import {
   type FileTrackingState,
   type LibraryProcessingState,
 } from '@/services/backup/library-item-processor';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 // Issue #925, SharePoint twin of the OneDrive test: a file too large for the multipart part limit
 // is recorded as permanently skipped with a reason naming the limit, and is not retried.
@@ -65,15 +66,13 @@ function thrown_by(call: () => unknown): unknown {
 async function process_failing_with(library: LibraryProcessingState, error: unknown) {
   vi.mocked(process_backup_file).mockRejectedValueOnce(error);
   await process_delta_item(
-    {} as never,
+    make_site_backup_run({
+      connector: {} as never,
+      tracking: empty_tracking(),
+      versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+    }),
     ITEM,
-    'site-1',
-    'snap-1',
-    {} as never,
-    empty_tracking(),
     library,
-    { watermarks: {}, pending: {}, rows: new Map() } as never,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
   );
 }
 

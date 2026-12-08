@@ -4,7 +4,6 @@ import type {
   OneDriveConnector,
   OneDriveDeltaItem,
   OneDriveManifestEntry,
-  TenantContext,
 } from '@wisecom/atlas-types';
 import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
 import { DriveSharingCapture } from '@wisecom/atlas-drive/backup/sharing-capture';
@@ -16,6 +15,7 @@ import {
   type DriveTrackingState,
 } from '@/services/backup/delta-item-processor';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 vi.mock('@/services/backup/backup-file-processor', () => ({ process_backup_file: vi.fn() }));
 vi.mock('@/services/versioning/version-sync', () => ({
@@ -84,17 +84,14 @@ async function process(
   capture: DriveItemMetadataCapture,
 ) {
   return process_delta_item(
-    {} as OneDriveConnector,
+    make_drive_backup_run({
+      connector: {} as OneDriveConnector,
+      snapshot_id: 'od-snap-2',
+      tracking_state: state,
+      versions: { watermarks: {}, pending: {}, rows: new Map() },
+      capture,
+    }),
     item,
-    'owner-1',
-    'od-snap-2',
-    {} as TenantContext,
-    state,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    () => {},
-    { watermarks: {}, pending: {}, rows: new Map() },
-    undefined,
-    capture,
   );
 }
 

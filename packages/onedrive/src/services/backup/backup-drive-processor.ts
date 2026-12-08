@@ -1,14 +1,10 @@
 import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
 import type {
-  BackupProgressReporter,
-  OneDriveConnector,
   OneDriveDeltaItem,
   OneDriveDeltaResult,
   OneDriveDrive,
   OneDriveFileVersionRecord,
   OneDriveManifestEntry,
-  TenantContext,
-  OperationControlOptions,
 } from '@wisecom/atlas-types';
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
@@ -17,9 +13,8 @@ import {
   clear_file_tracking_on_reset,
   process_delta_item,
   type DeltaItemOutcome,
-  type DriveTrackingState,
-  type VersionStats,
 } from '@/services/backup/delta-item-processor';
+import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 import {
   apply_item_outcome,
   record_failed_or_cancelled_drive,
@@ -28,7 +23,6 @@ import {
 } from '@/services/backup/drive-item-outcome';
 import { resolve_retry_items } from '@/services/backup/failed-item-retry';
 import { scoped_delta } from '@/services/backup/folder-scope';
-import type { RunVersionCollector } from '@/services/versioning/version-sync';
 import {
   make_item_progress_callback,
   report_drive_success,
@@ -43,10 +37,6 @@ import {
   completed_recrawl,
   type DriveRecrawl,
 } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
-import {
-  create_item_metadata_capture,
-  type DriveItemMetadataCapture,
-} from '@wisecom/atlas-drive/backup/item-metadata-capture';
 import { accumulate_drive_result } from '@/services/backup/drive-result-accumulator';
 import { assert_delta_listing_complete } from '@wisecom/atlas-drive/backup/delta-listing-end';
 
@@ -93,26 +83,10 @@ export interface DriveScanAccumulators {
  * references, and the next run would see no work to redo (issue #339).
  */
 export async function scan_all_drives(
-  connector: OneDriveConnector,
+  run: DriveBackupRun,
   drives: OneDriveDrive[],
-  tenant_id: string,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
-  tracking_state: DriveTrackingState,
-  delta_link_by_drive: Record<string, string>,
-  previous_cursor:
-    | { delta_link_by_drive: Record<string, string>; failed_items?: FailedItemLedger | undefined }
-    | undefined,
-  force_full: boolean,
-  versions: RunVersionCollector,
-  version_stats: VersionStats,
-  on_version_stats_update: (stored: number, unavailable: number, failed: number) => void,
-  progress?: BackupProgressReporter,
-  control: OperationControlOptions = {},
-  folder_scope?: string,
-  capture: DriveItemMetadataCapture = create_item_metadata_capture(connector),
 ): Promise<DriveScanAccumulators> {
+  const { connector, tracking_state, previous_cursor, progress, control, folder_scope } = run;
   // No index read here: version dedup rides on the delta cursor watermarks the
   // caller already loaded (issue #161).
   const accumulators: DriveScanAccumulators = {
@@ -127,7 +101,7 @@ export async function scan_all_drives(
     files_processed: 0,
     interrupted: false,
     package_report: { notebooks_detected: 0, section_files_backed_up: 0, warnings: [] },
-    version_rows: versions.rows,
+    version_rows: run.versions.rows,
     recrawls: [],
   };
 
@@ -144,21 +118,26 @@ export async function scan_all_drives(
     // them for good (issue #433).
     const tracking_before = structuredClone(tracking_state);
     try {
-      const prev_delta = force_full
+      const prev_delta = run.force_full
         ? undefined
         : previous_cursor?.delta_link_by_drive[drive.drive_id];
       progress?.update_paging(index, 0, 0, 0);
       // Scoping filters the delta result rather than the query, because Graph's driveItem delta is
       // drive-wide. Enumeration still pages the whole drive; nothing outside the scope is
       // downloaded, hashed, version-synced or written, which is where the time goes.
-      const fetched = await connector.fetch_delta(tenant_id, owner_id, drive.drive_id, prev_delta);
+      const fetched = await connector.fetch_delta(
+        run.tenant_id,
+        run.owner_id,
+        drive.drive_id,
+        prev_delta,
+      );
       assert_delta_listing_complete(fetched, `drive ${drive.drive_id}`);
       const delta = scoped_delta(fetched, folder_scope, tracking_state.previous_path_by_file_id);
       progress?.set_row_total?.(index, delta.items.length);
       totals.total += delta.items.length;
       progress?.mark_active(index);
 
-      const versions_before = version_stats.total_versions_stored;
+      const versions_before = run.version_stats.total_versions_stored;
       const update_item_progress = make_item_progress_callback(progress, index, totals);
       const on_item_processed = (item: OneDriveDeltaItem): void => {
         update_item_progress();
@@ -175,21 +154,11 @@ export async function scan_all_drives(
       };
 
       const drive_result = await process_single_drive(
-        connector,
-        versions,
+        run,
         drive,
-        tenant_id,
-        owner_id,
-        snapshot_id,
-        ctx,
-        tracking_state,
         delta,
         accumulators.failed_items,
-        version_stats,
-        on_version_stats_update,
         on_item_processed,
-        control,
-        capture,
       );
 
       // Notebook accounting stands apart from the entry bookkeeping: a drive
@@ -198,7 +167,7 @@ export async function scan_all_drives(
       accumulate_package_report(accumulators.package_report, drive_result.package_report);
       accumulate_drive_result(
         accumulators,
-        delta_link_by_drive,
+        run.delta_link_by_drive,
         drive,
         drive_result,
         completed_recrawl(drive.drive_id, delta, prev_delta, drive_result.interrupted),
@@ -211,7 +180,7 @@ export async function scan_all_drives(
           index,
           delta.items.length === 0 && prev_delta !== undefined && drive_result.entries.length === 0,
           drive_result,
-          version_stats.total_versions_stored - versions_before,
+          run.version_stats.total_versions_stored - versions_before,
         );
       }
       if (drive_result.interrupted || control.should_interrupt?.() === true) {
@@ -237,36 +206,19 @@ export async function scan_all_drives(
  * link -- it is recorded in the returned ledger and retried on the next run.
  */
 export async function process_single_drive(
-  connector: OneDriveConnector,
-  versions: RunVersionCollector,
+  run: DriveBackupRun,
   drive: OneDriveDrive,
-  tenant_id: string,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
-  state: DriveTrackingState,
   delta: OneDriveDeltaResult,
   failed_items: FailedItemLedger,
-  version_stats: VersionStats,
-  on_version_stats_update: (stored: number, unavailable: number, failed: number) => void,
   on_item_processed?: (item: OneDriveDeltaItem) => void,
-  control: OperationControlOptions = {},
-  capture: DriveItemMetadataCapture = create_item_metadata_capture(connector),
 ): Promise<SingleDriveResult> {
+  const { tracking_state: state, control, capture } = run;
   const delta_item_ids = new Set(delta.items.map((item) => item.item_id));
   if (delta.reset_detected) {
     clear_file_tracking_on_reset(state, delta_item_ids);
   }
 
-  const retry = await resolve_retry_items(
-    connector,
-    tenant_id,
-    owner_id,
-    drive.drive_id,
-    failed_items,
-    delta_item_ids,
-    control.should_interrupt,
-  );
+  const retry = await resolve_retry_items(run, drive.drive_id, failed_items, delta_item_ids);
   // Ids that failed in THIS run drive notebook completeness; the ledger also
   // carries older failures, which say nothing about this batch.
   const failed_item_ids = new Set<string>();
@@ -304,19 +256,7 @@ export async function process_single_drive(
     }
     let outcome: DeltaItemOutcome;
     try {
-      outcome = await process_delta_item(
-        connector,
-        item,
-        owner_id,
-        snapshot_id,
-        ctx,
-        state,
-        version_stats,
-        on_version_stats_update,
-        versions,
-        control.abort_signal,
-        capture,
-      );
+      outcome = await process_delta_item(run, item);
     } catch (err) {
       throw_if_storage_full(err);
       // A cancelled transfer is the run stopping, not the item failing. Recording it would spend

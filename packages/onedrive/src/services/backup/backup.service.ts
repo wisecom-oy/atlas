@@ -42,7 +42,9 @@ import {
   build_snapshot_manifest,
   build_success_result,
   persist_snapshot_backup,
+  type DriveRunFigures,
 } from '@/services/backup/backup-builders';
+import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 import { load_run_version_collector } from '@/services/versioning/run-version-collector';
 import { scan_all_drives } from '@/services/backup/backup-drive-processor';
 import {
@@ -192,9 +194,8 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
         version_stats.total_versions_failed = f;
       };
 
-      const scan_result = await scan_all_drives(
-        this._connector,
-        drives,
+      const run: DriveBackupRun = {
+        connector: this._connector,
         tenant_id,
         owner_id,
         snapshot_id,
@@ -202,15 +203,16 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
         tracking_state,
         delta_link_by_drive,
         previous_cursor,
-        options.force_full === true,
+        force_full: options.force_full === true,
+        folder_scope,
         versions,
         version_stats,
-        update_version_stats,
+        on_version_stats_update: update_version_stats,
         progress,
-        options,
-        folder_scope,
-        create_run_metadata_capture(this._connector, this._manifests, ctx, owner_id, head),
-      );
+        control: options,
+        capture: create_run_metadata_capture(this._connector, this._manifests, ctx, owner_id, head),
+      };
+      const scan_result = await scan_all_drives(run, drives);
       const skipped_manifests = await append_recrawl_tombstones(
         scan_result,
         () => this._manifests.list_readable_snapshots_by_owner(ctx, owner_id),
@@ -229,12 +231,9 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
       scan_result.interrupted ||= options.should_interrupt?.() === true;
 
       const cursor = build_delta_cursor(
-        owner_id,
-        delta_link_by_drive,
+        run,
         tracking_state,
         scan_result.failed_items,
-        versions,
-        folder_scope,
         // The snapshot this run writes, or the one it leaves as the newest when nothing changed.
         await resolve_saved_cursor_binding(
           scan_result.entries.length > 0 ? snapshot_id : undefined,
@@ -255,6 +254,18 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
         !scan_result.interrupted &&
         errors.length === 0 &&
         Object.keys(scan_result.failed_items).length === 0;
+      const figures: DriveRunFigures = {
+        drives_scanned: scan_result.drives_scanned,
+        files_stored: scan_result.files_stored,
+        files_deduplicated: scan_result.files_deduplicated,
+        deleted_items: scan_result.deleted_items,
+        versions_stored: total_versions_stored,
+        versions_unavailable: total_versions_unavailable,
+        errors,
+        warnings,
+        interrupted: scan_result.interrupted,
+        healthy,
+      };
 
       let result: OneDriveBackupResult;
       if (scan_result.entries.length === 0) {
@@ -267,22 +278,13 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
           ctx,
           owner_id,
           snapshot_id,
-          build_run_version_indexes(owner_id, snapshot_id, [], scan_result.version_rows),
+          build_run_version_indexes(run, [], scan_result.version_rows),
         );
         lease.assert_held();
         await this._cursors.save(ctx, cursor);
         result = build_empty_result(
           owner_id,
-          scan_result.drives_scanned,
-          scan_result.files_stored,
-          scan_result.files_deduplicated,
-          scan_result.deleted_items,
-          total_versions_stored,
-          total_versions_unavailable,
-          errors,
-          warnings,
-          scan_result.interrupted,
-          healthy,
+          figures,
           true, // cursor_updated: the cursor was saved just above
           // `healthy`, not just `!interrupted`: a failed item still counts as processed, so a run
           // whose every file failed would otherwise read as `no_changes` when the truth is that
@@ -296,42 +298,28 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
             : undefined,
         );
       } else {
-        const snapshot = build_snapshot_manifest(
-          tenant_id,
-          owner_id,
-          scan_result.entries,
-          snapshot_id,
-          manifest_created_at,
-          options.owner_email,
-          options.owner_display_name,
-          retention.object_lock,
-        );
+        const snapshot = build_snapshot_manifest(run, scan_result.entries, {
+          created_at: manifest_created_at,
+          owner_email: options.owner_email,
+          owner_display_name: options.owner_display_name,
+          object_lock: retention.object_lock,
+        });
         await persist_snapshot_backup(
-          this._manifests,
-          this._file_indexes,
-          this._cursors,
-          ctx,
-          lease,
-          owner_id,
-          snapshot,
-          scan_result.entries,
-          cursor,
-          scan_result.version_rows,
+          run,
+          {
+            manifests: this._manifests,
+            file_indexes: this._file_indexes,
+            cursors: this._cursors,
+            lease,
+          },
+          {
+            snapshot,
+            entries: scan_result.entries,
+            cursor,
+            collected_rows: scan_result.version_rows,
+          },
         );
-        result = build_success_result(
-          owner_id,
-          snapshot,
-          scan_result.drives_scanned,
-          scan_result.files_stored,
-          scan_result.files_deduplicated,
-          scan_result.deleted_items,
-          total_versions_stored,
-          total_versions_unavailable,
-          errors,
-          warnings,
-          scan_result.interrupted,
-          healthy,
-        );
+        result = build_success_result(owner_id, snapshot, figures);
       }
 
       emit_operation_progress(options, {

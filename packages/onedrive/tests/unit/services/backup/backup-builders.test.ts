@@ -7,6 +7,7 @@ import {
   build_snapshot_manifest,
   build_empty_result,
   accumulate_version_stats,
+  unscanned_run_figures,
 } from '@/services/backup/backup-builders';
 
 function make_item(overrides: Partial<OneDriveDeltaItem> = {}): OneDriveDeltaItem {
@@ -114,11 +115,9 @@ describe('build_snapshot_manifest', () => {
       },
     ];
     const manifest = build_snapshot_manifest(
-      't1',
-      'owner-1',
+      { tenant_id: 't1', owner_id: 'owner-1', snapshot_id: 'snap-001' },
       entries,
-      'snap-001',
-      new Date('2025-03-01'),
+      { created_at: new Date('2025-03-01') },
     );
 
     expect(manifest.id).toBe('owner-1-snap-001');
@@ -132,20 +131,20 @@ describe('build_snapshot_manifest', () => {
 
   it('includes owner identity when provided', () => {
     const manifest = build_snapshot_manifest(
-      't1',
-      'owner-1',
+      { tenant_id: 't1', owner_id: 'owner-1', snapshot_id: 'snap-001' },
       [],
-      'snap-001',
-      new Date(),
-      'user@company.com',
-      'John Doe',
+      { created_at: new Date(), owner_email: 'user@company.com', owner_display_name: 'John Doe' },
     );
     expect(manifest.owner_email).toBe('user@company.com');
     expect(manifest.owner_display_name).toBe('John Doe');
   });
 
   it('omits owner identity when not provided', () => {
-    const manifest = build_snapshot_manifest('t1', 'owner-1', [], 'snap-001', new Date());
+    const manifest = build_snapshot_manifest(
+      { tenant_id: 't1', owner_id: 'owner-1', snapshot_id: 'snap-001' },
+      [],
+      { created_at: new Date() },
+    );
     expect(manifest).not.toHaveProperty('owner_email');
     expect(manifest).not.toHaveProperty('owner_display_name');
   });
@@ -180,14 +179,33 @@ describe('build_snapshot_manifest', () => {
         change_type: 'deleted' as const,
       },
     ];
-    const manifest = build_snapshot_manifest('t1', 'owner-1', entries, 'snap-002', new Date());
+    const manifest = build_snapshot_manifest(
+      { tenant_id: 't1', owner_id: 'owner-1', snapshot_id: 'snap-002' },
+      entries,
+      { created_at: new Date() },
+    );
     expect(manifest.total_size_bytes).toBe(4000);
   });
 });
 
 describe('build_empty_result', () => {
   it('produces a result with snapshot undefined and given counters', () => {
-    const result = build_empty_result('owner-1', 2, 5, 3, 1, 4, 2, [], [], false, true, true);
+    const result = build_empty_result(
+      'owner-1',
+      {
+        drives_scanned: 2,
+        files_stored: 5,
+        files_deduplicated: 3,
+        deleted_items: 1,
+        versions_stored: 4,
+        versions_unavailable: 2,
+        errors: [],
+        warnings: [],
+        interrupted: false,
+        healthy: true,
+      },
+      true,
+    );
 
     expect(result.owner_id).toBe('owner-1');
     expect(result.snapshot).toBeUndefined();
@@ -207,16 +225,18 @@ describe('build_empty_result', () => {
   it('marks unhealthy when errors are present', () => {
     const result = build_empty_result(
       'owner-1',
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      ['timeout on file X'],
-      [],
-      false,
-      false,
+      {
+        drives_scanned: 1,
+        files_stored: 0,
+        files_deduplicated: 0,
+        deleted_items: 0,
+        versions_stored: 0,
+        versions_unavailable: 0,
+        errors: ['timeout on file X'],
+        warnings: [],
+        interrupted: false,
+        healthy: false,
+      },
       true,
     );
 
@@ -225,7 +245,13 @@ describe('build_empty_result', () => {
   });
 
   it('reports the cursor as not updated when the run saved none (issue #693)', () => {
-    const result = build_empty_result('owner-1', 0, 0, 0, 0, 0, 0, [], [], true, false, false);
+    const figures = unscanned_run_figures({
+      errors: [],
+      warnings: [],
+      interrupted: true,
+      healthy: false,
+    });
+    const result = build_empty_result('owner-1', figures, false);
 
     expect(result.summary.cursor_updated).toBe(false);
   });

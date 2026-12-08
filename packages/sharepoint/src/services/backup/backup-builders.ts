@@ -1,12 +1,9 @@
-// Not shared with the OneDrive copy yet (#306, re-measured in #1041): 585 lines combined without
-// this comment, about 92 differing when compared function by function. Most of that is drift rather
-// than provider identity: `build_success_result` takes a scan-figures object in SharePoint and
-// positional counts in OneDrive (about 41), the cursor tracking type differs (about 17, besides
-// OneDrive's `folder_scope`), SharePoint alone has `build_package_warnings`, and
-// `build_empty_result` orders its parameters differently. `build_snapshot_manifest` differs only in
-// `owner_email` or `site_url`. `persist_snapshot_backup` is identical but writes through this
-// provider's repository ports. #1070 tracks aligning the signatures so the common part can move to
-// drive.
+// Not shared with the OneDrive copy yet (#306, re-measured in #1041). Most of the difference is
+// drift rather than provider identity: the cursor tracking type differs (besides OneDrive's
+// `folder_scope`), SharePoint alone has `build_package_warnings`, and the result figures name the
+// scanned unit (`drives_scanned` or `libraries_scanned`). `build_snapshot_manifest` differs only
+// in `owner_email` or `site_url`. `persist_snapshot_backup` is identical but writes through this
+// provider's repository ports. #1070 tracks aligning the rest so the common part can move to drive.
 import type {
   HeldOwnerLease,
   ManifestObjectLockPolicy,
@@ -22,14 +19,65 @@ import type {
   SharePointManifestEntry,
   SharePointManifestRepository,
   SharePointSnapshotManifest,
-  TenantContext,
 } from '@wisecom/atlas-types';
 import type { PackageReport } from '@wisecom/atlas-core/services/shared/package-item-reporter';
-import type { SharePointLibraryScanResult } from '@/services/backup/backup-library-scan';
-import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import type { SiteBackupRun, SiteRunIdentity } from '@/services/backup/site-backup-run';
 import { count_file_entries, records_file_content } from '@wisecom/atlas-drive/shared/entry-kind';
 
 export { accumulate_version_stats } from '@wisecom/atlas-drive/versioning/version-stats';
+
+/** The counts and verdict every SharePoint backup result reports, whether or not it wrote a snapshot. */
+export interface SiteRunFigures {
+  libraries_scanned: number;
+  files_stored: number;
+  files_deduplicated: number;
+  deleted_items: number;
+  versions_stored: number;
+  versions_unavailable: number;
+  errors: string[];
+  warnings: string[];
+  interrupted: boolean;
+  healthy: boolean;
+}
+
+/** The figures of a run that scanned nothing, carrying the verdict it reports. */
+export function unscanned_run_figures(
+  verdict: Pick<SiteRunFigures, 'errors' | 'warnings' | 'interrupted' | 'healthy'>,
+): SiteRunFigures {
+  return {
+    libraries_scanned: 0,
+    files_stored: 0,
+    files_deduplicated: 0,
+    deleted_items: 0,
+    versions_stored: 0,
+    versions_unavailable: 0,
+    ...verdict,
+  };
+}
+
+/** The manifest fields a run takes from its options and clock rather than from its scan. */
+export interface SiteSnapshotDetails {
+  created_at: Date;
+  site_url?: string | undefined;
+  site_display_name?: string | undefined;
+  object_lock?: ManifestObjectLockPolicy | undefined;
+}
+
+/** The repositories and lease a run commits its snapshot through. */
+export interface SiteSnapshotStores {
+  manifests: SharePointManifestRepository;
+  file_indexes: SharePointFileVersionIndexRepository;
+  cursors: SharePointDeltaCursorRepository;
+  lease: HeldOwnerLease;
+}
+
+/** What a run that created a snapshot commits: the manifest, its entries, cursor and version rows. */
+export interface SiteSnapshotCommit {
+  snapshot: SharePointSnapshotManifest;
+  entries: SharePointManifestEntry[];
+  cursor: SharePointDeltaCursor;
+  collected_rows: Map<string, SharePointFileVersionRecord[]>;
+}
 
 /**
  * Flattens per-library package reports into backup summary warnings.
@@ -98,16 +146,14 @@ export function build_stored_entry(
   };
 }
 
+/** Builds the snapshot manifest a run writes for its entries. */
 export function build_snapshot_manifest(
-  tenant_id: string,
-  site_id: string,
+  run: SiteRunIdentity,
   entries: SharePointManifestEntry[],
-  snapshot_id: string,
-  created_at: Date,
-  site_url?: string,
-  site_display_name?: string,
-  object_lock?: ManifestObjectLockPolicy,
+  details: SiteSnapshotDetails,
 ): SharePointSnapshotManifest {
+  const { tenant_id, site_id, snapshot_id } = run;
+  const { created_at, site_url, site_display_name, object_lock } = details;
   return {
     id: `${site_id}-${snapshot_id}`,
     tenant_id,
@@ -123,41 +169,28 @@ export function build_snapshot_manifest(
   };
 }
 
-/** The scan figures a run that created a snapshot reports. */
-type SnapshotScanFigures = Pick<
-  SharePointLibraryScanResult,
-  | 'entries'
-  | 'files_stored'
-  | 'files_deduplicated'
-  | 'deleted_items'
-  | 'version_stats'
-  | 'interrupted'
->;
-
 /** Builds the result of a run that created and persisted a snapshot. */
 export function build_success_result(
   site_id: string,
   snapshot: SharePointSnapshotManifest,
-  scan: SnapshotScanFigures,
-  libraries_scanned: number,
-  errors: string[],
-  warnings: string[],
-  healthy: boolean,
+  figures: SiteRunFigures,
 ): SharePointBackupResult {
+  const { libraries_scanned, files_stored, files_deduplicated, deleted_items } = figures;
+  const { versions_stored, versions_unavailable, errors, warnings, interrupted, healthy } = figures;
   return {
     site_id,
     snapshot,
-    interrupted: scan.interrupted,
+    interrupted,
     summary: {
       libraries_scanned,
-      files_changed: scan.entries.length,
-      files_stored: scan.files_stored,
-      files_deduplicated: scan.files_deduplicated,
-      deleted_items: scan.deleted_items,
+      files_changed: snapshot.entries.length,
+      files_stored,
+      files_deduplicated,
+      deleted_items,
       cursor_updated: true,
       snapshot_created: true,
-      versions_stored: scan.version_stats.total_versions_stored,
-      versions_unavailable: scan.version_stats.total_versions_unavailable,
+      versions_stored,
+      versions_unavailable,
       errors,
       warnings,
       healthy,
@@ -181,13 +214,12 @@ type CursorTracking = Pick<
  * snapshot's manifest still exists (issue #725).
  */
 export function build_delta_cursor(
-  site_id: string,
-  delta_link_by_drive: Record<string, string>,
+  run: Pick<SiteBackupRun, 'site_id' | 'delta_link_by_drive' | 'versions'>,
   tracking: CursorTracking,
   failed_items: NonNullable<SharePointDeltaCursor['failed_items']>,
-  versions: Pick<RunVersionCollector, 'watermarks' | 'pending'>,
   snapshot_id: string | null,
 ): SharePointDeltaCursor {
+  const { site_id, delta_link_by_drive, versions } = run;
   return {
     site_id,
     delta_link_by_drive,
@@ -206,19 +238,12 @@ export function build_delta_cursor(
  */
 export function build_empty_result(
   site_id: string,
-  libraries_scanned: number,
-  files_stored: number,
-  files_deduplicated: number,
-  deleted_items: number,
-  versions_stored: number,
-  versions_unavailable: number,
-  errors: string[],
-  warnings: string[],
-  healthy: boolean,
-  interrupted: boolean,
+  figures: SiteRunFigures,
   cursor_updated: boolean,
   no_snapshot_reason?: NoSnapshotReason,
 ): SharePointBackupResult {
+  const { libraries_scanned, files_stored, files_deduplicated, deleted_items } = figures;
+  const { versions_stored, versions_unavailable, errors, warnings, interrupted, healthy } = figures;
   return {
     site_id,
     snapshot: undefined,
@@ -247,11 +272,11 @@ export function build_empty_result(
  * change has no version of its own.
  */
 export function build_run_version_indexes(
-  site_id: string,
-  snapshot_id: string,
+  run: Pick<SiteRunIdentity, 'site_id' | 'snapshot_id'>,
   entries: SharePointManifestEntry[],
   collected_rows: Map<string, SharePointFileVersionRecord[]>,
 ): SharePointFileVersionIndex[] {
+  const { site_id, snapshot_id } = run;
   const versions_by_file = new Map<string, SharePointFileVersionRecord[]>();
   const add = (file_id: string, record: SharePointFileVersionRecord): void => {
     const rows = versions_by_file.get(file_id);
@@ -289,24 +314,21 @@ export function build_run_version_indexes(
  * write is preceded by a lease check, so a run that lost its site commits nothing (issue #623).
  */
 export async function persist_snapshot_backup(
-  manifests: SharePointManifestRepository,
-  file_indexes: SharePointFileVersionIndexRepository,
-  cursors: SharePointDeltaCursorRepository,
-  ctx: TenantContext,
-  lease: HeldOwnerLease,
-  site_id: string,
-  snapshot: SharePointSnapshotManifest,
-  entries: SharePointManifestEntry[],
-  cursor: SharePointDeltaCursor,
-  collected_rows: Map<string, SharePointFileVersionRecord[]>,
+  run: Pick<SiteBackupRun, 'ctx' | 'site_id'>,
+  stores: SiteSnapshotStores,
+  commit: SiteSnapshotCommit,
 ): Promise<void> {
+  const { ctx, site_id } = run;
+  const { manifests, file_indexes, cursors, lease } = stores;
+  const { snapshot, entries, cursor, collected_rows } = commit;
+  const index_scope = { site_id, snapshot_id: snapshot.snapshot_id };
   lease.assert_held();
   await manifests.save(ctx, snapshot, lease);
   await file_indexes.write_run_index(
     ctx,
     site_id,
     snapshot.snapshot_id,
-    build_run_version_indexes(site_id, snapshot.snapshot_id, entries, collected_rows),
+    build_run_version_indexes(index_scope, entries, collected_rows),
   );
   lease.assert_held();
   await cursors.save(ctx, cursor);

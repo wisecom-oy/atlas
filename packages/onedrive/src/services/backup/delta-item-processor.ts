@@ -26,17 +26,13 @@ import {
   type DriveSharingCapture,
   type PermissionObservation,
 } from '@wisecom/atlas-drive/backup/sharing-capture';
-import {
-  create_item_metadata_capture,
-  type DriveItemMetadataCapture,
-} from '@wisecom/atlas-drive/backup/item-metadata-capture';
 import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/sharing-only-change';
 import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/unread-permissions';
 import {
   capture_owed_file_versions,
   forget_pending_versions,
-  type RunVersionCollector,
 } from '@/services/versioning/version-sync';
+import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 
 export interface DriveTrackingState {
   previous_path_by_file_id: Record<string, string>;
@@ -113,18 +109,11 @@ function entry_only(entry: OneDriveManifestEntry | undefined): DeltaItemOutcome 
  * when only their sharing did.
  */
 export async function process_delta_item(
-  connector: OneDriveConnector,
+  run: DriveBackupRun,
   item: OneDriveDeltaItem,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
-  state: DriveTrackingState,
-  version_stats: VersionStats,
-  on_version_stats_update: (stored: number, unavailable: number, failed: number) => void,
-  versions: RunVersionCollector,
-  abort_signal?: AbortSignal,
-  capture: DriveItemMetadataCapture = create_item_metadata_capture(connector),
 ): Promise<DeltaItemOutcome> {
+  const { connector, owner_id, ctx, tracking_state: state, versions, capture } = run;
+  const abort_signal = run.control.abort_signal;
   const effective_kind = resolve_backed_up_kind(item, state.previous_kind_by_file_id);
   if (effective_kind === 'folder') {
     return entry_only(await process_folder_item(item, state, capture));
@@ -181,14 +170,14 @@ export async function process_delta_item(
     connector,
     item,
     owner_id,
-    snapshot_id,
+    run.snapshot_id,
     ctx,
     versions,
     result.deduplicated,
     abort_signal,
   );
   if (version_result) {
-    accumulate_version_stats(version_result, version_stats, on_version_stats_update);
+    accumulate_version_stats(version_result, run.version_stats, run.on_version_stats_update);
   }
   state.previous_path_by_file_id[item.item_id] = item.parent_path;
   state.previous_name_by_file_id[item.item_id] = item.file_name;

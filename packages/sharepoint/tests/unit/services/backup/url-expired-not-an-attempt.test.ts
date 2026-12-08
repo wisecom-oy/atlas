@@ -12,6 +12,7 @@ import {
   type FileTrackingState,
   type LibraryProcessingState,
 } from '@/services/backup/library-item-processor';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 // Issue #718, SharePoint twin of the OneDrive test: an expired-URL skip spends no ledger attempt.
 
@@ -58,15 +59,13 @@ async function process_once(library: LibraryProcessingState, error: unknown): Pr
 
 async function process_item(library: LibraryProcessingState): Promise<void> {
   await process_delta_item(
-    {} as never,
+    make_site_backup_run({
+      connector: {} as never,
+      tracking: empty_tracking(),
+      versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+    }),
     ITEM,
-    'site-1',
-    'snap-1',
-    {} as never,
-    empty_tracking(),
     library,
-    { watermarks: {}, pending: {}, rows: new Map() } as never,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
   );
 }
 

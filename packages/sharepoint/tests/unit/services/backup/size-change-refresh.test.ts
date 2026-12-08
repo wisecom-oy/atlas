@@ -13,6 +13,7 @@ import {
   type VersionStatsState,
 } from '@/services/backup/library-item-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 // Issue #759: SharePoint rewrote the file on its first download. The entry must record the size
 // that was stored, and the run must not ledger the item as a failure.
@@ -81,15 +82,9 @@ function run_with_growing_file() {
     connector,
     library_state,
     promise: process_delta_item(
-      connector,
+      make_site_backup_run({ connector, ctx, tracking, versions, version_stats }),
       make_item(),
-      'site-1',
-      'snap-1',
-      ctx,
-      tracking,
       library_state,
-      versions,
-      version_stats,
     ),
   };
 }

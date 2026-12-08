@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type {
   DriveFolderColor,
-  SharePointBackupOptions,
   SharePointDeltaItem,
   SharePointSiteConnector,
-  TenantContext,
 } from '@wisecom/atlas-types';
 import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
 import { process_single_library } from '@/services/backup/backup-library-processor';
 import { build_tracking_state } from '@/services/backup/file-tracking-state';
 import type { FileTrackingState } from '@/services/backup/library-item-processor';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 const BLUE: DriveFolderColor = { color_hex: '6' };
 
@@ -41,18 +40,14 @@ async function back_up_library(tracking: FileTrackingState) {
     ...reader.connector,
   } as unknown as SharePointSiteConnector;
   const result = await process_single_library(
-    connector,
-    { watermarks: {}, pending: {}, rows: new Map() },
-    'tenant-1',
-    'site-1',
-    'sp-snap-test',
+    make_site_backup_run({
+      connector,
+      versions: { watermarks: {}, pending: {}, rows: new Map() },
+      snapshot_id: 'sp-snap-test',
+      tracking,
+      delta_link_by_drive: {},
+    }),
     { drive_id: 'lib-1', drive_name: 'Documents' },
-    {} as SharePointBackupOptions,
-    undefined,
-    tracking,
-    {},
-    {} as TenantContext,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
     {},
   );
   return { result, reader };

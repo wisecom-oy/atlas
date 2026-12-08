@@ -17,6 +17,7 @@ import {
   type VersionStats,
 } from '@/services/backup/delta-item-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 function make_item(overrides: Partial<OneDriveDeltaItem> = {}): OneDriveDeltaItem {
   return {
@@ -72,15 +73,15 @@ async function run(item: OneDriveDeltaItem) {
   };
 
   const outcome = await process_delta_item(
-    connector,
+    make_drive_backup_run({
+      connector,
+      ctx: make_context(),
+      tracking_state: make_state(),
+      version_stats,
+      on_version_stats_update: () => undefined,
+      versions,
+    }),
     item,
-    'owner-1',
-    'snap-1',
-    make_context(),
-    make_state(),
-    version_stats,
-    () => undefined,
-    versions,
   );
 
   return { outcome, download };

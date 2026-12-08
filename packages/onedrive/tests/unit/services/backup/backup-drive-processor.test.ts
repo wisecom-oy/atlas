@@ -3,11 +3,11 @@ import type {
   BackupProgressReporter,
   OneDriveConnector,
   OneDriveDrive,
-  TenantContext,
 } from '@wisecom/atlas-types';
 import { process_delta_item } from '@/services/backup/delta-item-processor';
 import { scan_all_drives } from '@/services/backup/backup-drive-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 const EMPTY_VERSIONS: RunVersionCollector = { watermarks: {}, pending: {}, rows: new Map() };
 vi.mock('@/services/backup/delta-item-processor', () => ({
@@ -51,25 +51,15 @@ describe('scan_all_drives progress reporting', () => {
     const { reporter, calls } = make_reporter_recorder();
 
     const result = await scan_all_drives(
-      connector,
+      make_drive_backup_run({
+        connector,
+        snapshot_id: 'od-snap-test',
+        delta_link_by_drive,
+        previous_cursor: { delta_link_by_drive: { d1: 'prev-link' } },
+        versions: EMPTY_VERSIONS,
+        progress: reporter,
+      }),
       DRIVES,
-      'tenant-1',
-      'owner-1',
-      'od-snap-test',
-      {} as TenantContext,
-      {
-        previous_path_by_file_id: {},
-        previous_name_by_file_id: {},
-        previous_etag_by_file_id: {},
-        previous_kind_by_file_id: {},
-      },
-      delta_link_by_drive,
-      { delta_link_by_drive: { d1: 'prev-link' } },
-      false,
-      EMPTY_VERSIONS,
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-      () => {},
-      reporter,
     );
 
     expect(calls).toEqual([
@@ -112,31 +102,20 @@ describe('scan_all_drives progress reporting', () => {
     const delta_link_by_drive: Record<string, string> = { d1: 'prev-link' };
 
     const result = await scan_all_drives(
-      connector,
-      [DRIVES[0]!],
-      'tenant-1',
-      'owner-1',
-      'od-snap-test',
-      {} as TenantContext,
-      {
-        previous_path_by_file_id: {},
-        previous_name_by_file_id: {},
-        previous_etag_by_file_id: {},
-        previous_kind_by_file_id: {},
-      },
-      delta_link_by_drive,
-      { delta_link_by_drive: { d1: 'prev-link' } },
-      false,
-      EMPTY_VERSIONS,
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-      () => {},
-      undefined,
-      {
-        should_interrupt: () => interrupted,
-        on_progress: () => {
-          interrupted = true;
+      make_drive_backup_run({
+        connector,
+        snapshot_id: 'od-snap-test',
+        delta_link_by_drive,
+        previous_cursor: { delta_link_by_drive: { d1: 'prev-link' } },
+        versions: EMPTY_VERSIONS,
+        control: {
+          should_interrupt: () => interrupted,
+          on_progress: () => {
+            interrupted = true;
+          },
         },
-      },
+      }),
+      [DRIVES[0]!],
     );
 
     expect(process_delta_item).toHaveBeenCalledOnce();

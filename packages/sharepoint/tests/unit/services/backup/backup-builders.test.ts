@@ -7,6 +7,7 @@ import {
   build_snapshot_manifest,
   build_empty_result,
   accumulate_version_stats,
+  unscanned_run_figures,
 } from '@/services/backup/backup-builders';
 
 function make_item(overrides: Partial<SharePointDeltaItem> = {}): SharePointDeltaItem {
@@ -122,11 +123,9 @@ describe('build_snapshot_manifest', () => {
       },
     ];
     const manifest = build_snapshot_manifest(
-      't1',
-      'site-1',
+      { tenant_id: 't1', site_id: 'site-1', snapshot_id: 'snap-001' },
       entries,
-      'snap-001',
-      new Date('2025-03-01'),
+      { created_at: new Date('2025-03-01') },
     );
 
     expect(manifest.id).toBe('site-1-snap-001');
@@ -140,20 +139,24 @@ describe('build_snapshot_manifest', () => {
 
   it('includes site identity when provided', () => {
     const manifest = build_snapshot_manifest(
-      't1',
-      'site-1',
+      { tenant_id: 't1', site_id: 'site-1', snapshot_id: 'snap-001' },
       [],
-      'snap-001',
-      new Date(),
-      'https://tenant.sharepoint.com/sites/Engineering',
-      'Engineering',
+      {
+        created_at: new Date(),
+        site_url: 'https://tenant.sharepoint.com/sites/Engineering',
+        site_display_name: 'Engineering',
+      },
     );
     expect(manifest.site_url).toBe('https://tenant.sharepoint.com/sites/Engineering');
     expect(manifest.site_display_name).toBe('Engineering');
   });
 
   it('omits site identity when not provided', () => {
-    const manifest = build_snapshot_manifest('t1', 'site-1', [], 'snap-001', new Date());
+    const manifest = build_snapshot_manifest(
+      { tenant_id: 't1', site_id: 'site-1', snapshot_id: 'snap-001' },
+      [],
+      { created_at: new Date() },
+    );
     expect(manifest).not.toHaveProperty('site_url');
     expect(manifest).not.toHaveProperty('site_display_name');
   });
@@ -179,14 +182,33 @@ describe('build_snapshot_manifest', () => {
         change_type: 'created' as const,
       },
     ];
-    const manifest = build_snapshot_manifest('t1', 'site-1', entries, 'snap-002', new Date());
+    const manifest = build_snapshot_manifest(
+      { tenant_id: 't1', site_id: 'site-1', snapshot_id: 'snap-002' },
+      entries,
+      { created_at: new Date() },
+    );
     expect(manifest.total_size_bytes).toBe(3500);
   });
 });
 
 describe('build_empty_result', () => {
   it('produces a result with snapshot undefined and given counters', () => {
-    const result = build_empty_result('site-1', 2, 5, 3, 1, 4, 2, [], [], true, false, true);
+    const result = build_empty_result(
+      'site-1',
+      {
+        libraries_scanned: 2,
+        files_stored: 5,
+        files_deduplicated: 3,
+        deleted_items: 1,
+        versions_stored: 4,
+        versions_unavailable: 2,
+        errors: [],
+        warnings: [],
+        interrupted: false,
+        healthy: true,
+      },
+      true,
+    );
 
     expect(result.site_id).toBe('site-1');
     expect(result.snapshot).toBeUndefined();
@@ -206,16 +228,18 @@ describe('build_empty_result', () => {
   it('marks unhealthy when errors are present', () => {
     const result = build_empty_result(
       'site-1',
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      ['timeout'],
-      [],
-      false,
-      false,
+      {
+        libraries_scanned: 1,
+        files_stored: 0,
+        files_deduplicated: 0,
+        deleted_items: 0,
+        versions_stored: 0,
+        versions_unavailable: 0,
+        errors: ['timeout'],
+        warnings: [],
+        interrupted: false,
+        healthy: false,
+      },
       true,
     );
 
@@ -224,7 +248,13 @@ describe('build_empty_result', () => {
   });
 
   it('reports the cursor as not updated when the run saved none (issue #693)', () => {
-    const result = build_empty_result('site-1', 0, 0, 0, 0, 0, 0, [], [], false, true, false);
+    const figures = unscanned_run_figures({
+      errors: [],
+      warnings: [],
+      interrupted: true,
+      healthy: false,
+    });
+    const result = build_empty_result('site-1', figures, false);
 
     expect(result.summary.cursor_updated).toBe(false);
   });
