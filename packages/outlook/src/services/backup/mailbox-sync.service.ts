@@ -100,11 +100,15 @@ export class MailboxSyncService implements BackupUseCase {
       });
       await assert_mailbox_exists(this._connector, tenant_id, owner_id);
       const mailbox_purpose = await this._connector.get_mailbox_purpose?.(tenant_id, owner_id);
-      const folder_selection = await resolve_backup_folders(this._connector, tenant_id, owner_id, {
-        folder_filter: options.folder_filter,
-        exclude_junk: options.exclude_junk,
-        include_recoverable_items: options.include_recoverable_items,
-      });
+      const folder_selection = await resolve_backup_folders(
+        this._connector,
+        { tenant_id, owner_id },
+        {
+          folder_filter: options.folder_filter,
+          exclude_junk: options.exclude_junk,
+          include_recoverable_items: options.include_recoverable_items,
+        },
+      );
       const snapshot = create_pending_snapshot(
         { tenant_id, owner_id },
         {

@@ -19,7 +19,7 @@ export interface MailboxEntryFilter {
   readonly end_date?: Date;
 }
 
-/** The mailbox a restore or save reads every snapshot of, and the tenant it belongs to. */
+/** The mailbox a backup, restore or save reads from, and the tenant it belongs to. */
 export interface SourceMailbox {
   readonly tenant_id: string;
   readonly owner_id: string;
