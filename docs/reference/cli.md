@@ -226,7 +226,7 @@ error: option '-s <value>' argument 'https://...' is invalid. -s no longer means
 
 - An email address is looked up through Microsoft Graph before any object path is built. Object IDs are used as given, with no lookup. Backups are keyed by object ID, so the address is display metadata only.
 - `backup`, `restore`, `restore-version`, `status`, and `delete` wait for Graph's answer, so an address reassigned to a new user resolves to that user. When Graph answers `404`, Atlas reads the address twice more, 2 s and 4 s later, then uses the entry in the identity registry (the record of every user Atlas has backed up) and logs a warning. A Graph outage that spends the lookup's retry budget, about 24 minutes, ends the command with exit `3` before it takes the owner's lease.
-- Commands that only read backups (`list`, `list-snapshots`, `list-versions`, `list-permissions`, `verify`, `save`, and `atlas stats -m` or `-o`) wait at most 15 s for Graph when the identity registry already holds the address. If Graph has not answered by then, or fails, they use the registry entry and log a warning that names the reason, so backups stay reachable while Graph is unavailable. An address the registry does not hold is looked up with the full retry budget, and a `404` still reports the user as not found.
+- Commands that only read backups (`list`, `list-snapshots`, `list-versions`, `list-permissions`, `read`, `verify`, `save`, and `atlas stats -m` or `-o`) wait at most 15 s for Graph when the identity registry already holds the address. If Graph has not answered by then, or fails, they use the registry entry and log a warning that names the reason, so backups stay reachable while Graph is unavailable. An address the registry does not hold is looked up with the full retry budget, and a `404` still reports the user as not found.
 - Owner and site IDs are case-insensitive. They are lowercased before they become object paths, so one identifier always addresses one tree.
 - Object paths use `<siteGuid>,<webGuid>`, so a SharePoint domain rename does not start a second backup history. See [SharePoint storage layout](../sharepoint-backup.md#storage-layout).
 - Commands that read existing backups (`list-snapshots`, `list-versions`, `save`, `verify`, `status`, `delete`, the source site of `restore`, and `atlas stats --site`) drop the hostname from a site ID with string handling alone. They make no Graph call, so backups of a site deleted from SharePoint stay reachable and disaster recovery works while Graph is unavailable.
@@ -785,7 +785,7 @@ A drive delta cursor written before Atlas 7.0 records no snapshot. Until a 7.0 o
 
 ## atlas contacts
 
-Back up, restore, list, verify, export, and delete personal Outlook contacts per mailbox. Contacts are stored under the `contacts/` prefix of the tenant bucket (see [Contacts backup](/contacts-backup)).
+Back up, restore, list, read, verify, export, and delete personal Outlook contacts per mailbox. Contacts are stored under the `contacts/` prefix of the tenant bucket (see [Contacts backup](/contacts-backup)).
 
 ```bash
 atlas contacts backup -m user@example.com
@@ -794,6 +794,10 @@ atlas contacts restore -m user@example.com -s ct-snap-1735689600000-a1b2c3
 atlas contacts restore -m user@example.com -s ct-snap-123 --target other@example.com
 atlas contacts restore -m user@example.com -s ct-snap-123 --contact <contact-id>
 atlas contacts list -m user@example.com
+atlas contacts list -m user@example.com -s ct-snap-123
+atlas contacts list -m user@example.com -s ct-snap-123 --all -N
+atlas contacts read -m user@example.com -s ct-snap-123 --contact <contact-id>
+atlas contacts read -m user@example.com -s ct-snap-123 --contact <contact-id> --json
 atlas contacts verify -m user@example.com -s ct-snap-123
 atlas contacts verify -m user@example.com -s ct-snap-123 --fast
 atlas contacts save -m <object-id> -s ct-snap-123 --output contacts.zip
@@ -806,9 +810,12 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 | Option                                       | Commands                                      | Description                                                                                                   |
 | -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `-m, --mailbox <email or id>`                | all except quarantine                         | Mailbox by email or Entra object ID (required)                                                                |
-| `-s, --snapshot <id>`                        | restore, verify, save (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                        |
+| `-s, --snapshot <id>`                        | restore, read, verify, save (required); list, delete (optional) | Snapshot identifier. On `list` it lists that snapshot's entries, on `delete` it removes one snapshot instead of every backup |
 | `-T, --target <email or id>`                 | restore                                       | Target mailbox, defaults to the source mailbox                                                                |
-| `--contact <id>`                             | restore                                       | Restore only this contact, by its contact ID in the snapshot. Repeatable                                      |
+| `--contact <id>`                             | restore; read (required)                      | Contact ID from `list -s`. On `restore`, restore only this contact. Repeatable on `restore`                   |
+| `-N, --names`                                | list                                          | With `-s`, reveal contact names and folder paths (hidden by default for data protection)                      |
+| `--all`                                      | list                                          | With `-s`, show every contact (the default caps at 50)                                                        |
+| `--json`                                     | read                                          | Print the stored record as JSON instead of the formatted view                                                 |
 | `--full`                                     | backup                                        | Ignore saved sync checkpoints and read every contact                                                          |
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
@@ -821,6 +828,9 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 
 - **Complete snapshots.** Each snapshot manifest is complete, so `restore` and `verify` read one manifest and no chain.
 - **Restore never overwrites or deletes.** It tags each contact it creates with its source contact id, and skips an entry the target folder already holds as the original contact or as a tagged copy, counting it in `contacts_skipped`. Same-name contacts are restored separately, and a rerun creates nothing. Folders map by display-name path, compared without case. See [Contacts backup](/contacts-backup#restore).
+- **`list -s`** reads that one snapshot's manifest and prints each contact's ID on its own line, with its folder, name, and whether a photo is stored on the line below. The ID is printed whole whatever the terminal width, and it is the ID `restore --contact` and `read --contact` take. Folder paths and names are user-chosen labels, so both are hidden unless you pass `-N`; hidden, the line shows `HIDDEN` and the photo marker. Without `-s`, `list` shows the mailbox's snapshots as before.
+- **`read`** decrypts one contact and prints its name, folder, company, email addresses, phone numbers, birthday, whether a photo is stored, and personal notes. `--json` prints the stored record instead: `snapshot_id`, `contact_id`, `folder_id`, `folder_path`, `display_name`, `has_photo`, and `contact` as Microsoft Graph returned it. Log lines go to stderr under `--json`, so stdout holds only the JSON. `read` does not write the photo; use `save`, or `readContactPhoto` in the [SDK](/reference/sdk#reading-stored-items).
+- **`list -s` and `read` read storage only.** They take no owner lease and make no Microsoft Graph call beyond the mailbox lookup when `-m` is an address, which goes through Graph as for `list` and `verify` (see [Identifiers](#identifiers)). With `-m` as an object ID they make none at all. A snapshot the mailbox does not have, including one of another mailbox, or a contact the snapshot does not hold, exits `7` (`ATLAS_NOT_FOUND`). A damaged manifest or contact exits `9` and names its key.
 - **`--contact`** restores the listed contacts and creates only the folders that hold one, with their parents. An ID the snapshot does not hold is named and exits `2` while the others restore. When none matches, the command stops with `ATLAS_NOT_FOUND` (exit `7`) before any Graph request. See [Restore selected contacts](/contacts-backup#restore-selected-contacts).
 - **A target folder that cannot be listed** after retries fails each of its contacts with the listing error and is not listed again in the run. Other folders restore, exit `2`.
 - **Ctrl+C** lets a contact, folder, or photo write already sent finish, counts it, then stops with exit `2`. A second Ctrl+C exits `130` at once.
@@ -830,7 +840,7 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 
 ## atlas calendar
 
-Back up, restore, list, verify, export, and delete Outlook calendars per mailbox. Calendars are stored under the `calendar/` prefix of the tenant bucket (see [Calendar backup](/calendar-backup)).
+Back up, restore, list, read, verify, export, and delete Outlook calendars per mailbox. Calendars are stored under the `calendar/` prefix of the tenant bucket (see [Calendar backup](/calendar-backup)).
 
 ```bash
 atlas calendar backup -m user@example.com
@@ -839,6 +849,10 @@ atlas calendar restore -m user@example.com -s cal-snap-1735689600000-a1b2c3
 atlas calendar restore -m user@example.com -s cal-snap-123 --target other@example.com
 atlas calendar restore -m user@example.com -s cal-snap-123 --event <event-id>
 atlas calendar list -m user@example.com
+atlas calendar list -m user@example.com -s cal-snap-123
+atlas calendar list -m user@example.com -s cal-snap-123 --all -S
+atlas calendar read -m user@example.com -s cal-snap-123 --event <event-id>
+atlas calendar read -m user@example.com -s cal-snap-123 --event <event-id> --json
 atlas calendar verify -m user@example.com -s cal-snap-123
 atlas calendar verify -m user@example.com -s cal-snap-123 --fast
 atlas calendar save -m <object-id> -s cal-snap-123 --output calendar.zip
@@ -851,9 +865,12 @@ atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.js
 | Option                                       | Commands                                      | Description                                                                                                   |
 | -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `-m, --mailbox <email or id>`                | all except quarantine                         | Mailbox by email or Entra object ID (required)                                                                |
-| `-s, --snapshot <id>`                        | restore, verify, save (required); delete (optional) | Snapshot identifier. On `delete` it removes one snapshot instead of every backup                        |
+| `-s, --snapshot <id>`                        | restore, read, verify, save (required); list, delete (optional) | Snapshot identifier. On `list` it lists that snapshot's entries, on `delete` it removes one snapshot instead of every backup |
 | `-T, --target <email or id>`                 | restore                                       | Target mailbox, defaults to the source mailbox                                                                |
-| `--event <id>`                               | restore                                       | Restore only this event, by its event ID in the snapshot. Repeatable                                          |
+| `--event <id>`                               | restore; read (required)                      | Event ID from `list -s`. On `restore`, restore only this event. Repeatable on `restore`                       |
+| `-S, --subjects`                             | list                                          | With `-s`, reveal event subjects and calendar names (hidden by default for data protection)                    |
+| `--all`                                      | list                                          | With `-s`, show every event (the default caps at 50)                                                          |
+| `--json`                                     | read                                          | Print the stored record as JSON instead of the formatted view                                                 |
 | `--full`                                     | backup                                        | Ignore saved sync checkpoints and re-read every calendar                                                      |
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
@@ -867,6 +884,9 @@ atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.js
 - **Complete snapshots.** Each snapshot manifest is complete, so `restore` and `verify` read one manifest and no chain.
 - **Restore never overwrites or deletes an event it did not create.** An event already in the target is skipped and counted in `events_skipped`. An event an earlier restore left incomplete (a failed attachment upload or recurrence change) is deleted and recreated in full.
 - **No invitations.** Restored events carry no attendees, so no invitations are sent; the attendee list is written into the event body instead. See [why attendees are not re-invited](/calendar-backup#why-attendees-are-not-re-invited).
+- **`list -s`** reads that one snapshot's manifest and prints each event's ID on its own line, with its start, calendar, type (`single` or `series`), and subject on the line below. The ID is printed whole whatever the terminal width, and it is the ID `restore --event` and `read --event` take. The start is the UTC time the manifest records, a date for an all-day event, and `-` for an entry that records none. Calendar names and subjects are user-chosen labels, so both are hidden unless you pass `-S`; hidden, the line shows the start, the type, and `HIDDEN`. Without `-s`, `list` shows the mailbox's snapshots as before.
+- **`read`** decrypts one event and prints its subject, calendar, type, start and end with their time zone, location, organizer, attendees, recurrence, body as text, and the name, type, and size of each captured attachment. `--json` prints the stored record instead: `snapshot_id`, `event_id`, `calendar_id`, `calendar_name`, `event_type`, `event` as Microsoft Graph returned it, and `attachments`. Log lines go to stderr under `--json`, so stdout holds only the JSON. `read` does not write attachment files; use `save`, or `readEventAttachment` in the [SDK](/reference/sdk#reading-stored-items).
+- **`list -s` and `read` read storage only.** They take no owner lease and make no Microsoft Graph call beyond the mailbox lookup when `-m` is an address, which goes through Graph as for `list` and `verify` (see [Identifiers](#identifiers)). With `-m` as an object ID they make none at all. A snapshot the mailbox does not have, including one of another mailbox, or an event the snapshot does not hold, exits `7` (`ATLAS_NOT_FOUND`). A damaged manifest or event exits `9` and names its key.
 - **`--event`** restores the listed events and creates only the calendars that hold one. A series master's ID brings its exceptions and cancelled occurrences. An ID the snapshot does not hold is named and exits `2` while the others restore. When none matches, the command stops with `ATLAS_NOT_FOUND` (exit `7`) before any Graph request. See [Restore selected events](/calendar-backup#restore-selected-events).
 - **A target calendar that cannot be listed** after retries fails each of its events with the listing error and is not listed again in the run. Other calendars restore, exit `2`.
 - **Ctrl+C** lets an event or calendar write already sent finish, counts it, then stops with exit `2`. A second Ctrl+C exits `130` at once.
@@ -1457,6 +1477,7 @@ atlas teams quarantine --key teams/manifests/<team-id>/<snapshot-id>.json
 | `list-snapshots` | List Teams snapshots for one team                                                                         |
 | `verify`         | Check the snapshot's index, channel shards, and every object it references                                |
 | `save`           | Export one snapshot, or one channel of it, as a zip archive                                               |
+| `read`           | Print one page of a channel's stored threads, or list a snapshot's channel IDs                            |
 | `status`         | Show the newest snapshot for each team: creation time and ID                                              |
 | `delete`         | Delete one team's Teams backups, or one snapshot                                                          |
 | `quarantine`     | Move an unreadable snapshot index aside (see [Damaged manifests](#damaged-manifests-and-version-indexes)) |
@@ -1562,6 +1583,38 @@ atlas teams save --team <team-id> -s <snapshot-id> --channel <channel-id> --outp
 - The command reads storage only and makes no Graph calls. See [Teams backup](../teams-backup.md#save) for the archive layout.
 - It exits `1` when a message or hosted file could not be read, and `2` when hosted content the backup never captured is missing from the archive, or Ctrl+C stopped the export. The summary lists each missing item.
 - If `--output` names an existing file, Atlas asks `Overwrite? [Y/n]` before it reads storage. Answering `n` exits `0` and leaves the file as it was. With stdin at EOF the question gets no answer, so the command exits `1` and the file is untouched. `-y` overwrites without asking, for scheduled jobs.
+
+### atlas teams read
+
+Print one channel of a snapshot, a page of threads at a time, without exporting it. Without `--channel`, list the snapshot's channels with the IDs `--channel` takes.
+
+```bash
+atlas teams read --team <team-id> -s <snapshot-id>
+atlas teams read --team <team-id> -s <snapshot-id> -N
+atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id>
+atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --limit 20
+atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --cursor <cursor>
+atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --json
+```
+
+| Option                | Description                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `--team <id>`         | Team ID (required)                                                                  |
+| `-s, --snapshot <id>` | Snapshot to read (required)                                                         |
+| `--channel <id>`      | Channel to read. Omit it to list the snapshot's channels                            |
+| `--limit <n>`         | Threads per page, 1 to 200. Default `50`                                            |
+| `--cursor <cursor>`   | Continue after the page that printed it                                             |
+| `-N, --names`         | Without `--channel`, reveal channel names (hidden by default for data protection)   |
+| `--json`              | Print the page record, or the channel list, as JSON instead of the formatted view   |
+| `-t, --tenant <id>`   | Override the tenant ID from config                                                  |
+
+- **Channel list.** Without `--channel`, the command prints each channel's ID whole on its own line, and below it the thread count and markers for a channel Teams reported deleted or the backup captured incompletely. It reads the team's stored snapshot indexes, as `list-snapshots` does. Channel names are user-chosen labels, so they show as `HIDDEN` unless you pass `-N`. `--json` prints `team_id`, `snapshot_id`, and each channel's `channel_id`, `deleted_at`, `incomplete`, `thread_count`, `message_count`, and `size_bytes`, plus `display_name` only with `-N`. A snapshot the team does not have exits `7`; when an index of the team cannot be read, the command names it and exits `9`, since the snapshot may be that one.
+- **Channel IDs from a Teams link.** A link copied from the Teams client carries the channel ID URL-encoded (`19%3a...`). `--channel` decodes it, and refuses a value with a `%` that is not valid URL encoding with exit `6`.
+- **Output.** Each thread prints its root message, then its replies indented, oldest first: post time, sender, subject, body as text, and how many hosted contents (inline images and files) are stored or were never captured. A deleted message shows when Teams reported it deleted and its last kept version, or `(message deleted)` when none was kept. Threads are the ones `save` writes to `messages.json`.
+- **Paging.** Threads come in a stable order by root message ID, which is the post time. While more threads follow, the command ends with the full `atlas teams read` line for the next page, `--cursor` included, along with `-t` and the global `--profile` when you gave them. A cursor belongs to one snapshot and channel; passing it elsewhere, or a `--limit` outside 1 to 200, exits `6` (`ATLAS_CONFIG_INVALID`) before storage is read.
+- **`--json`** prints `snapshot_id`, `channel_id`, `threads`, and `next_cursor` while more threads follow. Each message keeps the keys Microsoft Graph returned. Log lines go to stderr, so a script can read `next_cursor` from stdout and loop.
+- **Storage only.** The command makes no Microsoft Graph call and takes no team lease. It does not write hosted contents; use `save`, or `readHostedContent` in the [SDK](/reference/sdk#reading-stored-items).
+- **Errors.** A snapshot or channel that does not exist exits `7` (`ATLAS_NOT_FOUND`). A damaged message is named and the rest of the page still prints, then the command exits `9`. A damaged channel shard exits `9` and names its key.
 
 ### atlas teams status
 

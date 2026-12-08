@@ -16,20 +16,11 @@ import {
 } from '@/commands/shared/shared-options';
 import { register_stats_storage_command } from '@/commands/stats/storage.command';
 import { resolve_site_id } from '@/commands/sharepoint/site-resolution';
-import { run_with_log_scope } from '@wisecom/atlas-core/utils/log-context';
-import type { LogSink } from '@wisecom/atlas-types';
+import { print_json, run_with_json_logging } from '@/commands/shared/json-output';
 
 type ContainerFactory = () => Container;
 type StatsServiceName = 'outlook' | 'onedrive' | 'sharepoint';
 type ServiceStats = BucketStats | MailboxStats | DriveStats;
-
-/** Writes every log line to stderr, keeping stdout for the JSON payload. */
-const STDERR_SINK: LogSink = {
-  debug: () => {},
-  info: (message) => console.error(message),
-  warn: (message) => console.error(message),
-  error: (message) => console.error(message),
-};
 
 interface StatsOptions {
   tenant?: string;
@@ -81,15 +72,13 @@ async function execute_stats(container: Container, options: StatsOptions): Promi
     return collected;
   };
   // Resolving -m/-o logs a line; under --json it must not land in front of the payload.
-  const collected = options.json
-    ? await run_with_log_scope({ sink: STDERR_SINK }, collect)
-    : await collect();
+  const collected = await run_with_json_logging(options.json === true, collect);
 
   if (options.json) {
     const [first] = collected;
     const payload =
       collected.length === 1 && first !== undefined ? first[1] : Object.fromEntries(collected);
-    console.log(JSON.stringify(payload, null, 2));
+    print_json(payload);
     return;
   }
   for (const [, result] of collected) {

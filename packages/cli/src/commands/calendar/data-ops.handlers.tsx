@@ -19,9 +19,13 @@ import {
 import { resolve_tenant_id } from '@/commands/onedrive/command.handlers';
 import { resolve_owner, resolve_stored_owner } from '@/commands/shared/owner-resolution';
 import type { CalendarTenantOptions } from '@/commands/calendar/command.handlers';
+import { execute_calendar_list_entries } from '@/commands/calendar/catalog.handlers';
 
 export interface CalendarListCommandOptions extends CalendarTenantOptions {
   mailbox: string;
+  snapshot?: string;
+  all?: boolean;
+  subjects?: boolean;
 }
 
 export interface CalendarDeleteCommandOptions extends CalendarTenantOptions {
@@ -42,11 +46,18 @@ const snapshot_columns: TableColumn<SnapshotRow>[] = [
   { key: 'total_events', header: 'Events', align: 'right' },
 ];
 
-/** Lists a mailbox's calendar snapshots, newest first. */
+/** Lists a mailbox's calendar snapshots newest first, or with `-s` the events of one snapshot. */
 export async function execute_calendar_list(
   container: Container,
   options: CalendarListCommandOptions,
 ): Promise<void> {
+  if (options.snapshot !== undefined) {
+    await execute_calendar_list_entries(container, { ...options, snapshot: options.snapshot });
+    return;
+  }
+  if (options.all === true || options.subjects === true) {
+    logger.warn('--all and -S apply only with -s; listing snapshots');
+  }
   const tenant_id = resolve_tenant_id(container, options);
   const mailbox = await resolve_stored_owner(container, tenant_id, options.mailbox);
   const catalog = container.get<CalendarCatalogUseCase>(CALENDAR_CATALOG_USE_CASE_TOKEN);

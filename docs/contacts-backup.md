@@ -16,6 +16,10 @@ atlas contacts backup -m user@example.com
 atlas contacts list -m user@example.com
 atlas contacts verify -m user@example.com -s ct-snap-1735689600000-a1b2c3
 
+# List a snapshot's contacts with their IDs, then print one
+atlas contacts list -m user@example.com -s ct-snap-1735689600000-a1b2c3 -N
+atlas contacts read -m user@example.com -s ct-snap-1735689600000-a1b2c3 --contact <contact-id>
+
 # Restore a snapshot into another mailbox
 atlas contacts restore -m user@example.com -s ct-snap-1735689600000-a1b2c3 -T other@example.com
 
@@ -131,18 +135,55 @@ Every object is checked against its recorded SHA-256 before it is written to the
 
 `--contact` (SDK `contactIds`) restores the listed contacts of a snapshot and nothing else, so bringing back one overwritten contact does not re-create every other contact deleted since the snapshot.
 
-- **IDs.** A contact ID is the `contact_id` the snapshot records: `contactId` in the entries `atlas.contacts.listSnapshots()` returns, or `contact_id` in the `contacts.json` of a `save` archive. IDs are matched exactly, case included, against the snapshot alone, before any request to Microsoft Graph.
+- **IDs.** A contact ID is the `contact_id` the snapshot records. `atlas contacts list -m <mailbox> -s <snapshot>` prints it for every contact, with its folder and name (pass `-N` to show names and folder paths), and `atlas contacts read` prints the contact an ID names. The SDK returns it as `contactId` in the entries of `atlas.contacts.getSnapshot()`. IDs are matched exactly, case included, against the snapshot alone, before any request to Microsoft Graph.
 - **Folders.** Only folders that hold a selected contact are mapped or created, with the folders above them, because a missing folder is created inside its parent. A full restore creates every missing folder of the snapshot.
 - **Same rules.** Selected contacts follow every rule above: add-only and the same duplicate checks. An original contact the snapshot holds is still matched by ID only, whether or not it was selected. `Contacts restored` and `Contacts skipped` count only the selected contacts.
 - **Unmatched IDs.** An ID the snapshot does not hold is named on stderr and in `unmatchedContactIds`, while the matched contacts restore. The run exits `2`. When no ID matches, or the list is empty, the command stops with `ATLAS_NOT_FOUND` (exit `7`) before any request to Microsoft Graph.
 
 ### list
 
-Lists the snapshots stored for a mailbox, newest first.
+Lists the snapshots stored for a mailbox, newest first. With `-s`, lists the contacts of one snapshot instead.
 
 ```bash
 atlas contacts list -m user@example.com
+atlas contacts list -m user@example.com -s ct-snap-123 -N
 ```
+
+```text
+<contact-id>
+  Team / Sales  Example Contact  photo
+<contact-id>
+  Contacts      Other Contact
+```
+
+| Flag                          | Description                                                   | Default        |
+| ----------------------------- | ------------------------------------------------------------- | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                                       | Required       |
+| `-s, --snapshot <id>`         | List this snapshot's contacts instead of the snapshots        | None           |
+| `--all`                       | With `-s`, show every contact                                 | First 50       |
+| `-N, --names`                 | With `-s`, show names and folder paths. Both are hidden for data protection | Hidden |
+| `-t, --tenant <id>`           | Tenant identifier                                             | Config default |
+
+Each contact prints its ID whole on its own line, the ID `restore --contact` and `read --contact` take, and below it whether a photo is stored, and with `-N` its folder path (`Contacts` for the default folder) and name. `-s` reads only that snapshot's manifest from storage. It makes no Microsoft Graph call beyond the mailbox lookup, which an object ID for `-m` skips.
+
+### read
+
+Prints one stored contact: name, folder, company, job title, email addresses, phone numbers, birthday, whether a photo is stored, and personal notes.
+
+```bash
+atlas contacts read -m user@example.com -s ct-snap-123 --contact <contact-id>
+atlas contacts read -m user@example.com -s ct-snap-123 --contact <contact-id> --json > contact.json
+```
+
+| Flag                          | Description                                                     | Default        |
+| ----------------------------- | --------------------------------------------------------------- | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                                         | Required       |
+| `-s, --snapshot <id>`         | Snapshot holding the contact                                    | Required       |
+| `--contact <id>`              | Contact ID from `list -s`                                       | Required       |
+| `--json`                      | Print the stored record, with the contact as Graph returned it  | `false`        |
+| `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
+
+`read` decrypts only that contact and checks it against its recorded SHA-256. It makes no Microsoft Graph call beyond the mailbox lookup and writes nothing; the photo is in a `save` archive. A contact the snapshot does not hold exits `7`, and a damaged one exits `9`.
 
 ### verify
 
@@ -337,7 +378,7 @@ if (run.snapshot) {
 | `restore()`        | `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, `unmatchedContactIds`         |
 | `save()`           | `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors`, `outputPath`, `totalBytes`, `interrupted`             |
 
-`getSnapshot` returns one snapshot with its entries, reading only that manifest. `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
+`getSnapshot` returns one snapshot with its entries, reading only that manifest. `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. `atlas contacts list -s` and `atlas contacts read` make the same reads from a shell. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
 
 ## See also
 
