@@ -15,6 +15,9 @@ atlas contacts backup -m user@example.com
 # See what the next backup would pick up, without running it
 atlas contacts status -m user@example.com
 
+# Snapshot history and contacts per folder, from stored backups only
+atlas stats -m user@example.com --service contacts
+
 # List snapshots, then check one
 atlas contacts list -m user@example.com
 atlas contacts verify -m user@example.com -s ct-snap-1735689600000-a1b2c3
@@ -261,6 +264,19 @@ Status reads each folder's `contacts/delta` from its saved sync checkpoint, the 
 
 Exit codes follow [`atlas outlook status`](/reference/cli#atlas-outlook-status): `0` when every folder was checked, `2` or `3` when one could not be, `4` for a missing permission or licence, `9` for a damaged manifest. See the [CLI reference](/reference/cli#atlas-contacts-status) for sample output.
 
+### Statistics
+
+Reports a mailbox's snapshot history and what its newest snapshot holds, per folder.
+
+```bash
+atlas stats -m user@example.com --service contacts
+atlas stats -m user@example.com --service contacts --json
+```
+
+- **The newest snapshot, not a sum.** Every snapshot is complete, so the contacts, the size, and the photos reported are those of the newest one. The monthly breakdown counts each month's snapshots and shows the contacts and size of the newest snapshot that month.
+- **Storage only.** It reads the [snapshot summary index](/operations/storage-layout#snapshot-summary-index) and decrypts one manifest, the newest. It writes nothing and makes no Graph request beyond resolving an address given to `-m`.
+- **Exit codes.** `0`, also for a mailbox never backed up, and `9` when the newest manifest or one without a summary row cannot be read. See the [CLI reference](/reference/cli#calendar-and-contacts-statistics) for sample output and the JSON fields.
+
 ### delete
 
 | Flag                          | Description                                     | Default        |
@@ -398,7 +414,7 @@ if (run.snapshot) {
 | `restore()`        | `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, `unmatchedContactIds`         |
 | `save()`           | `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors`, `outputPath`, `totalBytes`, `interrupted`             |
 
-`getSnapshot` returns one snapshot with its entries, reading only that manifest. `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. `atlas contacts list -s` and `atlas contacts read` make the same reads from a shell. See [Reading stored items](/reference/sdk#reading-stored-items). `checkStatus` returns the [status result](/reference/sdk#status-results) with one row per folder under `folders`. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
+`getSnapshot` returns one snapshot with its entries, reading only that manifest. `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. `atlas contacts list -s` and `atlas contacts read` make the same reads from a shell. See [Reading stored items](/reference/sdk#reading-stored-items). `checkStatus` returns the [status result](/reference/sdk#status-results) with one row per folder under `folders`. `getStats` returns the statistics `atlas stats -m --service contacts` prints. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
 
 ## See also
 
