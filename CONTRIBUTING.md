@@ -113,7 +113,7 @@ Atlas enforces conventions via ESLint and Prettier. The linter config in `eslint
 | `PascalCase` types, classes, interfaces              | `@typescript-eslint/naming-convention` |
 | `UPPER_CASE` enum members                            | `@typescript-eslint/naming-convention` |
 | Max 300 effective lines per file                     | `max-lines` ESLint rule                |
-| Max 80 effective lines per function (warning)        | `max-lines-per-function` ESLint rule   |
+| Max 80 effective lines per function (not tests)      | `max-lines-per-function` ESLint rule   |
 | Max 6 parameters per function                        | `max-params` ESLint rule               |
 | Single quotes, trailing commas, 100-char print width | Prettier                               |
 | `@/` path aliases, no relative imports (barrels too) | `no-restricted-imports` ESLint rule    |
@@ -121,12 +121,8 @@ Atlas enforces conventions via ESLint and Prettier. The linter config in `eslint
 | No spread into `push` or `unshift`                   | `no-restricted-syntax` ESLint rule     |
 | JSDoc on all exported functions                      | Convention                             |
 
-The 80-line function limit is staged as a warning because 25 functions still
-exceed it. It moves to an error once those are split. Until then each package's
-`lint` script passes `--max-warnings` with the count that package has left, so
-`pnpm run lint` and CI fail when a package's warnings rise above its cap. A PR
-that removes warnings lowers the cap in the same package's `package.json`, so
-the room it frees is not reused.
+Each package's `lint` script passes `--max-warnings 0`, so `pnpm run lint` and
+CI fail on any warning, not only on errors.
 
 The parameter limit has one sanctioned exception: an Inversify constructor takes
 one injected port per parameter, and splitting it would only hide its
@@ -144,7 +140,7 @@ array literal is not a call argument.
 
 Scripts under `tools/` are linted too, as plain ESM and TypeScript without type
 information. The complexity and size limits are errors there, including the
-80-line function limit that is still a warning in `packages/`. `graph-tap`
+80-line function limit that also applies to `packages/*/src`. `graph-tap`
 decides what tenant data reaches a capture that may be pasted into a public
 issue, so it is held to the same review bar as the packages. The remaining hits
 in `outagesoft-365` and `teams-scale-rig` are suppressed in place and tracked in
