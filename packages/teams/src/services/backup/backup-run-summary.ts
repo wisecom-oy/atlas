@@ -69,7 +69,7 @@ export function empty_result(team_id: string): TeamsBackupResult {
 export interface RunOutcome {
   /** The channel loop's state. */
   readonly state: ChannelRunState;
-  /** Roots that failed this run and are still pending. */
+  /** Failed roots the team still owes: this run's, plus those carried in the cursor of a channel the run did not reach. */
   readonly failed_roots: FailedItemLedger;
   /** Warnings about channels the team does not own. */
   readonly ownership_warnings: readonly string[];
