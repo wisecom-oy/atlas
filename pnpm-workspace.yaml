@@ -35,7 +35,8 @@ overrides:
   'brace-expansion@>=2.0.0 <2.1.4': ^2.1.4
   'brace-expansion@>=5.0.0 <5.0.12': ^5.0.12
   # GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 are fixed only in minimatch 11 (#1049).
-  # ESLint, typescript-eslint and archiver > readdir-glob@3 all still ask for ^10.
+  # Every current consumer still asks for ^10: ESLint, typescript-eslint, eslint-plugin-sonarjs
+  # and archiver > readdir-glob@3. Repository installs only; overrides are not published.
   'minimatch@>=7.0.0 <11.0.8': ^11.0.8
   'fast-uri@>=3.0.0 <3.1.9': ^3.1.9
   'd3-color@>=1.0.2 <3.1.0': ^3.1.0
