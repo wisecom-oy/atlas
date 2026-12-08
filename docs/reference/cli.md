@@ -1105,13 +1105,15 @@ Decrypt a snapshot's manifests and files, and check SHA-256 checksums and index 
 
 ```bash
 atlas onedrive verify -o user@example.com -s od-snap-1735689600000-a1b2c3
+atlas onedrive verify -o user@example.com -s od-snap-1735689600000-a1b2c3 --fast
 ```
 
-| Option                | Description                              |
-| --------------------- | ---------------------------------------- |
-| `-o, --owner <id>`    | User email or Entra object ID (required) |
-| `-s, --snapshot <id>` | OneDrive snapshot ID (required)          |
-| `-t, --tenant <id>`   | Override the tenant ID from config       |
+| Option                | Description                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `-o, --owner <id>`    | User email or Entra object ID (required)                                                     |
+| `-s, --snapshot <id>` | OneDrive snapshot ID (required)                                                              |
+| `--fast`              | Check that each file object exists instead of downloading and decrypting it. Manifests and index rows are still read |
+| `-t, --tenant <id>`   | Override the tenant ID from config                                                           |
 
 Failed objects and storage errors are classified as in [`atlas outlook verify`](#atlas-outlook-verify).
 
@@ -1352,13 +1354,15 @@ Decrypt a snapshot's manifests and files, and check SHA-256 checksums and index 
 
 ```bash
 atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering -s sp-snap-1735689600000-a1b2c3
+atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering -s sp-snap-1735689600000-a1b2c3 --fast
 ```
 
-| Option                | Description                                     |
-| --------------------- | ----------------------------------------------- |
-| `--site <url-or-id>`  | SharePoint site URL or Graph site ID (required) |
-| `-s, --snapshot <id>` | SharePoint snapshot ID (required)               |
-| `-t, --tenant <id>`   | Override the tenant ID from config              |
+| Option                | Description                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `--site <url-or-id>`  | SharePoint site URL or Graph site ID (required)                                              |
+| `-s, --snapshot <id>` | SharePoint snapshot ID (required)                                                            |
+| `--fast`              | Check that each file object exists instead of downloading and decrypting it. Manifests and index rows are still read |
+| `-t, --tenant <id>`   | Override the tenant ID from config                                                           |
 
 Failed objects and storage errors are classified as in [`atlas outlook verify`](#atlas-outlook-verify).
 
@@ -1525,13 +1529,15 @@ Check a snapshot's index, channel shards, and every object it references.
 
 ```bash
 atlas teams verify --team <team-id> -s <snapshot-id>
+atlas teams verify --team <team-id> -s <snapshot-id> --fast
 ```
 
-| Option                | Description                        |
-| --------------------- | ---------------------------------- |
-| `--team <id>`         | Team ID (required)                 |
-| `-s, --snapshot <id>` | Snapshot to verify (required)      |
-| `-t, --tenant <id>`   | Override the tenant ID from config |
+| Option                | Description                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `--team <id>`         | Team ID (required)                                                                               |
+| `-s, --snapshot <id>` | Snapshot to verify (required)                                                                    |
+| `--fast`              | Check that each referenced object exists instead of downloading and decrypting it. The index and shards are still read |
+| `-t, --tenant <id>`   | Override the tenant ID from config                                                               |
 
 Exits `1` when any object is missing, fails its check, or is a shard written by a newer format.
 

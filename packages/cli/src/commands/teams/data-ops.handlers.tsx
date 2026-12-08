@@ -30,6 +30,7 @@ import type { TeamsTenantOptions } from '@/commands/teams/command.handlers';
 export interface TeamsVerifyOptions extends TeamsTenantOptions {
   team: string;
   snapshot: string;
+  fast?: boolean;
 }
 
 export interface TeamsDeleteOptions extends TeamsTenantOptions {
@@ -63,7 +64,9 @@ export async function execute_teams_verify(
 ): Promise<void> {
   const tenant_id = resolve_tenant_id(container, options);
   const verifier = container.get<TeamsVerificationUseCase>(TEAMS_VERIFICATION_USE_CASE_TOKEN);
-  const result = await verifier.verify_teams_snapshot(tenant_id, options.team, options.snapshot);
+  const result = await verifier.verify_teams_snapshot(tenant_id, options.team, options.snapshot, {
+    fast: options.fast === true,
+  });
 
   await render_static_view(<Banner title={banner_title('teams', 'Verify')} />);
   const missing = result.missing_storage_keys.length;

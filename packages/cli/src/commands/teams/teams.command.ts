@@ -108,7 +108,11 @@ function register_teams_verify(group: Command, get_container: ContainerFactory):
   const command = group
     .command('verify')
     .description('Verify integrity of a Teams snapshot')
-    .requiredOption(TEAM_FLAG, TEAM_DESCRIPTION);
+    .requiredOption(TEAM_FLAG, TEAM_DESCRIPTION)
+    .option(
+      '--fast',
+      'existence-only checks (no download/decrypt); catches missing objects cheaply',
+    );
   with_required_snapshot(command, 'snapshot identifier');
   with_tenant(command).action((options: TeamsVerifyOptions) =>
     execute_teams_verify(get_container(), options),

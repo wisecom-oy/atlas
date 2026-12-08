@@ -177,7 +177,11 @@ function register_sharepoint_verify(group: Command, get_container: ContainerFact
   const command = group
     .command('verify')
     .description('Verify integrity of a SharePoint snapshot')
-    .requiredOption(SITE_FLAG, SITE_DESCRIPTION);
+    .requiredOption(SITE_FLAG, SITE_DESCRIPTION)
+    .option(
+      '--fast',
+      'existence-only checks (no download/decrypt); catches missing objects cheaply',
+    );
   with_required_snapshot(command, 'snapshot identifier');
   with_tenant(command).action((options: SharePointVerifyOptions) =>
     execute_sharepoint_verify(get_container(), options),

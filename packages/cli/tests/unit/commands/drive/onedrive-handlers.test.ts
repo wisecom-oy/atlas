@@ -137,9 +137,22 @@ describe('execute_onedrive_verify', () => {
       tenant: 'tenant-2',
     });
 
-    expect(verify).toHaveBeenCalledWith('tenant-2', 'owner-1', 'snap-1');
+    expect(verify).toHaveBeenCalledWith('tenant-2', 'owner-1', 'snap-1', { fast: false });
     expect(logged()).toContain('All 12 entries passed verification');
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it('passes --fast to the verification use case', async () => {
+    const verify = run_verify({ total_checked: 1, failed_file_ids: [], index_issues: [] });
+
+    await execute_onedrive_verify(container, {
+      owner: 'owner-1',
+      snapshot: 'snap-1',
+      tenant: 'tenant-2',
+      fast: true,
+    });
+
+    expect(verify).toHaveBeenCalledWith('tenant-2', 'owner-1', 'snap-1', { fast: true });
   });
 
   it('lists each blob mismatch and index issue and exits 1', async () => {

@@ -92,7 +92,20 @@ describe('SharePoint read commands with a site id that Graph no longer knows', (
     });
 
     expect(h.resolve_site).not.toHaveBeenCalled();
-    expect(h.verify_sharepoint_snapshot).toHaveBeenCalledWith(TENANT_ID, SITE_ID, 'sp-snap-1');
+    expect(h.verify_sharepoint_snapshot).toHaveBeenCalledWith(TENANT_ID, SITE_ID, 'sp-snap-1', {
+      fast: false,
+    });
+  });
+
+  it('passes --fast through to the verification use case (issue #1052)', async () => {
+    await h.program.parseAsync(
+      ['sharepoint', 'verify', '--site', SITE_ID, '-s', 'sp-snap-1', '--fast'],
+      { from: 'user' },
+    );
+
+    expect(h.verify_sharepoint_snapshot).toHaveBeenCalledWith(TENANT_ID, SITE_ID, 'sp-snap-1', {
+      fast: true,
+    });
   });
 
   it('lists snapshots without contacting Graph', async () => {
