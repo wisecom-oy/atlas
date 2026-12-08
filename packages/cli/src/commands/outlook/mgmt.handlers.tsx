@@ -28,7 +28,7 @@ import { DataTable, type TableColumn } from '@/ui/components/data-table';
 import { KeyValueList } from '@/ui/components/key-value-list';
 import { render_static_view } from '@/ui/render';
 import { resolve_owner, resolve_stored_owner } from '@/commands/shared/owner-resolution';
-import { print_mailbox_status } from '@/commands/outlook/status-presenter';
+import { print_mailbox_status } from '@/commands/outlook/mailbox-status-report';
 
 /** Archive-enabled mailboxes named individually before the warning summarises. */
 const ARCHIVE_WARNING_LIMIT = 10;

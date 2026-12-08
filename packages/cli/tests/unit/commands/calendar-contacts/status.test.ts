@@ -31,6 +31,8 @@ interface Row {
   readonly has_backup?: boolean;
   readonly pending_new?: number;
   readonly pending_removed?: number;
+  readonly pending_capped?: boolean;
+  readonly checkpoint_expired?: boolean;
   readonly peek_error?: string;
 }
 
@@ -48,7 +50,10 @@ function result_for(workload: string, rows: Row[], extra: Record<string, unknown
       has_backup,
       pending_new: row.pending_new ?? 0,
       pending_removed: row.pending_removed ?? 0,
-      is_up_to_date: has_backup && pending === 0 && row.peek_error === undefined,
+      pending_capped: row.pending_capped ?? false,
+      checkpoint_expired: row.checkpoint_expired ?? false,
+      is_up_to_date:
+        has_backup && pending === 0 && row.peek_error === undefined && !row.checkpoint_expired,
       ...(row.peek_error === undefined ? {} : { peek_error: row.peek_error }),
     };
   });
@@ -62,6 +67,7 @@ function result_for(workload: string, rows: Row[], extra: Record<string, unknown
       : { total_folders: items.length, folders: items }),
     is_up_to_date: items.every((item) => item.is_up_to_date),
     total_pending_changes: total,
+    pending_capped: items.some((item) => item.pending_capped),
     ...extra,
   };
 }
@@ -160,6 +166,42 @@ describe.each(WORKLOADS)(
       await run_status();
 
       expect(output.join('\n')).toContain(`${subject} are up to date -- no pending changes.`);
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('marks a count that stopped at the page cap as a lower bound', async () => {
+      peek.mockResolvedValue(
+        result_for(workload, [
+          { name: names[0], pending_new: 250, pending_capped: true },
+          { name: names[1], pending_removed: 2 },
+        ]),
+      );
+
+      await run_status();
+
+      const table = stdout.text();
+      expect(table).toMatch(new RegExp(`${names[0]}\\s+250\\+ change\\(s\\)\\s+250\\+`));
+      expect(table).toMatch(new RegExp(`${names[1]}\\s+2 change\\(s\\)\\s+2\\s`));
+      expect(output.join('\n')).toContain(`Overall: 252+ pending change(s) across 2 ${noun}(s)`);
+      expect(process.exitCode).toBeUndefined();
+    });
+
+    it('shows an expired checkpoint as a pending full re-read, never as up to date', async () => {
+      peek.mockResolvedValue(
+        result_for(workload, [
+          { name: names[0], pending_new: 40, checkpoint_expired: true },
+          { name: names[1] },
+        ]),
+      );
+
+      await run_status();
+
+      expect(stdout.text()).toMatch(
+        new RegExp(`${names[0]}\\s+checkpoint expired, full re-read pending\\s+40`),
+      );
+      expect(output.join('\n')).toContain(
+        `Overall: 40 pending change(s), 1 ${noun}(s) with an expired checkpoint across 2 ${noun}(s)`,
+      );
       expect(process.exitCode).toBeUndefined();
     });
 
