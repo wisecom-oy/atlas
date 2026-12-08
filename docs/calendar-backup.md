@@ -12,6 +12,9 @@ Atlas backs up each mailbox's Outlook calendars: the default calendar and every 
 # Back up one mailbox, incrementally
 atlas calendar backup -m user@example.com
 
+# See what the next backup would pick up, without running it
+atlas calendar status -m user@example.com
+
 # List snapshots, then check one
 atlas calendar list -m user@example.com
 atlas calendar verify -m user@example.com -s cal-snap-1735689600000-a1b2c3
@@ -86,7 +89,7 @@ A file attachment that fails to download or store is different: it fails its eve
 
 | Operation                  | Microsoft Graph application permission         |
 | -------------------------- | ---------------------------------------------- |
-| Backup                     | `Calendars.Read`                               |
+| Backup, status             | `Calendars.Read`                               |
 | Restore                    | `Calendars.ReadWrite`                          |
 | List, verify, save, delete | None: these read and write backup storage only |
 
@@ -99,7 +102,7 @@ The mailbox must hold an Exchange Online license. Microsoft Graph does not serve
 | Missing permission   | `ATLAS_AUTH_DENIED`, naming the permission to add              | `4`  |
 | Unlicensed mailbox   | `MailboxNotLicensedError` (`ATLAS_MAILBOX_NOT_LICENSED`)       | `4`  |
 
-Both end a backup or restore at once, because no further request can succeed.
+Both end a backup, restore, or status at once, because no further request can succeed.
 
 A `404` or `400` on the calendar listing is read again, 3 reads in about 6 s, before the run ends on it. One that persists ends the run before anything is written: with `ATLAS_NOT_FOUND` (exit `7`) when the mailbox's user is gone from the directory too, and with `ATLAS_GRAPH_UNAVAILABLE` (exit `3`) otherwise. A `404` on one calendar after the listing fails only that calendar, exit `2`. See [The first read of a run](/operations/reliability#first-reads-of-a-run).
 
@@ -333,6 +336,24 @@ How the `.ics` expresses what the backup stored:
 It holds every event in clear text, including the names and addresses of organizers and attendees, who are other people. Store and transfer it as you would the mailbox itself, and delete it when it has served its purpose. See [Exports leave the encryption boundary](/security#exports-leave-the-encryption-boundary).
 :::
 
+### status
+
+Reports how many event changes the next backup would pick up, per calendar, without running it.
+
+```bash
+atlas calendar status -m user@example.com
+```
+
+Status reads each calendar's `events/delta` from its saved sync checkpoint, the same request the backup sends, and discards the checkpoint Microsoft Graph returns. It writes no snapshot, checkpoint, or lease, so the next backup still reads every change status counted. A scheduler can run it before each backup to skip mailboxes with nothing pending.
+
+- **Exact counts.** Status reads the whole delta: one request to list the calendars, then one per delta page of each calendar. A calendar with many pending changes costs what the backup's own read of it costs, without the attachment downloads.
+- **No date window.** The delta covers the whole calendar, so an edit to an event years away counts the same as one this week.
+- **Same calendars as the backup.** Read-only calendars such as Birthdays are not checked; the default calendar always is.
+- **`never backed up`.** A calendar with no usable checkpoint: the mailbox was never backed up, the calendar is new, or `delete -s` or `quarantine` removed the checkpoint. The next backup reads it in full.
+- **An expired checkpoint.** When Microsoft Graph rejects the saved link, status reads the calendar in full, as the backup would, and every event in it counts as pending.
+
+Exit codes follow [`atlas outlook status`](/reference/cli#atlas-outlook-status): `0` when every calendar was checked, `2` or `3` when one could not be, `4` for a missing permission or licence, `9` for a damaged manifest. See the [CLI reference](/reference/cli#atlas-calendar-status) for sample output.
+
 ### delete
 
 | Flag                          | Description                                     | Default        |
@@ -473,7 +494,7 @@ if (run.snapshot) {
 | `restore()`        | `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`, `unmatchedEventIds`                                        |
 | `save()`           | `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings`, `errors`, `outputPath`, `totalBytes`, `interrupted`                     |
 
-`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `getSnapshot` returns one snapshot with its entries, reading only that manifest, as `atlas calendar list -s` does, and `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
+`healthy` is `false` when any event failed or `attachmentsSkipped` is above zero. `snapshotCreated` is `false` for a run that changed nothing. `getSnapshot` returns one snapshot with its entries, reading only that manifest, as `atlas calendar list -s` does, and `readEvent` returns one stored event with every property Graph returned, and `readEventAttachment` one captured file, reading storage only. See [Reading stored items](/reference/sdk#reading-stored-items). `checkStatus` returns the [status result](/reference/sdk#status-results) with one row per calendar under `calendars`. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk#calendar).
 
 ## See also
 

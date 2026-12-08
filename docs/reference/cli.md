@@ -785,7 +785,7 @@ A drive delta cursor written before Atlas 7.0 records no snapshot. Until a 7.0 o
 
 ## atlas contacts
 
-Back up, restore, list, read, verify, export, and delete personal Outlook contacts per mailbox. Contacts are stored under the `contacts/` prefix of the tenant bucket (see [Contacts backup](/contacts-backup)).
+Back up, restore, list, read, verify, export, check, and delete personal Outlook contacts per mailbox. Contacts are stored under the `contacts/` prefix of the tenant bucket (see [Contacts backup](/contacts-backup)).
 
 ```bash
 atlas contacts backup -m user@example.com
@@ -801,6 +801,7 @@ atlas contacts read -m user@example.com -s ct-snap-123 --contact <contact-id> --
 atlas contacts verify -m user@example.com -s ct-snap-123
 atlas contacts verify -m user@example.com -s ct-snap-123 --fast
 atlas contacts save -m <object-id> -s ct-snap-123 --output contacts.zip
+atlas contacts status -m user@example.com
 atlas contacts delete -m user@example.com
 atlas contacts delete -m user@example.com -s ct-snap-123
 atlas contacts prune -m user@example.com --before 365d -y
@@ -838,9 +839,44 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 - **`save`** writes one snapshot as a zip of vCard 3.0 files, one per contact with its photo embedded, plus each contact's stored JSON and photo file. It reads storage only and makes no Graph calls; pass `-m` as an object ID to skip the mailbox lookup too. A contact or photo that cannot be read is listed and named under `left_out` in the archive's `contacts.json`, and the run exits `2`. Ctrl+C stops after the current contact, still writes the archive with `"complete": false`, and exits `2`. See [Contacts backup](/contacts-backup#save) for the layout.
 - **`delete -s`** removes the snapshot's manifest and the mailbox's delta cursor. The other snapshots stay whole, and the next backup reads every folder in full, so it captures again every change the deleted snapshot held. `delete -m` removes the cursor with the rest of the mailbox's data. A cursor left behind is resumed only while the snapshot it was saved with is still the newest readable one.
 
+### atlas contacts status
+
+Check whether a mailbox's contacts backup is current, without running a backup.
+
+```bash
+atlas contacts status -m user@example.com
+atlas contacts status -m user@example.com -t <tenant-id>
+```
+
+| Option                        | Description                        |
+| ----------------------------- | ---------------------------------- |
+| `-m, --mailbox <email-or-id>` | Mailbox to check (required)        |
+| `-t, --tenant <id>`           | Override the tenant ID from config |
+
+```text
+╭───────────────────────────╮
+│  Atlas · Contacts Status  │
+╰───────────────────────────╯
+Tenant:  <tenant-id>
+Mailbox: user@example.com
+[*] Last backup: 2026-03-18 14:30 (ct-snap-1773844200000-a1b2c3)
+
+Folder            Status       Pending
+----------------  -----------  -------
+Contacts          up-to-date   0
+Suppliers/Europe  4 change(s)  4
+
+[*] Overall: 4 pending change(s) across 2 folder(s)
+```
+
+- The command reads each contact folder's delta from the link the next backup resumes, with the same Microsoft Graph call the backup makes, and drops the link Graph returns. It writes no cursor, snapshot, or lease, so the next backup still picks up every change it counted.
+- `Pending` counts contacts created or changed plus contacts deleted, and is exact: the whole delta is read, one request per page. A folder with no saved link, because the mailbox was never backed up, the folder is new, or the saved cursor no longer matches the newest readable snapshot, shows `never backed up` and is read in full by the next backup.
+- When Microsoft Graph rejects a stored link as expired (`syncStateNotFound`, `syncStateInvalid`, or `resyncRequired`), the folder is read in full as the backup would, and every contact in it counts as pending.
+- Failures and exit codes are those of [`atlas outlook status`](#atlas-outlook-status): `4` when Graph refuses the peek (`401`, `403`, or an unlicensed mailbox), `3` when every folder marked `peek failed` was throttled or found Graph unavailable after the retry budget, `2` for any other failed folder, `9` for a damaged snapshot manifest, and `0` when every folder was checked, changes pending or not.
+
 ## atlas calendar
 
-Back up, restore, list, read, verify, export, and delete Outlook calendars per mailbox. Calendars are stored under the `calendar/` prefix of the tenant bucket (see [Calendar backup](/calendar-backup)).
+Back up, restore, list, read, verify, export, check, and delete Outlook calendars per mailbox. Calendars are stored under the `calendar/` prefix of the tenant bucket (see [Calendar backup](/calendar-backup)).
 
 ```bash
 atlas calendar backup -m user@example.com
@@ -856,6 +892,7 @@ atlas calendar read -m user@example.com -s cal-snap-123 --event <event-id> --jso
 atlas calendar verify -m user@example.com -s cal-snap-123
 atlas calendar verify -m user@example.com -s cal-snap-123 --fast
 atlas calendar save -m <object-id> -s cal-snap-123 --output calendar.zip
+atlas calendar status -m user@example.com
 atlas calendar delete -m user@example.com
 atlas calendar delete -m user@example.com -s cal-snap-123
 atlas calendar prune -m user@example.com --before 365d -y
@@ -893,6 +930,43 @@ atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.js
 - **`verify`** exits `1` when a check fails and `2` when interrupted. A full `verify` checks every object and lists each damaged one; other storage errors stop the run, as for [`atlas outlook verify`](#atlas-outlook-verify).
 - **`save`** writes one snapshot as a zip with one iCalendar file per calendar, each event's stored JSON, and captured file attachments. Recurring series carry `RRULE`, `EXDATE`, and a `RECURRENCE-ID` event per changed occurrence. It reads storage only and makes no Graph calls; pass `-m` as an object ID to skip the mailbox lookup too. What the `.ics` cannot express is printed as a warning and does not change the exit code. An event or attachment that cannot be read is listed and named under `left_out` in `calendar.json`, and the run exits `2`. Ctrl+C stops after the current event, still writes the archive with `"complete": false`, and exits `2`. See [Calendar backup](/calendar-backup#save) for the layout.
 - **`delete -s`** removes the snapshot's manifest and the mailbox's delta cursor. The other snapshots stay whole, and the next backup reads every calendar in full, so it captures again every change the deleted snapshot held. `delete -m` removes the cursor with the rest of the mailbox's data. A cursor left behind is resumed only while the snapshot it was saved with is still the newest readable one.
+
+### atlas calendar status
+
+Check whether a mailbox's calendar backup is current, without running a backup.
+
+```bash
+atlas calendar status -m user@example.com
+atlas calendar status -m user@example.com -t <tenant-id>
+```
+
+| Option                        | Description                        |
+| ----------------------------- | ---------------------------------- |
+| `-m, --mailbox <email-or-id>` | Mailbox to check (required)        |
+| `-t, --tenant <id>`           | Override the tenant ID from config |
+
+```text
+╭───────────────────────────╮
+│  Atlas · Calendar Status  │
+╰───────────────────────────╯
+Tenant:  <tenant-id>
+Mailbox: user@example.com
+[*] Last backup: 2026-03-18 14:30 (cal-snap-1773844200000-a1b2c3)
+
+Calendar           Status           Pending
+-----------------  ---------------  -------
+Calendar           3 change(s)      3
+Project deadlines  up-to-date       0
+Team travel        never backed up  -
+
+[*] Overall: 3 pending change(s), 1 calendar(s) never backed up across 3 calendar(s)
+```
+
+- The command reads each calendar's event delta from the link the next backup resumes, with the same Microsoft Graph call the backup makes, and drops the link Graph returns. It writes no cursor, snapshot, or lease, so the next backup still picks up every change it counted.
+- The delta is per calendar and has no date window, so events far in the past or future count the same as this week's. Read-only calendars such as Birthdays are left out, as the backup leaves them out; the default calendar is always checked.
+- `Pending` counts events created or changed plus events deleted, and is exact: the whole delta is read, one request per page. A calendar with no saved link, because the mailbox was never backed up, the calendar is new, or the saved cursor no longer matches the newest readable snapshot, shows `never backed up` and is read in full by the next backup.
+- When Microsoft Graph rejects a stored link as expired (`syncStateNotFound`, `syncStateInvalid`, or `resyncRequired`), the calendar is read in full as the backup would, and every event in it counts as pending.
+- Failures and exit codes are those of [`atlas outlook status`](#atlas-outlook-status): `4` when Graph refuses the peek (`401`, `403`, or an unlicensed mailbox), `3` when every calendar marked `peek failed` was throttled or found Graph unavailable after the retry budget, `2` for any other failed calendar, `9` for a damaged snapshot manifest, and `0` when every calendar was checked, changes pending or not.
 
 ## atlas onedrive
 
