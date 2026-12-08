@@ -145,10 +145,11 @@ An index Atlas cannot read is named with its storage key and the `atlas teams qu
 
 ### verify
 
-Checks the snapshot index, its channel shards, and every message, reply, image, and kept version the index references.
+Checks the snapshot index, its channel shards, and every message, reply, image, and kept version the index references. `--fast` still reads the index and shards, but only checks that each referenced object exists, without downloading or decrypting it.
 
 ```bash
 atlas teams verify --team <team-id> -s <snapshot-id>
+atlas teams verify --team <team-id> -s <snapshot-id> --fast
 ```
 
 | Finding     | Meaning                                                                             |

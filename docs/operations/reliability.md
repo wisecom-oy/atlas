@@ -462,7 +462,7 @@ Hosts that share a bucket must keep their clocks within a few minutes of each ot
 | Associated data | The header and the object's directory are authenticated, so a ciphertext copied to another owner's path does not decrypt |
 | SHA-256 checksum | Checked against the manifest before a restored item is written to Microsoft 365 |
 | Wrapped data key | A wrong passphrase fails to unwrap the key before any content is read: `ATLAS_WRONG_PASSPHRASE`, exit `5` |
-| `verify` | Downloads, decrypts, and checks the checksum of every object in a snapshot. Outlook, Contacts, and Calendar also offer `--fast`, which only checks that objects exist |
+| `verify` | Downloads, decrypts, and checks the checksum of every object in a snapshot. Every workload's `verify` also offers `--fast`, which only checks that objects exist |
 
 A restore skips an item whose object is missing or fails its tag, names it, restores the rest, and exits `2`. A content object is only read after the snapshot's manifests decrypted under the same key, so a single failing tag means damage to that object, not a wrong key. See [Integrity validation](/security#integrity-validation) for what the tag does and does not prove.
 

@@ -212,16 +212,18 @@ Nothing is written on macOS or Linux. See [exported archives](./reference/cli.md
 
 ### verify
 
-Checks a snapshot's integrity without restoring anything.
+Checks a snapshot's integrity without restoring anything. A full check decrypts each file and compares it with its recorded SHA-256. `--fast` checks only that each file object exists, without downloading or decrypting, which catches missing objects cheaply.
 
-| Flag                  | Description        | Default        |
-| --------------------- | ------------------ | -------------- |
-| `--site <url-or-id>`  | Site               | Required       |
-| `-s, --snapshot <id>` | Snapshot to verify | Required       |
-| `-t, --tenant <id>`   | Tenant identifier  | Config default |
+| Flag                  | Description           | Default        |
+| --------------------- | --------------------- | -------------- |
+| `--site <url-or-id>`  | Site                  | Required       |
+| `-s, --snapshot <id>` | Snapshot to verify    | Required       |
+| `--fast`              | Existence-only checks | `false`        |
+| `-t, --tenant <id>`   | Tenant identifier     | Config default |
 
 ```bash
 atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering -s sp-snap-1735689600000-a1b2c3
+atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering -s sp-snap-1735689600000-a1b2c3 --fast
 ```
 
 For each file, Atlas decrypts the stored copy, recomputes its SHA-256 over the plaintext, and compares it with the snapshot using a constant-time comparison. It also confirms the per-file version index has a record for the snapshot. Content is streamed, so memory use does not grow with file size.
