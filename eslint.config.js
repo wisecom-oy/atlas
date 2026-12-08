@@ -31,11 +31,18 @@ const type_aware_rules = {
   '@typescript-eslint/no-unnecessary-type-assertion': 'error',
 };
 
+/** The 80-line function limit, shared by package sources and `tools/` (#1043). */
+const function_length_rule = {
+  'max-lines-per-function': [
+    'error',
+    { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
+  ],
+};
+
 /**
  * Structural conventions from `.claude/CLAUDE.md` that nothing checked before.
- * Folder naming and relative imports are errors because the tree is clean of
- * both. The function-length rule is a warning until its existing hits are
- * fixed, then it is promoted to an error too.
+ * Folder naming, relative imports and the function length limit are errors
+ * because the tree is clean of all three.
  */
 const structural_convention_rules = {
   'no-restricted-imports': [
@@ -65,10 +72,7 @@ const structural_convention_rules = {
         'Spreading into unshift throws RangeError on large arrays. Build a new array instead: [...items, ...target] has no argument limit.',
     },
   ],
-  'max-lines-per-function': [
-    'error',
-    { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
-  ],
+  ...function_length_rule,
   // Run-scoped values travel in a context object, not as a run of positional IDs (#1042).
   'max-params': ['error', 6],
 };
@@ -290,10 +294,7 @@ export default tseslint.config(
     rules: {
       ...sonarjs_code_smell_rules,
       'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
-      'max-lines-per-function': [
-        'error',
-        { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
-      ],
+      ...function_length_rule,
     },
   },
   prettierConfig,

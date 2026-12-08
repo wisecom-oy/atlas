@@ -113,7 +113,7 @@ Atlas enforces conventions via ESLint and Prettier. The linter config in `eslint
 | `PascalCase` types, classes, interfaces              | `@typescript-eslint/naming-convention` |
 | `UPPER_CASE` enum members                            | `@typescript-eslint/naming-convention` |
 | Max 300 effective lines per file                     | `max-lines` ESLint rule                |
-| Max 80 effective lines per function                  | `max-lines-per-function` ESLint rule   |
+| Max 80 effective lines per function (`src/` only)    | `max-lines-per-function` ESLint rule   |
 | Max 6 parameters per function                        | `max-params` ESLint rule               |
 | Single quotes, trailing commas, 100-char print width | Prettier                               |
 | `@/` path aliases, no relative imports (barrels too) | `no-restricted-imports` ESLint rule    |
@@ -140,7 +140,7 @@ array literal is not a call argument.
 
 Scripts under `tools/` are linted too, as plain ESM and TypeScript without type
 information. The complexity and size limits are errors there, including the
-80-line function limit, as in `packages/`. `graph-tap`
+80-line function limit that also applies to `packages/*/src`. `graph-tap`
 decides what tenant data reaches a capture that may be pasted into a public
 issue, so it is held to the same review bar as the packages. The remaining hits
 in `outagesoft-365` and `teams-scale-rig` are suppressed in place and tracked in
