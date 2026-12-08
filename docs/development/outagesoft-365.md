@@ -241,8 +241,9 @@ them through a profile file, an `--outage`, or a replay of a run that had them:
 
 A `code` override that Atlas reads as a missing grant is refused: `accessDenied`,
 `ErrorAccessDenied`, `Authorization_RequestDenied`, and Teams' `Forbidden`, compared
-without case (`packages/m365-graph/src/error-classification/graph-permission-errors.ts`). Those test the
-missing-permission exit `4`, not a refused request.
+without case
+(`packages/m365-graph/src/error-classification/graph-permission-errors.ts`). Those
+test the missing-permission exit `4`, not a refused request.
 
 ## Fault catalog
 

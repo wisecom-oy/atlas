@@ -163,8 +163,9 @@ export const WAIT_PARAMS = new Set(['delay_ms', 'hold_ms', 'max_ms', 'max_hold_m
 /**
  * Graph error codes Atlas reads as a missing grant on a 403, lower-cased: `accessDenied`,
  * `ErrorAccessDenied`, `Authorization_RequestDenied`, and Teams' `Forbidden`
- * (`packages/m365-graph/src/error-classification/graph-permission-errors.ts`). A `code` parameter may not use one,
- * or `transient_403` would test the missing-grant path instead of a refused request.
+ * (`packages/m365-graph/src/error-classification/graph-permission-errors.ts`). A `code`
+ * parameter may not use one, or `transient_403` would test the missing-grant path instead of a
+ * refused request.
  */
 const MISSING_GRANT_CODES = new Set([
   'accessdenied',
