@@ -1,5 +1,6 @@
 import type {
   LatestReadableManifest,
+  OwnerLeaseWorkload,
   ReadableManifestListing,
   TenantContext,
 } from '@wisecom/atlas-types';
@@ -8,6 +9,9 @@ import { read_each_readable } from '@/services/shared/readable-object-listing';
 import { append_all } from '@/utils/append-all';
 import { is_json_record, read_encrypted_json } from '@/services/shared/stored-json-reader';
 import { write_encrypted_json } from '@/services/shared/stored-json-writer';
+
+/** The mailbox workloads whose snapshots are full: each manifest lists every item it holds. */
+export type FullSnapshotWorkload = Extract<OwnerLeaseWorkload, 'calendar' | 'contacts'>;
 
 /** The fields every full snapshot manifest carries, whichever mailbox workload wrote it. */
 export interface FullSnapshotManifest {
