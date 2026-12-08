@@ -35,6 +35,7 @@ import {
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
 import { resolve_backup_progress } from '@/services/backup/backup-progress';
+import { is_backed_up_calendar } from '@/services/shared/backed-up-calendar';
 import {
   sync_all_calendars,
   type CalendarLoopOutcome,
@@ -134,11 +135,8 @@ export class CalendarBackupService implements CalendarBackupUseCase {
     const previous = latest.manifest;
     const head_unreadable = latest.unreadable_keys.length > 0;
     const listed = await this._connector.list_calendars(tenant_id, mailbox_id);
-    // The default calendar is always backed up: losing it to a misreported canEdit is data loss.
-    const backed_up = (calendar: GraphCalendar): boolean =>
-      calendar.can_edit || calendar.is_default;
-    const calendars = listed.filter(backed_up);
-    const skipped = listed.filter((calendar) => !backed_up(calendar));
+    const calendars = listed.filter(is_backed_up_calendar);
+    const skipped = listed.filter((calendar) => !is_backed_up_calendar(calendar));
     const reporter = resolve_backup_progress(options, calendars);
     const loop = await sync_all_calendars(
       {

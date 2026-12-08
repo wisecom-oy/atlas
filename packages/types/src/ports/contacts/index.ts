@@ -42,3 +42,8 @@ export type {
   ContactsSaveOptions,
   ContactsSaveResult,
 } from '@/ports/contacts/save.port';
+export type {
+  ContactFolderStatus,
+  ContactsStatusResult,
+  ContactsStatusUseCase,
+} from '@/ports/contacts/status.port';

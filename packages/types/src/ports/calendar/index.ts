@@ -48,3 +48,8 @@ export type {
   CalendarSaveOptions,
   CalendarSaveResult,
 } from '@/ports/calendar/save.port';
+export type {
+  CalendarStatus,
+  CalendarStatusResult,
+  CalendarStatusUseCase,
+} from '@/ports/calendar/status.port';
