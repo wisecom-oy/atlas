@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 import type { Manifest, TenantContext } from '@wisecom/atlas-types';
 import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
 import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
@@ -61,7 +61,7 @@ function make_ctx(objects: Record<string, Manifest>): TenantContext {
 }
 
 describe('Outlook manifest identity (issue #340)', () => {
-  const repo = new S3ManifestRepository();
+  const repo = new S3OutlookManifestRepository();
 
   it('returns the manifest when the body is the identity its key names', async () => {
     const ctx = make_ctx({
@@ -98,7 +98,7 @@ describe('Outlook manifest identity (issue #340)', () => {
 
 /** Issue #341: absence and a manifest nobody could read used to be the same `undefined`. */
 describe('Outlook manifest absence versus damage (issue #341)', () => {
-  const repo = new S3ManifestRepository();
+  const repo = new S3OutlookManifestRepository();
 
   it('returns undefined when the object genuinely is not there', async () => {
     const ctx = make_ctx({});

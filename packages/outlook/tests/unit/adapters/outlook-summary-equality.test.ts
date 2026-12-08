@@ -16,7 +16,7 @@ import {
   aggregate_mailbox_stats,
 } from '@wisecom/atlas-core/services/stats/stats-aggregator';
 import { outlook_summary_key } from '@/adapters/outlook-snapshot-summary-layout';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 const OWNER_A = '00000000-0000-0000-0000-00000000aaaa';
 const OWNER_B = '00000000-0000-0000-0000-00000000bbbb';
@@ -118,7 +118,7 @@ function save_fixture_manifests(): Manifest[] {
 interface Harness {
   readonly ctx: ReturnType<typeof in_memory_tenant_context>['ctx'];
   readonly raw_harness: ReturnType<typeof in_memory_tenant_context>;
-  readonly repo: S3ManifestRepository;
+  readonly repo: S3OutlookManifestRepository;
   readonly catalog: CatalogService;
   readonly stats: StatsService;
   readonly manifest_reads: () => string[];
@@ -126,7 +126,7 @@ interface Harness {
 
 async function build_harness(manifests: readonly Manifest[]): Promise<Harness> {
   const raw_harness = in_memory_tenant_context();
-  const repo = new S3ManifestRepository();
+  const repo = new S3OutlookManifestRepository();
   for (const m of manifests) await repo.save(raw_harness.ctx, m);
   const factory = {
     create: async () => raw_harness.ctx,

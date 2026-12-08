@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 import { InvalidManifestDateError } from '@/adapters/manifest.errors';
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { Manifest } from '@wisecom/atlas-types';
@@ -72,12 +72,12 @@ function encrypted_json(value: unknown): Buffer {
   return Buffer.concat([Buffer.from('ENC:'), Buffer.from(JSON.stringify(value))]);
 }
 
-describe('S3ManifestRepository', () => {
-  let repo: S3ManifestRepository;
+describe('S3OutlookManifestRepository', () => {
+  let repo: S3OutlookManifestRepository;
   let ctx: TenantContext;
 
   beforeEach(() => {
-    repo = new S3ManifestRepository();
+    repo = new S3OutlookManifestRepository();
     ctx = make_mock_context();
   });
 

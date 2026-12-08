@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Manifest } from '@wisecom/atlas-types';
 import { RefusedWriteError, StoredObjectConflictError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 import { outlook_id_set_key } from '@wisecom/atlas-core/services/catalog/outlook-snapshot-id-sets';
 
 const MANIFEST_KEY = 'manifests/user@test.com/snap-1.json';
@@ -32,13 +32,13 @@ function make_manifest(overrides: Partial<Manifest> = {}): Manifest {
   };
 }
 
-describe('S3ManifestRepository.save', () => {
+describe('S3OutlookManifestRepository.save', () => {
   it('stores the manifest, its encrypted lookup pointers, its ID sets, then its summary row', async () => {
     const mem = in_memory_tenant_context();
     const encrypt = vi.spyOn(mem.ctx, 'encrypt');
     const put = vi.spyOn(mem.ctx.storage, 'put');
 
-    await new S3ManifestRepository().save(mem.ctx, make_manifest());
+    await new S3OutlookManifestRepository().save(mem.ctx, make_manifest());
 
     // Manifest, snapshot pointer, latest pointer, ID sets, summary: the two pointers carry the
     // same JSON but live in different directories, and each is bound to its own (issue #350).
@@ -58,7 +58,7 @@ describe('S3ManifestRepository.save', () => {
     const put = vi.spyOn(mem.ctx.storage, 'put');
     const get = vi.spyOn(mem.ctx.storage, 'get');
 
-    await new S3ManifestRepository().save(mem.ctx, make_manifest());
+    await new S3OutlookManifestRepository().save(mem.ctx, make_manifest());
 
     const summary_put = put.mock.calls.find((call) => call[0] === SUMMARY_KEY);
     expect(summary_put?.slice(4)).toEqual([undefined, true]);
@@ -75,7 +75,7 @@ describe('S3ManifestRepository.save', () => {
       },
     });
 
-    await new S3ManifestRepository().save(mem.ctx, manifest);
+    await new S3OutlookManifestRepository().save(mem.ctx, manifest);
 
     expect(put.mock.calls[0]![3]).toEqual({
       mode: 'GOVERNANCE',
@@ -88,7 +88,7 @@ describe('S3ManifestRepository.save', () => {
     const put = vi.spyOn(mem.ctx.storage, 'put');
     const get = vi.spyOn(mem.ctx.storage, 'get');
 
-    await new S3ManifestRepository().save(mem.ctx, make_manifest());
+    await new S3OutlookManifestRepository().save(mem.ctx, make_manifest());
 
     expect(put.mock.calls[0]![5]).toBe(true);
     expect(get.mock.calls).toEqual([[MANIFEST_KEY], [LATEST_POINTER_KEY]]);
@@ -96,7 +96,7 @@ describe('S3ManifestRepository.save', () => {
 
   it('overwrites the latest pointer when the owner gets a newer snapshot', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest());
 
     await repo.save(
@@ -110,7 +110,7 @@ describe('S3ManifestRepository.save', () => {
 
   it('returns created_at as a Date after a save round trip', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     const manifest = make_manifest();
     await repo.save(mem.ctx, manifest);
 
@@ -124,7 +124,7 @@ describe('S3ManifestRepository.save', () => {
     const mem = in_memory_tenant_context();
     const malformed = make_manifest({ entries: undefined as unknown as Manifest['entries'] });
 
-    const save = new S3ManifestRepository().save(mem.ctx, malformed);
+    const save = new S3OutlookManifestRepository().save(mem.ctx, malformed);
 
     await expect(save).rejects.toBeInstanceOf(RefusedWriteError);
     await expect(save).rejects.toThrow(MANIFEST_KEY);
@@ -136,7 +136,7 @@ describe('S3ManifestRepository.save', () => {
     const mem = in_memory_tenant_context();
     const malformed = make_manifest({ created_at: new Date(Number.NaN) });
 
-    await expect(new S3ManifestRepository().save(mem.ctx, malformed)).rejects.toBeInstanceOf(
+    await expect(new S3OutlookManifestRepository().save(mem.ctx, malformed)).rejects.toBeInstanceOf(
       RefusedWriteError,
     );
     expect(mem.keys()).toEqual([]);
@@ -144,7 +144,7 @@ describe('S3ManifestRepository.save', () => {
 
   it('never replaces a manifest already stored under the snapshot id', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest());
     const first = Buffer.from(mem.raw(MANIFEST_KEY)!);
 
@@ -156,7 +156,7 @@ describe('S3ManifestRepository.save', () => {
 
   it('leaves the summary untouched when the guarded manifest save fails', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest());
     const summary = Buffer.from(mem.raw(SUMMARY_KEY)!);
 

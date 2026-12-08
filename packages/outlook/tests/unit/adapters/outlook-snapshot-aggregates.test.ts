@@ -17,7 +17,7 @@ import {
   outlook_summary_key,
   summarize_outlook_manifest,
 } from '@/adapters/outlook-snapshot-summary-layout';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 const OWNER = '00000000-0000-0000-0000-00000000abcd';
 
@@ -130,7 +130,7 @@ describe('Outlook snapshot aggregates (#726)', () => {
 
   it('decrypts the manifest of a legacy row once and repairs the row on the next write', async () => {
     const harness = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     const summary_key = outlook_summary_key(OWNER);
     await repo.save(harness.ctx, sample_manifest('snap-1', '2026-03-01T10:00:00Z'));
     await repo.save(harness.ctx, sample_manifest('snap-2', '2026-03-02T10:00:00Z'));

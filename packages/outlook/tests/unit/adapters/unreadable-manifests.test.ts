@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Manifest } from '@wisecom/atlas-types';
 import { StorageError, UnreadableObjectsError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 const OWNER = '00000000-0000-0000-0000-00000000abcd';
 
@@ -23,7 +23,7 @@ function manifest(snapshot_id: string, created_at: string): Manifest {
 /** Two Outlook snapshots, the newer (which the latest pointer names) damaged by one byte. */
 async function newest_damaged() {
   const harness = in_memory_tenant_context();
-  const repo = new S3ManifestRepository();
+  const repo = new S3OutlookManifestRepository();
   await repo.save(harness.ctx, manifest('snap-old', '2026-03-01T00:00:00Z'));
   await repo.save(harness.ctx, manifest('snap-new', '2026-03-02T00:00:00Z'));
   const damaged_key = `manifests/${OWNER}/snap-new.json`;
@@ -33,7 +33,7 @@ async function newest_damaged() {
   return { harness, repo, damaged_key };
 }
 
-describe('S3ManifestRepository with a damaged manifest (issue #631)', () => {
+describe('S3OutlookManifestRepository with a damaged manifest (issue #631)', () => {
   it('lists the readable manifests and names the damaged key', async () => {
     const { harness, repo, damaged_key } = await newest_damaged();
 
@@ -83,7 +83,7 @@ describe('S3ManifestRepository with a damaged manifest (issue #631)', () => {
 
   it('reads the latest through its pointer alone when it is healthy', async () => {
     const harness = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(harness.ctx, manifest('snap-old', '2026-03-01T00:00:00Z'));
     await repo.save(harness.ctx, manifest('snap-new', '2026-03-02T00:00:00Z'));
 

@@ -4,10 +4,13 @@ import {
   MAILBOX_CONNECTOR_TOKEN,
   RESTORE_CONNECTOR_TOKEN,
   MAILBOX_DISCOVERY_TOKEN,
+  MANIFEST_REPOSITORY_TOKEN,
+  MAILBOX_DELTA_CURSOR_REPOSITORY_TOKEN,
   BACKUP_USE_CASE_TOKEN,
   RESTORE_USE_CASE_TOKEN,
   SAVE_USE_CASE_TOKEN,
   STATUS_USE_CASE_TOKEN,
+  TENANT_CONTEXT_FACTORY_TOKEN,
   TENANT_ORCHESTRATOR_TOKEN,
   THROTTLE_COORDINATOR_TOKEN,
 } from '@wisecom/atlas-types';
@@ -16,6 +19,8 @@ import { GraphMailboxConnector } from '@/adapters/graph-mailbox-connector.adapte
 import { GraphRestoreConnector } from '@/adapters/graph-restore-connector.adapter';
 import { GraphMailboxDiscoveryAdapter } from '@/adapters/graph-mailbox-discovery.adapter';
 import { CostTrackingRestoreConnector } from '@/adapters/cost-tracking-restore-connector.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
+import { S3MailboxDeltaCursorRepository } from '@/adapters/s3-mailbox-delta-cursor-repository.adapter';
 import { RateLimitedGraphConnector, scope_connector_throttling } from '@wisecom/atlas-m365-graph';
 import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
 import { MailboxSyncService } from '@/services/backup/mailbox-sync.service';
@@ -25,8 +30,17 @@ import { MailboxStatusService } from '@/services/status/mailbox-status.service';
 import { DefaultTenantBackupOrchestrator } from '@/services/backup/tenant-backup-orchestrator';
 import { OutlookQuarantineService } from '@/services/quarantine/quarantine.service';
 
-/** Registers Outlook Graph adapters and backup/restore/save/status use cases on the container. */
+/**
+ * Registers Outlook Graph adapters, S3 repositories and backup/restore/save/status use cases on
+ * the container. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first.
+ */
 export function bind_outlook(container: Container): void {
+  if (!container.isBound(TENANT_CONTEXT_FACTORY_TOKEN)) {
+    throw new Error(
+      'TENANT_CONTEXT_FACTORY_TOKEN must be bound before calling bind_outlook. ' +
+        'Call bind_s3_storage() first.',
+    );
+  }
   container.bind(GraphMailboxConnector).toSelf().inSingletonScope();
   container
     .bind(MAILBOX_CONNECTOR_TOKEN)
@@ -61,6 +75,11 @@ export function bind_outlook(container: Container): void {
         'identity',
       ),
     )
+    .inSingletonScope();
+  container.bind(MANIFEST_REPOSITORY_TOKEN).to(S3OutlookManifestRepository).inSingletonScope();
+  container
+    .bind(MAILBOX_DELTA_CURSOR_REPOSITORY_TOKEN)
+    .to(S3MailboxDeltaCursorRepository)
     .inSingletonScope();
 
   container.bind(MailboxSyncService).toSelf();

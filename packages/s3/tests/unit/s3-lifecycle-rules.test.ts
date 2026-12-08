@@ -9,8 +9,6 @@ import {
   owner_lease_key,
   TENANT_LEASE_KEY,
 } from '@wisecom/atlas-core/services/lease/owner-lease-key';
-import { latest_pointer_key, snapshot_pointer_key } from '@/adapters/outlook-manifest-pointers';
-import { outlook_summary_key } from '@/adapters/outlook-snapshot-summary-layout';
 import {
   ATLAS_LIFECYCLE_RULES,
   BASE_LIFECYCLE_RULES,
@@ -80,8 +78,8 @@ describe('Atlas lifecycle rules (issue #918)', () => {
     ['Calendar owner lease', owner_lease_key('calendar', 'owner-1')],
     ['tenant lease', TENANT_LEASE_KEY],
     ['Outlook delta cursor', '_meta/outlook-cursors/owner-1.json'],
-    ['Outlook latest pointer', latest_pointer_key('owner-1')],
-    ['Outlook snapshot summary', outlook_summary_key('owner-1')],
+    ['Outlook latest pointer', '_meta/outlook-manifests/owners/owner-1/latest.json'],
+    ['Outlook snapshot summary', '_meta/outlook-manifests/owners/owner-1/summary.json'],
     ['OneDrive delta cursor', 'onedrive/_meta/owner-1/delta.json'],
     ['SharePoint snapshot summary', 'sharepoint/_meta/site-1/snapshots.json'],
     ['Contacts delta cursor', 'contacts/_meta/owner-1/delta.json'],
@@ -94,7 +92,7 @@ describe('Atlas lifecycle rules (issue #918)', () => {
 
   it.each([
     ['wrapped data key', '_meta/dek.enc'],
-    ['Outlook snapshot pointer', snapshot_pointer_key('snapshot-1')],
+    ['Outlook snapshot pointer', '_meta/outlook-manifests/snapshots/snapshot-1.json'],
     ['identity registry', 'identity-registry.json'],
     ['Outlook message', 'data/owner-1/content-1'],
     ['Outlook manifest', 'manifests/owner-1/snapshot-1.json'],

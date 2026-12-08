@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { Manifest, TenantContext } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 const OWNER = 'user@test.com';
 const LATEST_POINTER_KEY = `_meta/outlook-manifests/owners/${OWNER}/latest.json`;
@@ -37,14 +37,14 @@ function legacy_pointer_body(snapshot_id: string): Buffer {
   return Buffer.from(JSON.stringify({ manifest_key: manifest_key(snapshot_id) }), 'utf-8');
 }
 
-describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
+describe('S3OutlookManifestRepository.save latest pointer guard (issue #741)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it('leaves the pointer on a newer snapshot when a slower run saves an older one, and warns', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-new', NEWER_AT));
     const pointer_before = Buffer.from(mem.raw(LATEST_POINTER_KEY)!);
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -63,7 +63,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('still stores the older snapshot, its snapshot pointer, and its summary row', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-new', NEWER_AT));
     vi.spyOn(logger, 'warn').mockImplementation(() => {});
 
@@ -76,7 +76,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('replaces the pointer when the run is newer than the pointed snapshot, without warning', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-old', OLDER_AT));
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
 
@@ -90,7 +90,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('replaces the pointer when created_at is equal, as before the guard', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-first', MIDDLE_AT));
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
 
@@ -104,7 +104,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('writes the pointer when none exists', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
 
     await repo.save(mem.ctx, make_manifest('snap-old', OLDER_AT));
 
@@ -115,7 +115,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('replaces a pointer whose body cannot be decrypted', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-new', NEWER_AT));
     mem.set_raw(LATEST_POINTER_KEY, Buffer.from('not ciphertext'));
     vi.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -129,7 +129,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('replaces a pointer written before created_at existed', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-new', NEWER_AT));
     mem.set_raw(
       LATEST_POINTER_KEY,
@@ -147,7 +147,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('does not let a failed read of the pointer block the backup', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-new', NEWER_AT));
     const failing_read = failing_pointer_read(mem.ctx);
     vi.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -162,7 +162,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('compares from the pointer alone: the manifest it names is not read', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-new', NEWER_AT));
     const get = vi.spyOn(mem.ctx.storage, 'get');
     vi.spyOn(logger, 'warn').mockImplementation(() => {});
@@ -174,7 +174,7 @@ describe('S3ManifestRepository.save latest pointer guard (issue #741)', () => {
 
   it('lets an older run take latest back after the newest snapshot was deleted', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     await repo.save(mem.ctx, make_manifest('snap-old', OLDER_AT));
     await repo.save(mem.ctx, make_manifest('snap-new', NEWER_AT));
 
