@@ -3,8 +3,8 @@ import type { Manifest, OutlookSnapshotSummary, TenantContext } from '@wisecom/a
 import { OwnerLeaseLostError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { outlook_id_set_key } from '@wisecom/atlas-core/services/catalog/outlook-snapshot-id-sets';
-import { count_objects_by_snapshot } from '@wisecom/atlas-core/services/catalog/snapshot-object-count';
+import { outlook_id_set_key } from '@/services/catalog/snapshot-id-sets';
+import { count_objects_by_snapshot } from '@/services/catalog/snapshot-object-count';
 import {
   load_snapshot_summaries,
   write_snapshot_summaries,

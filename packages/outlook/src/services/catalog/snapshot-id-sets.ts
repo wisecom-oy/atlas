@@ -4,10 +4,13 @@ import {
   type OutlookSnapshotIdSets,
   type TenantContext,
 } from '@wisecom/atlas-types';
-import { is_hashed_ids, join_hashed_ids } from '@/services/catalog/outlook-snapshot-aggregates';
-import { UNLOCKED_STATE_WRITE } from '@/services/shared/run-object-lock';
-import { is_json_record, read_encrypted_json } from '@/services/shared/stored-json-reader';
-import { write_encrypted_json } from '@/services/shared/stored-json-writer';
+import { is_hashed_ids, join_hashed_ids } from '@/services/catalog/snapshot-aggregates';
+import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import {
+  is_json_record,
+  read_encrypted_json,
+} from '@wisecom/atlas-core/services/shared/stored-json-reader';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
 
 const ID_SET_FORMAT_VERSION = 1;
 const ID_SET_LABEL = 'Outlook snapshot ID set';

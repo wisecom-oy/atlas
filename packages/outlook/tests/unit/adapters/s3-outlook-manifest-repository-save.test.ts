@@ -3,7 +3,7 @@ import type { Manifest } from '@wisecom/atlas-types';
 import { RefusedWriteError, StoredObjectConflictError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
-import { outlook_id_set_key } from '@wisecom/atlas-core/services/catalog/outlook-snapshot-id-sets';
+import { outlook_id_set_key } from '@/services/catalog/snapshot-id-sets';
 
 const MANIFEST_KEY = 'manifests/user@test.com/snap-1.json';
 const SNAPSHOT_POINTER_KEY = '_meta/outlook-manifests/snapshots/snap-1.json';

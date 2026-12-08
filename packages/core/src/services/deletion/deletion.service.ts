@@ -22,7 +22,7 @@ import { sweep_tenant_bucket } from '@/services/deletion/shared/tenant-purge-swe
 import { run_with_owner_lease } from '@/services/lease/run-with-owner-lease';
 import { logger } from '@/utils/logger';
 import { quarantined_copies_of } from '@/services/quarantine/stored-object-quarantine';
-import { assert_outlook_snapshot_is_newest } from '@/services/deletion/outlook-snapshot-order-guard';
+import { assert_snapshot_is_newest } from '@/services/deletion/snapshot-order-guard';
 
 const OUTLOOK_MANIFEST_POINTER_PREFIX = '_meta/outlook-manifests';
 
@@ -125,7 +125,9 @@ export class DeletionService implements DeletionUseCase {
         owner_id: normalize_owner_id(manifest.owner_id),
         operation: 'delete',
       });
-      await assert_outlook_snapshot_is_newest(this._manifests, ctx, manifest);
+      await assert_snapshot_is_newest(manifest, () =>
+        this._manifests.list_by_owner(ctx, manifest.owner_id),
+      );
       lease.assert_held();
 
       const key = `manifests/${manifest.owner_id}/${manifest.snapshot_id}.json`;

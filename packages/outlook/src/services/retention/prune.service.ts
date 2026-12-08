@@ -12,10 +12,10 @@ import {
   OWNER_LEASE_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { run_owner_deletion } from '@/services/deletion/shared/leased-owner-deletion';
-import { outlook_prune_target } from '@/services/retention/outlook-prune-target';
-import { prune_owner_snapshots } from '@/services/retention/snapshot-prune-run';
-import { normalize_owner_id } from '@/services/shared/identifier-normalization';
+import { run_owner_deletion } from '@wisecom/atlas-core/services/deletion/shared/leased-owner-deletion';
+import { outlook_prune_target } from '@/services/retention/prune-target';
+import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/snapshot-prune-run';
+import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 
 /** Removes a mailbox's snapshots older than a cut-off and keeps the newer ones restorable. */
 @injectable()

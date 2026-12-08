@@ -24,7 +24,7 @@ import {
   readable_manifests,
   readable_summaries,
 } from '@wisecom/atlas-types/testing/readable-listing';
-import { summary_listing } from '../catalog-service.fixtures';
+import { summary_listing } from './summary-listing.fixtures';
 
 function make_manifest(overrides: Partial<Manifest> = {}): Manifest {
   return {

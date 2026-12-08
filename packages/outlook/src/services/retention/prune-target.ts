@@ -1,11 +1,8 @@
 import type { Manifest, ManifestRepository, TenantContext } from '@wisecom/atlas-types';
-import { quarantined_copies_of } from '@/services/quarantine/stored-object-quarantine';
-import {
-  OutlookBaselineFold,
-  outlook_baseline_matches,
-} from '@/services/retention/outlook-baseline-fold';
-import type { ReferencedKeySet } from '@/services/retention/referenced-key-set';
-import type { SnapshotPruneTarget } from '@/services/retention/snapshot-prune-target';
+import { quarantined_copies_of } from '@wisecom/atlas-core/services/quarantine/stored-object-quarantine';
+import { OutlookBaselineFold, outlook_baseline_matches } from '@/services/retention/baseline-fold';
+import type { ReferencedKeySet } from '@wisecom/atlas-core/services/retention/referenced-key-set';
+import type { SnapshotPruneTarget } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
 
 /**
  * One mailbox as the prune sees it. Outlook keeps its manifests and content at the bucket root,

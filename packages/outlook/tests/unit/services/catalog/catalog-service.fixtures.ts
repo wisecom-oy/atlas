@@ -16,7 +16,7 @@ import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/st
 import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/stub-tenant-create-decipher';
 import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
 import type { OutlookSnapshotSummary, ReadableSnapshotSummaries } from '@wisecom/atlas-types';
-import { build_outlook_aggregates } from '@/services/catalog/outlook-snapshot-aggregates';
+import { build_outlook_aggregates } from '@/services/catalog/snapshot-aggregates';
 
 /**
  * The summary listing the index would answer for these manifests: each row carries the aggregates

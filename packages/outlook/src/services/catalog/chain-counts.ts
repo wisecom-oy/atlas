@@ -11,8 +11,8 @@ import {
   id_sets_of_manifest,
   read_outlook_id_sets,
   write_outlook_id_sets,
-} from '@/services/catalog/outlook-snapshot-id-sets';
-import { logger } from '@/utils/logger';
+} from '@/services/catalog/snapshot-id-sets';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 
 /** How many ID-set objects are fetched at once while a chain is counted. */
 const ID_SET_READ_CONCURRENCY = 8;

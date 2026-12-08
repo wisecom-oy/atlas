@@ -19,7 +19,7 @@ import {
   prune_service,
   restored_view,
   seeded_bucket,
-} from './outlook-prune.fixtures';
+} from './prune.fixtures';
 
 describe('Outlook snapshot prune', () => {
   it('keeps what every snapshot at or after the cut-off restores, content included', async () => {
