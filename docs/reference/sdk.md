@@ -1114,7 +1114,7 @@ See [Calendar backup](/calendar-backup) for the storage layout and restore behav
 
 ## Reading stored items
 
-A host that shows users what a backup holds reads single items from a snapshot. From a shell, `atlas calendar list -s`, `atlas contacts list -s`, `atlas calendar read`, `atlas contacts read`, and `atlas teams read` call the same reads; see [CLI commands](/reference/cli#atlas-calendar). Each read takes an ID from `listSnapshots`, `listSnapshotSummaries`, or the Teams snapshot index, reads storage only, makes no Microsoft Graph request, takes no owner lease, and writes nothing, so it works while Microsoft 365 is unavailable and with read-only storage credentials.
+A host that shows users what a backup holds reads single items from a snapshot. From a shell, `atlas calendar list -s`, `atlas contacts list -s`, `atlas calendar read`, `atlas contacts read`, and `atlas teams read` call the same reads; see [CLI commands](/reference/cli#atlas-calendar). Each read takes an ID from `listSnapshots`, `listSnapshotSummaries`, or the Teams snapshot index, reads storage only, takes no owner lease, and writes nothing, so it works with read-only storage credentials. It makes no Microsoft Graph request beyond the mailbox lookup when a Calendar or Contacts call, or the CLI's `-m`, names the mailbox by address. With an object ID, and for every Teams read, it makes none at all, so it works while Microsoft 365 is unavailable.
 
 ```ts
 const [latest] = await atlas.calendar.listSnapshotSummaries('user@example.com');

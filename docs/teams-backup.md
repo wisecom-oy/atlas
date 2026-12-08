@@ -23,7 +23,8 @@ atlas teams backup --team <team-id> --channel <channel-id>
 atlas teams verify --team <team-id> -s <snapshot-id>
 atlas teams save --team <team-id> -s <snapshot-id> --output teams.zip
 
-# Read one channel of a snapshot in the terminal, 50 threads at a time
+# List a snapshot's channels, then read one in the terminal, 50 threads at a time
+atlas teams read --team <team-id> -s <snapshot-id>
 atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id>
 ```
 
@@ -227,9 +228,10 @@ The archive holds everything else in each case. An error takes precedence over t
 
 ### read
 
-Prints one page of a channel's threads from a snapshot, without exporting it.
+Prints one page of a channel's threads from a snapshot, without exporting it. Without `--channel`, it lists the snapshot's channels with their IDs.
 
 ```bash
+atlas teams read --team <team-id> -s <snapshot-id>
 atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id>
 atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --limit 20 --cursor <cursor>
 atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --json > page.json
@@ -239,11 +241,14 @@ atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --json
 | --------------------- | ---------------------------------------------------- | -------------- |
 | `--team <id>`         | Team ID                                              | Required       |
 | `-s, --snapshot <id>` | Snapshot to read                                     | Required       |
-| `--channel <id>`      | Channel to read                                      | Required       |
+| `--channel <id>`      | Channel to read                                      | List channels  |
 | `--limit <n>`         | Threads per page, 1 to 200                           | `50`           |
 | `--cursor <cursor>`   | Continue after the page that printed it              | First page     |
-| `--json`              | Print the page record as JSON                        | `false`        |
+| `-N, --names`         | Without `--channel`, show channel names              | Hidden         |
+| `--json`              | Print the page record or channel list as JSON        | `false`        |
 | `-t, --tenant <id>`   | Tenant identifier                                    | Config default |
+
+The channel list prints each channel's ID, its thread count, and whether Teams reported it deleted or the backup captured it incompletely. A channel ID copied from a Teams link is URL-encoded (`19%3a...`); `--channel` accepts it in that form too.
 
 Each thread prints its root message and then its replies, oldest first, with post time, sender, and body as text. A deleted message shows its last kept version marked as deleted, or `(message deleted)` when none was kept, as in `save`. While more threads follow, the output ends with the command for the next page, `--cursor` included. `--json` prints the threads as `messages.json` holds them, plus `next_cursor`.
 

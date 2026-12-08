@@ -166,7 +166,7 @@ How restore places events:
 
 `--event` (SDK `eventIds`) restores the listed events of a snapshot and nothing else. Use it to bring back one deleted meeting without re-creating every other event the user deleted since the snapshot, some of which they may have deleted on purpose.
 
-- **IDs.** An event ID is the `event_id` the snapshot records. `atlas calendar list -m <mailbox> -s <snapshot>` prints it for every event, with its start, calendar, and subject (pass `-S` to show subjects), and `atlas calendar read` prints the event an ID names. The SDK returns it as `eventId` in the entries of `atlas.calendar.getSnapshot()`. IDs are matched exactly, case included, against the snapshot alone, before any request to Microsoft Graph.
+- **IDs.** An event ID is the `event_id` the snapshot records. `atlas calendar list -m <mailbox> -s <snapshot>` prints it for every event, with its start, calendar, and subject (pass `-S` to show subjects and calendar names), and `atlas calendar read` prints the event an ID names. The SDK returns it as `eventId` in the entries of `atlas.calendar.getSnapshot()`. IDs are matched exactly, case included, against the snapshot alone, before any request to Microsoft Graph.
 - **Series.** A series master's ID restores the series with its exceptions and cancelled occurrences, as a full restore does. The snapshot stores them inside the master, so they have no ID of their own.
 - **Calendars.** Only calendars that hold a selected event are mapped or created. A full restore creates every missing calendar of the snapshot, empty or not.
 - **Same rules.** Selected events follow every rule below: add-only, the same duplicate checks, the incomplete-event retry, and no attendee invitations. `Events restored` and `Events skipped` count only the selected events.
@@ -215,10 +215,10 @@ atlas calendar list -m user@example.com -s cal-snap-123 -S
 | `-m, --mailbox <email or id>` | Mailbox                                                           | Required       |
 | `-s, --snapshot <id>`         | List this snapshot's events instead of the snapshots              | None           |
 | `--all`                       | With `-s`, show every event                                       | First 50       |
-| `-S, --subjects`              | With `-s`, show subjects. They are hidden for data protection     | Hidden         |
+| `-S, --subjects`              | With `-s`, show subjects and calendar names. Both are hidden for data protection | Hidden |
 | `-t, --tenant <id>`           | Tenant identifier                                                 | Config default |
 
-Each event prints its ID whole on its own line, the ID `restore --event` and `read --event` take, and below it the start in UTC, the calendar, and whether it is a single event or a series. `-s` reads only that snapshot's manifest from storage. It makes no Microsoft Graph call beyond the mailbox lookup, which an object ID for `-m` skips.
+Each event prints its ID whole on its own line, the ID `restore --event` and `read --event` take, and below it the start in UTC, whether it is a single event or a series, and with `-S` the calendar and subject. `-s` reads only that snapshot's manifest from storage. It makes no Microsoft Graph call beyond the mailbox lookup, which an object ID for `-m` skips.
 
 #### Event entries
 

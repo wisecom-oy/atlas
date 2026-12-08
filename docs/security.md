@@ -531,7 +531,7 @@ The SDK reads `contacts.readContact`, `contacts.readContactPhoto`, `calendar.rea
 - **The host decides who sees what.** Atlas has no notion of an end user. A backup portal that serves these reads must check that the signed-in user may see that mailbox or team before it calls them.
 - **Other people's data.** Events carry organizers, attendees, and bodies, and channel messages are other people's correspondence. Log the item IDs a host serves, not the payloads.
 - **Integrity first.** Each item is decrypted and checked against its recorded SHA-256 before it is returned. A damaged item rejects with `UnreadableObjectsError` naming its key and never returns partial bytes.
-- **Terminal output.** `list -s` hides event subjects and contact names unless you pass `-S` or `-N`, as `atlas outlook list -s` hides subjects. `read` prints the decrypted item, so anything that captures the terminal, such as a scheduler log or a redirected `--json`, holds personal data in clear text.
+- **Terminal output.** `list -s` hides event subjects and calendar names unless you pass `-S`, and contact names and folder paths unless you pass `-N`, as `atlas outlook list -s` hides subjects. `atlas teams read` without `--channel` hides channel names unless you pass `-N`. Calendar, folder, and channel names are chosen by users and can be as revealing as a subject. `read` prints the decrypted item, so anything that captures the terminal, such as a scheduler log or a redirected `--json`, holds personal data in clear text.
 
 ## Exports leave the encryption boundary
 
