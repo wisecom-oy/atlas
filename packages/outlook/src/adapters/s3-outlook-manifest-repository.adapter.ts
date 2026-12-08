@@ -54,7 +54,7 @@ const MANIFEST_READ_CONCURRENCY = 8;
  * Key layout: manifests/{owner_id}/{snapshot_id}.json
  */
 @injectable()
-export class S3ManifestRepository implements ManifestRepository {
+export class S3OutlookManifestRepository implements ManifestRepository {
   /**
    * Stores a manifest, then the two pointers that name it, then its row in the mailbox's summary
    * index. The manifest write is create-only, refused when `require_outlook_manifest` would reject

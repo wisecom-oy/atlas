@@ -3,7 +3,7 @@ import type { Manifest } from '@wisecom/atlas-types';
 import { RefusedWriteError, StoredObjectConflictError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { stub_held_owner_lease } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 const OWNER = 'user@test.com';
 const MANIFEST_KEY = `manifests/${OWNER}/snap-1.json`;
@@ -28,10 +28,10 @@ function make_manifest(entries: string[], overrides: Partial<Manifest> = {}): Ma
   };
 }
 
-describe('S3ManifestRepository.replace_with_baseline (#977)', () => {
+describe('S3OutlookManifestRepository.replace_with_baseline (#977)', () => {
   it('replaces the stored manifest, which save refuses, and rewrites its summary row', async () => {
     const mem = in_memory_tenant_context();
-    const repository = new S3ManifestRepository();
+    const repository = new S3OutlookManifestRepository();
     await repository.save(mem.ctx, make_manifest(['m1']));
     await expect(repository.save(mem.ctx, make_manifest(['m1', 'm2']))).rejects.toBeInstanceOf(
       StoredObjectConflictError,
@@ -58,7 +58,7 @@ describe('S3ManifestRepository.replace_with_baseline (#977)', () => {
       effective: { mode: 'COMPLIANCE' as const, retain_until: future },
     };
 
-    await new S3ManifestRepository().replace_with_baseline(
+    await new S3OutlookManifestRepository().replace_with_baseline(
       mem.ctx,
       make_manifest(['m1'], { object_lock: lock }),
       stub_held_owner_lease(),
@@ -73,7 +73,11 @@ describe('S3ManifestRepository.replace_with_baseline (#977)', () => {
     const mem = in_memory_tenant_context();
     const broken = { ...make_manifest(['m1']), entries: 'none' } as unknown as Manifest;
     await expect(
-      new S3ManifestRepository().replace_with_baseline(mem.ctx, broken, stub_held_owner_lease()),
+      new S3OutlookManifestRepository().replace_with_baseline(
+        mem.ctx,
+        broken,
+        stub_held_owner_lease(),
+      ),
     ).rejects.toBeInstanceOf(RefusedWriteError);
 
     const lost = {
@@ -83,14 +87,14 @@ describe('S3ManifestRepository.replace_with_baseline (#977)', () => {
       },
     };
     await expect(
-      new S3ManifestRepository().replace_with_baseline(mem.ctx, make_manifest(['m1']), lost),
+      new S3OutlookManifestRepository().replace_with_baseline(mem.ctx, make_manifest(['m1']), lost),
     ).rejects.toThrow('lost');
     expect(mem.keys()).toEqual([]);
   });
 
   it('drops several summary rows in one call', async () => {
     const mem = in_memory_tenant_context();
-    const repository = new S3ManifestRepository();
+    const repository = new S3OutlookManifestRepository();
     for (const id of ['snap-1', 'snap-2', 'snap-3']) {
       await repository.save(mem.ctx, make_manifest(['m'], { snapshot_id: id }));
     }

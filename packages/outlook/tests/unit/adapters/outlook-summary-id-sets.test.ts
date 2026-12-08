@@ -9,7 +9,7 @@ import {
   load_snapshot_summaries,
   write_snapshot_summaries,
 } from '@wisecom/atlas-core/services/shared/snapshot-summary-store';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 import {
   OUTLOOK_SUMMARY_LAYOUT,
   outlook_summary_key,
@@ -57,7 +57,7 @@ const EXPECTED_COUNTS = { s1: 3, s2: 5, s3: 4 };
 
 async function saved(manifests: readonly Manifest[]) {
   const mem = in_memory_tenant_context();
-  const repo = new S3ManifestRepository();
+  const repo = new S3OutlookManifestRepository();
   for (const manifest of manifests) await repo.save(mem.ctx, manifest);
   return { mem, repo };
 }
@@ -117,7 +117,7 @@ describe('Outlook summary index without message IDs (#921)', () => {
 
   it('counts a summary written before #921 from its inline IDs, then migrates it on the next write', async () => {
     const mem = in_memory_tenant_context();
-    const repo = new S3ManifestRepository();
+    const repo = new S3OutlookManifestRepository();
     for (const manifest of CHAIN) await repo.save(mem.ctx, manifest);
     const legacy_rows = CHAIN.map((m) =>
       summarize_outlook_manifest(m, outlook_manifest_key(OWNER, m.snapshot_id)),
@@ -181,7 +181,7 @@ describe('Outlook summary index without message IDs (#921)', () => {
       new OwnerLeaseLostError({ workload: 'outlook', owner_id: OWNER }, 'lease lost'),
     );
 
-    await expect(new S3ManifestRepository().save(mem.ctx, CHAIN[0]!, lost)).rejects.toThrow(
+    await expect(new S3OutlookManifestRepository().save(mem.ctx, CHAIN[0]!, lost)).rejects.toThrow(
       OwnerLeaseLostError,
     );
 

@@ -1,6 +1,5 @@
 export { S3ObjectStorage } from '@/adapters/s3-object-storage.adapter';
 export { create_s3_client, S3_CLIENT_TOKEN } from '@/adapters/s3-client.factory';
-export { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
 export { ensure_bucket_exists, probe_bucket_immutability } from '@/adapters/s3-bucket-manager';
 export { invalid_bucket_name_error, resolve_tenant_bucket } from '@/adapters/tenant-bucket-name';
 export { ConfiguredBucketNameResolver } from '@/adapters/configured-bucket-name-resolver';

@@ -1,8 +1,6 @@
 import { type Container } from 'inversify';
 import type { S3Config, CryptoConfig } from '@wisecom/atlas-core';
 import {
-  MANIFEST_REPOSITORY_TOKEN,
-  MAILBOX_DELTA_CURSOR_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
   STORAGE_CHECK_USE_CASE_TOKEN,
   STORAGE_DISPOSER_TOKEN,
@@ -18,8 +16,6 @@ import type {
 import { S3StorageInventory } from '@/adapters/s3-storage-inventory';
 import { ConfiguredBucketNameResolver } from '@/adapters/configured-bucket-name-resolver';
 import { create_s3_client, S3_CLIENT_TOKEN } from '@/adapters/s3-client.factory';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
-import { S3MailboxDeltaCursorRepository } from '@/adapters/s3-mailbox-delta-cursor-repository.adapter';
 import { S3IdentityRegistryRepository } from '@/adapters/s3-identity-registry-repository.adapter';
 import { DefaultTenantContextFactory } from '@/adapters/tenant-context.factory';
 import { StorageCheckService } from '@/services/storage-check.service';
@@ -43,11 +39,6 @@ export function bind_s3_storage(container: Container, config: S3Config & CryptoC
   container.bind<BucketNameResolver>(BUCKET_NAME_RESOLVER_TOKEN).toConstantValue(bucket_names);
 
   container.bind(TENANT_CONTEXT_FACTORY_TOKEN).to(DefaultTenantContextFactory).inSingletonScope();
-  container.bind(MANIFEST_REPOSITORY_TOKEN).to(S3ManifestRepository).inSingletonScope();
-  container
-    .bind(MAILBOX_DELTA_CURSOR_REPOSITORY_TOKEN)
-    .to(S3MailboxDeltaCursorRepository)
-    .inSingletonScope();
   container
     .bind(IDENTITY_REGISTRY_REPOSITORY_TOKEN)
     .to(S3IdentityRegistryRepository)

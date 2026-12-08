@@ -4,7 +4,7 @@ import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory
 import { record_lock_policies } from '@wisecom/atlas-types/testing/lock-policy-recorder';
 import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/run-object-lock';
 import { S3MailboxDeltaCursorRepository } from '@/adapters/s3-mailbox-delta-cursor-repository.adapter';
-import { S3ManifestRepository } from '@/adapters/s3-manifest-repository.adapter';
+import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 /**
  * Issue #919: cursors, pointers and the summary index are replaced on every run, so a lock on them
@@ -46,7 +46,7 @@ async function save_run(decorate: (storage: ObjectStorage) => ObjectStorage) {
   const recorder = record_lock_policies(harness.ctx.storage);
   const ctx: TenantContext = { ...harness.ctx, storage: decorate(recorder.storage) };
 
-  await new S3ManifestRepository().save(ctx, MANIFEST);
+  await new S3OutlookManifestRepository().save(ctx, MANIFEST);
   await new S3MailboxDeltaCursorRepository().save(ctx, {
     owner_id: OWNER,
     delta_links: {},
