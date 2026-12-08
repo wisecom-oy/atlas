@@ -4,7 +4,7 @@ import type { TenantContextFactory } from '@wisecom/atlas-types';
 import type { MailboxConnector, MailFolder } from '@wisecom/atlas-types';
 import type { ManifestRepository, MailboxDeltaCursorRepository } from '@wisecom/atlas-types';
 import type { StatusUseCase, MailboxStatusResult, FolderStatus } from '@wisecom/atlas-types';
-import { assert_mailbox_exists } from '@wisecom/atlas-core/services/shared/mailbox-assertions';
+import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
 import {
   TENANT_CONTEXT_FACTORY_TOKEN,
   MAILBOX_CONNECTOR_TOKEN,

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fold_drive_snapshot_chain,
   select_drive_manifest_chain,
-} from '@/services/shared/drive-snapshot-chain';
+} from '@/shared/snapshot-chain-fold';
 
 interface TestEntry {
   readonly file_id: string;

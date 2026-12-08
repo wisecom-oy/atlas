@@ -1,4 +1,4 @@
-import { assert_mailbox_exists } from '@wisecom/atlas-core/services/shared/mailbox-assertions';
+import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
 import type {
   MailboxConnector,
   MailboxPurpose,

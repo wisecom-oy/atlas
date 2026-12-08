@@ -1,9 +1,9 @@
-import { fold_drive_snapshot_chain } from '@wisecom/atlas-core/services/shared/drive-snapshot-chain';
-import type { DriveChainEntry } from '@wisecom/atlas-core/services/shared/drive-snapshot-chain';
+import { fold_drive_snapshot_chain } from '@/shared/snapshot-chain-fold';
+import type { DriveChainEntry } from '@/shared/snapshot-chain-fold';
 import {
   load_drive_manifest_chain,
   type DriveManifestLookup,
-} from '@wisecom/atlas-core/services/shared/drive-manifest-chain-loader';
+} from '@/shared/manifest-chain-loader';
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { DriveManifestEntry } from '@/drive-ports';
 import { is_file_entry } from '@/shared/entry-kind';

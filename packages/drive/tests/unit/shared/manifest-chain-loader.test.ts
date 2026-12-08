@@ -6,11 +6,11 @@ import {
   snapshot_epoch_of_key,
   type DriveChainLink,
   type DriveManifestLookup,
-} from '@/services/shared/drive-manifest-chain-loader';
+} from '@/shared/manifest-chain-loader';
 
 /**
- * The drive chain loader lives in core so the drive restore, save and verify paths read a chain
- * the same way. The refusal cases stay covered in the drive package.
+ * The drive chain loader is shared so the drive restore, save and verify paths read a chain the
+ * same way. The damaged-manifest refusal cases are covered in `manifest-chain-unreadable.test.ts`.
  */
 const CTX = {} as TenantContext;
 

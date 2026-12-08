@@ -240,7 +240,7 @@ def test_14_the_newest_snapshot_does_not_bring_the_deleted_file_back(
 ) -> None:
     """The tombstone wins over the earlier stored version: the file is not restorable any more.
 
-    The chain keeps each file's newest entry (`drive-snapshot-chain.ts:30-45`) and drops a
+    The chain keeps each file's newest entry (`snapshot-chain-fold.ts:30-45`) and drops a
     `deleted` one (`manifest-chain.ts:55-61`), so a filter naming the file matches nothing and
     exits 7. The same filter restores it from the earlier snapshot in the next test.
     """

@@ -1,4 +1,4 @@
-import { fold_drive_snapshot_chain } from '@wisecom/atlas-core/services/shared/drive-snapshot-chain';
+import { fold_drive_snapshot_chain } from '@/shared/snapshot-chain-fold';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import type { ReadableManifestListing } from '@wisecom/atlas-types';
 

@@ -4,8 +4,8 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { NotFoundError, UnreadableObjectsError } from '@wisecom/atlas-types';
-import { select_drive_manifest_chain } from '@/services/shared/drive-snapshot-chain';
-import { read_chain_manifests } from '@/services/shared/chain-manifest-reads';
+import { select_drive_manifest_chain } from '@/shared/snapshot-chain-fold';
+import { read_chain_manifests } from '@wisecom/atlas-core/services/shared/chain-manifest-reads';
 
 /**
  * Manifest lookups for one owning segment. The two providers name the listing after what they own
