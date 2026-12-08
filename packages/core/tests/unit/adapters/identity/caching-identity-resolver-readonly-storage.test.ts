@@ -6,7 +6,7 @@ import type {
   TenantContextFactory,
   UserIdentityResolver,
 } from '@wisecom/atlas-types';
-import { logger } from '@wisecom/atlas-core/utils/logger';
+import { logger } from '@/utils/logger';
 import { CachingIdentityResolver } from '@/adapters/identity/caching-identity-resolver.adapter';
 
 // Issue #768: `verify` or `list` against a copy of the bucket, given an email owner and read-only
