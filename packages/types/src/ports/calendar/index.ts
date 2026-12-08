@@ -38,6 +38,7 @@ export type {
   CalendarSdkSaveOptions,
   CalendarSdkSaveResult,
   CalendarSdkStatusResult,
+  CalendarSdkStats,
 } from '@/ports/calendar/api.port';
 export type {
   CalendarStoredAttachmentInfo,

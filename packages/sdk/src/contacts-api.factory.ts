@@ -14,6 +14,7 @@ import type {
   ContactsRestoreUseCase,
   ContactsSaveUseCase,
   ContactsStatusUseCase,
+  ContactsStatsUseCase,
   ContactsSdkRestoreOptions,
   ContactsVerificationUseCase,
   UserIdentityResolver,
@@ -25,6 +26,7 @@ import {
   CONTACTS_RESTORE_USE_CASE_TOKEN,
   CONTACTS_SAVE_USE_CASE_TOKEN,
   CONTACTS_STATUS_USE_CASE_TOKEN,
+  CONTACTS_STATS_USE_CASE_TOKEN,
   CONTACTS_VERIFICATION_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
@@ -50,6 +52,7 @@ interface ContactsApiScope {
   readonly prune: SnapshotPruneUseCase;
   readonly save: ContactsSaveUseCase;
   readonly status: ContactsStatusUseCase;
+  readonly stats: ContactsStatsUseCase;
   /** Resolves a mailbox address to its Entra object id through Microsoft 365. */
   readonly resolve_mailbox_id: (mailbox: string) => Promise<string>;
   /** Resolves a mailbox address for a method that only reads backups already in storage. */
@@ -82,6 +85,7 @@ function resolve_contacts_api_scope(tenant_id: string, container: Container): Co
   const prune = container.get<SnapshotPruneUseCase>(CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
   const save = container.get<ContactsSaveUseCase>(CONTACTS_SAVE_USE_CASE_TOKEN);
   const status = container.get<ContactsStatusUseCase>(CONTACTS_STATUS_USE_CASE_TOKEN);
+  const stats = container.get<ContactsStatsUseCase>(CONTACTS_STATS_USE_CASE_TOKEN);
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
   return {
@@ -95,6 +99,7 @@ function resolve_contacts_api_scope(tenant_id: string, container: Container): Co
     prune,
     save,
     status,
+    stats,
     resolve_mailbox_id: (mailbox) => resolve_owner_object_id(identity, tenant_id, mailbox),
     resolve_stored_mailbox_id: (mailbox) =>
       resolve_owner_object_id(identity, tenant_id, mailbox, 'stored_backups'),
@@ -177,15 +182,24 @@ function build_contacts_restore_api(scope: ContactsApiScope): Pick<ContactsApi, 
   };
 }
 
-/** Builds the ContactsApi `checkStatus` method, which peeks at Graph delta state with its Graph cost. */
-function build_contacts_status_api(scope: ContactsApiScope): Pick<ContactsApi, 'checkStatus'> {
-  const { tenant_id, status, resolve_mailbox_id } = scope;
+/**
+ * Builds the ContactsApi status methods: `checkStatus`, which peeks at Graph delta state with its
+ * Graph cost, and `getStats`, which reads stored backups only.
+ */
+function build_contacts_status_api(
+  scope: ContactsApiScope,
+): Pick<ContactsApi, 'checkStatus' | 'getStats'> {
+  const { tenant_id, status, stats, resolve_mailbox_id, resolve_stored_mailbox_id } = scope;
   return {
     async checkStatus(mailbox) {
       const [result, graph_cost] = await run_with_cost_tracking(async () =>
         status.check_contacts_status(tenant_id, await resolve_mailbox_id(mailbox)),
       );
       return camelize({ ...result, graph_cost });
+    },
+    async getStats(mailbox) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(await stats.get_contacts_stats(tenant_id, mailbox_id));
     },
   };
 }

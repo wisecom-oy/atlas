@@ -3,24 +3,23 @@ import type { Command } from 'commander';
 import type { Container } from 'inversify';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import type { StatsUseCase } from '@wisecom/atlas-types';
-import { STATS_USE_CASE_TOKEN } from '@wisecom/atlas-types';
-import type { BucketStats, MailboxStats, DriveStats } from '@wisecom/atlas-types';
-import { resolve_stored_owner } from '@/commands/shared/owner-resolution';
 import { print_bucket_stats, print_mailbox_stats } from '@/commands/stats/outlook.view';
 import { print_drive_stats } from '@/commands/stats/drive.view';
+import { print_calendar_stats, print_contacts_stats } from '@/commands/stats/full-snapshot.view';
+import {
+  collect_service_stats,
+  resolve_stats_services,
+  type CollectedStats,
+} from '@/commands/stats/stats-collection';
 import {
   reject_retired_short,
   with_tenant,
   STATS_SERVICES,
 } from '@/commands/shared/shared-options';
 import { register_stats_storage_command } from '@/commands/stats/storage.command';
-import { resolve_site_id } from '@/commands/sharepoint/site-resolution';
 import { print_json, run_with_json_logging } from '@/commands/shared/json-output';
 
 type ContainerFactory = () => Container;
-type StatsServiceName = 'outlook' | 'onedrive' | 'sharepoint';
-type ServiceStats = BucketStats | MailboxStats | DriveStats;
 
 interface StatsOptions {
   tenant?: string;
@@ -32,15 +31,19 @@ interface StatsOptions {
   json?: boolean;
 }
 
-const SERVICE_NAMES: StatsServiceName[] = ['outlook', 'onedrive', 'sharepoint'];
 const DEFAULT_TOP = '20';
 
 /** Registers the `atlas stats` subcommand for storage statistics. */
 export function register_stats_command(program: Command, get_container: ContainerFactory): void {
   const command = program
     .command('stats')
-    .description('Show storage statistics for Outlook, OneDrive, and SharePoint backups')
-    .option('-m, --mailbox <email|id>', 'Outlook statistics for a specific mailbox')
+    .description(
+      'Show backup statistics for Outlook, OneDrive, and SharePoint, and per mailbox for Calendar and Contacts',
+    )
+    .option(
+      '-m, --mailbox <email|id>',
+      'statistics for one mailbox: Outlook, or Calendar or Contacts with --service',
+    )
     .option('-o, --owner <email|id>', 'OneDrive statistics for a specific owner')
     .option('--site <url|id>', 'SharePoint statistics for a specific site')
     .addOption(
@@ -57,17 +60,13 @@ export function register_stats_command(program: Command, get_container: Containe
 /** Collects stats for every selected service, then prints tables or a single JSON payload. */
 async function execute_stats(container: Container, options: StatsOptions): Promise<void> {
   const tenant_id = resolve_tenant_id(container, options);
-  const services = resolve_services(options);
+  const services = resolve_stats_services(options);
   const top = parse_top(options.top ?? DEFAULT_TOP);
-  const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
 
-  const collect = async (): Promise<[StatsServiceName, ServiceStats][]> => {
-    const collected: [StatsServiceName, ServiceStats][] = [];
+  const collect = async (): Promise<CollectedStats[]> => {
+    const collected: CollectedStats[] = [];
     for (const service of services) {
-      collected.push([
-        service,
-        await collect_service_stats(container, stats, tenant_id, service, options),
-      ]);
+      collected.push(await collect_service_stats(container, tenant_id, service, options));
     }
     return collected;
   };
@@ -77,66 +76,31 @@ async function execute_stats(container: Container, options: StatsOptions): Promi
   if (options.json) {
     const [first] = collected;
     const payload =
-      collected.length === 1 && first !== undefined ? first[1] : Object.fromEntries(collected);
+      collected.length === 1 && first !== undefined
+        ? first.stats
+        : Object.fromEntries(collected.map(({ service, stats }) => [service, stats]));
     print_json(payload);
     return;
   }
-  for (const [, result] of collected) {
+  for (const result of collected) {
     await print_service_stats(result, top);
   }
 }
 
-/** Determines which services to query from scope flags and --service. */
-function resolve_services(options: StatsOptions): StatsServiceName[] {
-  const scoped: StatsServiceName[] = [];
-  if (options.mailbox) scoped.push('outlook');
-  if (options.owner) scoped.push('onedrive');
-  if (options.site) scoped.push('sharepoint');
-  if (scoped.length > 1) {
-    throw new Error('Use only one of --mailbox, --owner, or --site at a time');
+/** Dispatches to the view of the service the stats came from. */
+async function print_service_stats(collected: CollectedStats, top: number): Promise<void> {
+  switch (collected.service) {
+    case 'outlook':
+      if ('mailbox_count' in collected.stats) return print_bucket_stats(collected.stats);
+      return print_mailbox_stats(collected.stats);
+    case 'onedrive':
+    case 'sharepoint':
+      return print_drive_stats(collected.stats, top);
+    case 'calendar':
+      return print_calendar_stats(collected.stats);
+    case 'contacts':
+      return print_contacts_stats(collected.stats);
   }
-
-  // Commander has already rejected anything outside STATS_SERVICES.
-  const requested = options.service ?? 'all';
-  if (scoped.length === 1) {
-    if (requested !== 'all' && requested !== scoped[0]) {
-      throw new Error(`--service ${requested} conflicts with the ${scoped[0]} scope flag`);
-    }
-    return scoped;
-  }
-  return requested === 'all' ? [...SERVICE_NAMES] : [requested as StatsServiceName];
-}
-
-/** Fetches stats for one service, resolving mailbox/owner/site scope flags. */
-async function collect_service_stats(
-  container: Container,
-  stats: StatsUseCase,
-  tenant_id: string,
-  service: StatsServiceName,
-  options: StatsOptions,
-): Promise<ServiceStats> {
-  if (service === 'outlook') {
-    if (!options.mailbox) return stats.get_bucket_stats(tenant_id);
-    const owner = await resolve_stored_owner(container, tenant_id, options.mailbox);
-    return stats.get_mailbox_stats(tenant_id, owner.object_id);
-  }
-  if (service === 'onedrive') {
-    if (!options.owner) return stats.get_onedrive_stats(tenant_id);
-    const owner = await resolve_stored_owner(container, tenant_id, options.owner);
-    return stats.get_onedrive_stats(tenant_id, owner.object_id);
-  }
-  if (!options.site) return stats.get_sharepoint_stats(tenant_id);
-  return stats.get_sharepoint_stats(
-    tenant_id,
-    await resolve_site_id(container, tenant_id, options.site),
-  );
-}
-
-/** Dispatches to the matching view based on the result shape. */
-async function print_service_stats(result: ServiceStats, top: number): Promise<void> {
-  if ('service' in result) return print_drive_stats(result, top);
-  if ('mailbox_count' in result) return print_bucket_stats(result);
-  return print_mailbox_stats(result);
 }
 
 /** Resolves the tenant ID from CLI flag or config. */
