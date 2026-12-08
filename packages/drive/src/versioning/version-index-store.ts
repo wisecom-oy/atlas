@@ -5,7 +5,13 @@ import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-json-
 import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
 import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
-import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
+import { logger } from '@wisecom/atlas-core/utils/logger';
+import type {
+  DriveFileVersionIndexView,
+  DriveFileVersionRecord,
+  DriveVersionWatermark,
+} from '@/drive-ports';
+import { later_watermark } from '@/versioning/version-watermark';
 
 /**
  * Parallel GETs per index read. The objects are small and independent, so the scan is
@@ -151,4 +157,34 @@ export async function read_version_index_object_if_present(
     if (is_absent_object_error(err)) return undefined;
     throw err;
   }
+}
+
+/**
+ * Rebuilds each file's dedup watermark from merged index rows, logging each index object that
+ * could not be read.
+ *
+ * Only rows written by version sync carry `version_id`; the rows copied from manifest entries
+ * describe the file's current state, and letting those set the watermark would skip historical
+ * versions that were never captured. An unreadable index object is left out: its versions are then
+ * downloaded again rather than skipped, which costs time but loses nothing.
+ */
+export function rebuild_version_watermarks(
+  merged: MergedVersionIndexes,
+): Record<string, DriveVersionWatermark> {
+  for (const key of merged.unreadable_keys) {
+    logger.warn(`Version index ${key} could not be read; its versions will be captured again`);
+  }
+  const watermarks: Record<string, DriveVersionWatermark> = {};
+  for (const [file_id, versions] of merged.versions_by_file) {
+    for (const version of versions) {
+      if (!version.version_id) continue;
+      const next = later_watermark(
+        watermarks[file_id],
+        version.last_modified_at,
+        version.version_id,
+      );
+      if (next !== undefined && typeof next !== 'string') watermarks[file_id] = next;
+    }
+  }
+  return watermarks;
 }

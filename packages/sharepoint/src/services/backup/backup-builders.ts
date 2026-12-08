@@ -1,6 +1,12 @@
-// Deliberately not shared with the OneDrive copy (#306): 68 differing lines of 432. The
-// manifests they build differ in their identity fields and in what each provider records per
-// entry, so the shared version would be generic over almost every line.
+// Not shared with the OneDrive copy yet (#306, re-measured in #1041): 585 lines combined without
+// this comment, about 92 differing when compared function by function. Most of that is drift rather
+// than provider identity: `build_success_result` takes a scan-figures object in SharePoint and
+// positional counts in OneDrive (about 41), the cursor tracking type differs (about 17, besides
+// OneDrive's `folder_scope`), SharePoint alone has `build_package_warnings`, and
+// `build_empty_result` orders its parameters differently. `build_snapshot_manifest` differs only in
+// `owner_email` or `site_url`. `persist_snapshot_backup` is identical but writes through this
+// provider's repository ports. #1070 tracks aligning the signatures so the common part can move to
+// drive.
 import type {
   HeldOwnerLease,
   ManifestObjectLockPolicy,
@@ -20,8 +26,10 @@ import type {
 } from '@wisecom/atlas-types';
 import type { PackageReport } from '@wisecom/atlas-core/services/shared/package-item-reporter';
 import type { SharePointLibraryScanResult } from '@/services/backup/backup-library-scan';
-import type { RunVersionCollector, VersionSyncResult } from '@/services/versioning/version-sync';
+import type { RunVersionCollector } from '@/services/versioning/version-sync';
 import { count_file_entries, records_file_content } from '@wisecom/atlas-drive/shared/entry-kind';
+
+export { accumulate_version_stats } from '@wisecom/atlas-drive/versioning/version-stats';
 
 /**
  * Flattens per-library package reports into backup summary warnings.
@@ -231,22 +239,6 @@ export function build_empty_result(
       healthy,
     },
   };
-}
-
-export function accumulate_version_stats(
-  result: VersionSyncResult,
-  current: {
-    total_versions_stored: number;
-    total_versions_unavailable: number;
-    total_versions_failed: number;
-  },
-  set: (stored: number, unavailable: number, failed: number) => void,
-): void {
-  set(
-    current.total_versions_stored + result.new_versions_stored,
-    current.total_versions_unavailable + result.versions_unavailable,
-    current.total_versions_failed + result.versions_failed,
-  );
 }
 
 /**
