@@ -13,6 +13,8 @@ import type {
   OutlookSnapshotManifest,
   OutlookMailboxSummary,
   OutlookMailboxStatus,
+  CalendarSdkStatusResult,
+  ContactsSdkStatusResult,
   OneDriveSdkBackupOptions,
   OneDriveSdkBackupResult,
   OneDriveSdkRestoreOptions,
@@ -81,6 +83,10 @@ const onedrive_results_are_camel: NoSnakeKeys<
   OneDriveSdkBackupResult | OneDriveSdkSnapshotManifest | OneDriveSdkStatusResult
 > = true;
 
+const mailbox_status_results_are_camel: NoSnakeKeys<
+  CalendarSdkStatusResult | ContactsSdkStatusResult
+> = true;
+
 const sharepoint_options_are_camel: NoSnakeKeys<
   SharePointSdkBackupOptions | SharePointSdkRestoreOptions
 > = true;
@@ -100,9 +106,10 @@ describe('public surface', () => {
       onedrive_results_are_camel,
       sharepoint_options_are_camel,
       sharepoint_results_are_camel,
+      mailbox_status_results_are_camel,
       cost_is_camel,
       object_lock_request_is_camel,
-    ]).toEqual(Array.from({ length: 10 }, () => true));
+    ]).toEqual(Array.from({ length: 11 }, () => true));
   });
 
   it('keeps the keys of maps Atlas did not choose', () => {

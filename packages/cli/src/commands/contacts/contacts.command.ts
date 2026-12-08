@@ -23,6 +23,10 @@ import {
   type ContactsSaveCommandOptions,
 } from '@/commands/contacts/save.handlers';
 import {
+  execute_contacts_status,
+  type ContactsStatusCommandOptions,
+} from '@/commands/contacts/status.handlers';
+import {
   collect_repeated_value,
   with_object_lock,
   with_output,
@@ -51,7 +55,7 @@ export function register_contacts_command(program: Command, get_container: Conta
   const group = program
     .command('contacts')
     .description(
-      'Personal Outlook contacts backup, restore, list, read, verify, save, and deletion commands',
+      'Personal Outlook contacts backup, restore, list, read, verify, save, status, and deletion commands',
     );
   register_contacts_backup(group, get_container);
   register_contacts_restore(group, get_container);
@@ -59,6 +63,7 @@ export function register_contacts_command(program: Command, get_container: Conta
   register_contacts_read(group, get_container);
   register_contacts_verify(group, get_container);
   register_contacts_save(group, get_container);
+  register_contacts_status(group, get_container);
   register_contacts_delete(group, get_container);
   register_prune_command(group, get_container, {
     workload: 'contacts',
@@ -172,5 +177,15 @@ function register_contacts_save(group: Command, get_container: ContainerFactory)
   with_overwrite_yes(command);
   with_tenant(command).action((options: ContactsSaveCommandOptions) =>
     execute_contacts_save(get_container(), options),
+  );
+}
+
+function register_contacts_status(group: Command, get_container: ContainerFactory): void {
+  const command = group
+    .command('status')
+    .description('Check if a mailbox contacts backup is up to date (delta peek, no backup runs)')
+    .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION);
+  with_tenant(command).action((options: ContactsStatusCommandOptions) =>
+    execute_contacts_status(get_container(), options),
   );
 }

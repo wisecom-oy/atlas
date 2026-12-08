@@ -23,6 +23,10 @@ import {
   type CalendarSaveCommandOptions,
 } from '@/commands/calendar/save.handlers';
 import {
+  execute_calendar_status,
+  type CalendarStatusCommandOptions,
+} from '@/commands/calendar/status.handlers';
+import {
   collect_repeated_value,
   with_object_lock,
   with_output,
@@ -51,7 +55,7 @@ export function register_calendar_command(program: Command, get_container: Conta
   const group = program
     .command('calendar')
     .description(
-      'Outlook calendar backup, restore, list, read, verify, save, prune, and deletion commands',
+      'Outlook calendar backup, restore, list, read, verify, save, status, prune, and deletion commands',
     );
   register_calendar_backup(group, get_container);
   register_calendar_restore(group, get_container);
@@ -59,6 +63,7 @@ export function register_calendar_command(program: Command, get_container: Conta
   register_calendar_read(group, get_container);
   register_calendar_verify(group, get_container);
   register_calendar_save(group, get_container);
+  register_calendar_status(group, get_container);
   register_calendar_delete(group, get_container);
   register_prune_command(group, get_container, {
     workload: 'calendar',
@@ -174,5 +179,15 @@ function register_calendar_save(group: Command, get_container: ContainerFactory)
   with_overwrite_yes(command);
   with_tenant(command).action((options: CalendarSaveCommandOptions) =>
     execute_calendar_save(get_container(), options),
+  );
+}
+
+function register_calendar_status(group: Command, get_container: ContainerFactory): void {
+  const command = group
+    .command('status')
+    .description('Check if a mailbox calendar backup is up to date (delta peek, no backup runs)')
+    .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION);
+  with_tenant(command).action((options: CalendarStatusCommandOptions) =>
+    execute_calendar_status(get_container(), options),
   );
 }

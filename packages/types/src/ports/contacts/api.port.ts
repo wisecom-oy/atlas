@@ -12,6 +12,7 @@ import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TargetTenantOption } from '@/ports/atlas/tenant.port';
 import type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
 import type { ContactsSaveOptions, ContactsSaveResult } from '@/ports/contacts/save.port';
+import type { ContactsStatusResult } from '@/ports/contacts/status.port';
 import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
@@ -43,6 +44,7 @@ export type ContactsSdkSaveOptions = Camelize<
 > &
   SdkOperationOptions;
 export type ContactsSdkSaveResult = Camelize<ContactsSaveResult>;
+export type ContactsSdkStatusResult = Camelize<ContactsStatusResult>;
 
 /** Mailbox arguments accept an Entra object ID or a mail address. */
 export interface ContactsApi {
@@ -99,4 +101,11 @@ export interface ContactsApi {
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.
    */
   quarantine(storageKey: string): Promise<SdkQuarantineResult>;
+  /**
+   * Counts each contact folder's pending changes with a Graph delta read from the stored link,
+   * without saving the link it advances to, so the next `backup` still picks up every change.
+   * Writes no cursor, snapshot or lease. Rejects with `AuthError` or `MailboxNotLicensedError`
+   * when Graph refuses the peek.
+   */
+  checkStatus(mailbox: string): Promise<ContactsSdkStatusResult>;
 }

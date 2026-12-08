@@ -89,6 +89,7 @@ export type {
   ContactsSdkStoredPhoto,
   ContactsSdkSaveOptions,
   ContactsSdkSaveResult,
+  ContactsSdkStatusResult,
 } from '@wisecom/atlas-types';
 
 export type {
@@ -106,6 +107,7 @@ export type {
   CalendarSdkStoredAttachment,
   CalendarSdkSaveOptions,
   CalendarSdkSaveResult,
+  CalendarSdkStatusResult,
 } from '@wisecom/atlas-types';
 
 export type {

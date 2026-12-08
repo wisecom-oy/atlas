@@ -13,6 +13,7 @@ import type {
   CalendarDeletionUseCase,
   CalendarRestoreUseCase,
   CalendarSaveUseCase,
+  CalendarStatusUseCase,
   CalendarSdkRestoreOptions,
   CalendarVerificationUseCase,
   UserIdentityResolver,
@@ -23,9 +24,11 @@ import {
   CALENDAR_DELETION_USE_CASE_TOKEN,
   CALENDAR_RESTORE_USE_CASE_TOKEN,
   CALENDAR_SAVE_USE_CASE_TOKEN,
+  CALENDAR_STATUS_USE_CASE_TOKEN,
   CALENDAR_VERIFICATION_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
+import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
 import { adapt_prune_options } from '@/snapshot-prune-options';
@@ -46,6 +49,7 @@ interface CalendarApiScope {
   readonly deletion: CalendarDeletionUseCase;
   readonly prune: SnapshotPruneUseCase;
   readonly save: CalendarSaveUseCase;
+  readonly status: CalendarStatusUseCase;
   /** Resolves a mailbox address to its Entra object id through Microsoft 365. */
   readonly resolve_mailbox_id: (mailbox: string) => Promise<string>;
   /** Resolves a mailbox address for a method that only reads backups already in storage. */
@@ -59,6 +63,7 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
     ...build_calendar_backup_api(scope),
     ...build_calendar_restore_api(scope),
     ...build_calendar_save_api(scope),
+    ...build_calendar_status_api(scope),
     ...build_calendar_catalog_api(scope),
     ...build_calendar_deletion_api(scope),
     ...build_quarantine_api(scope),
@@ -76,6 +81,7 @@ function resolve_calendar_api_scope(tenant_id: string, container: Container): Ca
   const deletion = container.get<CalendarDeletionUseCase>(CALENDAR_DELETION_USE_CASE_TOKEN);
   const prune = container.get<SnapshotPruneUseCase>(CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
   const save = container.get<CalendarSaveUseCase>(CALENDAR_SAVE_USE_CASE_TOKEN);
+  const status = container.get<CalendarStatusUseCase>(CALENDAR_STATUS_USE_CASE_TOKEN);
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
   return {
@@ -88,6 +94,7 @@ function resolve_calendar_api_scope(tenant_id: string, container: Container): Ca
     deletion,
     prune,
     save,
+    status,
     resolve_mailbox_id: (mailbox) => resolve_owner_object_id(identity, tenant_id, mailbox),
     resolve_stored_mailbox_id: (mailbox) =>
       resolve_owner_object_id(identity, tenant_id, mailbox, 'stored_backups'),
@@ -166,6 +173,19 @@ function build_calendar_restore_api(scope: CalendarApiScope): Pick<CalendarApi, 
           },
         ),
       );
+    },
+  };
+}
+
+/** Builds the CalendarApi `checkStatus` method, which peeks at Graph delta state with its Graph cost. */
+function build_calendar_status_api(scope: CalendarApiScope): Pick<CalendarApi, 'checkStatus'> {
+  const { tenant_id, status, resolve_mailbox_id } = scope;
+  return {
+    async checkStatus(mailbox) {
+      const [result, graph_cost] = await run_with_cost_tracking(async () =>
+        status.check_calendar_status(tenant_id, await resolve_mailbox_id(mailbox)),
+      );
+      return camelize({ ...result, graph_cost });
     },
   };
 }
