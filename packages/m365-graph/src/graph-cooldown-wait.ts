@@ -7,8 +7,8 @@ import {
   get_active_throttle,
   get_active_throttle_pool,
   get_active_throttle_scope,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { MAX_COOLDOWN_RELEASE_JITTER_MS } from '@wisecom/atlas-core/services/shared/cooldown-release-jitter';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { MAX_COOLDOWN_RELEASE_JITTER_MS } from '@wisecom/atlas-core/services/shared/graph-traffic/cooldown-release-jitter';
 import { MAX_RETRY_AFTER_MS } from '@/graph-retry-after';
 import { race_abort } from '@/graph-attempt-cancellation';
 import { ThrottledError } from '@wisecom/atlas-types';

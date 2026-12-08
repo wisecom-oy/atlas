@@ -1,7 +1,7 @@
 import {
   clear_item_failure,
   record_item_failure,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import type { FailedItemLedger, TeamsRootFetchResult, TeamsThread } from '@wisecom/atlas-types';
 import {
   advance_hosted_recheck,

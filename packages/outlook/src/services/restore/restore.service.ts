@@ -1,6 +1,6 @@
 import { run_with_owner_lease_when_writable } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { inject, injectable } from 'inversify';
 import type { TenantContextFactory, TenantContext } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
@@ -43,7 +43,7 @@ import {
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 
 @injectable()
 export class RestoreService implements RestoreUseCase {

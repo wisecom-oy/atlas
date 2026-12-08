@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { create_graph_client } from '@wisecom/atlas-m365-graph';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   graph_json_response,
   held_graph_fetch,

@@ -6,8 +6,8 @@ import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifi
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { inject, injectable } from 'inversify';
 import type {
   SharePointSiteConnector,

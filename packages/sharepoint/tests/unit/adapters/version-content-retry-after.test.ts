@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client, HTTPMessageHandler } from '@microsoft/microsoft-graph-client';
-import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   binary_graph_response,
   queued_graph_fetch,

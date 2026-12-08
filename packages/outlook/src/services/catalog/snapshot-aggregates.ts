@@ -6,8 +6,8 @@ import {
   type OutlookSnapshotAggregates,
   type SnapshotFolderTotals,
 } from '@wisecom/atlas-types';
-import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-json-reader';
-import { stored_count } from '@wisecom/atlas-core/services/shared/snapshot-summary-layout';
+import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
+import { stored_count } from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-layout';
 
 const HASHED_ID_PATTERN = /^[A-Za-z0-9_-]*$/;
 /** The folder `stats -m` reports for an entry that names none. */

@@ -1,4 +1,4 @@
-import type { FullSnapshotManifestLayout } from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-store';
+import type { FullSnapshotManifestLayout } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-manifest-store';
 import { contacts_manifest_key, contacts_manifest_prefix } from '@/services/shared/storage-keys';
 
 /** How the contacts workload lays out and shapes its snapshot manifests. */

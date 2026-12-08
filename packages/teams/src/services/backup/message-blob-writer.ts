@@ -1,4 +1,4 @@
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import type { TeamsGraphResource } from '@wisecom/atlas-types';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import { canonical_json } from '@/services/shared/canonical-json';

@@ -5,7 +5,7 @@ import {
   UnreadableContentError,
   UnsupportedFormatVersionError,
 } from '@wisecom/atlas-types';
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import { canonical_json } from '@/services/shared/canonical-json';
 import {
   stub_encrypted_object_store,

@@ -1,4 +1,4 @@
-import { return_or_raise_partial } from '@wisecom/atlas-core/services/shared/unreadable-object-report';
+import { return_or_raise_partial } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import {
   NotFoundError,
   UnreadableContentError,

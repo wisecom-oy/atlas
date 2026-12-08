@@ -6,12 +6,12 @@ import type {
 import {
   parse_stored_object_lock,
   summarize_manifest_object_lock,
-} from '@wisecom/atlas-core/services/shared/manifest-object-lock';
+} from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
 import {
   optional_string,
   stored_count,
   type SnapshotSummaryLayout,
-} from '@wisecom/atlas-core/services/shared/snapshot-summary-layout';
+} from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-layout';
 import {
   read_drive_manifest,
   type DriveManifestLayout,

@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
-import { ArchiveDestinationError } from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
-import { add_file_to_archive } from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+import { ArchiveDestinationError } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
+import { add_file_to_archive } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 import {
   ONEDRIVE_MANIFEST_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
@@ -18,7 +18,7 @@ import type {
 } from '@wisecom/atlas-types';
 import { OneDriveSaveService } from '@/services/save/save.service';
 import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 
 /**
  * Issue #344: a consumer that disconnects mid-export takes the destination with it, and every
@@ -26,26 +26,29 @@ import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shar
  * to put the bytes, so it stops at the first entry that cannot be written.
  */
 
-vi.mock('@wisecom/atlas-core/services/shared/file-save-zip-writer', async (import_original) => {
-  const actual = await import_original<typeof FileSaveZipWriterModule>();
-  const archive = {
-    append: vi.fn(),
-    finalize: vi.fn().mockResolvedValue(undefined),
-    pointer: vi.fn().mockReturnValue(4096),
-  };
-  return {
-    ...actual,
-    create_file_archive: vi.fn().mockReturnValue({
-      archive,
-      promise: Promise.resolve(4096),
-      drain: vi.fn().mockResolvedValue(undefined),
-      publish: vi.fn().mockResolvedValue(undefined),
-      abort: vi.fn().mockResolvedValue(undefined),
-    }),
-    add_file_to_archive: vi.fn(),
-    finalize_file_archive: vi.fn().mockResolvedValue(undefined),
-  };
-});
+vi.mock(
+  '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer',
+  async (import_original) => {
+    const actual = await import_original<typeof FileSaveZipWriterModule>();
+    const archive = {
+      append: vi.fn(),
+      finalize: vi.fn().mockResolvedValue(undefined),
+      pointer: vi.fn().mockReturnValue(4096),
+    };
+    return {
+      ...actual,
+      create_file_archive: vi.fn().mockReturnValue({
+        archive,
+        promise: Promise.resolve(4096),
+        drain: vi.fn().mockResolvedValue(undefined),
+        publish: vi.fn().mockResolvedValue(undefined),
+        abort: vi.fn().mockResolvedValue(undefined),
+      }),
+      add_file_to_archive: vi.fn(),
+      finalize_file_archive: vi.fn().mockResolvedValue(undefined),
+    };
+  },
+);
 vi.mock('@wisecom/atlas-core/utils/zone-identifier', () => ({
   mark_downloaded_from_internet: vi.fn().mockResolvedValue(undefined),
 }));

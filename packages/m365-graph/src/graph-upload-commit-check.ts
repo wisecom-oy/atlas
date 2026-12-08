@@ -10,7 +10,7 @@
  * unchanged count, or a read that fails, keeps the `UploadCommitUnknownError`, since Exchange may
  * still finish the commit after the last read. Nothing is ever sent again.
  */
-import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
 import { sleep } from '@/graph-attempt-cancellation';

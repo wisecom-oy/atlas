@@ -1,4 +1,4 @@
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import type {
   CalendarAttachmentRecord,

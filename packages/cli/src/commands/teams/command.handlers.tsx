@@ -1,8 +1,8 @@
 import type { Container } from 'inversify';
 import { Box } from 'ink';
 import { logger } from '@wisecom/atlas-core';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type {
   TeamsBackupOptions,
   TeamsBackupResult,

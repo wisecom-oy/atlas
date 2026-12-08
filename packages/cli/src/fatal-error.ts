@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 import { logger } from '@wisecom/atlas-core';
-import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
-import { is_tls_certificate_failure } from '@wisecom/atlas-core/services/shared/tls-certificate-failure';
+import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
+import { is_tls_certificate_failure } from '@wisecom/atlas-core/services/shared/error-classification/tls-certificate-failure';
 import {
   AtlasError,
   GraphUnavailableError,

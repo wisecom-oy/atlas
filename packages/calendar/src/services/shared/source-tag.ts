@@ -1,7 +1,7 @@
 import {
   atlas_property_id,
   extended_property_value,
-} from '@wisecom/atlas-core/services/shared/atlas-extended-property';
+} from '@wisecom/atlas-core/services/shared/restore-target/atlas-extended-property';
 
 /**
  * Single-value extended property that tags an event Atlas restored completely with the id of the

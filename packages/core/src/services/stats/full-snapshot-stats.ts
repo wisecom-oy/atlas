@@ -9,7 +9,7 @@ import {
   with_mailbox,
   type FullSnapshotCatalogManifests,
 } from '@/services/catalog/full-snapshot-catalog';
-import type { FullSnapshotManifest } from '@/services/shared/full-snapshot-manifest-store';
+import type { FullSnapshotManifest } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 import { with_aggregation_time } from '@/services/stats/aggregation-timer';
 import { require_every_summary } from '@/services/stats/require-every-summary';
 import { to_month_key } from '@/services/stats/stats-aggregator';

@@ -9,8 +9,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 import { exchange_limits_with } from './exchange-owner-rate-limits.fixtures';
 
 const WINDOW_MS = 600_000;

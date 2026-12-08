@@ -14,7 +14,7 @@ import {
 } from '@/services/backup/backup-builders';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import { is_download_refused } from '@wisecom/atlas-m365-graph';
-import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
 import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/transient-download-failure';
 import { classify_change_type } from '@/services/backup/change-classifier';

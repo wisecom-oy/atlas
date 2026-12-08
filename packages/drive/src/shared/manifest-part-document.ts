@@ -1,6 +1,6 @@
 import type { TenantCryptoContext } from '@wisecom/atlas-types';
 import { UnreadableObjectsError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-json-reader';
+import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
 
 /** The layout version of `entry_parts` this build writes and reads. */
 export const MANIFEST_PARTS_VERSION = 1;

@@ -27,7 +27,7 @@ import {
 } from '@/services/restore/restored-message-report';
 import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 import { resolve_folder_paths } from '@/services/shared/recorded-folder-catalog';
-import type { RunFatalError } from '@wisecom/atlas-core/services/shared/run-fatal-error';
+import type { RunFatalError } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { RestoreRoot } from '@/services/restore/restore-destination';
 import type {

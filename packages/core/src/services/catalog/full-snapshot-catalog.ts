@@ -7,8 +7,8 @@ import type {
 } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';
-import { return_or_raise_partial } from '@/services/shared/unreadable-object-report';
-import type { FullSnapshotManifest } from '@/services/shared/full-snapshot-manifest-store';
+import { return_or_raise_partial } from '@/services/shared/stored-objects/unreadable-object-report';
+import type { FullSnapshotManifest } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 
 /** The manifest repository reads a Contacts or Calendar catalog makes; both repositories satisfy it. */
 export interface FullSnapshotCatalogManifests<

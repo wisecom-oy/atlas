@@ -1,19 +1,19 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import type { ArchiveTarget } from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+import type { ArchiveTarget } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 import {
   write_item_save_archive,
   type ArchiveEntrySink,
   type ItemSaveVisit,
-} from '@wisecom/atlas-core/services/shared/item-save-archive';
+} from '@wisecom/atlas-core/services/shared/save-archive/item-save-archive';
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   resolve_save_target,
   settle_empty_save_target,
   settle_failed_save_target,
-} from '@wisecom/atlas-core/services/shared/save-archive-target';
+} from '@wisecom/atlas-core/services/shared/save-archive/save-archive-target';
 import { inject, injectable } from 'inversify';
 import {
   CALENDAR_MANIFEST_REPOSITORY_TOKEN,

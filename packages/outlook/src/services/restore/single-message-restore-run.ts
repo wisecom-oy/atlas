@@ -2,7 +2,7 @@ import type { RestoreResult } from '@wisecom/atlas-types';
 import {
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { open_restore_root } from '@/services/restore/restore-destination';
 import { restore_single_message } from '@/services/restore/restore-execution-orchestrator';
 import type { SingleMessageRestoreRun } from '@/services/restore/mailbox-restore-run';

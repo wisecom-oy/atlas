@@ -1,4 +1,4 @@
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import type { TenantContext } from '@wisecom/atlas-types';
 
 /** Encrypts and stores bytes under `key` unless the object already exists. Returns true when written. */

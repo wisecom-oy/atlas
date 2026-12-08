@@ -14,7 +14,7 @@ import {
 } from '@/services/save/archive-folder-writer';
 import type { MailboxSaveRun } from '@/services/save/mailbox-save-run';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 
 /** What a save returns before the service adds its snapshot id. */
 type ArchiveWriteResult = Omit<SaveResult, 'snapshot_id'> & { processed: number };

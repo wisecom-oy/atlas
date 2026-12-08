@@ -126,7 +126,7 @@ git commit -m "feat(sdk): add progress and cancellation contracts"
 
 **Files:**
 
-- Create: `packages/core/src/services/shared/operation-progress.ts`
+- Create: `packages/core/src/services/shared/run-lifecycle/operation-progress.ts`
 - Modify: `packages/core/src/services/verification/verification.service.ts`
 - Modify: `packages/outlook/src/services/backup/mailbox-sync.service.ts`
 - Modify: `packages/outlook/src/services/restore/restore.service.ts`

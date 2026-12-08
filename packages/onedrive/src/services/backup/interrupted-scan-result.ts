@@ -1,4 +1,4 @@
-import { finish_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { finish_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import type { OneDriveBackupOptions, OneDriveBackupResult } from '@wisecom/atlas-types';
 import { build_empty_result, unscanned_run_figures } from '@/services/backup/backup-builders';
 

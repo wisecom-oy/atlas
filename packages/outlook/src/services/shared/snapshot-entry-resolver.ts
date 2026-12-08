@@ -10,7 +10,7 @@ import { merge_snapshot_entries } from '@wisecom/atlas-core';
 import {
   load_snapshot_chain,
   resolve_message_ref,
-} from '@wisecom/atlas-core/services/shared/manifest-chain';
+} from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-chain';
 import { filter_entries_by_folder_name } from '@/services/restore/folder-restore-planner';
 import { apply_recoverable_items_policy } from '@/services/restore/recoverable-items-filter';
 import { list_selectable_folders } from '@/services/shared/recorded-folder-catalog';

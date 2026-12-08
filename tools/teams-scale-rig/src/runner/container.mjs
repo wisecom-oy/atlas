@@ -13,7 +13,7 @@ import {
   THROTTLE_COORDINATOR_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { StorageOwnerLeases } from '@wisecom/atlas-core/services/lease/storage-owner-leases';
 
 /**

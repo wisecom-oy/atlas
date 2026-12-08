@@ -5,7 +5,7 @@
  * before a send are cut short.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { with_graph_retry } from '@/graph-request-error-handler';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({

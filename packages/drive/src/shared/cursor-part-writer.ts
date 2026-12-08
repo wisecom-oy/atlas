@@ -1,10 +1,10 @@
 import type { TenantContext } from '@wisecom/atlas-types';
-import { state_names_key_check } from '@wisecom/atlas-core/services/shared/encrypted-state-reader';
+import { state_names_key_check } from '@wisecom/atlas-core/services/shared/stored-objects/encrypted-state-reader';
 import {
   write_encrypted_json,
   write_encrypted_json_text,
-} from '@wisecom/atlas-core/services/shared/stored-json-writer';
-import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/run-object-lock';
+} from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
+import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { BoundedTaskPool } from '@/shared/bounded-task-pool';
 import {
   build_bucket_item_maps,

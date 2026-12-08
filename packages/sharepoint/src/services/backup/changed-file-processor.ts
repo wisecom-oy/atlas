@@ -7,8 +7,8 @@ import type {
 import {
   clear_item_failure,
   record_item_failure,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { is_download_refused } from '@wisecom/atlas-m365-graph';
 import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/transient-download-failure';
 import {

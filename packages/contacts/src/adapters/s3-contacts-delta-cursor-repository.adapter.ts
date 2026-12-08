@@ -2,7 +2,7 @@ import {
   load_full_snapshot_cursor,
   save_full_snapshot_cursor,
   type FullSnapshotCursorLayout,
-} from '@wisecom/atlas-core/services/shared/full-snapshot-cursor-store';
+} from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-cursor-store';
 import type {
   ContactsDeltaCursor,
   ContactsDeltaCursorRepository,

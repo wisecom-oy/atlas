@@ -3,9 +3,9 @@ import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifi
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
-import { select_entries_by_id } from '@wisecom/atlas-core/services/shared/entry-id-selection';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
+import { select_entries_by_id } from '@wisecom/atlas-core/services/shared/snapshot-manifests/entry-id-selection';
 import { inject, injectable } from 'inversify';
 import type {
   ContactFolderRecord,

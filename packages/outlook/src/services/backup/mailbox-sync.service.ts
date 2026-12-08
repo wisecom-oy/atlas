@@ -1,5 +1,5 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/cancellable-run';
+import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { inject, injectable } from 'inversify';
 import type { TenantContextFactory } from '@wisecom/atlas-types';
 import type { HeldOwnerLease, OwnerLeasePort } from '@wisecom/atlas-types';
@@ -8,7 +8,7 @@ import type { MailboxDeltaCursorRepository } from '@wisecom/atlas-types';
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import type { MailboxSyncRun } from '@/services/backup/mailbox-sync-run';
 import {
   persist_mailbox_run,

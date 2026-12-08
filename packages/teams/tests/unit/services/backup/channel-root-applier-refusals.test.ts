@@ -3,7 +3,7 @@ import {
   is_retry_exhausted,
   MAX_FAILED_ITEM_ATTEMPTS,
   record_item_failure,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import type { FailedItemLedger } from '@wisecom/atlas-types';
 import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
 import { apply_root_changes, type ChannelRootRead } from './channel-root-applier-harness';

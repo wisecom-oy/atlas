@@ -1,7 +1,7 @@
 import type { TenantContext } from '@wisecom/atlas-types';
 import { is_unrecordable_failure } from '@/services/backup/message-payload-store';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { ManifestEntry, MessageAttachment } from '@wisecom/atlas-types';
 import type { AttachmentEntry } from '@wisecom/atlas-types';

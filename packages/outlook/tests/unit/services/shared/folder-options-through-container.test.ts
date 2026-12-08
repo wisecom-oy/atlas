@@ -7,7 +7,7 @@ import {
   TENANT_CONTEXT_FACTORY_TOKEN,
   THROTTLE_COORDINATOR_TOKEN,
 } from '@wisecom/atlas-types';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import type { MailboxConnector } from '@wisecom/atlas-types';
 import { bind_outlook } from '@/container';
 import { resolve_backup_folders } from '@/services/shared/folder-selector';

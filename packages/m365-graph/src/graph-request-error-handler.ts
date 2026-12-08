@@ -5,12 +5,12 @@ import {
   get_active_throttle,
   get_active_throttle_pool,
   get_active_throttle_scope,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   get_active_graph_outage_signal,
   record_graph_outage,
-} from '@wisecom/atlas-core/services/shared/graph-outage-latch';
-import { cooldown_release_jitter_ms } from '@wisecom/atlas-core/services/shared/cooldown-release-jitter';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { cooldown_release_jitter_ms } from '@wisecom/atlas-core/services/shared/graph-traffic/cooldown-release-jitter';
 import {
   MAX_RETRY_AFTER_MS,
   extract_requested_retry_after_ms,

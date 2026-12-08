@@ -12,7 +12,7 @@ import {
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { describe_peek_error } from '@wisecom/atlas-core/services/shared/status-peek-error';
+import { describe_peek_error } from '@wisecom/atlas-core/services/shared/status-peek/status-peek-error';
 import { register_calendar_command } from '@/commands/calendar/calendar.command';
 import { register_contacts_command } from '@/commands/contacts/contacts.command';
 import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';

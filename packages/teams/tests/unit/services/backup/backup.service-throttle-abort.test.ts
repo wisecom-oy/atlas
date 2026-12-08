@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scope_connector_throttling, with_graph_retry } from '@wisecom/atlas-m365-graph';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import type {
   TeamsConnector,
   TeamsIndexRepository,
@@ -14,7 +14,7 @@ import { TeamsBackupService } from '@/services/backup/backup.service';
 import { TEAM_ID, TENANT_ID } from './backup-service-harness';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
-vi.mock('@wisecom/atlas-core/services/shared/run-object-lock', () => ({
+vi.mock('@wisecom/atlas-core/services/shared/object-lock/run-object-lock', () => ({
   apply_run_retention: vi.fn(async (ctx: unknown) => ({ ctx })),
 }));
 

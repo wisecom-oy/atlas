@@ -19,12 +19,12 @@ import {
   type FailedItemLedger,
   type FailedItemRecord,
   type NotFoundStreak,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import {
   describe_not_found_streak,
   extend_not_found_streak,
   is_not_found_confirmed,
-} from '@wisecom/atlas-core/services/shared/not-found-streak';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/not-found-streak';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 
 /**

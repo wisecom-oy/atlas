@@ -10,7 +10,7 @@ import {
   with_graph_retry,
 } from '@wisecom/atlas-m365-graph';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { MimeUnavailableError } from '@wisecom/atlas-types';
 
 /**

@@ -1,6 +1,6 @@
 import type { TenantContext } from '@wisecom/atlas-types';
 import { UnreadableContentError } from '@wisecom/atlas-types';
-import { load_encrypted_json_bound_to_key } from '@wisecom/atlas-core/services/shared/encrypted-state-reader';
+import { load_encrypted_json_bound_to_key } from '@wisecom/atlas-core/services/shared/stored-objects/encrypted-state-reader';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import {
   owner_named_by,

@@ -1,5 +1,5 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { extended_properties_expand } from '@wisecom/atlas-core/services/shared/atlas-extended-property';
+import { extended_properties_expand } from '@wisecom/atlas-core/services/shared/restore-target/atlas-extended-property';
 import type { GraphEventPayload } from '@wisecom/atlas-types';
 import {
   CALENDARS_READ,

@@ -23,7 +23,7 @@ import {
 import { with_camelized_outage_result } from '@/outage-partial-result';
 import { with_camelized_partial_result } from '@/partial-listing';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
-import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
 import { adapt_prune_options } from '@/snapshot-prune-options';
 import { build_quarantine_api } from '@/quarantine-api';

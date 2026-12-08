@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   run_with_request_pacing,
   run_with_throttle_coordinator,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { with_graph_retry } from '@/graph-request-error-handler';
 
 const MINUTE_MS = 60_000;

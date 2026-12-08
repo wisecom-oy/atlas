@@ -9,7 +9,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { RestoreConnector } from '@wisecom/atlas-types';
 import type { GraphOperation } from '@wisecom/atlas-types';
 import { CostTrackingRestoreConnector } from '@/adapters/cost-tracking-restore-connector.adapter';
-import { get_active_operation } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_operation } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 function make_capturing_stub(seen: GraphOperation[]): RestoreConnector {
   const capture =

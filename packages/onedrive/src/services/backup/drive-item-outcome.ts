@@ -1,7 +1,7 @@
 import {
   clear_item_failure,
   record_item_failure,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
 import {

@@ -1,8 +1,8 @@
 import { Container } from 'inversify';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { RateLimitedGraphConnector } from '@wisecom/atlas-m365-graph';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 import { GRAPH_SERVICE_LIMITS, MAILBOX_CONNECTOR_TOKEN } from '@wisecom/atlas-types';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import {

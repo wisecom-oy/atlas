@@ -4,11 +4,11 @@ import {
   retryable_items,
   type FailedItemLedger,
   type FailedItemRecord,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import {
   NOT_FOUND_CONFIRMATION_READS,
   NOT_FOUND_CONFIRMATION_WINDOW_MS,
-} from '@wisecom/atlas-core/services/shared/not-found-streak';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/not-found-streak';
 import { resolve_retry_read_not_found } from '@/backup/retry-read-not-found';
 
 // Issue #850: one `404` on the re-read of a listed file cleared it from the failed-items list, and

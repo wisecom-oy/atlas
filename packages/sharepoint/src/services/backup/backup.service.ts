@@ -3,11 +3,11 @@
 // carries a folder scope and a per-drive delta cursor. Unifying them means a parameter per
 // branch, which is the shape that made the copies hard to change.
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/cancellable-run';
+import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import {
   begin_operation_progress,
   emit_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { inject, injectable } from 'inversify';
 import type {
   HeldOwnerLease,

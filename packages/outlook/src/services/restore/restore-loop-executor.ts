@@ -4,23 +4,23 @@ import type {
   RestoreResult,
   RestoredMessageReport,
 } from '@wisecom/atlas-types';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import {
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 import { log_restore_summary } from '@/services/restore/restore-execution-orchestrator';
 import {
   restore_folder_entries,
   type FolderRestoreTally,
 } from '@/services/restore/folder-entries-restore';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   is_run_fatal_error,
   type RunFatalError,
-} from '@wisecom/atlas-core/services/shared/run-fatal-error';
+} from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import type { OperationControlOptions, TransferProgressReporter } from '@wisecom/atlas-types';
 import type { MailboxRestoreRun } from '@/services/restore/mailbox-restore-run';
 

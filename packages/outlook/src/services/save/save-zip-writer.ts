@@ -2,8 +2,8 @@ import { type Archiver } from 'archiver';
 import {
   append_archive_entry,
   create_file_archive,
-} from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
-import type { ArchiveTarget } from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+} from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
+import type { ArchiveTarget } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 
 export type { ArchiveTarget };
 

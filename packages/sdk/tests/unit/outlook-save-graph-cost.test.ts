@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Container } from 'inversify';
-import { get_active_counter } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_counter } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { create_outlook_api } from '@/outlook-api.factory';
 
 /**

@@ -3,7 +3,7 @@ import { AtlasError, RefusedWriteError } from '@wisecom/atlas-types';
 import {
   write_encrypted_json,
   write_encrypted_json_text,
-} from '@wisecom/atlas-core/services/shared/stored-json-writer';
+} from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
 import { BoundedTaskPool } from '@/shared/bounded-task-pool';
 import {
   require_drive_manifest_document,

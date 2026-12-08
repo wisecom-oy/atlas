@@ -1,6 +1,6 @@
 import type { DriveSharingRefusal } from '@wisecom/atlas-types';
 import { describe_graph_error } from '@wisecom/atlas-m365-graph';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 /** The text a Graph refusal carries, from the SDK error's message and raw body. */
 function refusal_text(err: unknown): string {

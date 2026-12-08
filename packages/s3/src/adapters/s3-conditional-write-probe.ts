@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
-import { is_precondition_failure } from '@wisecom/atlas-core/services/shared/precondition-failure';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
+import { is_precondition_failure } from '@wisecom/atlas-core/services/shared/error-classification/precondition-failure';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type {
   ConditionalWriteViolation,
   ObjectStorage,

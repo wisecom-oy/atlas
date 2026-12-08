@@ -1,9 +1,9 @@
 import type { TenantContext } from '@wisecom/atlas-types';
 import { UnreadableObjectsError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { read_each_readable } from '@wisecom/atlas-core/services/shared/readable-object-listing';
-import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-json-reader';
-import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
+import { read_each_readable } from '@wisecom/atlas-core/services/shared/stored-objects/readable-object-listing';
+import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {

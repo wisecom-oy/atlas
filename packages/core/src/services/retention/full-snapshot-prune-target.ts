@@ -22,7 +22,7 @@ import type {
 import type {
   FullSnapshotManifest,
   FullSnapshotWorkload,
-} from '@/services/shared/full-snapshot-manifest-store';
+} from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 
 /** The manifest repository calls a full snapshot prune makes; Contacts and Calendar satisfy it. */
 export interface FullSnapshotPruneManifests<M extends FullSnapshotManifest> {

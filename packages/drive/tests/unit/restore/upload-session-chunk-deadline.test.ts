@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { upload_chunk_timeout_ms } from '@wisecom/atlas-m365-graph';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
 import {
   LARGE_UPLOAD_CHUNK,

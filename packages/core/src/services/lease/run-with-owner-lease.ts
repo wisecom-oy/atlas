@@ -5,7 +5,7 @@ import type {
   TenantStorageContext,
 } from '@wisecom/atlas-types';
 import { refuse_live_owner_lease } from '@/services/lease/owner-lease-reader';
-import { is_storage_access_denied } from '@/services/shared/storage-access-denied';
+import { is_storage_access_denied } from '@/services/shared/error-classification/storage-access-denied';
 import { logger } from '@/utils/logger';
 
 /**

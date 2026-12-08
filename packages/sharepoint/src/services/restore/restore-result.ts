@@ -1,5 +1,5 @@
-import { finish_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
-import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/unreadable-object-report';
+import { finish_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import { folder_colors_not_restored } from '@wisecom/atlas-drive/restore/folder-color-restore';
 import { count_created_folders } from '@wisecom/atlas-drive/restore/folder-path';
 import { with_unmatched_file_filters } from '@wisecom/atlas-drive/shared/entry-filter';

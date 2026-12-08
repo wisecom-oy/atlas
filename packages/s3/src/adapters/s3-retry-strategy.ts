@@ -1,5 +1,5 @@
 import type { S3ClientConfig } from '@aws-sdk/client-s3';
-import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/storage-full';
+import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 
 /** The token-based retry strategy interface the SDK's retry middleware drives. */
 export type S3RetryStrategy = Extract<

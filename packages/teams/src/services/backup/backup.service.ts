@@ -1,14 +1,14 @@
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
-import { apply_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
-import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
+import { apply_run_retention } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
+import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
 import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { inject, injectable } from 'inversify';
 import type {
   HeldOwnerLease,

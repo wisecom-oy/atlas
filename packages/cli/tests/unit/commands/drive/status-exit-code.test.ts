@@ -13,7 +13,7 @@ import {
   type OneDriveDriveStatus,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { describe_peek_error } from '@wisecom/atlas-core/services/shared/status-peek-error';
+import { describe_peek_error } from '@wisecom/atlas-core/services/shared/status-peek/status-peek-error';
 import { register_onedrive_command } from '@/commands/onedrive/onedrive.command';
 import { register_sharepoint_command } from '@/commands/sharepoint/sharepoint.command';
 import { handle_fatal_error } from '@/fatal-error';

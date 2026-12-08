@@ -1,7 +1,7 @@
 import {
   read_stored_item,
   read_stored_json_object,
-} from '@wisecom/atlas-core/services/shared/stored-item-read';
+} from '@wisecom/atlas-core/services/shared/stored-objects/stored-item-read';
 import {
   NotFoundError,
   type ContactManifestEntry,

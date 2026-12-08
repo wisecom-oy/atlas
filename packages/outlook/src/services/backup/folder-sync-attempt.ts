@@ -1,4 +1,4 @@
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type { MailFolder } from '@wisecom/atlas-types';
 import {
   failed_folder_result,

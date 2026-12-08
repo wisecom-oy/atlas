@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GraphUnavailableError, ThrottledError } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core';
-import { describe_peek_error } from '@wisecom/atlas-core/services/shared/status-peek-error';
+import { describe_peek_error } from '@wisecom/atlas-core/services/shared/status-peek/status-peek-error';
 import { failed_peek_exit_code, report_failed_peeks } from '@/commands/shared/status-peek-outcome';
 
 const THROTTLED = describe_peek_error(new ThrottledError('retry budget exhausted'));

@@ -1,7 +1,7 @@
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { inject, injectable } from 'inversify';
 import {
   NotFoundError,

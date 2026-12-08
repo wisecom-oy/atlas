@@ -13,7 +13,7 @@ import {
   type MailboxStatusResult,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { describe_peek_error } from '@wisecom/atlas-core/services/shared/status-peek-error';
+import { describe_peek_error } from '@wisecom/atlas-core/services/shared/status-peek/status-peek-error';
 import { register_outlook_command } from '@/commands/outlook/outlook.command';
 import { handle_fatal_error } from '@/fatal-error';
 

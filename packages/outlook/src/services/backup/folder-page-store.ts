@@ -4,9 +4,9 @@ import type {
   ManifestEntry,
   OperationControlOptions,
 } from '@wisecom/atlas-types';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   flush_pending_attachments,
   type PendingAttachment,

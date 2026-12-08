@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { GraphUserIdentityResolver } from '@/graph-user-identity-resolver.adapter';
 import { NOT_FOUND_REREAD_DELAYS_MS } from '@/graph-not-found-confirmation';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 /**
  * The owner lookup is the first read of a run, so a `404` on it follows the first-read

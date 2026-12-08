@@ -1,4 +1,4 @@
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import type {
   DriveEntryKind,
   DriveFolderColor,
@@ -10,8 +10,8 @@ import { logger } from '@wisecom/atlas-core/utils/logger';
 import {
   clear_item_failure,
   record_item_failure,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { build_deleted_entry } from '@/services/backup/backup-builders';
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
 import { is_storage_failure } from '@wisecom/atlas-drive/backup/storage-failure';

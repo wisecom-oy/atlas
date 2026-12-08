@@ -1,7 +1,7 @@
 import {
   run_with_request_pacing,
   type RequestPacing,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { channel_id_of_call, team_id_of_call } from '@/adapters/teams-call-target';
 import type { TeamsRequestPacer } from '@/adapters/teams-request-pacer';
 import {

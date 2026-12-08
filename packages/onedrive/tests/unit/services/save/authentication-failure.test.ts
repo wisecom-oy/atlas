@@ -16,7 +16,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 
 /**
  * Issue #341: a file whose decryption failed was mapped to `undefined` and counted as a skip, so a
@@ -24,25 +24,28 @@ import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shar
  * and no integrity failures. Nothing in the result said a file had failed to authenticate.
  */
 
-vi.mock('@wisecom/atlas-core/services/shared/file-save-zip-writer', async (import_original) => {
-  const actual = await import_original<typeof FileSaveZipWriterModule>();
-  const archive = {
-    append: vi.fn(),
-    finalize: vi.fn().mockResolvedValue(undefined),
-    pointer: vi.fn().mockReturnValue(4096),
-  };
-  return {
-    ...actual,
-    create_file_archive: vi.fn().mockReturnValue({
-      archive,
-      promise: Promise.resolve(4096),
-      publish: vi.fn().mockResolvedValue(undefined),
-      abort: vi.fn().mockResolvedValue(undefined),
-    }),
-    add_file_to_archive: vi.fn().mockResolvedValue(undefined),
-    finalize_file_archive: vi.fn().mockResolvedValue(undefined),
-  };
-});
+vi.mock(
+  '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer',
+  async (import_original) => {
+    const actual = await import_original<typeof FileSaveZipWriterModule>();
+    const archive = {
+      append: vi.fn(),
+      finalize: vi.fn().mockResolvedValue(undefined),
+      pointer: vi.fn().mockReturnValue(4096),
+    };
+    return {
+      ...actual,
+      create_file_archive: vi.fn().mockReturnValue({
+        archive,
+        promise: Promise.resolve(4096),
+        publish: vi.fn().mockResolvedValue(undefined),
+        abort: vi.fn().mockResolvedValue(undefined),
+      }),
+      add_file_to_archive: vi.fn().mockResolvedValue(undefined),
+      finalize_file_archive: vi.fn().mockResolvedValue(undefined),
+    };
+  },
+);
 vi.mock('@wisecom/atlas-drive/restore/streaming-restore', () => ({
   should_stream_restore: vi.fn().mockReturnValue(false),
   verify_streaming_checksum: vi.fn().mockReturnValue(true),

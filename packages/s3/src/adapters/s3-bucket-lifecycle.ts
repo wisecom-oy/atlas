@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import {
   DeleteBucketLifecycleCommand,
   GetBucketLifecycleConfigurationCommand,

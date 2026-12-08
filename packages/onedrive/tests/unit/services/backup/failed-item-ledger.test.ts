@@ -7,7 +7,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
 import { resolve_retry_items } from '@/services/backup/failed-item-retry';
 import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';

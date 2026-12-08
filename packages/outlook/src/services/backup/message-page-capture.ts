@@ -1,5 +1,5 @@
 import type { MailMessage } from '@wisecom/atlas-types';
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { capture_message, type MessageCapture } from '@/services/backup/folder-message-processor';
 import type { MessageCaptureScope } from '@/services/backup/mailbox-sync-run';
 

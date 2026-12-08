@@ -1,10 +1,10 @@
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
-import { stream_to_content_addressed_storage } from '@wisecom/atlas-core/services/shared/stream-encrypt-upload';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
+import { stream_to_content_addressed_storage } from '@wisecom/atlas-core/services/shared/object-streaming/stream-encrypt-upload';
 import {
   assert_listed_size_fits_part_limit,
   MultipartPartLimitError,
   PartLimitBreach,
-} from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+} from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { assert_transferred_size, size_checked_chunks } from '@/backup/download-integrity';
 import { LARGE_FILE_THRESHOLD } from '@/backup/large-file-threshold';
 import type { DriveContentConnector, DriveDeltaItem, DriveFileVersion } from '@/drive-ports';

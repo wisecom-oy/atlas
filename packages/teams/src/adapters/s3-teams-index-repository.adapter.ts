@@ -10,9 +10,9 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { UnreadableContentError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { read_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-reader';
-import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
-import { list_snapshot_owners } from '@wisecom/atlas-core/services/shared/snapshot-owner-listing';
+import { read_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
+import { list_snapshot_owners } from '@wisecom/atlas-core/services/shared/snapshot-manifests/snapshot-owner-listing';
 import { read_team_summaries, refresh_summary_cache } from '@/adapters/s3-teams-summary-listing';
 import { all_index_keys, team_index_keys, TEAMS_KEYS } from '@/services/shared/storage-keys';
 import { assert_index_shape, type StoredTeamsIndex } from '@/services/shared/teams-object-shape';

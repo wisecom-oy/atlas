@@ -1,13 +1,13 @@
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 import { AuthError } from '@wisecom/atlas-types';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   record_item_failure,
   retryable_items,
   type FailedItemRecord,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { is_transient_drive_failure } from '@wisecom/atlas-drive/backup/transient-download-failure';
 import { resolve_retry_read_not_found } from '@wisecom/atlas-drive/backup/retry-read-not-found';
 import { is_permission_read_failure } from '@wisecom/atlas-drive/backup/unread-permissions';

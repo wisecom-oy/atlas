@@ -3,7 +3,7 @@ import type { OneDriveDeltaItem } from '@wisecom/atlas-types';
 import {
   MAX_FAILED_ITEM_ATTEMPTS,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { DownloadRefusedError } from '@wisecom/atlas-m365-graph';
 import { DownloadUrlExpiredError } from '@wisecom/atlas-drive/backup/large-file-url-refresh';
 import { process_backup_file } from '@/services/backup/backup-file-processor';

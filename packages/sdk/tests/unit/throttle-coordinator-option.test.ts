@@ -11,8 +11,8 @@ import {
   THROTTLE_COORDINATOR_TOKEN,
 } from '@wisecom/atlas-types';
 import type { AtlasInstanceConfig, ThrottleCoordinator } from '@wisecom/atlas-types';
-import { get_active_throttle } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { get_active_throttle } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { GRAPH_IDENTITY_RESOLVER_TOKEN } from '@wisecom/atlas-core';
 import { createAtlasInstance } from '@/atlas-instance.adapter';
 import { create_container_from_config } from '@/container';

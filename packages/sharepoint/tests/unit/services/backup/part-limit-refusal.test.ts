@@ -3,11 +3,11 @@ import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 import {
   describe_failed_items,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import {
   max_streamed_object_bytes,
   plan_multipart_part_size,
-} from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+} from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import {
   process_delta_item,

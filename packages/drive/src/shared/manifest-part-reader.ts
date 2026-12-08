@@ -4,7 +4,7 @@ import {
   UnreadableObjectsError,
   UnsupportedFormatVersionError,
 } from '@wisecom/atlas-types';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import { BoundedTaskPool } from '@/shared/bounded-task-pool';
 import type { DriveManifestLayout } from '@/shared/drive-manifest-document';
 import {

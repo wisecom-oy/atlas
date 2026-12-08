@@ -15,7 +15,7 @@ import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-lease
 import {
   NOT_FOUND_CONFIRMATION_READS,
   NOT_FOUND_CONFIRMATION_WINDOW_MS,
-} from '@wisecom/atlas-core/services/shared/not-found-streak';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/not-found-streak';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
 
 /**

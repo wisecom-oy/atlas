@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, type Mock } from 'vitest';
-import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
 import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';

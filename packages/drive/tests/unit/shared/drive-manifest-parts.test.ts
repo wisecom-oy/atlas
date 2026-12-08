@@ -3,7 +3,7 @@ import type { OneDriveManifestEntry, OneDriveSnapshotManifest } from '@wisecom/a
 import { UnreadableObjectsError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { record_lock_policies } from '@wisecom/atlas-types/testing/lock-policy-recorder';
-import { attach_run_retention } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { attach_run_retention } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import {
   read_drive_manifest,
   read_owner_drive_manifests,

@@ -9,8 +9,8 @@ import type {
   TenantProgressReporter,
 } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
+import { calc_rate } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { create_mailbox_progress_adapter } from '@/services/backup/tenant-backup-progress-adapter';
 
 /** What every worker of one tenant backup shares: the tenant, the caller's options and controls. */

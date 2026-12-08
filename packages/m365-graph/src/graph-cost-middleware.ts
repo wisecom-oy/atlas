@@ -22,7 +22,7 @@ import type { GraphServicePool } from '@wisecom/atlas-types';
 import {
   get_active_counter,
   get_active_operation,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 /** Records one Graph request against the active cost counter, then continues the chain. */
 export class GraphCostMiddleware implements Middleware {

@@ -8,7 +8,7 @@ import { count_objects_by_snapshot } from '@/services/catalog/snapshot-object-co
 import {
   load_snapshot_summaries,
   write_snapshot_summaries,
-} from '@wisecom/atlas-core/services/shared/snapshot-summary-store';
+} from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-store';
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 import {
   OUTLOOK_SUMMARY_LAYOUT,

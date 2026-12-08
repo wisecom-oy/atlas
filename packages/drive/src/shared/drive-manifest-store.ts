@@ -3,8 +3,8 @@ import {
   read_each_readable,
   require_every_object_readable,
   type ReadableObjects,
-} from '@wisecom/atlas-core/services/shared/readable-object-listing';
-import { read_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-reader';
+} from '@wisecom/atlas-core/services/shared/stored-objects/readable-object-listing';
+import { read_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
 import {
   require_drive_manifest,
   require_drive_manifest_document,

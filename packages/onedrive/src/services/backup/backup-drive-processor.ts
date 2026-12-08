@@ -1,4 +1,4 @@
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type {
   OneDriveDeltaItem,
   OneDriveDeltaResult,
@@ -6,8 +6,8 @@ import type {
   OneDriveFileVersionRecord,
   OneDriveManifestEntry,
 } from '@wisecom/atlas-types';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import type { PackageReport } from '@wisecom/atlas-core/services/shared/package-item-reporter';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import type { PackageReport } from '@wisecom/atlas-core/services/shared/backup-item-tracking/package-item-reporter';
 import {
   clear_file_tracking_on_reset,
   process_delta_item,

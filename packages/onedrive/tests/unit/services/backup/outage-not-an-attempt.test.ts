@@ -7,7 +7,7 @@ import {
   record_item_failure,
   retryable_items,
   type FailedItemLedger,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { TransientDownloadError } from '@wisecom/atlas-drive/backup/transient-download-failure';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import {

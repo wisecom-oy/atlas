@@ -4,7 +4,7 @@
  * while that chunk was in flight.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { UploadCommitUnknownError, type RestoreConnector } from '@wisecom/atlas-types';
 import { restore_parsed_attachments } from '@/services/restore/restore-attachment-writer';
 import type { MimeAttachment } from '@/services/shared/mime-message-parser';

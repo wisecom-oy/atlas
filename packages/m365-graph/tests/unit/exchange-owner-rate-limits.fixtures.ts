@@ -1,5 +1,5 @@
 import { GRAPH_SERVICE_LIMITS } from '@wisecom/atlas-types';
-import type { OwnerRateLimits } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import type { OwnerRateLimits } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 
 /**
  * The limits `bind_outlook` paces each mailbox to (`EXCHANGE_MAILBOX_RATE_LIMITS` in the outlook

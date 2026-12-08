@@ -1,5 +1,5 @@
 import { UnreadableObjectsError } from '@wisecom/atlas-types';
-import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-json-reader';
+import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
 import {
   require_manifest_entry_parts,
   type ManifestEntryParts,

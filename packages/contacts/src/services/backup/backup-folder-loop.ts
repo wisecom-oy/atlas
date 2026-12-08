@@ -4,7 +4,7 @@ import type {
   GraphContactFolder,
   OperationControlOptions,
 } from '@wisecom/atlas-types';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { type FolderSyncDeps, sync_folder } from '@/services/backup/backup-folder-sync';
 import { is_run_fatal } from '@/services/shared/run-fatal-error';
 import { error_message } from '@/services/shared/error-message';

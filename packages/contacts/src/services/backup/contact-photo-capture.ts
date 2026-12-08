@@ -14,12 +14,12 @@
  * request until delta lists it again.
  */
 
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import {
   describe_not_found_streak,
   extend_not_found_streak,
   is_not_found_confirmed,
-} from '@wisecom/atlas-core/services/shared/not-found-streak';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/not-found-streak';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   ContactManifestEntry,

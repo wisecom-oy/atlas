@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthError } from '@wisecom/atlas-types';
 import type { SharePointSiteConnector, TenantContext } from '@wisecom/atlas-types';
 import { retry_failed_items } from '@/services/backup/library-item-retry';
-import { record_item_failure } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { record_item_failure } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { make_site_backup_run } from './site-backup-run.fixtures';
 
 /**

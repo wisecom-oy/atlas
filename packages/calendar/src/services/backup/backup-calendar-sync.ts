@@ -2,7 +2,7 @@ import type { CalendarEventEntry, GraphCalendar, GraphEventPayload } from '@wise
 import { type EventStoreDeps, store_event_entry } from '@/services/backup/backup-event-store';
 import { error_message } from '@/services/shared/error-message';
 import { is_run_fatal } from '@/services/shared/run-fatal-error';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 
 /** Exchange allows four concurrent requests per mailbox; more only queue in the limiter. */
 const EVENT_CONCURRENCY = 4;

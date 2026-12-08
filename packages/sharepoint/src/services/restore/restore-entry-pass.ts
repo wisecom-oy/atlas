@@ -1,4 +1,4 @@
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { stop_restore_on_refusal } from '@wisecom/atlas-drive/restore/restore-run-refusal';
 import { resolve_entry_destination } from '@/services/restore/entry-routing';
 import { restore_sharepoint_file_entry } from '@/services/restore/restore-file-entry';

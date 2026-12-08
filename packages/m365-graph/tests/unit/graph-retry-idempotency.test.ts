@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateOutcomeUnknownError } from '@wisecom/atlas-types';
 import { is_throttle_response, with_graph_retry } from '@/graph-request-error-handler';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 const CREATE_ONCE = { idempotent: false } as const;
 

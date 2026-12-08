@@ -5,7 +5,7 @@ import {
   ThrottledError,
   type SharePointSite,
 } from '@wisecom/atlas-types';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { enumerate_subsite_tree } from '@/adapters/graph-subsite-enumerator';
 
 function site(id: string): SharePointSite {

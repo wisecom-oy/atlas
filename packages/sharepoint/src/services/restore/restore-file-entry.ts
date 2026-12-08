@@ -1,6 +1,6 @@
 import { WriteOutcomeUnknownError } from '@wisecom/atlas-types';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { restore_parent_path } from '@wisecom/atlas-core/services/shared/restore-destination';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { restore_parent_path } from '@wisecom/atlas-core/services/shared/restore-target/restore-destination';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   DriveUploadOptions,

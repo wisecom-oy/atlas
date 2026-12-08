@@ -3,13 +3,13 @@ import {
   find_latest_readable_full_snapshot,
   list_readable_full_snapshots,
   read_full_snapshot_manifest,
-} from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-store';
-import { forget_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary-pruner';
+} from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-manifest-store';
+import { forget_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-pruner';
 import {
   list_snapshot_summaries,
   list_tenant_snapshot_summaries,
-} from '@wisecom/atlas-core/services/shared/snapshot-summary-reader';
-import { save_full_snapshot_with_summary } from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-save';
+} from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-reader';
+import { save_full_snapshot_with_summary } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-manifest-save';
 import type {
   ContactsManifestRepository,
   ContactsSnapshotManifest,

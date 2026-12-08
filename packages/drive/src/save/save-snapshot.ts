@@ -5,19 +5,19 @@ import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   add_file_to_archive,
   ArchiveDestinationError,
   create_file_archive,
   finalize_file_archive,
-} from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
-import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/archive-stream-entry';
+} from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
+import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/save-archive/archive-stream-entry';
 import {
   resolve_save_target,
   settle_empty_save_target,
   settle_failed_save_target,
-} from '@wisecom/atlas-core/services/shared/save-archive-target';
+} from '@wisecom/atlas-core/services/shared/save-archive/save-archive-target';
 import { mark_downloaded_from_internet } from '@wisecom/atlas-core/utils/zone-identifier';
 import type {
   FileSaveOptions,
@@ -27,7 +27,7 @@ import type {
 } from '@wisecom/atlas-types';
 import type { DriveManifestEntry, DriveWorkload } from '@/drive-ports';
 import { select_drive_entries, with_unmatched_file_filters } from '@/shared/entry-filter';
-import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/unreadable-object-report';
+import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import {
   load_drive_chain_entries,
   restorable_entries,

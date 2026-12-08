@@ -1,20 +1,20 @@
 import { timingSafeEqual } from 'node:crypto';
-import { stream_sha256_from_storage } from '@wisecom/atlas-core/services/shared/stream-decrypt';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
+import { stream_sha256_from_storage } from '@wisecom/atlas-core/services/shared/object-streaming/stream-decrypt';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import { is_gcm_auth_failure } from '@wisecom/atlas-core/utils/gcm-auth';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import type {
   ReadableVersionIndexListing,
   TenantContext,
   TenantContextFactory,
   VerificationOptions,
 } from '@wisecom/atlas-types';
-import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/unreadable-object-report';
+import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import type { DriveFileVersionIndexView, DriveManifestEntry, DriveWorkload } from '@/drive-ports';
 import { is_file_entry, records_file_content } from '@/shared/entry-kind';
 import {

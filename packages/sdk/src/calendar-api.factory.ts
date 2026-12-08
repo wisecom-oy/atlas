@@ -30,7 +30,7 @@ import {
   CALENDAR_VERIFICATION_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
-import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
 import { adapt_prune_options } from '@/snapshot-prune-options';

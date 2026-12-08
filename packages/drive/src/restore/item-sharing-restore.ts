@@ -1,5 +1,5 @@
 import type { DriveSharingConnector } from '@wisecom/atlas-types';
-import { restore_parent_path } from '@wisecom/atlas-core/services/shared/restore-destination';
+import { restore_parent_path } from '@wisecom/atlas-core/services/shared/restore-target/restore-destination';
 import type { DriveManifestEntry } from '@/drive-ports';
 import { join_drive_path } from '@/shared/logical-path';
 import {

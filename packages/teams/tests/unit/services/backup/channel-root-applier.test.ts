@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthError, type FailedItemLedger } from '@wisecom/atlas-types';
-import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { apply_root_changes, type ChannelRootRead } from './channel-root-applier-harness';
 import { mark_root_removed, store_thread } from '@/services/backup/thread-store';
 import {
