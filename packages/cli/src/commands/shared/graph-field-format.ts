@@ -37,10 +37,13 @@ export function format_recipients(recipients: unknown): string {
   return recipients.map((r) => format_recipient(r)).join(', ');
 }
 
-/** The text of a Graph `itemBody`, with HTML converted to text for reading. */
+/**
+ * The text of a Graph `itemBody`, with HTML converted to text for reading. Any object, an array
+ * included, counts as a body, so one without `content` reads as empty, not missing.
+ */
 export function format_item_body(body: unknown): string {
-  const record = read_record(body);
-  if (!record) return '(no body)';
+  if (!body || typeof body !== 'object') return '(no body)';
+  const record = body as Record<string, unknown>;
 
   const content = read_string(record['content']);
   if (!content) return '(empty body)';
