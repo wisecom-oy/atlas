@@ -8,7 +8,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { CatalogService } from '@wisecom/atlas-core/services/catalog/catalog.service';
+import { CatalogService } from '@/services/catalog/catalog.service';
 import { merge_snapshot_entries } from '@wisecom/atlas-core/services/shared/manifest-entry-merger';
 import { StatsService } from '@wisecom/atlas-core/services/stats/stats.service';
 import {

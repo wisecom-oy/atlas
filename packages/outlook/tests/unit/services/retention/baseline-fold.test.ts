@@ -3,8 +3,8 @@ import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
 import {
   fold_outlook_baseline,
   outlook_baseline_matches,
-} from '@/services/retention/outlook-baseline-fold';
-import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+} from '@/services/retention/baseline-fold';
+import { merge_snapshot_entries } from '@wisecom/atlas-core/services/shared/manifest-entry-merger';
 
 function entry(object_id: string, version = 1): ManifestEntry {
   return { object_id, storage_key: `data/o/${object_id}-${version}`, checksum: 'x', size_bytes: 3 };

@@ -1,9 +1,5 @@
 import type { OutlookSnapshotSummary } from '@wisecom/atlas-types';
-import {
-  apply_id_sets,
-  inline_id_sets,
-  oldest_first,
-} from '@/services/catalog/outlook-chain-counts';
+import { apply_id_sets, inline_id_sets, oldest_first } from '@/services/catalog/chain-counts';
 
 /**
  * Counts the live objects of one mailbox's snapshots, given newest first: the number of entries

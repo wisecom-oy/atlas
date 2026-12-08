@@ -25,8 +25,8 @@ import {
 import {
   complete_chain_counts_for_read,
   complete_chain_counts_for_write,
-} from '@wisecom/atlas-core/services/catalog/outlook-chain-counts';
-import { delete_outlook_id_sets } from '@wisecom/atlas-core/services/catalog/outlook-snapshot-id-sets';
+} from '@/services/catalog/chain-counts';
+import { delete_outlook_id_sets } from '@/services/catalog/snapshot-id-sets';
 
 /** Directory of the per-mailbox manifest pointers, which the summary index sits beside. */
 export const OUTLOOK_MANIFEST_POINTER_PREFIX = '_meta/outlook-manifests';

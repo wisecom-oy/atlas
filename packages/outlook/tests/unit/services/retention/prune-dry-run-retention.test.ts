@@ -9,7 +9,7 @@ import {
   prune_service,
   seeded_bucket,
   type SeededRetention,
-} from './outlook-prune.fixtures';
+} from './prune.fixtures';
 
 /** The counts a dry run predicts, which a run on the same bucket must then report. */
 function counted(result: SnapshotPruneResult) {

@@ -8,7 +8,7 @@ import {
   prune_service,
   restored_view,
   seeded_bucket,
-} from './outlook-prune.fixtures';
+} from './prune.fixtures';
 
 /** The bucket after one prune that nothing interrupted, and how many writes that prune made. */
 async function uninterrupted_outcome(): Promise<{ state: string; writes: number }> {

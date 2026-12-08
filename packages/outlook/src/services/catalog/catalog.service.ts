@@ -1,4 +1,4 @@
-import { normalize_owner_id } from '@/services/shared/identifier-normalization';
+import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { inject, injectable } from 'inversify';
 import type { TenantContextFactory, TenantContext } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
@@ -19,9 +19,9 @@ import {
   load_snapshot_chain,
   message_index_of,
   resolve_message_ref,
-} from '@/services/shared/manifest-chain';
-import { return_or_raise_partial } from '@/services/shared/unreadable-object-report';
-import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+} from '@wisecom/atlas-core/services/shared/manifest-chain';
+import { return_or_raise_partial } from '@wisecom/atlas-core/services/shared/unreadable-object-report';
+import { merge_snapshot_entries } from '@wisecom/atlas-core/services/shared/manifest-entry-merger';
 import { build_mailbox_summaries } from '@/services/catalog/mailbox-summary-builder';
 import { count_objects_by_snapshot } from '@/services/catalog/snapshot-object-count';
 

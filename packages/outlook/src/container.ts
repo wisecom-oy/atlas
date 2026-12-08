@@ -1,6 +1,8 @@
 import { type Container } from 'inversify';
 import {
+  CATALOG_USE_CASE_TOKEN,
   OUTLOOK_QUARANTINE_USE_CASE_TOKEN,
+  OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   MAILBOX_CONNECTOR_TOKEN,
   RESTORE_CONNECTOR_TOKEN,
   MAILBOX_DISCOVERY_TOKEN,
@@ -14,7 +16,7 @@ import {
   TENANT_ORCHESTRATOR_TOKEN,
   THROTTLE_COORDINATOR_TOKEN,
 } from '@wisecom/atlas-types';
-import type { ThrottleCoordinator } from '@wisecom/atlas-types';
+import type { SnapshotPruneUseCase, ThrottleCoordinator } from '@wisecom/atlas-types';
 import { GraphMailboxConnector } from '@/adapters/graph-mailbox-connector.adapter';
 import { GraphRestoreConnector } from '@/adapters/graph-restore-connector.adapter';
 import { GraphMailboxDiscoveryAdapter } from '@/adapters/graph-mailbox-discovery.adapter';
@@ -29,10 +31,12 @@ import { SaveService } from '@/services/save/save.service';
 import { MailboxStatusService } from '@/services/status/mailbox-status.service';
 import { DefaultTenantBackupOrchestrator } from '@/services/backup/tenant-backup-orchestrator';
 import { OutlookQuarantineService } from '@/services/quarantine/quarantine.service';
+import { OutlookSnapshotPruneService } from '@/services/retention/prune.service';
+import { CatalogService } from '@/services/catalog/catalog.service';
 
 /**
- * Registers Outlook Graph adapters, S3 repositories and backup/restore/save/status use cases on
- * the container. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first.
+ * Registers Outlook Graph adapters, S3 repositories and the backup, restore, save, status, catalog
+ * and prune use cases on the container. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first.
  */
 export function bind_outlook(container: Container): void {
   if (!container.isBound(TENANT_CONTEXT_FACTORY_TOKEN)) {
@@ -90,7 +94,13 @@ export function bind_outlook(container: Container): void {
   container.bind(SAVE_USE_CASE_TOKEN).toService(SaveService);
   container.bind(MailboxStatusService).toSelf();
   container.bind(STATUS_USE_CASE_TOKEN).toService(MailboxStatusService);
+  container.bind(CatalogService).toSelf();
+  container.bind(CATALOG_USE_CASE_TOKEN).toService(CatalogService);
   container.bind(DefaultTenantBackupOrchestrator).toSelf();
   container.bind(TENANT_ORCHESTRATOR_TOKEN).toService(DefaultTenantBackupOrchestrator);
   container.bind(OUTLOOK_QUARANTINE_USE_CASE_TOKEN).to(OutlookQuarantineService).inSingletonScope();
+  container.bind(OutlookSnapshotPruneService).toSelf();
+  container
+    .bind<SnapshotPruneUseCase>(OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
+    .toService(OutlookSnapshotPruneService);
 }

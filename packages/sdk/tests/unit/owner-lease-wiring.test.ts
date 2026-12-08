@@ -15,6 +15,7 @@ import {
   ONEDRIVE_DELETION_USE_CASE_TOKEN,
   ONEDRIVE_QUARANTINE_USE_CASE_TOKEN,
   OUTLOOK_QUARANTINE_USE_CASE_TOKEN,
+  OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   OWNER_LEASE_TOKEN,
   SHAREPOINT_DELETION_USE_CASE_TOKEN,
   SHAREPOINT_QUARANTINE_USE_CASE_TOKEN,
@@ -60,6 +61,7 @@ const LEASE_TAKERS: readonly (readonly [string, symbol | (new (...args: never[])
   ['contacts quarantine', CONTACTS_QUARANTINE_USE_CASE_TOKEN],
   ['calendar quarantine', CALENDAR_QUARANTINE_USE_CASE_TOKEN],
   ['Teams quarantine', TEAMS_QUARANTINE_USE_CASE_TOKEN],
+  ['Outlook prune', OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN],
 ];
 
 describe('owner lease wiring in the SDK container (issue #623)', () => {
