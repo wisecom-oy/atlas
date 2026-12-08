@@ -91,11 +91,9 @@ async function write_entry(
   await save_json_entry(
     ctx,
     entry,
-    'Inbox',
     JSON_BLOB,
     skip_integrity,
-    {} as SaveArchive,
-    new Set(),
+    { archive: {} as SaveArchive, folder_name: 'Inbox', used_names: new Set() },
     result,
   );
   return result;

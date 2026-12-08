@@ -79,15 +79,24 @@ const connector = {
 
 async function restore(ctx: TenantContext, entry: ManifestEntry, rc: RestoreConnector) {
   return restore_single_message(
-    ctx,
-    connector,
-    rc,
-    't',
-    'src@example.com',
-    'dst@example.com',
-    's',
-    entry,
-    await create_restore_root(rc, 't', 'dst@example.com'),
+    {
+      ctx,
+      connector,
+      tenant_id: 't',
+      source_mailbox: 'src@example.com',
+      target_mailbox: 'dst@example.com',
+      snapshot_id: 's',
+      entry,
+      manifests: [],
+    },
+    {
+      folder: await create_restore_root({
+        restore_connector: rc,
+        tenant_id: 't',
+        target_mailbox: 'dst@example.com',
+      }),
+      connector: rc,
+    },
   );
 }
 
@@ -191,19 +200,18 @@ describe('target message and folder ids (issue #569)', () => {
     vi.mocked(rc.create_message).mockRejectedValueOnce(new Error('Graph 400'));
 
     const result = await restore_folder_entries(
-      make_ctx(JSON_BODY),
-      rc,
-      'tenant-1',
-      'dst@example.com',
+      {
+        ctx: make_ctx(JSON_BODY),
+        restore_connector: rc,
+        tenant_id: 'tenant-1',
+        target_mailbox: 'dst@example.com',
+        dashboard: make_dashboard(),
+        control: {},
+      },
       'id-Inbox',
       [json_entry('msg-fail'), json_entry('msg-ok')],
-      0,
-      0,
-      2,
-      Date.now(),
-      make_dashboard(),
+      { folder_index: 0, global_before: 0, global_total: 2, start: Date.now() },
       () => false,
-      {},
     );
 
     expect(result.errors).toEqual(['msg-fail: Graph 400']);

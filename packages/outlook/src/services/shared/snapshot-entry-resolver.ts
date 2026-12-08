@@ -23,6 +23,12 @@ export interface SnapshotEntryFilter {
   readonly include_recoverable_items?: boolean;
 }
 
+/** The snapshot a restore or save reads, and the tenant it belongs to. */
+export interface SourceSnapshot {
+  readonly tenant_id: string;
+  readonly snapshot_id: string;
+}
+
 /** The mailbox a snapshot belongs to and the entries selected from its chain. */
 export interface ResolvedSnapshotEntries {
   readonly owner_id: string;
@@ -39,10 +45,10 @@ export async function resolve_snapshot_entries(
   ctx: TenantContext,
   manifests: ManifestRepository,
   connector: MailboxConnector,
-  tenant_id: string,
-  snapshot_id: string,
+  snapshot: SourceSnapshot,
   filter: SnapshotEntryFilter,
 ): Promise<ResolvedSnapshotEntries> {
+  const { tenant_id, snapshot_id } = snapshot;
   const chain = await load_snapshot_chain(manifests, ctx, snapshot_id);
   const target = chain[0]!;
   const merged = merge_snapshot_entries(chain);

@@ -13,6 +13,7 @@ import { trim_slashes } from '@wisecom/atlas-core/services/shared/trim-slashes';
 import { FOLDER_PATH_SEPARATOR } from '@/adapters/graph-folder-tree-enumerator';
 import { create_restore_root } from '@/services/restore/folder-restore-planner';
 import { FolderReusingRestoreConnector } from '@/services/restore/folder-reusing-restore-connector';
+import type { RestoreTarget } from '@/services/restore/mailbox-restore-run';
 
 /**
  * The folder a restore nests the source tree under, and the connector it must write through.
@@ -51,18 +52,23 @@ export function parse_restore_destination(destination: string | undefined): stri
  * a connector that also reuses existing subfolders beneath it.
  */
 export async function open_restore_root(
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  owner_id: string,
+  target: RestoreTarget,
   destination: string | undefined,
 ): Promise<RestoreRoot> {
   const segments = parse_restore_destination(destination);
   if (segments === undefined) {
-    const folder = await create_restore_root(restore_connector, tenant_id, owner_id);
-    return { folder, connector: restore_connector };
+    const folder = await create_restore_root(target);
+    return { folder, connector: target.restore_connector };
   }
-  const reusing = new FolderReusingRestoreConnector(restore_connector);
-  const folder = await resolve_destination_folder(reusing, tenant_id, owner_id, segments);
+  const reusing = new FolderReusingRestoreConnector(target.restore_connector);
+  const folder = await resolve_destination_folder(
+    {
+      restore_connector: reusing,
+      tenant_id: target.tenant_id,
+      target_mailbox: target.target_mailbox,
+    },
+    segments,
+  );
   return { folder, connector: reusing };
 }
 
@@ -71,11 +77,10 @@ export async function open_restore_root(
  * the well-known folders before anything is created beneath it.
  */
 async function resolve_destination_folder(
-  connector: FolderReusingRestoreConnector,
-  tenant_id: string,
-  owner_id: string,
+  target: RestoreTarget<FolderReusingRestoreConnector>,
   segments: readonly string[],
 ): Promise<MailFolder> {
+  const { restore_connector: connector, tenant_id, target_mailbox } = target;
   const path = segments.join(FOLDER_PATH_SEPARATOR);
   // Reported with the names the mailbox holds, which a case-insensitive match may differ from.
   const resolved_names: string[] = [];
@@ -84,12 +89,12 @@ async function resolve_destination_folder(
   for (const [index, segment] of segments.entries()) {
     const resolved = await connector.find_or_create_mail_folder(
       tenant_id,
-      owner_id,
+      target_mailbox,
       segment,
       parent_folder_id,
     );
     if (index === 0 && !resolved.created) {
-      await assert_not_well_known(connector, tenant_id, owner_id, resolved.folder, path);
+      await assert_not_well_known(target, resolved.folder, path);
     }
     logger.info(
       `${resolved.created ? 'Created' : 'Reusing existing'} restore folder: ${resolved.folder.display_name}`,
@@ -105,15 +110,13 @@ async function resolve_destination_folder(
 
 /** Refuses a destination whose top level is a well-known folder such as Inbox. */
 async function assert_not_well_known(
-  connector: RestoreConnector,
-  tenant_id: string,
-  owner_id: string,
+  target: RestoreTarget,
   top_level: MailFolder,
   path: string,
 ): Promise<void> {
-  const role = await connector.find_well_known_folder_role(
-    tenant_id,
-    owner_id,
+  const role = await target.restore_connector.find_well_known_folder_role(
+    target.tenant_id,
+    target.target_mailbox,
     top_level.folder_id,
   );
   if (role === undefined) return;

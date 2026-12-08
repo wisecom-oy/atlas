@@ -37,7 +37,11 @@ describe('restore_parsed_attachments with an attachment whose final chunk ended 
       name === 'b.pdf' ? Promise.reject(UNKNOWN) : Promise.resolve(),
     );
 
-    const result = await restore_parsed_attachments(connector, 't', 'u', 'msg-1', ATTACHMENTS);
+    const result = await restore_parsed_attachments(
+      { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+      'msg-1',
+      ATTACHMENTS,
+    );
 
     expect(result.restored).toBe(2);
     expect(result.errors).toEqual([`b.pdf: ${UNKNOWN.message}`]);
@@ -53,7 +57,11 @@ describe('restore_parsed_attachments with an attachment whose final chunk ended 
     });
 
     const result = await run_with_abort_signal(controller.signal, () =>
-      restore_parsed_attachments(connector, 't', 'u', 'msg-1', ATTACHMENTS),
+      restore_parsed_attachments(
+        { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+        'msg-1',
+        ATTACHMENTS,
+      ),
     );
 
     expect(result.restored).toBe(1);
@@ -72,7 +80,11 @@ describe('restore_parsed_attachments with an attachment whose final chunk ended 
     });
 
     const result = await run_with_abort_signal(controller.signal, () =>
-      restore_parsed_attachments(connector, 't', 'u', 'msg-1', ATTACHMENTS),
+      restore_parsed_attachments(
+        { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+        'msg-1',
+        ATTACHMENTS,
+      ),
     );
 
     expect(result.errors).toEqual(['2 attachment(s) not uploaded: the run was interrupted']);

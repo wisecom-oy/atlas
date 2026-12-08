@@ -1,18 +1,12 @@
 import { ArchiveDestinationError } from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
 import { mark_downloaded_from_internet } from '@wisecom/atlas-core/utils/zone-identifier';
-import type { TenantContext } from '@wisecom/atlas-types';
 import type { ManifestEntry } from '@wisecom/atlas-types';
 import type { SaveResult } from '@wisecom/atlas-types';
-import type { EntryResult } from '@/services/save/save-entry-writer';
+import type { ArchiveFolderSlot, EntryResult } from '@/services/save/save-entry-writer';
 import { save_json_entry, save_mime_entry } from '@/services/save/save-entry-writer';
 import { verify_checksum } from '@/services/save/save-integrity-validator';
-import type { SaveArchive } from '@/services/save/save-zip-writer';
-import {
-  create_save_archive,
-  finalize_archive,
-  type ArchiveTarget,
-} from '@/services/save/save-zip-writer';
-import type { OperationControlOptions, TransferProgressReporter } from '@wisecom/atlas-types';
+import { create_save_archive, finalize_archive } from '@/services/save/save-zip-writer';
+import type { MailboxSaveRun } from '@/services/save/mailbox-save-run';
 import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
@@ -27,16 +21,11 @@ import { append_all } from '@wisecom/atlas-core/utils/append-all';
  * which is critical for mailboxes that can reach hundreds of gigabytes.
  */
 export async function save_entries_to_archive(
-  ctx: TenantContext,
-  target: ArchiveTarget,
-  output_path: string,
-  skip_integrity: boolean,
+  run: MailboxSaveRun,
   groups: Map<string, ManifestEntry[]>,
-  folder_map: Map<string, string>,
-  dashboard: TransferProgressReporter,
   is_interrupted: () => boolean,
-  control: OperationControlOptions,
 ): Promise<Omit<SaveResult, 'snapshot_id'> & { processed: number }> {
+  const { target, output_path, folder_map, dashboard, control } = run;
   const save_archive = create_save_archive(target);
   const { archive, promise, publish, abort } = save_archive;
 
@@ -54,6 +43,14 @@ export async function save_entries_to_archive(
     };
     const start = Date.now();
     const global_total = [...groups.values()].reduce((s, g) => s + g.length, 0);
+    const pass: ArchiveWritePass = {
+      run,
+      groups,
+      global_total,
+      start,
+      is_interrupted: should_interrupt,
+      counters: { all_errors, integrity_failures },
+    };
 
     let folder_index = 0;
     for (const [fid, folder_items] of groups) {
@@ -64,20 +61,10 @@ export async function save_entries_to_archive(
       const used_names = new Set<string>();
 
       const folder_result = await process_folder_entries(
-        ctx,
+        pass,
+        { archive: save_archive, folder_name, used_names },
         folder_items,
-        folder_name,
         folder_index,
-        skip_integrity,
-        save_archive,
-        used_names,
-        groups,
-        global_total,
-        start,
-        dashboard,
-        should_interrupt,
-        { all_errors, integrity_failures },
-        control,
       );
 
       global_errors += folder_result.error_count;
@@ -146,22 +133,22 @@ interface FolderEntryCounters {
   integrity_failures: string[];
 }
 
+/** What every folder of one archive write shares: the run, its totals, and where failures go. */
+interface ArchiveWritePass {
+  readonly run: MailboxSaveRun;
+  readonly groups: Map<string, ManifestEntry[]>;
+  readonly global_total: number;
+  readonly start: number;
+  readonly is_interrupted: () => boolean;
+  readonly counters: FolderEntryCounters;
+}
+
 /** Processes all manifest entries in one folder, updating dashboard progress. */
 async function process_folder_entries(
-  ctx: TenantContext,
+  pass: ArchiveWritePass,
+  slot: ArchiveFolderSlot,
   folder_items: ManifestEntry[],
-  folder_name: string,
   folder_index: number,
-  skip_integrity: boolean,
-  archive: SaveArchive,
-  used_names: Set<string>,
-  groups: Map<string, ManifestEntry[]>,
-  global_total: number,
-  start: number,
-  dashboard: TransferProgressReporter,
-  is_interrupted: () => boolean,
-  counters: FolderEntryCounters,
-  control: OperationControlOptions,
 ): Promise<{
   folder_saved: number;
   folder_att: number;
@@ -174,19 +161,13 @@ async function process_folder_entries(
   let integrity_ok = 0;
   let integrity_fail = 0;
   let error_count = 0;
+  const { run, counters, global_total } = pass;
 
   for (const entry of folder_items) {
-    if (is_interrupted()) break;
+    if (pass.is_interrupted()) break;
 
     try {
-      const result = await process_single_entry(
-        ctx,
-        entry,
-        folder_name,
-        skip_integrity,
-        archive,
-        used_names,
-      );
+      const result = await process_single_entry(run, entry, slot);
 
       folder_saved++;
       folder_att += result.attachment_count;
@@ -203,11 +184,11 @@ async function process_folder_entries(
     }
 
     folder_processed++;
-    const gp = count_processed_before(groups, folder_index) + folder_processed;
-    const rate = calc_rate(gp, Date.now() - start);
+    const gp = count_processed_before(pass.groups, folder_index) + folder_processed;
+    const rate = calc_rate(gp, Date.now() - pass.start);
     const eta = rate > 0 ? (global_total - gp) / rate : 0;
 
-    dashboard.update_active(folder_index, {
+    run.dashboard.update_active(folder_index, {
       transferred: folder_saved,
       attachments: folder_att,
       integrity_ok,
@@ -215,8 +196,8 @@ async function process_folder_entries(
       rate,
       eta_seconds: eta,
     });
-    dashboard.update_total(gp, global_total, rate, eta);
-    emit_operation_progress(control, {
+    run.dashboard.update_total(gp, global_total, rate, eta);
+    emit_operation_progress(run.control, {
       operation: 'save',
       workload: 'outlook',
       phase: 'processing',
@@ -232,13 +213,11 @@ async function process_folder_entries(
 
 /** Decrypts one manifest entry, verifies it, and writes its .eml into the archive. */
 async function process_single_entry(
-  ctx: TenantContext,
+  run: MailboxSaveRun,
   entry: ManifestEntry,
-  folder_name: string,
-  skip_integrity: boolean,
-  archive: SaveArchive,
-  used_names: Set<string>,
+  slot: ArchiveFolderSlot,
 ): Promise<EntryResult> {
+  const { ctx, skip_integrity } = run;
   const result: EntryResult = {
     attachment_count: 0,
     integrity_ok: 0,
@@ -260,18 +239,9 @@ async function process_single_entry(
   }
 
   if (entry.payload_format === 'mime') {
-    await save_mime_entry(entry, folder_name, plaintext, archive, used_names);
+    await save_mime_entry(entry, plaintext, slot);
   } else {
-    await save_json_entry(
-      ctx,
-      entry,
-      folder_name,
-      plaintext,
-      skip_integrity,
-      archive,
-      used_names,
-      result,
-    );
+    await save_json_entry(ctx, entry, plaintext, skip_integrity, slot, result);
   }
 
   return result;

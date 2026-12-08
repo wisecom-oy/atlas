@@ -167,7 +167,7 @@ describe('SaveService with a message reference that names no message (#735)', ()
     });
 
     expect(result.snapshot_id).toBe('snap-2');
-    const groups = vi.mocked(save_entries_to_archive).mock.lastCall?.[4];
+    const groups = vi.mocked(save_entries_to_archive).mock.lastCall?.[1];
     const saved = [...(groups?.values() ?? [])].flat().map((e) => e.object_id);
     expect(saved).toEqual(['msg-1']);
   });

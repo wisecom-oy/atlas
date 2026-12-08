@@ -74,9 +74,13 @@ function resolve_bound_connector(): MailboxConnector {
 
 describe('backup folder options through the container-bound connector', () => {
   it('captures Recoverable Items when include_recoverable_items is set', async () => {
-    const { folders } = await resolve_backup_folders(resolve_bound_connector(), 't', OWNER, {
-      include_recoverable_items: true,
-    });
+    const { folders } = await resolve_backup_folders(
+      resolve_bound_connector(),
+      { tenant_id: 't', owner_id: OWNER },
+      {
+        include_recoverable_items: true,
+      },
+    );
 
     expect(folders.filter((f) => f.is_recoverable_items).map((f) => f.display_name)).toEqual([
       'Deletions',
@@ -87,8 +91,7 @@ describe('backup folder options through the container-bound connector', () => {
   it('omits Junk Email when exclude_junk is set, and records why', async () => {
     const { folders, excluded } = await resolve_backup_folders(
       resolve_bound_connector(),
-      't',
-      OWNER,
+      { tenant_id: 't', owner_id: OWNER },
       { exclude_junk: true },
     );
 
@@ -97,7 +100,11 @@ describe('backup folder options through the container-bound connector', () => {
   });
 
   it('records a pruned hidden system folder for the manifest', async () => {
-    const { excluded } = await resolve_backup_folders(resolve_bound_connector(), 't', OWNER, {});
+    const { excluded } = await resolve_backup_folders(
+      resolve_bound_connector(),
+      { tenant_id: 't', owner_id: OWNER },
+      {},
+    );
 
     expect(excluded).toContainEqual(expect.objectContaining({ reason: 'hidden-system-folder' }));
   });

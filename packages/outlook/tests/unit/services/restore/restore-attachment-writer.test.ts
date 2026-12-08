@@ -84,10 +84,12 @@ describe('restore_entry_attachments', () => {
   it('restores a small attachment', async () => {
     const att = make_attachment();
     const result = await restore_entry_attachments(
-      ctx,
-      connector,
-      'tenant',
-      'user@test.com',
+      {
+        ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant',
+        target_mailbox: 'user@test.com',
+      },
       'new-msg-1',
       [att],
     );
@@ -108,10 +110,12 @@ describe('restore_entry_attachments', () => {
   it('skips attachments without storage_key', async () => {
     const att = make_attachment({ storage_key: '', checksum: '' });
     const result = await restore_entry_attachments(
-      ctx,
-      connector,
-      'tenant',
-      'user@test.com',
+      {
+        ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant',
+        target_mailbox: 'user@test.com',
+      },
       'new-msg-1',
       [att],
     );
@@ -128,10 +132,12 @@ describe('restore_entry_attachments', () => {
     );
 
     const result = await restore_entry_attachments(
-      ctx,
-      connector,
-      'tenant',
-      'user@test.com',
+      {
+        ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant',
+        target_mailbox: 'user@test.com',
+      },
       'new-msg-1',
       [make_attachment(), make_attachment({ attachment_id: 'att-2', name: 'photo.jpg' })],
     );
@@ -147,7 +153,16 @@ describe('restore_entry_attachments', () => {
       content_id: 'image001.png@01DA3B2F.5A7E8990',
     });
 
-    await restore_entry_attachments(ctx, connector, 'tenant', 'user@test.com', 'msg-1', [att]);
+    await restore_entry_attachments(
+      {
+        ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant',
+        target_mailbox: 'user@test.com',
+      },
+      'msg-1',
+      [att],
+    );
 
     expect(connector.add_attachment).toHaveBeenCalledWith(
       'tenant',
@@ -164,10 +179,12 @@ describe('restore_entry_attachments', () => {
     ];
 
     const result = await restore_entry_attachments(
-      ctx,
-      connector,
-      'tenant',
-      'user@test.com',
+      {
+        ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant',
+        target_mailbox: 'user@test.com',
+      },
       'msg-1',
       atts,
     );

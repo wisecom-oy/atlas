@@ -28,9 +28,7 @@ describe('verify_folder_message_count', () => {
     const connector = make_restore_connector(vi.fn().mockResolvedValue(10));
 
     const result = await verify_folder_message_count(
-      connector,
-      tenant_id,
-      mailbox_id,
+      { restore_connector: connector, tenant_id, target_mailbox: mailbox_id },
       folder_id,
       10,
       folder_name,
@@ -44,9 +42,7 @@ describe('verify_folder_message_count', () => {
     const connector = make_restore_connector(vi.fn().mockResolvedValue(7));
 
     const result = await verify_folder_message_count(
-      connector,
-      tenant_id,
-      mailbox_id,
+      { restore_connector: connector, tenant_id, target_mailbox: mailbox_id },
       folder_id,
       10,
       folder_name,
@@ -61,9 +57,7 @@ describe('verify_folder_message_count', () => {
     );
 
     const result = await verify_folder_message_count(
-      connector,
-      tenant_id,
-      mailbox_id,
+      { restore_connector: connector, tenant_id, target_mailbox: mailbox_id },
       folder_id,
       10,
       folder_name,

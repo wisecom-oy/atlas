@@ -101,10 +101,12 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('creates a MIME entry as a non-draft message from the parsed MIME', async () => {
     const result = await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       MIME_ENTRY,
     );
@@ -137,10 +139,12 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('derives the MAPI delivery and submit times from the MIME Date header', async () => {
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       MIME_ENTRY,
     );
@@ -155,10 +159,12 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('uploads attachments parsed out of the MIME with the exact bytes', async () => {
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       MIME_ENTRY,
     );
@@ -174,10 +180,12 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('never reads a separate attachment blob for a MIME entry', async () => {
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       MIME_ENTRY,
     );
@@ -188,10 +196,12 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('still restores a legacy JSON entry through the sanitized JSON path', async () => {
     const result = await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       JSON_ENTRY,
     );
@@ -211,10 +221,12 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('restores legacy JSON attachments from their own storage blob', async () => {
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       JSON_ENTRY,
     );
@@ -229,15 +241,24 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('resolves the MIME entry folder from the manifest without parsing the blob', async () => {
     const result = await restore_single_message(
-      ctx,
-      connector,
-      restore_connector,
-      'test-tenant',
-      'source@corp.example.com',
-      'target@corp.example.com',
-      'snap-1',
-      MIME_ENTRY,
-      await create_restore_root(restore_connector, 'test-tenant', 'target@corp.example.com'),
+      {
+        ctx,
+        connector,
+        tenant_id: 'test-tenant',
+        source_mailbox: 'source@corp.example.com',
+        target_mailbox: 'target@corp.example.com',
+        snapshot_id: 'snap-1',
+        entry: MIME_ENTRY,
+        manifests: [],
+      },
+      {
+        folder: await create_restore_root({
+          restore_connector,
+          tenant_id: 'test-tenant',
+          target_mailbox: 'target@corp.example.com',
+        }),
+        connector: restore_connector,
+      },
     );
 
     expect(restore_connector.create_mail_folder).toHaveBeenCalledWith(

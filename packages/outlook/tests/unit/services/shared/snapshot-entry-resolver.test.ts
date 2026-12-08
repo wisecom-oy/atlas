@@ -81,7 +81,13 @@ async function resolve(
     ]),
   } as unknown as MailboxConnector;
   const ctx = {} as TenantContext;
-  const result = await resolve_snapshot_entries(ctx, repo, connector, 't', snapshot_id, filter);
+  const result = await resolve_snapshot_entries(
+    ctx,
+    repo,
+    connector,
+    { tenant_id: 't', snapshot_id },
+    filter,
+  );
   return result.entries;
 }
 

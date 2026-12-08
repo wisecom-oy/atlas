@@ -1,23 +1,9 @@
-import type {
-  MailboxConnector,
-  MailMessage,
-  ManifestEntry,
-  ObjectLockPolicy,
-  TenantContext,
-} from '@wisecom/atlas-types';
+import type { MailMessage, ManifestEntry } from '@wisecom/atlas-types';
 import {
   capture_mime_payload,
   store_single_message,
 } from '@/services/backup/message-payload-store';
-
-/** Where a folder's messages are read from and stored to. */
-export interface MessageCaptureScope {
-  readonly ctx: TenantContext;
-  readonly connector: MailboxConnector;
-  readonly tenant_id: string;
-  readonly owner_id: string;
-  readonly object_lock_policy?: ObjectLockPolicy;
-}
+import type { MessageCaptureScope } from '@/services/backup/mailbox-sync-run';
 
 /** What capturing one message produced, for its page to record once the page is captured. */
 export interface MessageCapture {
@@ -43,13 +29,8 @@ export async function capture_message(
   scope: MessageCaptureScope,
   message: MailMessage,
 ): Promise<MessageCapture> {
-  const { ctx, connector, tenant_id, owner_id, object_lock_policy } = scope;
-  const { mime, failure, unavailable } = await capture_mime_payload(
-    connector,
-    tenant_id,
-    owner_id,
-    message,
-  );
+  const { ctx, owner_id, object_lock_policy } = scope;
+  const { mime, failure, unavailable } = await capture_mime_payload(scope, message);
   const stored = await store_single_message(ctx, message, owner_id, object_lock_policy, mime);
   return {
     manifest_entry:

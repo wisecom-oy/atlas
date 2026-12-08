@@ -5,14 +5,11 @@ import {
   mark_snapshot_completed,
   resolve_sync_mode,
 } from '@/services/backup/snapshot-manifest-builder';
+import type { BackupMailbox } from '@/services/backup/mailbox-sync-run';
 
 /** Builds a zero-work result for a backup cancelled before it read any folder; nothing is stored. */
-export function build_interrupted_result(
-  tenant_id: string,
-  owner_id: string,
-  options: SyncOptions,
-): SyncResult {
-  const pending = create_pending_snapshot(tenant_id, owner_id, {
+export function build_interrupted_result(mailbox: BackupMailbox, options: SyncOptions): SyncResult {
+  const pending = create_pending_snapshot(mailbox, {
     owner_email: options.owner_email,
     owner_display_name: options.owner_display_name,
   });
@@ -20,8 +17,7 @@ export function build_interrupted_result(
   return {
     snapshot,
     manifest: build_manifest(
-      owner_id,
-      snapshot.id,
+      snapshot,
       [],
       {},
       {
