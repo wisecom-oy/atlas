@@ -115,7 +115,8 @@ export interface CalendarApi {
    * Reports the mailbox's backup statistics: snapshot count, first and latest backup, a monthly
    * breakdown, and the newest snapshot's totals per calendar. Reads the summary index and the newest
    * manifest only, and makes no Graph request beyond the address lookup. Rejects with
-   * `UnreadableObjectsError` when a manifest it needs could not be read.
+   * `UnreadableObjectsError` when a manifest it needs could not be read, and with `NotFoundError`
+   * when the newest manifest is removed while the call reads it.
    */
   getStats(mailbox: string): Promise<CalendarSdkStats>;
 }

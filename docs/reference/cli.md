@@ -17,15 +17,15 @@ atlas --version
 
 A postinstall hook puts the `atlas` command on your PATH. It never fails the install.
 
-| Situation                                                | What happens                                                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Local install                                            | The hook links `atlas` into `/usr/local/bin` or `~/.local/bin`                                                |
-| Global install                                           | The hook replaces an older Atlas command, so `atlas --version` reports the version you just installed         |
-| `atlas` is already a shell alias or another command      | The hook skips with a warning and leaves it alone. Use `npx atlas`                                            |
-| `ATLAS_SKIP_POSTINSTALL=1` is set                        | The hook does nothing. Link manually with `npm run link-cli --prefix node_modules/@wisecom/atlas-cli`         |
-| pnpm                                                     | Dependency lifecycle scripts are blocked by default. Run `pnpm approve-builds`                                |
-| Bun                                                      | Dependency lifecycle scripts are blocked by default. Run `bun pm -g trust @wisecom/atlas-cli`                 |
-| Windows                                                  | Global installs use npm's `.cmd` shims                                                                        |
+| Situation                                           | What happens                                                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Local install                                       | The hook links `atlas` into `/usr/local/bin` or `~/.local/bin`                                        |
+| Global install                                      | The hook replaces an older Atlas command, so `atlas --version` reports the version you just installed |
+| `atlas` is already a shell alias or another command | The hook skips with a warning and leaves it alone. Use `npx atlas`                                    |
+| `ATLAS_SKIP_POSTINSTALL=1` is set                   | The hook does nothing. Link manually with `npm run link-cli --prefix node_modules/@wisecom/atlas-cli` |
+| pnpm                                                | Dependency lifecycle scripts are blocked by default. Run `pnpm approve-builds`                        |
+| Bun                                                 | Dependency lifecycle scripts are blocked by default. Run `bun pm -g trust @wisecom/atlas-cli`         |
+| Windows                                             | Global installs use npm's `.cmd` shims                                                                |
 
 An explicit `link-cli` run, including `pnpm run link-cli` in a source checkout, takes the `atlas` command over from any other Atlas install. Reinstall the other package to point it back.
 
@@ -55,22 +55,22 @@ esac
 exit "$status"
 ```
 
-| Code | Meaning                                                                       | What to do                                                  |
-| ---- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `0`  | Success, help, or a command with no failure reported                          | Continue                                                    |
-| `1`  | Unclassified failure, invalid usage, or `ATLAS_WRITE_REFUSED`                 | Read stderr. Do not assume it is transient                  |
-| `2`  | Partial run: items failed or were skipped, a soft interrupt, or `ATLAS_LISTING_INCOMPLETE` | Inspect the partial result before relying on it |
-| `3`  | `ATLAS_THROTTLED`, `ATLAS_GRAPH_UNAVAILABLE`, or `ATLAS_STORAGE_UNAVAILABLE` after the retry budget, or a run's [first read](/operations/reliability#first-reads-of-a-run) that kept answering `4xx` for an owner that exists. A backup stops on the first call that spends its budget, so a backup in which every folder failed because Microsoft Graph was unavailable exits `3`, not `2` | Schedule a later attempt |
-| `4`  | `ATLAS_AUTH_DENIED`, `ATLAS_MAILBOX_NOT_LICENSED`, or `ATLAS_ACCESS_REFUSED`  | Fix credentials, permissions, admin consent, or licensing   |
-| `5`  | `ATLAS_WRONG_PASSPHRASE`: the data key would not unwrap                       | Supply the original tenant passphrase                       |
-| `6`  | `ATLAS_CONFIG_INVALID`                                                        | Correct the configuration or its storage access             |
-| `7`  | `ATLAS_NOT_FOUND`, or a selector that matched nothing. A mailbox or drive owner only after its `404` repeated on 3 reads | Check the resource, identifiers, and selectors |
-| `8`  | `ATLAS_OBJECT_LOCK_RETAINED`                                                  | Respect the retention or legal hold                         |
-| `9`  | `ATLAS_CONTENT_UNREADABLE`, `ATLAS_FORMAT_UNSUPPORTED`, or a damaged manifest | Do not retry unchanged. See the notes below                 |
-| `10` | Unassigned                                                                    | Not returned                                                |
-| `11` | `ATLAS_SNAPSHOT_NOT_NEWEST`                                                   | Delete the newer snapshots first, or the whole backup       |
-| `12` | `ATLAS_OWNER_BUSY`: another operation holds the owner or tenant               | Retry once the other operation ends                         |
-| `13` | `ATLAS_STORAGE_FULL`: the storage backend reported insufficient capacity or an exceeded quota | Free space or raise the quota before retrying |
+| Code | Meaning                                                                                                                                                                                                                                                                                                                                                                                     | What to do                                                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `0`  | Success, help, or a command with no failure reported                                                                                                                                                                                                                                                                                                                                        | Continue                                                  |
+| `1`  | Unclassified failure, invalid usage, or `ATLAS_WRITE_REFUSED`                                                                                                                                                                                                                                                                                                                               | Read stderr. Do not assume it is transient                |
+| `2`  | Partial run: items failed or were skipped, a soft interrupt, or `ATLAS_LISTING_INCOMPLETE`                                                                                                                                                                                                                                                                                                  | Inspect the partial result before relying on it           |
+| `3`  | `ATLAS_THROTTLED`, `ATLAS_GRAPH_UNAVAILABLE`, or `ATLAS_STORAGE_UNAVAILABLE` after the retry budget, or a run's [first read](/operations/reliability#first-reads-of-a-run) that kept answering `4xx` for an owner that exists. A backup stops on the first call that spends its budget, so a backup in which every folder failed because Microsoft Graph was unavailable exits `3`, not `2` | Schedule a later attempt                                  |
+| `4`  | `ATLAS_AUTH_DENIED`, `ATLAS_MAILBOX_NOT_LICENSED`, or `ATLAS_ACCESS_REFUSED`                                                                                                                                                                                                                                                                                                                | Fix credentials, permissions, admin consent, or licensing |
+| `5`  | `ATLAS_WRONG_PASSPHRASE`: the data key would not unwrap                                                                                                                                                                                                                                                                                                                                     | Supply the original tenant passphrase                     |
+| `6`  | `ATLAS_CONFIG_INVALID`                                                                                                                                                                                                                                                                                                                                                                      | Correct the configuration or its storage access           |
+| `7`  | `ATLAS_NOT_FOUND`, or a selector that matched nothing. A mailbox or drive owner only after its `404` repeated on 3 reads                                                                                                                                                                                                                                                                    | Check the resource, identifiers, and selectors            |
+| `8`  | `ATLAS_OBJECT_LOCK_RETAINED`                                                                                                                                                                                                                                                                                                                                                                | Respect the retention or legal hold                       |
+| `9`  | `ATLAS_CONTENT_UNREADABLE`, `ATLAS_FORMAT_UNSUPPORTED`, or a damaged manifest                                                                                                                                                                                                                                                                                                               | Do not retry unchanged. See the notes below               |
+| `10` | Unassigned                                                                                                                                                                                                                                                                                                                                                                                  | Not returned                                              |
+| `11` | `ATLAS_SNAPSHOT_NOT_NEWEST`                                                                                                                                                                                                                                                                                                                                                                 | Delete the newer snapshots first, or the whole backup     |
+| `12` | `ATLAS_OWNER_BUSY`: another operation holds the owner or tenant                                                                                                                                                                                                                                                                                                                             | Retry once the other operation ends                       |
+| `13` | `ATLAS_STORAGE_FULL`: the storage backend reported insufficient capacity or an exceeded quota                                                                                                                                                                                                                                                                                               | Free space or raise the quota before retrying             |
 
 What each code covers:
 
@@ -104,16 +104,16 @@ A confirmation prompt that ends without an answer exits `1` and changes nothing.
 
 These rules apply to Outlook, Contacts, Calendar, OneDrive, and SharePoint. Teams adds its own, listed under [`atlas teams backup`](#atlas-teams-backup) and [`atlas teams save`](#atlas-teams-save).
 
-| Result                                                | Exit | Notes                                                                                     |
-| ----------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------- |
-| Complete, no errors                                   | `0`  |                                                                                           |
-| Per-folder or per-file errors                         | `2`  | Failed items are listed on stderr                                                         |
-| Run prints `Status: UNHEALTHY`                        | `2`  | Unless the only finding is a damaged manifest or index, see below                         |
-| Only finding is a damaged snapshot manifest or index  | `9`  | OneDrive, SharePoint, Teams, Calendar, and Contacts print `Status: UNHEALTHY` and name it |
-| A restore or save skipped a file                      | `2`  | An archive or restore missing some files is not a success                                 |
-| Integrity failure                                     | `2`  | Content did not match its manifest checksum                                               |
-| First Ctrl+C                                          | `2`  | Soft interrupt, see [Stopping a run](#stopping-a-run)                                     |
-| Second Ctrl+C                                         | `130`| Immediate exit, no final report                                                           |
+| Result                                               | Exit  | Notes                                                                                     |
+| ---------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------- |
+| Complete, no errors                                  | `0`   |                                                                                           |
+| Per-folder or per-file errors                        | `2`   | Failed items are listed on stderr                                                         |
+| Run prints `Status: UNHEALTHY`                       | `2`   | Unless the only finding is a damaged manifest or index, see below                         |
+| Only finding is a damaged snapshot manifest or index | `9`   | OneDrive, SharePoint, Teams, Calendar, and Contacts print `Status: UNHEALTHY` and name it |
+| A restore or save skipped a file                     | `2`   | An archive or restore missing some files is not a success                                 |
+| Integrity failure                                    | `2`   | Content did not match its manifest checksum                                               |
+| First Ctrl+C                                         | `2`   | Soft interrupt, see [Stopping a run](#stopping-a-run)                                     |
+| Second Ctrl+C                                        | `130` | Immediate exit, no final report                                                           |
 
 - **Exit `2` does not prove a snapshot was saved.** An interrupted Contacts or Calendar backup saves none, and a Contacts or Calendar run whose only changes failed has nothing new to save. Check the run output, `atlas contacts list`, or `atlas calendar list` for the snapshot.
 - **Unhealthy runs without new errors.** A Calendar run with no event errors that left attachments out (item and reference attachments, or attachments on a single exception of a series) prints `Status: UNHEALTHY`; see [Attachments](/calendar-backup#attachments). So does a OneDrive, SharePoint, or Teams run with no new errors while a file is still in the list of failed files, waiting for a retry or permanently skipped after 5 attempts. Those files are listed as warnings, and the run is not complete until the list is empty.
@@ -125,7 +125,6 @@ These rules apply to Outlook, Contacts, Calendar, OneDrive, and SharePoint. Team
 
 The first Ctrl+C is a soft interrupt. It covers every backup, every restore including `restore-version`, `atlas outlook save`, `atlas contacts save`, and `atlas calendar save`. A backup's soft stop begins when it starts to look up the mailbox, drive owner, site, or the teams of `--all`, so a Ctrl+C during that lookup also exits `2`, before the run takes a lease. A restore or save starts its soft stop after the owner lookup and any confirmation prompt. A Ctrl+C during that lookup ends the command at once with `130`, and one at a prompt exits `1`. Neither writes anything.
 
-
 - The Graph request in flight and any retry backoff or throttle wait end at once, including a `Retry-After` wait of up to an hour, and the command exits `2`.
 - Restore writes already sent to Microsoft 365 finish, so what the restore reports matches what was written. An interrupted restore prints what it restored before the stop, and the message or file in flight is not counted as failed.
 - The folder, drive, or library in progress keeps its previous sync checkpoint (a Microsoft Graph delta link), so the next run reads it again. Microsoft 365 has no cancel, so a request it already accepted still completes on its side and Atlas drops the result.
@@ -136,10 +135,10 @@ A second Ctrl+C exits at once with status `130`, with no cleanup and no final re
 
 Atlas runs one operation at a time per mailbox, drive owner, site, or team. It does this with a lease, stored in the tenant bucket (see [Owner leases](/operations/storage-layout#owner-leases)), that each command takes before it writes:
 
-| Lease        | Taken by                                                                     | Covers                                       |
-| ------------ | ---------------------------------------------------------------------------- | -------------------------------------------- |
-| Owner lease  | Every backup, restore, deletion, and quarantine                              | One mailbox, drive owner, site, or team      |
-| Tenant lease | `atlas delete --purge`, `atlas keys rewrap`, `atlas keys purge-old-wrappers` | The whole tenant, one tenant at a time       |
+| Lease        | Taken by                                                                     | Covers                                  |
+| ------------ | ---------------------------------------------------------------------------- | --------------------------------------- |
+| Owner lease  | Every backup, restore, deletion, and quarantine                              | One mailbox, drive owner, site, or team |
+| Tenant lease | `atlas delete --purge`, `atlas keys rewrap`, `atlas keys purge-old-wrappers` | The whole tenant, one tenant at a time  |
 
 - The two kinds exclude each other. A tenant command is refused while any owner lease in that tenant is live, and an owner command exits `12` while a tenant command holds the tenant.
 - A purge that exits `12` names the busy owner in its message and wrote nothing.
@@ -184,11 +183,11 @@ atlas --profile contoso outlook backup -m john.doe@example.com
 atlas outlook backup -m john.doe@example.com --profile fabrikam
 ```
 
-| Option             | Environment     | Description                                                                                                                                  |
-| ------------------ | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Option             | Environment     | Description                                                                                                                                         |
+| ------------------ | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--profile <name>` | `ATLAS_PROFILE` | Tenant profile whose Graph credentials the run uses. Defaults to the active profile. See [Selecting a profile](/configuration#selecting-a-profile). |
-| `-V, --version`    |                 | Print the installed version                                                                                                                  |
-| `-h, --help`       |                 | Print help for the program or any command                                                                                                    |
+| `-V, --version`    |                 | Print the installed version                                                                                                                         |
+| `-h, --help`       |                 | Print help for the program or any command                                                                                                           |
 
 Place `--profile` before or after the subcommand. Shared settings (S3 and the encryption passphrase) are the same for every profile, so `--profile` changes only the Microsoft Graph identity. Restore commands also accept `--target-profile <name>` to write into a second tenant; see [Cross-tenant restore](/reference/cli-recovery#cross-tenant-restore).
 
@@ -206,11 +205,11 @@ A short flag means one thing across the CLI.
 
 `--site` and `--team` have no short flag, so nothing can shadow `-s` or `-t`. A retired spelling is rejected rather than reinterpreted, and the error names its replacement:
 
-| Retired spelling                 | Pass instead |
-| -------------------------------- | ------------ |
-| `-s <site>` on `atlas stats`     | `--site`     |
-| `-O <path>` on any `save`        | `--output`   |
-| `-o <path>` on `atlas outlook save` | `--output` |
+| Retired spelling                    | Pass instead |
+| ----------------------------------- | ------------ |
+| `-s <site>` on `atlas stats`        | `--site`     |
+| `-O <path>` on any `save`           | `--output`   |
+| `-o <path>` on `atlas outlook save` | `--output`   |
 
 ```console
 $ atlas stats -s https://contoso.sharepoint.com/sites/Engineering
@@ -219,10 +218,10 @@ error: option '-s <value>' argument 'https://...' is invalid. -s no longer means
 
 ## Identifiers
 
-| Target                | Accepted forms                                                                                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mailbox, drive owner  | Email address or Entra object ID                                                                                                                                            |
-| Site (`--site`)       | Browser URL (`https://contoso.sharepoint.com/sites/Engineering`), Graph short form (`contoso.sharepoint.com:/sites/Engineering`), or site ID with or without its hostname (`contoso.sharepoint.com,<siteGuid>,<webGuid>` or `<siteGuid>,<webGuid>`) |
+| Target               | Accepted forms                                                                                                                                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mailbox, drive owner | Email address or Entra object ID                                                                                                                                                                                                                    |
+| Site (`--site`)      | Browser URL (`https://contoso.sharepoint.com/sites/Engineering`), Graph short form (`contoso.sharepoint.com:/sites/Engineering`), or site ID with or without its hostname (`contoso.sharepoint.com,<siteGuid>,<webGuid>` or `<siteGuid>,<webGuid>`) |
 
 - An email address is looked up through Microsoft Graph before any object path is built. Object IDs are used as given, with no lookup. Backups are keyed by object ID, so the address is display metadata only.
 - `backup`, `restore`, `restore-version`, `status`, and `delete` wait for Graph's answer, so an address reassigned to a new user resolves to that user. When Graph answers `404`, Atlas reads the address twice more, 2 s and 4 s later, then uses the entry in the identity registry (the record of every user Atlas has backed up) and logs a warning. A Graph outage that spends the lookup's retry budget, about 24 minutes, ends the command with exit `3` before it takes the owner's lease.
@@ -703,10 +702,10 @@ atlas delete --purge        # delete everything in the tenant bucket
 atlas delete --purge -y     # skip the typed confirmation
 ```
 
-| Option              | Description                                                                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--purge`           | Delete all data, manifests, and encryption keys. Irreversible.                                                                                      |
-| `-y, --yes`         | Skip the typed confirmation, for scheduled and scripted runs                                                                                        |
+| Option              | Description                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `--purge`           | Delete all data, manifests, and encryption keys. Irreversible.                                                               |
+| `-y, --yes`         | Skip the typed confirmation, for scheduled and scripted runs                                                                 |
 | `-t, --tenant <id>` | Override the tenant ID from config. The confirmation checks against this ID, and the purge targets that tenant's own bucket. |
 
 ::: danger A purge is irreversible
@@ -758,12 +757,12 @@ For Outlook, OneDrive, SharePoint, Contacts, and Calendar, `status`, `list -m`, 
 
 **What quarantine refuses:**
 
-| Situation                                                                                                     | Result                                    |
-| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Nothing is stored at the key                                                                                  | Exit `7`                                  |
-| The object reads cleanly                                                                                      | Exit `7`, with `reads cleanly` in the message, so a typo never hides a healthy snapshot |
-| The key is outside the workload's manifest or version index layout, has an empty, `.`, or `..` segment, or spells the owner another way | Exit `1`, before the tenant is opened |
-| An object written by a newer Atlas format                                                                     | Refused; it is intact. Upgrade Atlas      |
+| Situation                                                                                                                               | Result                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Nothing is stored at the key                                                                                                            | Exit `7`                                                                                |
+| The object reads cleanly                                                                                                                | Exit `7`, with `reads cleanly` in the message, so a typo never hides a healthy snapshot |
+| The key is outside the workload's manifest or version index layout, has an empty, `.`, or `..` segment, or spells the owner another way | Exit `1`, before the tenant is opened                                                   |
+| An object written by a newer Atlas format                                                                                               | Refused; it is intact. Upgrade Atlas                                                    |
 
 **What the move does:**
 
@@ -773,13 +772,13 @@ For Outlook, OneDrive, SharePoint, Contacts, and Calendar, `status`, `list -m`, 
 
 **What you lose, and what to run next:**
 
-| Quarantined object                     | Effect                                                                                                                                         | Follow-up                                                                                                       |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Outlook manifest                       | That run's changes drop out of every later point in time, because each manifest holds only its own run's changes. The command warns             | Run one `backup --full`, so the newest snapshot holds every current item again                                  |
-| OneDrive or SharePoint manifest        | Same as Outlook                                                                                                                                | `backup --full` when newer snapshots exist. If the newest was quarantined, the next backup reads in full by itself and warns |
-| Contacts or Calendar manifest          | Only that snapshot is lost; each snapshot is complete on its own. The mailbox's delta cursor is removed too                                     | None. The next backup reads every folder or calendar in full                                                    |
-| Teams snapshot index                   | The next backup compares against the newest readable index. A channel whose cursor pointed at the quarantined index's shard is read in full     | None. Channels unchanged since the older index resume                                                          |
-| OneDrive or SharePoint version index   | That run's versions leave `list-versions`, and `restore-version --before` can then pick an older version of those files. The command warns     | Check `list-versions` before a rollback                                                                         |
+| Quarantined object                   | Effect                                                                                                                                      | Follow-up                                                                                                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Outlook manifest                     | That run's changes drop out of every later point in time, because each manifest holds only its own run's changes. The command warns         | Run one `backup --full`, so the newest snapshot holds every current item again                                               |
+| OneDrive or SharePoint manifest      | Same as Outlook                                                                                                                             | `backup --full` when newer snapshots exist. If the newest was quarantined, the next backup reads in full by itself and warns |
+| Contacts or Calendar manifest        | Only that snapshot is lost; each snapshot is complete on its own. The mailbox's delta cursor is removed too                                 | None. The next backup reads every folder or calendar in full                                                                 |
+| Teams snapshot index                 | The next backup compares against the newest readable index. A channel whose cursor pointed at the quarantined index's shard is read in full | None. Channels unchanged since the older index resume                                                                        |
+| OneDrive or SharePoint version index | That run's versions leave `list-versions`, and `restore-version --before` can then pick an older version of those files. The command warns  | Check `list-versions` before a rollback                                                                                      |
 
 A drive delta cursor written before Atlas 7.0 records no snapshot. Until a 7.0 or later backup has run for that owner or site, run `backup --full` after any quarantine. A damaged Teams channel cursor is not quarantined: `status` names it in a warning, and the next backup reads that channel in full and rewrites the cursor.
 
@@ -808,24 +807,24 @@ atlas contacts prune -m user@example.com --before 365d -y
 atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.json
 ```
 
-| Option                                       | Commands                                      | Description                                                                                                   |
-| -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `-m, --mailbox <email or id>`                | all except quarantine                         | Mailbox by email or Entra object ID (required)                                                                |
+| Option                                       | Commands                                                        | Description                                                                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `-m, --mailbox <email or id>`                | all except quarantine                                           | Mailbox by email or Entra object ID (required)                                                                               |
 | `-s, --snapshot <id>`                        | restore, read, verify, save (required); list, delete (optional) | Snapshot identifier. On `list` it lists that snapshot's entries, on `delete` it removes one snapshot instead of every backup |
-| `-T, --target <email or id>`                 | restore                                       | Target mailbox, defaults to the source mailbox                                                                |
-| `--contact <id>`                             | restore; read (required)                      | Contact ID from `list -s`. On `restore`, restore only this contact. Repeatable on `restore`                   |
-| `-N, --names`                                | list                                          | With `-s`, reveal contact names and folder paths (hidden by default for data protection)                      |
-| `--all`                                      | list                                          | With `-s`, show every contact (the default caps at 50)                                                        |
-| `--json`                                     | read                                          | Print the stored record as JSON instead of the formatted view                                                 |
-| `--full`                                     | backup                                        | Ignore saved sync checkpoints and read every contact                                                          |
-| `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
-| `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
-| `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
-| `-y, --yes`                                  | delete, prune, save                           | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
-| `--before <date-or-age>`, `--dry-run`        | prune                                         | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                     |
-| `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
-| `--target-profile <name>`                    | restore                                       | Tenant profile for the writes. Requires `-T`                                                                  |
-| `--key <storage-key>`                        | quarantine (required)                         | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes) |
+| `-T, --target <email or id>`                 | restore                                                         | Target mailbox, defaults to the source mailbox                                                                               |
+| `--contact <id>`                             | restore; read (required)                                        | Contact ID from `list -s`. On `restore`, restore only this contact. Repeatable on `restore`                                  |
+| `-N, --names`                                | list                                                            | With `-s`, reveal contact names and folder paths (hidden by default for data protection)                                     |
+| `--all`                                      | list                                                            | With `-s`, show every contact (the default caps at 50)                                                                       |
+| `--json`                                     | read                                                            | Print the stored record as JSON instead of the formatted view                                                                |
+| `--full`                                     | backup                                                          | Ignore saved sync checkpoints and read every contact                                                                         |
+| `--retention-days <n>`, `--lock-mode <mode>` | backup                                                          | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                                        |
+| `--fast`                                     | verify                                                          | Existence-only checks, no download or decrypt                                                                                |
+| `--output <path>`                            | save                                                            | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory                               |
+| `-y, --yes`                                  | delete, prune, save                                             | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                                  |
+| `--before <date-or-age>`, `--dry-run`        | prune                                                           | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                                    |
+| `-t, --tenant <id>`                          | all                                                             | Tenant identifier (defaults to config)                                                                                       |
+| `--target-profile <name>`                    | restore                                                         | Tenant profile for the writes. Requires `-T`                                                                                 |
+| `--key <storage-key>`                        | quarantine (required)                                           | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes)                |
 
 - **Complete snapshots.** Each snapshot manifest is complete, so `restore` and `verify` read one manifest and no chain.
 - **Restore never overwrites or deletes.** It tags each contact it creates with its source contact id, and skips an entry the target folder already holds as the original contact or as a tagged copy, counting it in `contacts_skipped`. Same-name contacts are restored separately, and a rerun creates nothing. Folders map by display-name path, compared without case. See [Contacts backup](/contacts-backup#restore).
@@ -900,24 +899,24 @@ atlas calendar prune -m user@example.com --before 365d -y
 atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.json
 ```
 
-| Option                                       | Commands                                      | Description                                                                                                   |
-| -------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `-m, --mailbox <email or id>`                | all except quarantine                         | Mailbox by email or Entra object ID (required)                                                                |
+| Option                                       | Commands                                                        | Description                                                                                                                  |
+| -------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `-m, --mailbox <email or id>`                | all except quarantine                                           | Mailbox by email or Entra object ID (required)                                                                               |
 | `-s, --snapshot <id>`                        | restore, read, verify, save (required); list, delete (optional) | Snapshot identifier. On `list` it lists that snapshot's entries, on `delete` it removes one snapshot instead of every backup |
-| `-T, --target <email or id>`                 | restore                                       | Target mailbox, defaults to the source mailbox                                                                |
-| `--event <id>`                               | restore; read (required)                      | Event ID from `list -s`. On `restore`, restore only this event. Repeatable on `restore`                       |
-| `-S, --subjects`                             | list                                          | With `-s`, reveal event subjects and calendar names (hidden by default for data protection)                    |
-| `--all`                                      | list                                          | With `-s`, show every event (the default caps at 50)                                                          |
-| `--json`                                     | read                                          | Print the stored record as JSON instead of the formatted view                                                 |
-| `--full`                                     | backup                                        | Ignore saved sync checkpoints and re-read every calendar                                                      |
-| `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
-| `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
-| `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
-| `-y, --yes`                                  | delete, prune, save                           | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
-| `--before <date-or-age>`, `--dry-run`        | prune                                         | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                     |
-| `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
-| `--target-profile <name>`                    | restore                                       | Tenant profile for the writes. Requires `-T`                                                                  |
-| `--key <storage-key>`                        | quarantine (required)                         | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes) |
+| `-T, --target <email or id>`                 | restore                                                         | Target mailbox, defaults to the source mailbox                                                                               |
+| `--event <id>`                               | restore; read (required)                                        | Event ID from `list -s`. On `restore`, restore only this event. Repeatable on `restore`                                      |
+| `-S, --subjects`                             | list                                                            | With `-s`, reveal event subjects and calendar names (hidden by default for data protection)                                  |
+| `--all`                                      | list                                                            | With `-s`, show every event (the default caps at 50)                                                                         |
+| `--json`                                     | read                                                            | Print the stored record as JSON instead of the formatted view                                                                |
+| `--full`                                     | backup                                                          | Ignore saved sync checkpoints and re-read every calendar                                                                     |
+| `--retention-days <n>`, `--lock-mode <mode>` | backup                                                          | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                                        |
+| `--fast`                                     | verify                                                          | Existence-only checks, no download or decrypt                                                                                |
+| `--output <path>`                            | save                                                            | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory                               |
+| `-y, --yes`                                  | delete, prune, save                                             | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                                  |
+| `--before <date-or-age>`, `--dry-run`        | prune                                                           | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                                    |
+| `-t, --tenant <id>`                          | all                                                             | Tenant identifier (defaults to config)                                                                                       |
+| `--target-profile <name>`                    | restore                                                         | Tenant profile for the writes. Requires `-T`                                                                                 |
+| `--key <storage-key>`                        | quarantine (required)                                           | Storage key a command reported as unreadable. See [Damaged manifests](#damaged-manifests-and-version-indexes)                |
 
 - **Complete snapshots.** Each snapshot manifest is complete, so `restore` and `verify` read one manifest and no chain.
 - **Restore never overwrites or deletes an event it did not create.** An event already in the target is skipped and counted in `events_skipped`. An event an earlier restore left incomplete (a failed attachment upload or recurrence change) is deleted and recreated in full.
@@ -980,19 +979,19 @@ atlas onedrive list-snapshots -o user@example.com
 atlas onedrive restore -o user@example.com -s od-snap-1735689600000-a1b2c3
 ```
 
-| Subcommand        | Description                                                                                                                              |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `backup`          | Incremental backup. Use `--full` to ignore saved sync checkpoints.                                                                       |
-| `restore`         | Restore files from a snapshot to the owner's or another user's OneDrive                                                                  |
-| `save`            | Decrypt files from a snapshot into a local zip archive                                                                                   |
-| `list-snapshots`  | List snapshot IDs and timestamps for the owner                                                                                           |
-| `list-versions`   | List indexed versions of one file (`-f`, a file ID or path)                                                                              |
-| `list-permissions` | List who had access to which file or folder, and folder colours, at a snapshot                                                          |
-| `restore-version` | Push stored file versions back into the drive, one file or a whole rollback                                                              |
-| `verify`          | Decrypt manifests and files for a snapshot, and check SHA-256 and index rows                                                             |
-| `status`          | Report pending changes per drive, without backing up                                                                                     |
-| `delete`          | Delete the owner's OneDrive backups, or one snapshot                                                                                     |
-| `quarantine`      | Move an unreadable manifest or version index aside (see [Damaged manifests and version indexes](#damaged-manifests-and-version-indexes)) |
+| Subcommand         | Description                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup`           | Incremental backup. Use `--full` to ignore saved sync checkpoints.                                                                       |
+| `restore`          | Restore files from a snapshot to the owner's or another user's OneDrive                                                                  |
+| `save`             | Decrypt files from a snapshot into a local zip archive                                                                                   |
+| `list-snapshots`   | List snapshot IDs and timestamps for the owner                                                                                           |
+| `list-versions`    | List indexed versions of one file (`-f`, a file ID or path)                                                                              |
+| `list-permissions` | List who had access to which file or folder, and folder colours, at a snapshot                                                           |
+| `restore-version`  | Push stored file versions back into the drive, one file or a whole rollback                                                              |
+| `verify`           | Decrypt manifests and files for a snapshot, and check SHA-256 and index rows                                                             |
+| `status`           | Report pending changes per drive, without backing up                                                                                     |
+| `delete`           | Delete the owner's OneDrive backups, or one snapshot                                                                                     |
+| `quarantine`       | Move an unreadable manifest or version index aside (see [Damaged manifests and version indexes](#damaged-manifests-and-version-indexes)) |
 
 How drive snapshots work, for OneDrive and SharePoint alike:
 
@@ -1029,6 +1028,7 @@ atlas onedrive backup -o user@example.com --retention-days 30 --lock-mode govern
 - **Ctrl+C** stops the run at once, wherever it is, including a file transfer, a Graph call, and any retry or throttle wait. The run exits `2` without advancing the delta cursor. The interrupted file is not recorded as a failed item, so it keeps its retry budget. A second Ctrl+C exits at once with status `130`.
 
 ::: details Object Lock for OneDrive and SharePoint
+
 - Retention is stamped on the backup data the run writes: files, file versions, manifests, and version indexes. The retain-until date is computed once, when the run starts. The bucket's own Object Lock configuration is never changed, so two runs with different `--retention-days` each lock exactly what they wrote.
 - The staging multipart upload for a large file is written without a lock. Its bytes are copied to a locked object and the staging copy is deleted. A bucket default retention still locks it.
 - Versions before 6.1.0 set a bucket default retention instead. A default left by them stays in force until you remove it; see [Removing a bucket default retention](/self-hosting/storage#removing-a-bucket-default-retention). An explicit per-object date always takes precedence.
@@ -1204,12 +1204,12 @@ atlas onedrive verify -o user@example.com -s od-snap-1735689600000-a1b2c3
 atlas onedrive verify -o user@example.com -s od-snap-1735689600000-a1b2c3 --fast
 ```
 
-| Option                | Description                                                                                  |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `-o, --owner <id>`    | User email or Entra object ID (required)                                                     |
-| `-s, --snapshot <id>` | OneDrive snapshot ID (required)                                                              |
+| Option                | Description                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `-o, --owner <id>`    | User email or Entra object ID (required)                                                                             |
+| `-s, --snapshot <id>` | OneDrive snapshot ID (required)                                                                                      |
 | `--fast`              | Check that each file object exists instead of downloading and decrypting it. Manifests and index rows are still read |
-| `-t, --tenant <id>`   | Override the tenant ID from config                                                           |
+| `-t, --tenant <id>`   | Override the tenant ID from config                                                                                   |
 
 Failed objects and storage errors are classified as in [`atlas outlook verify`](#atlas-outlook-verify).
 
@@ -1271,20 +1271,20 @@ atlas sharepoint restore --site https://contoso.sharepoint.com/sites/Engineering
 atlas sharepoint quarantine --key sharepoint/manifests/<site-id>/sp-snap-1735689600000-a1b2c3.json
 ```
 
-| Subcommand        | Description                                                                                                                              |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `backup`          | Incremental backup. Use `--full` to ignore saved sync checkpoints.                                                                       |
-| `list-sites`      | List every site the tenant search returns, with its kind: `site`, or `container (not backed up)` for a SharePoint Embedded container     |
-| `list-snapshots`  | List all SharePoint snapshots for a site                                                                                                 |
-| `list-versions`   | List all backed-up versions of one file                                                                                                  |
-| `list-permissions` | List who had access to which file or folder, and folder colours, at a snapshot                                                          |
-| `restore-version` | Push stored file versions back into the library, one file or a whole rollback                                                            |
-| `restore`         | Restore files from a snapshot to the site's document libraries                                                                           |
-| `save`            | Decrypt files from a snapshot into a local zip archive                                                                                   |
-| `verify`          | Decrypt manifests and files for a snapshot, and check SHA-256 and index rows                                                             |
-| `status`          | Report pending changes per document library, without backing up                                                                         |
-| `delete`          | Delete the site's SharePoint backups, or one snapshot                                                                                    |
-| `quarantine`      | Move an unreadable manifest or version index aside (see [Damaged manifests and version indexes](#damaged-manifests-and-version-indexes)) |
+| Subcommand         | Description                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup`           | Incremental backup. Use `--full` to ignore saved sync checkpoints.                                                                       |
+| `list-sites`       | List every site the tenant search returns, with its kind: `site`, or `container (not backed up)` for a SharePoint Embedded container     |
+| `list-snapshots`   | List all SharePoint snapshots for a site                                                                                                 |
+| `list-versions`    | List all backed-up versions of one file                                                                                                  |
+| `list-permissions` | List who had access to which file or folder, and folder colours, at a snapshot                                                           |
+| `restore-version`  | Push stored file versions back into the library, one file or a whole rollback                                                            |
+| `restore`          | Restore files from a snapshot to the site's document libraries                                                                           |
+| `save`             | Decrypt files from a snapshot into a local zip archive                                                                                   |
+| `verify`           | Decrypt manifests and files for a snapshot, and check SHA-256 and index rows                                                             |
+| `status`           | Report pending changes per document library, without backing up                                                                          |
+| `delete`           | Delete the site's SharePoint backups, or one snapshot                                                                                    |
+| `quarantine`       | Move an unreadable manifest or version index aside (see [Damaged manifests and version indexes](#damaged-manifests-and-version-indexes)) |
 
 ::: tip Permissions
 Backup and verification need the application permissions `Sites.Read.All` and `Files.Read.All`. Restore also needs `Sites.ReadWrite.All`.
@@ -1453,12 +1453,12 @@ atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering 
 atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering -s sp-snap-1735689600000-a1b2c3 --fast
 ```
 
-| Option                | Description                                                                                  |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `--site <url-or-id>`  | SharePoint site URL or Graph site ID (required)                                              |
-| `-s, --snapshot <id>` | SharePoint snapshot ID (required)                                                            |
+| Option                | Description                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `--site <url-or-id>`  | SharePoint site URL or Graph site ID (required)                                                                      |
+| `-s, --snapshot <id>` | SharePoint snapshot ID (required)                                                                                    |
 | `--fast`              | Check that each file object exists instead of downloading and decrypting it. Manifests and index rows are still read |
-| `-t, --tenant <id>`   | Override the tenant ID from config                                                           |
+| `-t, --tenant <id>`   | Override the tenant ID from config                                                                                   |
 
 Failed objects and storage errors are classified as in [`atlas outlook verify`](#atlas-outlook-verify).
 
@@ -1479,10 +1479,10 @@ atlas sharepoint status --site https://contoso.sharepoint.com/sites/Engineering
 
 OneDrive and SharePoint status report the same columns:
 
-| Column    | Meaning                                                                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Column    | Meaning                                                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Pending` | Files the next backup would store or mark deleted. Folders and the drive root are not counted, because backup skips them. The count is exact |
-| `Failed`  | Files of this drive in the list of failed files, waiting for a retry or permanently skipped after 5 attempts                                  |
+| `Failed`  | Files of this drive in the list of failed files, waiting for a retry or permanently skipped after 5 attempts                                 |
 
 - A drive is up to date only when both columns are `0`. A file in the failed list is missing from the backup even when nothing new is pending, because Microsoft 365 never re-presents an unchanged item. A failed entry for a drive that no longer exists still counts toward the overall verdict.
 - When the delta cursor has outlived the snapshot it was saved with, the next backup reads in full instead of resuming it, so status does not replay it either. Every drive is then reported as not backed up and not up to date.
@@ -1498,12 +1498,12 @@ atlas sharepoint delete --site https://contoso.sharepoint.com/sites/Engineering 
 atlas sharepoint delete --site https://contoso.sharepoint.com/sites/Engineering -y
 ```
 
-| Option                | Description                                                     |
-| --------------------- | --------------------------------------------------------------- |
-| `--site <url-or-id>`  | SharePoint site URL or Graph site ID (required)                 |
-| `-s, --snapshot <id>` | Delete the site's newest snapshot instead of every backup       |
-| `-y, --yes`           | Skip the confirmation prompt                                    |
-| `-t, --tenant <id>`   | Override the tenant ID from config                              |
+| Option                | Description                                               |
+| --------------------- | --------------------------------------------------------- |
+| `--site <url-or-id>`  | SharePoint site URL or Graph site ID (required)           |
+| `-s, --snapshot <id>` | Delete the site's newest snapshot instead of every backup |
+| `-y, --yes`           | Skip the confirmation prompt                              |
+| `-t, --tenant <id>`   | Override the tenant ID from config                        |
 
 Without `-s`, the command removes the site's `manifests`, `data`, `index`, `_meta`, and `staging` prefixes. With `-s`, the site's newest snapshot manifest, the delta cursor, and the snapshot's row in the [summary index](/operations/storage-layout#snapshot-summary-index) are removed, and the shared files stay. Any other snapshot is refused with exit `11`, and the next backup reads every library in full. See [Deleting one drive snapshot](#drive-snapshot-delete).
 
@@ -1520,13 +1520,13 @@ atlas contacts prune -m user@example.com --before 365d -y
 atlas teams prune --team <team-id> --before 52w --dry-run
 ```
 
-| Option                                           | Description                                                                                    |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `-m, --mailbox`, `-o, --owner`, `--site`, or `--team` | The mailbox, drive owner, site, or team, as for the workload's other commands (required) |
-| `--before <date-or-age>`                          | Cut-off: an ISO 8601 date or date-time, or an age such as `90d`, `12w`, or `36h` (required)    |
-| `--dry-run`                                      | Report the snapshots, object versions, and bytes a run would remove, and change nothing. Object Lock is predicted from each snapshot's recorded retention, see [Snapshot retention](/operations/retention#how-a-dry-run-predicts-object-lock) |
-| `-y, --yes`                                      | Skip the confirmation prompt                                                                   |
-| `-t, --tenant <id>`                              | Override the tenant ID from config                                                             |
+| Option                                                | Description                                                                                                                                                                                                                                   |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-m, --mailbox`, `-o, --owner`, `--site`, or `--team` | The mailbox, drive owner, site, or team, as for the workload's other commands (required)                                                                                                                                                      |
+| `--before <date-or-age>`                              | Cut-off: an ISO 8601 date or date-time, or an age such as `90d`, `12w`, or `36h` (required)                                                                                                                                                   |
+| `--dry-run`                                           | Report the snapshots, object versions, and bytes a run would remove, and change nothing. Object Lock is predicted from each snapshot's recorded retention, see [Snapshot retention](/operations/retention#how-a-dry-run-predicts-object-lock) |
+| `-y, --yes`                                           | Skip the confirmation prompt                                                                                                                                                                                                                  |
+| `-t, --tenant <id>`                                   | Override the tenant ID from config                                                                                                                                                                                                            |
 
 - **Cut-off.** Snapshots created strictly before `--before` are removed. One created at exactly that instant is kept, and the newest snapshot is always kept. A date without a time is midnight UTC.
 - **Baseline.** For Outlook, OneDrive, and SharePoint, the oldest kept snapshot absorbs everything the removed snapshots contributed to it, under its own snapshot ID, before anything is deleted. Contacts, Calendar, and Teams snapshots are each complete, so nothing is absorbed. Then the older manifests or indexes and the content no remaining snapshot references are deleted. See [Snapshot retention](/operations/retention).
@@ -1629,12 +1629,12 @@ atlas teams verify --team <team-id> -s <snapshot-id>
 atlas teams verify --team <team-id> -s <snapshot-id> --fast
 ```
 
-| Option                | Description                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| `--team <id>`         | Team ID (required)                                                                               |
-| `-s, --snapshot <id>` | Snapshot to verify (required)                                                                    |
+| Option                | Description                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--team <id>`         | Team ID (required)                                                                                                     |
+| `-s, --snapshot <id>` | Snapshot to verify (required)                                                                                          |
 | `--fast`              | Check that each referenced object exists instead of downloading and decrypting it. The index and shards are still read |
-| `-t, --tenant <id>`   | Override the tenant ID from config                                                               |
+| `-t, --tenant <id>`   | Override the tenant ID from config                                                                                     |
 
 Exits `1` when any object is missing, fails its check, or is a shard written by a newer format.
 
@@ -1673,16 +1673,16 @@ atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --curs
 atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --json
 ```
 
-| Option                | Description                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| `--team <id>`         | Team ID (required)                                                                  |
-| `-s, --snapshot <id>` | Snapshot to read (required)                                                         |
-| `--channel <id>`      | Channel to read. Omit it to list the snapshot's channels                            |
-| `--limit <n>`         | Threads per page, 1 to 200. Default `50`                                            |
-| `--cursor <cursor>`   | Continue after the page that printed it                                             |
-| `-N, --names`         | Without `--channel`, reveal channel names (hidden by default for data protection)   |
-| `--json`              | Print the page record, or the channel list, as JSON instead of the formatted view   |
-| `-t, --tenant <id>`   | Override the tenant ID from config                                                  |
+| Option                | Description                                                                       |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `--team <id>`         | Team ID (required)                                                                |
+| `-s, --snapshot <id>` | Snapshot to read (required)                                                       |
+| `--channel <id>`      | Channel to read. Omit it to list the snapshot's channels                          |
+| `--limit <n>`         | Threads per page, 1 to 200. Default `50`                                          |
+| `--cursor <cursor>`   | Continue after the page that printed it                                           |
+| `-N, --names`         | Without `--channel`, reveal channel names (hidden by default for data protection) |
+| `--json`              | Print the page record, or the channel list, as JSON instead of the formatted view |
+| `-t, --tenant <id>`   | Override the tenant ID from config                                                |
 
 - **Channel list.** Without `--channel`, the command prints each channel's ID whole on its own line, and below it the thread count and markers for a channel Teams reported deleted or the backup captured incompletely. It reads the team's stored snapshot indexes, as `list-snapshots` does. Channel names are user-chosen labels, so they show as `HIDDEN` unless you pass `-N`. `--json` prints `team_id`, `snapshot_id`, and each channel's `channel_id`, `deleted_at`, `incomplete`, `thread_count`, `message_count`, and `size_bytes`, plus `display_name` only with `-N`. A snapshot the team does not have exits `7`; when an index of the team cannot be read, the command names it and exits `9`, since the snapshot may be that one.
 - **Channel IDs from a Teams link.** A link copied from the Teams client carries the channel ID URL-encoded (`19%3a...`). `--channel` decodes it, and refuses a value with a `%` that is not valid URL encoding with exit `6`.
@@ -1748,29 +1748,29 @@ atlas storage-check --apply-lifecycle
 
 The command reports versioning, Object Lock status, the bucket class, conditional-write support, and the writer-exclusion mode. It checks the effective bucket, including a [bucket override](/configuration#bucket-override), and exits `1` when the bucket is not ready, so it can gate scheduled jobs.
 
-| Bucket class              | Meaning                                                |
-| ------------------------- | ------------------------------------------------------ |
-| `lock-capable`            | Can take retention policies                            |
-| `versioned-only (legacy)` | Predates v2.1.0 auto-provisioning                      |
-| `unversioned (legacy)`    | Predates v2.1.0 auto-provisioning                      |
+| Bucket class              | Meaning                           |
+| ------------------------- | --------------------------------- |
+| `lock-capable`            | Can take retention policies       |
+| `versioned-only (legacy)` | Predates v2.1.0 auto-provisioning |
+| `unversioned (legacy)`    | Predates v2.1.0 auto-provisioning |
 
 Legacy buckets need the [migration runbook](/self-hosting/storage#migrating-a-legacy-bucket) before immutability can be used.
 
 The `Conditional writes` row reports a probe of the three writes that keep concurrent runs apart: a create-only write (`If-None-Match: *`) onto an existing object and a compare-and-swap (`If-Match`) with a stale ETag must both be refused with `412`, and a compare-and-swap with the current ETag must be accepted. The owner lease, the data key bootstrap, create-only manifests, and the identity registry depend on them.
 
-| Value          | Meaning                                                                                                                       | Exit code |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `supported`    | All three rules held                                                                                                          | Unchanged |
+| Value          | Meaning                                                                                                                                                                                                                                                                                     | Exit code                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `supported`    | All three rules held                                                                                                                                                                                                                                                                        | Unchanged                                  |
 | `NOT ENFORCED` | The backend broke at least one rule, and the row names which. Every command that writes refuses this bucket with exit `6`. Upgrade or replace the backend, or see [Single-writer mode](#single-writer-mode). Under `ATLAS_SINGLE_WRITER` the row adds `not sent in this mode` and is yellow | `1`, unchanged under `ATLAS_SINGLE_WRITER` |
-| `not probed`   | The probe could not run: the bucket does not exist yet, the credentials are read-only, or a request failed. The row gives the reason | Unchanged |
+| `not probed`   | The probe could not run: the bucket does not exist yet, the credentials are read-only, or a request failed. The row gives the reason                                                                                                                                                        | Unchanged                                  |
 
 Backup, restore, delete, quarantine, and the `keys` commands run the same probe once per bucket and process before their first conditional write, and refuse a bucket that fails it. See [Atlas refuses a backend that does not enforce them](/self-hosting/storage#atlas-refuses-a-backend-that-does-not-enforce-them). Under `ATLAS_SINGLE_WRITER` they never run it.
 
 The `Writer exclusion` row names what keeps two writers off one owner:
 
-| Value | Meaning |
-| --- | --- |
-| `owner leases in the bucket` | The default. Leases taken with conditional writes |
+| Value                                                               | Meaning                                                                                                                                                              |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `owner leases in the bucket`                                        | The default. Leases taken with conditional writes                                                                                                                    |
 | `single writer (ATLAS_SINGLE_WRITER): one Atlas process per tenant` | [Single-writer mode](#single-writer-mode). Shown in yellow. When the backend enforces conditional writes, the row adds that the default owner lease would work there |
 
 - **The probe is the only write.** It puts one plaintext object of a few bytes under `_meta/storage-check/` and deletes it, with its versions, before the command returns. It needs `s3:PutObject` and `s3:DeleteObject` on that prefix. On a bucket with a default retention the probe's versions stay until that retention ends.
@@ -1794,15 +1794,15 @@ atlas stats --top 5                    # limit owner and site tables to 5 rows
 atlas stats --json                     # raw JSON output
 ```
 
-| Option                        | Description                                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `-m, --mailbox <email-or-id>` | Statistics for one mailbox: Outlook, or Calendar or Contacts with `--service`                                |
-| `-o, --owner <email\|id>`     | OneDrive statistics for one owner (implies `--service onedrive`)                                             |
-| `--site <url\|id>`            | SharePoint statistics for one site (implies `--service sharepoint`)                                          |
+| Option                        | Description                                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `-m, --mailbox <email-or-id>` | Statistics for one mailbox: Outlook, or Calendar or Contacts with `--service`                                              |
+| `-o, --owner <email\|id>`     | OneDrive statistics for one owner (implies `--service onedrive`)                                                           |
+| `--site <url\|id>`            | SharePoint statistics for one site (implies `--service sharepoint`)                                                        |
 | `--service <name>`            | `outlook`, `onedrive`, `sharepoint`, `calendar`, `contacts`, or `all` (default `all`). `calendar` and `contacts` need `-m` |
-| `--top <n>`                   | Maximum owner or site rows in the OneDrive and SharePoint tables (default 20)                                |
-| `--json`                      | Output raw JSON instead of formatted tables                                                                  |
-| `-t, --tenant <id>`           | Override the tenant ID from config                                                                           |
+| `--top <n>`                   | Maximum owner or site rows in the OneDrive and SharePoint tables (default 20)                                              |
+| `--json`                      | Output raw JSON instead of formatted tables                                                                                |
+| `-t, --tenant <id>`           | Override the tenant ID from config                                                                                         |
 
 - Use only one of `--mailbox`, `--owner`, or `--site` at a time. Each scopes the output to its service, and `--mailbox` means Outlook unless `--service` names `calendar` or `contacts`. `--owner` accepts an email or a raw object ID. `--site` accepts a site URL or a composite site ID.
 - `all` covers Outlook, OneDrive, and SharePoint. Calendar and Contacts statistics are per mailbox only, so `--service calendar` or `--service contacts` without `-m` is refused before anything is read. For the bytes Calendar and Contacts occupy across the tenant, use [`atlas stats storage`](#atlas-stats-storage).
@@ -1844,17 +1844,17 @@ Month    Snapshots  Events  Size
 
 A Calendar or Contacts snapshot holds everything the mailbox had at that run, so the totals describe the newest snapshot rather than a sum over the history. Summing would count an unchanged event once per backup. Outlook manifests hold one run's changes each, which is why Outlook `stats` sums every snapshot instead.
 
-| JSON field | Calendar | Contacts |
-| --- | --- | --- |
-| `owner_id`, `snapshot_count`, `aggregation_us` | As in Outlook mailbox stats | As in Outlook mailbox stats |
-| `first_backup_at`, `latest_backup_at`, `latest_snapshot_id` | Oldest and newest snapshot. Absent when never backed up | The same |
-| Item count | `total_events` | `total_contacts` |
-| `total_size_bytes` | Event bytes plus attachment bytes | Contact bytes plus photo bytes |
-| Extras | `attachment_count`, `attachment_size_bytes` (captured file attachments) | `photo_count`, `photo_size_bytes` |
-| Breakdown | `calendars`: `calendar_id`, `calendar_name`, `event_count`, `total_size_bytes`, `attachment_count`, `attachment_size_bytes` | `folders`: `folder_id`, `folder_name` (the path below the default folder), `contact_count`, `total_size_bytes`, `photo_count`, `photo_size_bytes` |
-| `monthly_breakdown` | `month`, `snapshot_count`, and the `event_count` and `size_bytes` of the month's newest snapshot | `month`, `snapshot_count`, `contact_count`, `size_bytes` |
+| JSON field                                                  | Calendar                                                                                                                    | Contacts                                                                                                                                                                                                         |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `owner_id`, `snapshot_count`, `aggregation_us`              | As in Outlook mailbox stats                                                                                                 | As in Outlook mailbox stats                                                                                                                                                                                      |
+| `first_backup_at`, `latest_backup_at`, `latest_snapshot_id` | Oldest and newest snapshot. Absent when never backed up                                                                     | The same                                                                                                                                                                                                         |
+| Item count                                                  | `total_events`                                                                                                              | `total_contacts`                                                                                                                                                                                                 |
+| `total_size_bytes`                                          | Event bytes plus attachment bytes                                                                                           | Contact bytes plus photo bytes                                                                                                                                                                                   |
+| Extras                                                      | `attachment_count`, `attachment_size_bytes` (captured file attachments)                                                     | `photo_count`, `photo_size_bytes`                                                                                                                                                                                |
+| Breakdown                                                   | `calendars`: `calendar_id`, `calendar_name`, `event_count`, `total_size_bytes`, `attachment_count`, `attachment_size_bytes` | `folders`: `folder_id`, `folder_name` (the path below the default folder, or the default folder's display name, which Outlook localises), `contact_count`, `total_size_bytes`, `photo_count`, `photo_size_bytes` |
+| `monthly_breakdown`                                         | `month`, `snapshot_count`, and the `event_count` and `size_bytes` of the month's newest snapshot                            | `month`, `snapshot_count`, `contact_count`, `size_bytes`                                                                                                                                                         |
 
-- **Cost.** The command lists the mailbox's manifest keys, reads its [snapshot summary index](/operations/storage-layout#snapshot-summary-index), and decrypts one manifest: the newest. A manifest the index has no row for, written before the index existed, is decrypted too. It never contacts Microsoft Graph except to resolve an address given to `-m`.
+- **Cost.** The command lists the mailbox's manifest keys, reads its [snapshot summary index](/operations/storage-layout#snapshot-summary-index), and decrypts one manifest: the newest. A manifest the index has no row for is decrypted by the listing too, so when that is the newest one it is decrypted twice. It never contacts Microsoft Graph except to resolve an address given to `-m`.
 - **Read-only.** It opens storage read-only and writes nothing, so read-only bucket credentials are enough.
 - **Never backed up.** A mailbox with no snapshot reports `Snapshots: 0` and `never backed up`, and exits `0`.
 - **Exit codes.** `0` on success. `9` when a manifest it needs cannot be decrypted or parsed: the newest one, or one the index has no row for. The key is printed with the matching `quarantine` command. `7` when the newest manifest is deleted while the command reads it; run it again. `1` for a refused option combination. A failed address lookup exits as other commands do.
@@ -1984,12 +1984,12 @@ The run is complete when every tenant is `re-wrapped`, `already re-wrapped`, or 
 ::: details How a refused write is reported
 Atlas classifies a failed write by the response's HTTP status and S3 error code, never by its message text.
 
-| Response                                  | Reported as                                                                                         |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| HTTP `412` or `PreconditionFailed`        | Another run changed `_meta/dek.enc` during the re-wrap. The tenant fails without overwriting it      |
-| HTTP `403` or `AccessDenied`              | `_meta/dek.enc` is under Object Lock retention, so the write is refused until retention expires. The tenant is reported as `failed`, with a message that the stored key is unchanged, rather than a bare access denial that looks like a credentials fault |
-| Anything else, such as a `500`            | The storage error it is                                                                             |
-:::
+| Response                           | Reported as                                                                                                                                                                                                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTP `412` or `PreconditionFailed` | Another run changed `_meta/dek.enc` during the re-wrap. The tenant fails without overwriting it                                                                                                                                                            |
+| HTTP `403` or `AccessDenied`       | `_meta/dek.enc` is under Object Lock retention, so the write is refused until retention expires. The tenant is reported as `failed`, with a message that the stored key is unchanged, rather than a bare access denial that looks like a credentials fault |
+| Anything else, such as a `500`     | The storage error it is                                                                                                                                                                                                                                    |
+| :::                                |
 
 ### keys purge-old-wrappers
 
@@ -2079,13 +2079,13 @@ atlas --profile fabrikam outlook backup -m john.doe@example.com
 atlas tenants remove fabrikam -y
 ```
 
-| Subcommand                | Description                                                                                                                                                       |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tenants add <name>`      | Save a profile, then check its Graph credentials. A failed check keeps the profile and exits `1`                                                                  |
-| `tenants list`            | List the stored profiles with masked secrets, and each profile's bucket when one is set. The selected profile is marked with `*`                                  |
-| `tenants use <name>`      | Set the active profile for later runs when neither `--profile` nor `ATLAS_PROFILE` is set                                                                         |
-| `tenants remove <name>`   | Delete a profile from the store. Removing the active profile needs `-y`, and no profile is active afterward                                                       |
-| `tenants validate [name]` | Check a profile's Graph credentials, then print its effective bucket and send it `HeadBucket`. Without a name, checks the selected profile                         |
+| Subcommand                | Description                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tenants add <name>`      | Save a profile, then check its Graph credentials. A failed check keeps the profile and exits `1`                                           |
+| `tenants list`            | List the stored profiles with masked secrets, and each profile's bucket when one is set. The selected profile is marked with `*`           |
+| `tenants use <name>`      | Set the active profile for later runs when neither `--profile` nor `ATLAS_PROFILE` is set                                                  |
+| `tenants remove <name>`   | Delete a profile from the store. Removing the active profile needs `-y`, and no profile is active afterward                                |
+| `tenants validate [name]` | Check a profile's Graph credentials, then print its effective bucket and send it `HeadBucket`. Without a name, checks the selected profile |
 
 | Option                    | Command  | Description                                                                                                                                              |
 | ------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

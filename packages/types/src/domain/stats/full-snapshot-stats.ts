@@ -51,7 +51,10 @@ export interface CalendarMailboxStats extends FullSnapshotHistoryStats {
 /** One contact folder's contacts in the newest snapshot. */
 export interface ContactFolderStats {
   readonly folder_id: string;
-  /** The folder's path below the default Contacts folder, or `Contacts` for the default folder. */
+  /**
+   * The folder's path below the default Contacts folder, or for the default folder its display
+   * name, which Outlook localises to the mailbox's language.
+   */
   readonly folder_name: string;
   readonly contact_count: number;
   /** Contact bytes plus photo bytes. */

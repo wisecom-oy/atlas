@@ -7,6 +7,7 @@ export interface ContactsStatsUseCase {
    *
    * @throws UnreadableObjectsError naming each manifest that could not be read: a rowless one in
    *   the history, or the newest one.
+   * @throws NotFoundError when the newest manifest is removed after the summary index listed it.
    */
   get_contacts_stats(tenant_id: string, mailbox_id: string): Promise<ContactsMailboxStats>;
 }
