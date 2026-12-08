@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
@@ -19,7 +19,8 @@ export default defineConfig({
         const package_name = from_file.match(/\/packages\/([^/]+)\/(?:src|tests)\//)?.[1];
         if (!package_name) return null;
         const base = resolve(root_dir, '..', package_name, 'src', id.slice(2));
-        return [base, `${base}.ts`, `${base}.tsx`, `${base}.js`].find(existsSync) ?? null;
+        const candidates = [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}/index.ts`];
+        return candidates.find((c) => existsSync(c) && statSync(c).isFile()) ?? null;
       },
     },
   ],

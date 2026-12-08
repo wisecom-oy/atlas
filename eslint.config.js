@@ -33,9 +33,9 @@ const type_aware_rules = {
 
 /**
  * Structural conventions from `.claude/CLAUDE.md` that nothing checked before.
- * Folder naming is an error because the tree is already clean. The
- * relative-import and function-length rules are warnings until their existing
- * hits are fixed, then they are promoted to errors too.
+ * Folder naming and relative imports are errors because the tree is clean of
+ * both. The function-length rule is a warning until its existing hits are
+ * fixed, then it is promoted to an error too.
  */
 const structural_convention_rules = {
   'no-restricted-imports': [
