@@ -6,7 +6,6 @@ import type {
   OneDriveFileVersionRecord,
   OneDriveManifestEntry,
 } from '@wisecom/atlas-types';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
 import type { PackageReport } from '@wisecom/atlas-core/services/shared/package-item-reporter';
 import {
@@ -22,9 +21,9 @@ import {
   record_unread_item_permissions,
 } from '@/services/backup/drive-item-outcome';
 import { resolve_retry_items } from '@/services/backup/failed-item-retry';
-import { scoped_delta } from '@/services/backup/folder-scope';
+import { fetch_scoped_drive_delta } from '@/services/backup/drive-delta-fetch';
 import {
-  make_item_progress_callback,
+  make_item_processed_callback,
   report_drive_success,
   type ScanProgressTotals,
 } from '@/services/backup/scan-progress';
@@ -37,8 +36,10 @@ import {
   completed_recrawl,
   type DriveRecrawl,
 } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
-import { accumulate_drive_result } from '@/services/backup/drive-result-accumulator';
-import { assert_delta_listing_complete } from '@wisecom/atlas-drive/backup/delta-listing-end';
+import {
+  accumulate_drive_result,
+  create_scan_accumulators,
+} from '@/services/backup/drive-result-accumulator';
 
 export interface SingleDriveResult {
   entries: OneDriveManifestEntry[];
@@ -86,26 +87,12 @@ export async function scan_all_drives(
   run: DriveBackupRun,
   drives: OneDriveDrive[],
 ): Promise<DriveScanAccumulators> {
-  const { connector, tracking_state, previous_cursor, progress, control, folder_scope } = run;
+  const { tracking_state, progress, control } = run;
   // No index read here: version dedup rides on the delta cursor watermarks the
   // caller already loaded (issue #161).
-  const accumulators: DriveScanAccumulators = {
-    entries: [],
-    files_stored: 0,
-    files_deduplicated: 0,
-    deleted_items: 0,
-    failed_items: { ...(previous_cursor?.failed_items ?? {}) },
-    errors: [],
-    drives_scanned: 0,
-    items_processed: 0,
-    files_processed: 0,
-    interrupted: false,
-    package_report: { notebooks_detected: 0, section_files_backed_up: 0, warnings: [] },
-    version_rows: run.versions.rows,
-    recrawls: [],
-  };
-
+  const accumulators = create_scan_accumulators(run);
   const totals: ScanProgressTotals = { processed: 0, total: 0, started_at: Date.now() };
+  const scan: DriveScanState = { run, accumulators, totals };
 
   for (const [index, drive] of drives.entries()) {
     if (control.should_interrupt?.() === true) {
@@ -118,72 +105,8 @@ export async function scan_all_drives(
     // them for good (issue #433).
     const tracking_before = structuredClone(tracking_state);
     try {
-      const prev_delta = run.force_full
-        ? undefined
-        : previous_cursor?.delta_link_by_drive[drive.drive_id];
-      progress?.update_paging(index, 0, 0, 0);
-      // Scoping filters the delta result rather than the query, because Graph's driveItem delta is
-      // drive-wide. Enumeration still pages the whole drive; nothing outside the scope is
-      // downloaded, hashed, version-synced or written, which is where the time goes.
-      const fetched = await connector.fetch_delta(
-        run.tenant_id,
-        run.owner_id,
-        drive.drive_id,
-        prev_delta,
-      );
-      assert_delta_listing_complete(fetched, `drive ${drive.drive_id}`);
-      const delta = scoped_delta(fetched, folder_scope, tracking_state.previous_path_by_file_id);
-      progress?.set_row_total?.(index, delta.items.length);
-      totals.total += delta.items.length;
-      progress?.mark_active(index);
-
-      const versions_before = run.version_stats.total_versions_stored;
-      const update_item_progress = make_item_progress_callback(progress, index, totals);
-      const on_item_processed = (item: OneDriveDeltaItem): void => {
-        update_item_progress();
-        accumulators.items_processed = totals.processed;
-        if (item.kind === 'file' && !item.deleted) accumulators.files_processed++;
-        emit_operation_progress(control, {
-          operation: 'backup',
-          workload: 'onedrive',
-          phase: 'processing',
-          processed: totals.processed,
-          total: totals.total,
-          current: item.file_name,
-        });
-      };
-
-      const drive_result = await process_single_drive(
-        run,
-        drive,
-        delta,
-        accumulators.failed_items,
-        on_item_processed,
-      );
-
-      // Notebook accounting stands apart from the entry bookkeeping: a drive
-      // whose items failed is exactly the one whose notebooks came through
-      // incomplete, so it is folded in for every drive, failed or not.
-      accumulate_package_report(accumulators.package_report, drive_result.package_report);
-      accumulate_drive_result(
-        accumulators,
-        run.delta_link_by_drive,
-        drive,
-        drive_result,
-        completed_recrawl(drive.drive_id, delta, prev_delta, drive_result.interrupted),
-      );
-      accumulators.drives_scanned++;
-
-      if (!drive_result.interrupted) {
-        report_drive_success(
-          progress,
-          index,
-          delta.items.length === 0 && prev_delta !== undefined && drive_result.entries.length === 0,
-          drive_result,
-          run.version_stats.total_versions_stored - versions_before,
-        );
-      }
-      if (drive_result.interrupted || control.should_interrupt?.() === true) {
+      const drive_interrupted = await scan_single_drive(scan, drive, index);
+      if (drive_interrupted || control.should_interrupt?.() === true) {
         accumulators.interrupted = true;
         progress?.mark_all_pending_interrupted();
         break;
@@ -196,6 +119,67 @@ export async function scan_all_drives(
   }
 
   return accumulators;
+}
+
+/** The run and the state every drive of one scan adds to. */
+interface DriveScanState {
+  readonly run: DriveBackupRun;
+  readonly accumulators: DriveScanAccumulators;
+  readonly totals: ScanProgressTotals;
+}
+
+/**
+ * Fetches and processes one drive, folds its outcome into the scan, and reports it on the progress
+ * display unless it was cut short. Returns whether the drive was interrupted.
+ */
+async function scan_single_drive(
+  scan: DriveScanState,
+  drive: OneDriveDrive,
+  index: number,
+): Promise<boolean> {
+  const { run, accumulators, totals } = scan;
+  const { progress } = run;
+  const prev_delta = run.force_full
+    ? undefined
+    : run.previous_cursor?.delta_link_by_drive[drive.drive_id];
+  const delta = await fetch_scoped_drive_delta(run, drive, index, prev_delta);
+  progress?.set_row_total?.(index, delta.items.length);
+  totals.total += delta.items.length;
+  progress?.mark_active(index);
+
+  const versions_before = run.version_stats.total_versions_stored;
+  const on_item_processed = make_item_processed_callback(run, accumulators, totals, index);
+  const drive_result = await process_single_drive(
+    run,
+    drive,
+    delta,
+    accumulators.failed_items,
+    on_item_processed,
+  );
+
+  // Notebook accounting stands apart from the entry bookkeeping: a drive
+  // whose items failed is exactly the one whose notebooks came through
+  // incomplete, so it is folded in for every drive, failed or not.
+  accumulate_package_report(accumulators.package_report, drive_result.package_report);
+  accumulate_drive_result(
+    accumulators,
+    run.delta_link_by_drive,
+    drive,
+    drive_result,
+    completed_recrawl(drive.drive_id, delta, prev_delta, drive_result.interrupted),
+  );
+  accumulators.drives_scanned++;
+
+  if (!drive_result.interrupted) {
+    report_drive_success(
+      progress,
+      index,
+      delta.items.length === 0 && prev_delta !== undefined && drive_result.entries.length === 0,
+      drive_result,
+      run.version_stats.total_versions_stored - versions_before,
+    );
+  }
+  return drive_result.interrupted;
 }
 
 /**

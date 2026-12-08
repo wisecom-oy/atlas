@@ -1,5 +1,8 @@
-import type { BackupProgressReporter } from '@wisecom/atlas-types';
+import type { BackupProgressReporter, OneDriveDeltaItem } from '@wisecom/atlas-types';
 import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import type { DriveScanAccumulators } from '@/services/backup/backup-drive-processor';
+import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 
 /** Mutable counters shared across all drives of one scan. */
 export interface ScanProgressTotals {
@@ -22,6 +25,33 @@ export function make_item_progress_callback(
     const eta = rate > 0 ? Math.max(0, (totals.total - totals.processed) / rate) : 0;
     progress?.update_active(index, drive_processed, rate, eta);
     progress?.update_total(totals.processed, totals.total, rate, eta);
+  };
+}
+
+/**
+ * Builds the callback run after each delta item of one drive: it advances the progress display,
+ * copies the processed count into the accumulators, counts a walked file, and emits the
+ * `processing` event.
+ */
+export function make_item_processed_callback(
+  run: Pick<DriveBackupRun, 'progress' | 'control'>,
+  accumulators: DriveScanAccumulators,
+  totals: ScanProgressTotals,
+  index: number,
+): (item: OneDriveDeltaItem) => void {
+  const update_item_progress = make_item_progress_callback(run.progress, index, totals);
+  return (item) => {
+    update_item_progress();
+    accumulators.items_processed = totals.processed;
+    if (item.kind === 'file' && !item.deleted) accumulators.files_processed++;
+    emit_operation_progress(run.control, {
+      operation: 'backup',
+      workload: 'onedrive',
+      phase: 'processing',
+      processed: totals.processed,
+      total: totals.total,
+      current: item.file_name,
+    });
   };
 }
 
