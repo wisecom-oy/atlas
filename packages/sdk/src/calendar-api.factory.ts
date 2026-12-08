@@ -32,9 +32,41 @@ import { adapt_prune_options } from '@/snapshot-prune-options';
 import { resolve_target_owner_id } from '@/restore-target-lookup';
 import { resolve_owner_object_id } from '@/owner-resolution';
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
+import { build_quarantine_api } from '@/quarantine-api';
+
+/** What the CalendarApi capability builders read: the tenant, its container and use cases. */
+interface CalendarApiScope {
+  readonly tenant_id: string;
+  /** Resolves the restore side's container for each restore call. */
+  readonly container: Container;
+  readonly quarantine: QuarantineUseCase;
+  readonly backup: CalendarBackupUseCase;
+  readonly catalog: CalendarCatalogUseCase;
+  readonly verification: CalendarVerificationUseCase;
+  readonly deletion: CalendarDeletionUseCase;
+  readonly prune: SnapshotPruneUseCase;
+  readonly save: CalendarSaveUseCase;
+  /** Resolves a mailbox address to its Entra object id through Microsoft 365. */
+  readonly resolve_mailbox_id: (mailbox: string) => Promise<string>;
+  /** Resolves a mailbox address for a method that only reads backups already in storage. */
+  readonly resolve_stored_mailbox_id: (mailbox: string) => Promise<string>;
+}
 
 /** Builds the CalendarApi sub-namespace from the DI container. */
 export function create_calendar_api(tenant_id: string, container: Container): CalendarApi {
+  const scope = resolve_calendar_api_scope(tenant_id, container);
+  return {
+    ...build_calendar_backup_api(scope),
+    ...build_calendar_restore_api(scope),
+    ...build_calendar_save_api(scope),
+    ...build_calendar_catalog_api(scope),
+    ...build_calendar_deletion_api(scope),
+    ...build_quarantine_api(scope),
+  };
+}
+
+/** Resolves the calendar use cases from the container and binds the mailbox id resolvers. */
+function resolve_calendar_api_scope(tenant_id: string, container: Container): CalendarApiScope {
   const quarantine = container.get<QuarantineUseCase>(CALENDAR_QUARANTINE_USE_CASE_TOKEN);
   const backup = container.get<CalendarBackupUseCase>(CALENDAR_BACKUP_USE_CASE_TOKEN);
   const catalog = container.get<CalendarCatalogUseCase>(CALENDAR_CATALOG_USE_CASE_TOKEN);
@@ -46,11 +78,53 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
   const save = container.get<CalendarSaveUseCase>(CALENDAR_SAVE_USE_CASE_TOKEN);
   const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
 
-  const resolve_mailbox_id = (mailbox: string) =>
-    resolve_owner_object_id(identity, tenant_id, mailbox);
-  const resolve_stored_mailbox_id = (mailbox: string) =>
-    resolve_owner_object_id(identity, tenant_id, mailbox, 'stored_backups');
+  return {
+    tenant_id,
+    container,
+    quarantine,
+    backup,
+    catalog,
+    verification,
+    deletion,
+    prune,
+    save,
+    resolve_mailbox_id: (mailbox) => resolve_owner_object_id(identity, tenant_id, mailbox),
+    resolve_stored_mailbox_id: (mailbox) =>
+      resolve_owner_object_id(identity, tenant_id, mailbox, 'stored_backups'),
+  };
+}
 
+/** Builds the CalendarApi backup methods: `backup` and `verify`. */
+function build_calendar_backup_api(
+  scope: CalendarApiScope,
+): Pick<CalendarApi, 'backup' | 'verify'> {
+  const { tenant_id, backup, verification, resolve_mailbox_id, resolve_stored_mailbox_id } = scope;
+  return {
+    async backup(mailbox, options) {
+      const mailbox_id = await resolve_mailbox_id(mailbox);
+      return camelize(
+        await with_camelized_outage_result(() =>
+          backup.backup_calendar(tenant_id, mailbox_id, adapt_operation_options(options)),
+        ),
+      );
+    },
+    async verify(mailbox, snapshot_id, options) {
+      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
+      return camelize(
+        await verification.verify_calendar_snapshot(
+          tenant_id,
+          mailbox_id,
+          snapshot_id,
+          adapt_operation_options(options),
+        ),
+      );
+    },
+  };
+}
+
+/** Builds the CalendarApi `restore` method, which can write to another mailbox or tenant. */
+function build_calendar_restore_api(scope: CalendarApiScope): Pick<CalendarApi, 'restore'> {
+  const { tenant_id, container, resolve_mailbox_id } = scope;
   // An email target is resolved to its object id, the key that mailbox's backups use. A
   // cross-tenant target resolves in its own tenant.
   const adapt_restore_options = async (
@@ -73,14 +147,6 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
   };
 
   return {
-    async backup(mailbox, options) {
-      const mailbox_id = await resolve_mailbox_id(mailbox);
-      return camelize(
-        await with_camelized_outage_result(() =>
-          backup.backup_calendar(tenant_id, mailbox_id, adapt_operation_options(options)),
-        ),
-      );
-    },
     async restore(mailbox, options) {
       const mailbox_id = await resolve_mailbox_id(mailbox);
       const [target_tenant, own] = split_target_tenant(options);
@@ -101,17 +167,31 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
         ),
       );
     },
-    async verify(mailbox, snapshot_id, options) {
+  };
+}
+
+/** Builds the CalendarApi `save` method, which exports a snapshot to an archive. */
+function build_calendar_save_api(scope: CalendarApiScope): Pick<CalendarApi, 'save'> {
+  const { tenant_id, save, resolve_stored_mailbox_id } = scope;
+  return {
+    async save(mailbox, options) {
+      // Checked before the mailbox lookup, so a call without a snapshot fails at the boundary.
+      const adapted = adapt_required_operation_options(options, 'calendar.save()');
       const mailbox_id = await resolve_stored_mailbox_id(mailbox);
-      return camelize(
-        await verification.verify_calendar_snapshot(
-          tenant_id,
-          mailbox_id,
-          snapshot_id,
-          adapt_operation_options(options),
-        ),
-      );
+      return camelize(await save.save_snapshot(tenant_id, mailbox_id, adapted));
     },
+  };
+}
+
+/** Builds the CalendarApi catalog methods, which read snapshots and stored events. */
+function build_calendar_catalog_api(
+  scope: CalendarApiScope,
+): Pick<
+  CalendarApi,
+  'listSnapshots' | 'getSnapshot' | 'listSnapshotSummaries' | 'readEvent' | 'readEventAttachment'
+> {
+  const { tenant_id, catalog, resolve_stored_mailbox_id } = scope;
+  return {
     async listSnapshots(mailbox) {
       const resolved_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(
@@ -132,15 +212,6 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
         ),
       );
     },
-    async deleteMailboxData(mailbox) {
-      return camelize(
-        await deletion.delete_mailbox_data(tenant_id, await resolve_mailbox_id(mailbox)),
-      );
-    },
-    async deleteSnapshot(mailbox, snapshot_id) {
-      const mailbox_id = await resolve_mailbox_id(mailbox);
-      return camelize(await deletion.delete_snapshot(tenant_id, mailbox_id, snapshot_id));
-    },
     async readEvent(mailbox, snapshot_id, event_id) {
       const mailbox_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(await catalog.read_event(tenant_id, mailbox_id, snapshot_id, event_id));
@@ -157,19 +228,28 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
         ),
       );
     },
-    async save(mailbox, options) {
-      // Checked before the mailbox lookup, so a call without a snapshot fails at the boundary.
-      const adapted = adapt_required_operation_options(options, 'calendar.save()');
-      const mailbox_id = await resolve_stored_mailbox_id(mailbox);
-      return camelize(await save.save_snapshot(tenant_id, mailbox_id, adapted));
+  };
+}
+
+/** Builds the CalendarApi deletion methods, including snapshot pruning. */
+function build_calendar_deletion_api(
+  scope: CalendarApiScope,
+): Pick<CalendarApi, 'deleteMailboxData' | 'deleteSnapshot' | 'pruneSnapshots'> {
+  const { tenant_id, deletion, prune, resolve_mailbox_id } = scope;
+  return {
+    async deleteMailboxData(mailbox) {
+      return camelize(
+        await deletion.delete_mailbox_data(tenant_id, await resolve_mailbox_id(mailbox)),
+      );
+    },
+    async deleteSnapshot(mailbox, snapshot_id) {
+      const mailbox_id = await resolve_mailbox_id(mailbox);
+      return camelize(await deletion.delete_snapshot(tenant_id, mailbox_id, snapshot_id));
     },
     async pruneSnapshots(mailbox, options) {
       const adapted = adapt_prune_options(options, 'calendar.pruneSnapshots');
       const mailbox_id = await resolve_mailbox_id(mailbox);
       return camelize(await prune.prune_snapshots(tenant_id, mailbox_id, adapted));
-    },
-    async quarantine(storage_key) {
-      return camelize(await quarantine.quarantine_unreadable_object(tenant_id, storage_key));
     },
   };
 }
