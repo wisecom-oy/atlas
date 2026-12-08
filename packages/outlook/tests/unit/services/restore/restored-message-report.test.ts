@@ -80,13 +80,13 @@ const connector = {
 async function restore(ctx: TenantContext, entry: ManifestEntry, rc: RestoreConnector) {
   return restore_single_message(
     {
-      ctx: ctx,
-      connector: connector,
+      ctx,
+      connector,
       tenant_id: 't',
       source_mailbox: 'src@example.com',
       target_mailbox: 'dst@example.com',
       snapshot_id: 's',
-      entry: entry,
+      entry,
       manifests: [],
     },
     {

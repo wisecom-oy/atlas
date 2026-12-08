@@ -87,7 +87,7 @@ async function run(refused: string): Promise<{
       target_mailbox: 'john.doe@example.com',
       snapshot_id: 'snap-1',
       root: { folder_id: 'root-1', display_name: 'Restore-2026' },
-      folder_map: folder_map,
+      folder_map,
       created_folders: new Map<string, string>(),
       dashboard: make_dashboard(),
       control: {},

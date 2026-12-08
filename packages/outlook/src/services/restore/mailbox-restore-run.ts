@@ -21,8 +21,8 @@ export interface RestoreWriteScope extends RestoreTarget {
   readonly ctx: TenantContext;
 }
 
-/** A restore's write scope with where it reports progress: what restoring one folder needs. */
-export interface RestoreProgressScope extends RestoreWriteScope {
+/** What restoring one folder needs: the write scope, and the dashboard and control it reports to. */
+export interface FolderRestoreScope extends RestoreWriteScope {
   readonly dashboard: TransferProgressReporter;
   readonly control: OperationControlOptions;
 }
@@ -68,7 +68,7 @@ export type SingleMessageRestore = Omit<SingleMessageRestoreRun, 'restore_connec
  * What one batch restore holds unchanged from its first folder to its last, once the restore root
  * is open. `created_folders` is shared by every folder, so a parent is created once.
  */
-export interface MailboxRestoreRun extends RestoreProgressScope, RestoreFolderTree {
+export interface MailboxRestoreRun extends FolderRestoreScope, RestoreFolderTree {
   readonly snapshot_id: string;
   readonly root: { readonly folder_id: string; readonly display_name: string };
 }

@@ -82,7 +82,7 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
 
     await restore_one_entry(
       {
-        ctx: ctx,
+        ctx,
         restore_connector: connector,
         tenant_id: 'tenant-1',
         target_mailbox: 'user@test.com',
@@ -103,7 +103,7 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
     await expect(
       restore_one_entry(
         {
-          ctx: ctx,
+          ctx,
           restore_connector: connector,
           tenant_id: 'tenant-1',
           target_mailbox: 'user@test.com',
@@ -123,7 +123,7 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
     await expect(
       restore_one_entry(
         {
-          ctx: ctx,
+          ctx,
           restore_connector: connector,
           tenant_id: 'tenant-1',
           target_mailbox: 'user@test.com',
@@ -142,7 +142,7 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
 
     const result = await restore_entry_attachments(
       {
-        ctx: ctx,
+        ctx,
         restore_connector: connector,
         tenant_id: 'tenant-1',
         target_mailbox: 'user@test.com',

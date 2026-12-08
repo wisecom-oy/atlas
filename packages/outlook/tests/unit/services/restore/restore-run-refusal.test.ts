@@ -116,7 +116,7 @@ function run(connector: RestoreConnector, groups = two_folders(), dashboard = ma
         ['f2', 'Archive'],
       ]),
       created_folders: new Map<string, string>(),
-      dashboard: dashboard,
+      dashboard,
       control: {},
     },
     groups,

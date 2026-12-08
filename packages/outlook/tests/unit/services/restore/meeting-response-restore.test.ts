@@ -48,8 +48,8 @@ async function restore_and_read_properties(mime: Buffer): Promise<Map<string, st
 
   await restore_one_entry(
     {
-      ctx: ctx,
-      restore_connector: restore_connector,
+      ctx,
+      restore_connector,
       tenant_id: 'tenant-1',
       target_mailbox: 'john.doe@example.com',
     },
@@ -88,8 +88,8 @@ describe('restore of a meeting response captured as MIME', () => {
 
     const outcome = await restore_one_entry(
       {
-        ctx: ctx,
-        restore_connector: restore_connector,
+        ctx,
+        restore_connector,
         tenant_id: 'tenant-1',
         target_mailbox: 'john.doe@example.com',
       },
@@ -111,8 +111,8 @@ describe('restore of a meeting response captured as MIME', () => {
 
     await restore_one_entry(
       {
-        ctx: ctx,
-        restore_connector: restore_connector,
+        ctx,
+        restore_connector,
         tenant_id: 'tenant-1',
         target_mailbox: 'john.doe@example.com',
       },

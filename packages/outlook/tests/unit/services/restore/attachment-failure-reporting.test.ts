@@ -138,7 +138,7 @@ describe('an attachment that fails to authenticate (issue #341)', () => {
           tenant_id: 'tenant-1',
           target_mailbox: 'user@test.com',
         }),
-        connector: connector,
+        connector,
       },
     );
 

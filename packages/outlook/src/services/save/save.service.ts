@@ -78,8 +78,7 @@ export class SaveService implements SaveUseCase {
           ctx,
           this._manifests,
           this._connector,
-          tenant_id,
-          snapshot_id,
+          { tenant_id, snapshot_id },
           options,
         );
         if (entries.length === 0) {
@@ -136,8 +135,7 @@ export class SaveService implements SaveUseCase {
           ctx,
           this._manifests,
           this._connector,
-          tenant_id,
-          owner_id,
+          { tenant_id, owner_id },
           options,
         );
         if (manifests.length === 0) {

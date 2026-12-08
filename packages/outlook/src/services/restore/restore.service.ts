@@ -95,8 +95,7 @@ export class RestoreService implements RestoreUseCase {
         ctx,
         this._manifests,
         this._connector,
-        tenant_id,
-        snapshot_id,
+        { tenant_id, snapshot_id },
         options,
       );
       const scope = {
@@ -209,8 +208,7 @@ export class RestoreService implements RestoreUseCase {
       ctx,
       this._manifests,
       this._connector,
-      tenant_id,
-      owner_id,
+      { tenant_id, owner_id },
       options,
     );
     if (manifests.length === 0) {

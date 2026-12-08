@@ -21,7 +21,7 @@ import {
   unknown_message_create,
 } from '@/services/restore/outcome-unknown-messages';
 import { WriteOutcomeUnknownError } from '@wisecom/atlas-types';
-import type { RestoreProgressScope } from '@/services/restore/mailbox-restore-run';
+import type { FolderRestoreScope } from '@/services/restore/mailbox-restore-run';
 
 /** What one folder's restore produced. */
 export interface FolderRestoreTally {
@@ -51,7 +51,7 @@ export interface FolderRestorePosition {
  * `AuthError` or `MailboxNotLicensedError` and returns it as `refusal`, with what came before.
  */
 export async function restore_folder_entries(
-  run: RestoreProgressScope,
+  run: FolderRestoreScope,
   target_folder_id: string,
   entries: ManifestEntry[],
   position: FolderRestorePosition,
@@ -145,7 +145,7 @@ function record_failed_message(
 
 /** Updates the dashboard and emits the progress event after one message. */
 function report_message_progress(
-  run: RestoreProgressScope,
+  run: FolderRestoreScope,
   progress: FolderRestorePosition,
   tally: FolderRestoreTally,
   entry: ManifestEntry,

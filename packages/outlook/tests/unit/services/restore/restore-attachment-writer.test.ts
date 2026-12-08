@@ -85,7 +85,7 @@ describe('restore_entry_attachments', () => {
     const att = make_attachment();
     const result = await restore_entry_attachments(
       {
-        ctx: ctx,
+        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
@@ -111,7 +111,7 @@ describe('restore_entry_attachments', () => {
     const att = make_attachment({ storage_key: '', checksum: '' });
     const result = await restore_entry_attachments(
       {
-        ctx: ctx,
+        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
@@ -133,7 +133,7 @@ describe('restore_entry_attachments', () => {
 
     const result = await restore_entry_attachments(
       {
-        ctx: ctx,
+        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
@@ -155,7 +155,7 @@ describe('restore_entry_attachments', () => {
 
     await restore_entry_attachments(
       {
-        ctx: ctx,
+        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
@@ -180,7 +180,7 @@ describe('restore_entry_attachments', () => {
 
     const result = await restore_entry_attachments(
       {
-        ctx: ctx,
+        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',

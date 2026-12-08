@@ -75,7 +75,7 @@ describe('outlook save to a stream target', () => {
         skip_integrity: true,
         folder_map: new Map([['f1', 'Inbox']]),
         dashboard: make_dashboard(),
-        control: control,
+        control,
       },
       new Map([['f1', [make_entry()]]]),
       () => false,
@@ -102,14 +102,14 @@ describe('outlook save to a stream target', () => {
 
     const result = await save_entries_to_archive(
       {
-        ctx: ctx,
+        ctx,
         snapshot_id: 'snap-1',
         target: sink,
         output_path: '',
         skip_integrity: true,
         folder_map: new Map([['f1', 'Inbox']]),
         dashboard: make_dashboard(),
-        control: control,
+        control,
       },
       new Map([['f1', [make_entry()]]]),
       () => interrupted,
@@ -135,14 +135,14 @@ describe('outlook save to a stream target', () => {
     await expect(
       save_entries_to_archive(
         {
-          ctx: ctx,
+          ctx,
           snapshot_id: 'snap-1',
           target: sink,
           output_path: '',
           skip_integrity: true,
           folder_map: new Map([['f1', 'Inbox']]),
-          dashboard: dashboard,
-          control: control,
+          dashboard,
+          control,
         },
         new Map([['f1', [make_entry()]]]),
         () => false,
