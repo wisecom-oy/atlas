@@ -143,6 +143,14 @@ describe('atlas teams read', () => {
     expect(read_channel_page).not.toHaveBeenCalled();
   });
 
+  it('refuses a channel ID with one valid and one malformed escape', async () => {
+    const run_bad = run_with_globals([], '19%3a%zz', []);
+
+    await expect(run_bad).rejects.toBeInstanceOf(ConfigError);
+    await expect(run_bad).rejects.toThrow('--channel 19%3a%zz is not a channel ID');
+    expect(read_channel_page).not.toHaveBeenCalled();
+  });
+
   it('prints each root, its replies indented, and what a deleted reply kept', async () => {
     await run();
 

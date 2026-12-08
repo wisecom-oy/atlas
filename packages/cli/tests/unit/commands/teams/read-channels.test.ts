@@ -62,6 +62,8 @@ let read_channel_page: Mock;
 let stdout: CapturedStdout;
 let log_lines: string[];
 let error_lines: string[];
+/** stdout and stderr lines in the order they were written. */
+let all_lines: string[];
 
 function run(...argv: string[]): Promise<Command> {
   const container = new Container();
@@ -81,15 +83,17 @@ beforeEach(() => {
   read_channel_page = vi.fn();
   log_lines = [];
   error_lines = [];
+  all_lines = [];
   vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
     log_lines.push(args.join(' '));
+    all_lines.push(args.join(' '));
   });
-  vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+  const capture_error = (...args: unknown[]): void => {
     error_lines.push(args.join(' '));
-  });
-  vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-    error_lines.push(args.join(' '));
-  });
+    all_lines.push(args.join(' '));
+  };
+  vi.spyOn(console, 'warn').mockImplementation(capture_error);
+  vi.spyOn(console, 'error').mockImplementation(capture_error);
   stdout = capture_stdout({ columns: 80 });
 });
 
@@ -125,22 +129,33 @@ describe('atlas teams read without --channel', () => {
     expect(text).toContain('Merger planning');
   });
 
-  it('prints the channels as JSON with --json, without storage keys', async () => {
+  it('prints the channels as JSON with --json, without storage keys or names', async () => {
     await run('--json');
 
     expect(log_lines).toHaveLength(1);
-    const record = JSON.parse(log_lines[0]!) as { snapshot_id: string; channels: unknown[] };
+    const record = JSON.parse(log_lines[0]!) as {
+      snapshot_id: string;
+      channels: Record<string, unknown>[];
+    };
     expect(record.snapshot_id).toBe(SNAPSHOT);
     expect(record.channels).toEqual([
       expect.objectContaining({ channel_id: GENERAL, incomplete: false, thread_count: 3 }),
-      expect.objectContaining({
-        channel_id: PRIVATE,
-        incomplete: true,
-        display_name: 'Merger planning',
-      }),
+      expect.objectContaining({ channel_id: PRIVATE, incomplete: true, thread_count: 1 }),
     ]);
+    for (const channel of record.channels) expect(channel).not.toHaveProperty('display_name');
+    expect(log_lines[0]).not.toContain('Merger planning');
     expect(log_lines[0]).not.toContain('shard_key');
     expect(stdout.text()).toBe('');
+  });
+
+  it('includes channel names in the JSON only with -N', async () => {
+    await run('--json', '-N');
+
+    const record = JSON.parse(log_lines[0]!) as { channels: Record<string, unknown>[] };
+    expect(record.channels.map((channel) => channel['display_name'])).toEqual([
+      'General',
+      'Merger planning',
+    ]);
   });
 
   it('warns that --cursor and --limit need --channel', async () => {
@@ -165,6 +180,19 @@ describe('atlas teams read without --channel', () => {
     await run();
 
     expect(error_lines.join('\n')).toContain(UNREADABLE_KEY);
+    expect(process.exitCode).toBe(EXIT_CONTENT_UNREADABLE);
+  });
+
+  it('lists a snapshot it found, then names another unreadable index and exits 9', async () => {
+    list_teams_snapshots.mockResolvedValue(listing({ unreadable_keys: [UNREADABLE_KEY] }));
+
+    await run();
+
+    const listed = all_lines.indexOf(PRIVATE);
+    const reported = all_lines.findIndex((line) => line.includes(UNREADABLE_KEY));
+    expect(listed).toBeGreaterThanOrEqual(0);
+    expect(all_lines).toContain(GENERAL);
+    expect(reported).toBeGreaterThan(listed);
     expect(process.exitCode).toBe(EXIT_CONTENT_UNREADABLE);
   });
 });

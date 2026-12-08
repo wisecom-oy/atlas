@@ -47,7 +47,7 @@ export async function execute_teams_snapshot_channels(
   }
 
   if (json) {
-    print_json(snapshot_channels_record(index));
+    print_json(snapshot_channels_record(index, options.names === true));
   } else {
     await print_snapshot_channels(index, options);
   }
@@ -79,7 +79,8 @@ function report_missing_snapshot(
 /** One channel as `--json` prints it. */
 interface SnapshotChannelRecord {
   readonly channel_id: string;
-  readonly display_name: string | undefined;
+  /** Only with `-N`: channel names are user-chosen labels, hidden like the formatted list. */
+  readonly display_name?: string | undefined;
   readonly deleted_at: string | undefined;
   readonly incomplete: boolean;
   readonly thread_count: number;
@@ -88,7 +89,10 @@ interface SnapshotChannelRecord {
 }
 
 /** The snapshot's channels as `--json` prints them; storage keys and checksums are left out. */
-function snapshot_channels_record(index: TeamsSnapshotIndex): {
+function snapshot_channels_record(
+  index: TeamsSnapshotIndex,
+  reveal_names: boolean,
+): {
   team_id: string;
   snapshot_id: string;
   channels: SnapshotChannelRecord[];
@@ -99,7 +103,7 @@ function snapshot_channels_record(index: TeamsSnapshotIndex): {
     snapshot_id: index.snapshot_id,
     channels: index.channels.map((channel) => ({
       channel_id: channel.channel_id,
-      display_name: channel.display_name,
+      ...(reveal_names ? { display_name: channel.display_name } : {}),
       deleted_at: channel.deleted_at,
       incomplete: incomplete.has(channel.channel_id),
       thread_count: channel.thread_count,
