@@ -244,7 +244,7 @@ atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --json
 | `--channel <id>`      | Channel to read                                      | List channels  |
 | `--limit <n>`         | Threads per page, 1 to 200                           | `50`           |
 | `--cursor <cursor>`   | Continue after the page that printed it              | First page     |
-| `-N, --names`         | Without `--channel`, show channel names              | Hidden         |
+| `-N, --names`         | Without `--channel`, show channel names, in `--json` too | Hidden      |
 | `--json`              | Print the page record or channel list as JSON        | `false`        |
 | `-t, --tenant <id>`   | Tenant identifier                                    | Config default |
 
