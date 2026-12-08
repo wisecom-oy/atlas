@@ -5,7 +5,7 @@ import {
   type SharePointRestoreOptions,
   type SharePointSiteConnector,
 } from '@wisecom/atlas-types';
-import { canonical_site_id } from '@wisecom/atlas-types/domain/sharepoint/site-id';
+import { graph_status_of } from '@wisecom/atlas-m365-graph';
 import { resolve_owner_object_id } from '@/owner-resolution';
 import type { RestoreSide } from '@/target-tenant';
 
@@ -28,9 +28,10 @@ export async function resolve_onedrive_restore_target(
 
 /**
  * Resolves `targetSiteId` where the restore writes, the way `atlas sharepoint restore --target-site`
- * does. A composite site ID is reduced to its hostname-free form without a Graph call, as the
- * source site is; a URL or `hostname:/sites/<name>` reference is resolved through the target
- * container's connector, so a cross-tenant restore looks the site up in the destination tenant.
+ * does. The target is a live site, so every form (URL, `hostname:/sites/<name>`, or site ID) is
+ * looked up through the target container's connector, which in a cross-tenant restore is the
+ * destination tenant's. The connector returns the hostname-free site ID the service compares
+ * against the source.
  */
 export async function resolve_sharepoint_restore_target(
   side: RestoreSide,
@@ -39,7 +40,6 @@ export async function resolve_sharepoint_restore_target(
 ): Promise<SharePointRestoreOptions> {
   const target = options.target_site_id;
   if (!needs_lookup(target, options)) return options;
-  if (target.includes(',')) return { ...options, target_site_id: canonical_site_id(target) };
   const connector = side.container.get<SharePointSiteConnector>(SHAREPOINT_CONNECTOR_TOKEN);
   const site = await rethrow_target_not_found(target, 'site', () =>
     connector.resolve_site(tenant_id, target),
@@ -59,9 +59,10 @@ function needs_lookup(
 }
 
 /**
- * Runs a target lookup, reporting a Graph `404` as a `NotFoundError` that names the target. Any
- * other failure, such as a `403` or an outage, is passed on unchanged: it says Graph could not
- * answer, not that the target is absent.
+ * Runs a target lookup, reporting an absent target (a Graph `404`, or the identity resolver's own
+ * `NotFoundError`) as a `NotFoundError` that names it as the restore target. Any other failure,
+ * such as a `403` or an outage, is passed on unchanged: it says Graph could not answer, not that
+ * the target is absent.
  */
 async function rethrow_target_not_found<T>(
   target: string,
@@ -71,7 +72,7 @@ async function rethrow_target_not_found<T>(
   try {
     return await lookup();
   } catch (err) {
-    if (graph_status_of(err) !== 404) throw err;
+    if (!(err instanceof NotFoundError) && graph_status_of(err) !== 404) throw err;
     throw new NotFoundError(
       `Restore target ${kind} "${target}" was not found in Microsoft Graph.`,
       {
@@ -79,10 +80,4 @@ async function rethrow_target_not_found<T>(
       },
     );
   }
-}
-
-/** The HTTP status a Graph error carries on `statusCode`, or undefined for any other failure. */
-function graph_status_of(err: unknown): number | undefined {
-  if (typeof err !== 'object' || err === null || !('statusCode' in err)) return undefined;
-  return typeof err.statusCode === 'number' ? err.statusCode : undefined;
 }

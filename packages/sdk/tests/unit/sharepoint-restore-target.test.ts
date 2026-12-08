@@ -63,17 +63,14 @@ describe('sharepoint.restore() target resolution (issue #1053)', () => {
     expect(forwarded_target(source_restore)).toBe(TARGET_SITE);
   });
 
-  it('reduces a composite site ID to its hostname-free form without a lookup', async () => {
+  it('looks a composite site ID up too, since the target is a live site', async () => {
     await restore_into(`contoso.sharepoint.com,${TARGET_SITE}`);
 
-    expect(source_connector.resolve_site).not.toHaveBeenCalled();
+    expect(source_connector.resolve_site).toHaveBeenCalledWith(
+      TENANT_ID,
+      `contoso.sharepoint.com,${TARGET_SITE}`,
+    );
     expect(forwarded_target(source_restore)).toBe(TARGET_SITE);
-  });
-
-  it('treats the source site named with its hostname as the same site, not a cross-site restore', async () => {
-    await restore_into(`contoso.sharepoint.com,${SOURCE_SITE}`);
-
-    expect(forwarded_target(source_restore)).toBe(SOURCE_SITE);
   });
 
   it('reports a site Graph does not know as NotFoundError naming it', async () => {
@@ -84,25 +81,32 @@ describe('sharepoint.restore() target resolution (issue #1053)', () => {
     const run = restore_into(TARGET_URL);
 
     await expect(run).rejects.toBeInstanceOf(NotFoundError);
-    await expect(run).rejects.toThrow(TARGET_URL);
+    await expect(run).rejects.toThrow(`Restore target site "${TARGET_URL}"`);
     expect(source_restore.restore_sharepoint).not.toHaveBeenCalled();
   });
 
-  it('resolves the URL through the destination tenant on a cross-tenant restore', async () => {
-    const target_restore = { restore_sharepoint: vi.fn().mockResolvedValue({ snapshot_id: 's' }) };
-    const target_connector = { resolve_site: vi.fn().mockResolvedValue({ site_id: TARGET_SITE }) };
-    create_container_from_config.mockReturnValue(
-      fake_container({
-        SharePointRestoreUseCase: target_restore,
-        SharePointSiteConnector: target_connector,
-        GraphIdentityResolver: { resolve_user: vi.fn() },
-      }),
-    );
+  it.each([TARGET_URL, TARGET_SITE])(
+    'resolves %s through the destination tenant on a cross-tenant restore',
+    async (target) => {
+      const target_restore = {
+        restore_sharepoint: vi.fn().mockResolvedValue({ snapshot_id: 's' }),
+      };
+      const target_connector = {
+        resolve_site: vi.fn().mockResolvedValue({ site_id: TARGET_SITE }),
+      };
+      create_container_from_config.mockReturnValue(
+        fake_container({
+          SharePointRestoreUseCase: target_restore,
+          SharePointSiteConnector: target_connector,
+          GraphIdentityResolver: { resolve_user: vi.fn() },
+        }),
+      );
 
-    await restore_into(TARGET_URL, { targetTenant: create_tenant(DESTINATION) });
+      await restore_into(target, { targetTenant: create_tenant(DESTINATION) });
 
-    expect(target_connector.resolve_site).toHaveBeenCalledWith(TENANT_ID, TARGET_URL);
-    expect(source_connector.resolve_site).not.toHaveBeenCalled();
-    expect(forwarded_target(target_restore)).toBe(TARGET_SITE);
-  });
+      expect(target_connector.resolve_site).toHaveBeenCalledWith(TENANT_ID, target);
+      expect(source_connector.resolve_site).not.toHaveBeenCalled();
+      expect(forwarded_target(target_restore)).toBe(TARGET_SITE);
+    },
+  );
 });

@@ -781,14 +781,14 @@ await atlas.sharepoint.restore('https://contoso.sharepoint.com/sites/Finance', {
 
 The target takes the same forms as the CLI's `--target-owner` and `--target-site`.
 
-| Option          | Accepts                                                     | Lookup                                        |
-| --------------- | ----------------------------------------------------------- | --------------------------------------------- |
-| `targetOwnerId` | An email or an Entra object ID                              | An email is resolved, an ID is used as given  |
-| `targetSiteId`  | A site URL, `hostname:/sites/<name>`, or a composite site ID | A URL is resolved, an ID needs no Graph call |
+| Option          | Accepts                                                      | Lookup                                       |
+| --------------- | ------------------------------------------------------------ | -------------------------------------------- |
+| `targetOwnerId` | An email or an Entra object ID                               | An email is resolved, an ID is used as given |
+| `targetSiteId`  | A site URL, `hostname:/sites/<name>`, or a composite site ID | Always looked up, because the site is live   |
 
 - The lookup runs in the tenant the restore writes to, which is the destination tenant when `targetTenant` is set.
-- A target Microsoft Graph answers `404` for rejects with `NotFoundError` naming it, before any file is written. Any other lookup failure, such as a `403` or an outage, rejects with that error.
-- A composite site ID loses its hostname, as the source site's does, so `contoso.sharepoint.com,<siteGuid>,<webGuid>` names the same site as `<siteGuid>,<webGuid>`.
+- When the lookup finds no such target, the call rejects with `NotFoundError` naming it, before any file is written. Any other lookup failure, such as a `403` or an outage, rejects with that error.
+- The resolved site ID drops its hostname, as the source site's does, so `contoso.sharepoint.com,<siteGuid>,<webGuid>` names the same site as `<siteGuid>,<webGuid>`.
 
 ### Sharing
 
