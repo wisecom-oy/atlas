@@ -21,16 +21,25 @@ function make_connector(failure: Error): MailboxConnector {
 describe('MIME capture failures', () => {
   it('stops the run on a revoked permission', async () => {
     await expect(
-      capture_mime_payload(make_connector(new AuthError('403 from Graph')), 't', 'o', MESSAGE),
+      capture_mime_payload(
+        {
+          connector: make_connector(new AuthError('403 from Graph')),
+          tenant_id: 't',
+          owner_id: 'o',
+        },
+        MESSAGE,
+      ),
     ).rejects.toBeInstanceOf(AuthError);
   });
 
   it('stops the run on an unlicensed mailbox', async () => {
     await expect(
       capture_mime_payload(
-        make_connector(new MailboxNotLicensedError('MailboxNotEnabledForRESTAPI')),
-        't',
-        'o',
+        {
+          connector: make_connector(new MailboxNotLicensedError('MailboxNotEnabledForRESTAPI')),
+          tenant_id: 't',
+          owner_id: 'o',
+        },
         MESSAGE,
       ),
     ).rejects.toBeInstanceOf(MailboxNotLicensedError);
@@ -38,9 +47,13 @@ describe('MIME capture failures', () => {
 
   it('reports a failure that a later run may not hit, with no MIME (issue #614)', async () => {
     const capture = await capture_mime_payload(
-      make_connector(Object.assign(new Error('Service Unavailable'), { statusCode: 503 })),
-      't',
-      'o',
+      {
+        connector: make_connector(
+          Object.assign(new Error('Service Unavailable'), { statusCode: 503 }),
+        ),
+        tenant_id: 't',
+        owner_id: 'o',
+      },
       MESSAGE,
     );
 
@@ -50,9 +63,11 @@ describe('MIME capture failures', () => {
   it('names the HTTP status when the Graph error carries no message', async () => {
     // A `$value` request reads its body as binary, so the SDK's error has an empty message.
     const capture = await capture_mime_payload(
-      make_connector(Object.assign(new Error(''), { statusCode: 503 })),
-      't',
-      'o',
+      {
+        connector: make_connector(Object.assign(new Error(''), { statusCode: 503 })),
+        tenant_id: 't',
+        owner_id: 'o',
+      },
       MESSAGE,
     );
 
@@ -64,7 +79,10 @@ describe('MIME capture failures', () => {
       fetch_mime: vi.fn().mockResolvedValue(Buffer.alloc(0)),
     } as unknown as MailboxConnector;
 
-    const capture = await capture_mime_payload(connector, 't', 'o', MESSAGE);
+    const capture = await capture_mime_payload(
+      { connector, tenant_id: 't', owner_id: 'o' },
+      MESSAGE,
+    );
 
     expect(capture).toEqual({ mime: undefined, failure: 'Graph returned an empty MIME body' });
   });
@@ -74,7 +92,10 @@ describe('MIME capture failures', () => {
       fetch_mime: vi.fn().mockResolvedValue(undefined),
     } as unknown as MailboxConnector;
 
-    const capture = await capture_mime_payload(connector, 't', 'o', MESSAGE);
+    const capture = await capture_mime_payload(
+      { connector, tenant_id: 't', owner_id: 'o' },
+      MESSAGE,
+    );
 
     expect(capture).toEqual({ mime: undefined });
   });

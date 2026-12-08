@@ -1,4 +1,3 @@
-import type { RestoreConnector } from '@wisecom/atlas-types';
 import type { MailFolder } from '@wisecom/atlas-types';
 import type { ManifestEntry } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
@@ -9,19 +8,16 @@ import {
   select_folders,
   type SelectableFolder,
 } from '@/services/shared/folder-selector';
+import type { RestoreFolderTree, RestoreTarget } from '@/services/restore/mailbox-restore-run';
 
 const UNKNOWN_FOLDER_NAME = 'Unknown';
 
 /** Creates the `Restore-{timestamp}` root folder in the target mailbox. */
-export async function create_restore_root(
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  owner_id: string,
-): Promise<MailFolder> {
+export async function create_restore_root(target: RestoreTarget): Promise<MailFolder> {
   const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const name = `Restore-${ts}`;
   logger.info(`Creating restore folder: ${name}`);
-  return restore_connector.create_mail_folder(tenant_id, owner_id, name);
+  return target.restore_connector.create_mail_folder(target.tenant_id, target.target_mailbox, name);
 }
 
 /**
@@ -32,19 +28,15 @@ export async function create_restore_root(
  * Returns the restore-side folder ID to put messages into.
  */
 export async function ensure_subfolder(
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  owner_id: string,
-  root_folder_id: string,
+  tree: RestoreFolderTree,
   original_folder_id: string,
-  folder_map: Map<string, string>,
-  created_folders: Map<string, string>,
 ): Promise<string> {
+  const { restore_connector, tenant_id, target_mailbox, folder_map, created_folders } = tree;
   const cached = created_folders.get(original_folder_id);
   if (cached) return cached;
 
   const folder_path = folder_map.get(original_folder_id) ?? UNKNOWN_FOLDER_NAME;
-  let parent_id = root_folder_id;
+  let parent_id = tree.root.folder_id;
   let path_so_far = '';
 
   for (const segment of folder_path.split(FOLDER_PATH_SEPARATOR)) {
@@ -56,7 +48,7 @@ export async function ensure_subfolder(
     }
     const folder = await restore_connector.create_mail_folder(
       tenant_id,
-      owner_id,
+      target_mailbox,
       segment,
       parent_id,
     );

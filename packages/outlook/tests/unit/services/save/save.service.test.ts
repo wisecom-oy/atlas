@@ -140,7 +140,7 @@ describe('SaveService', () => {
 
       await service.save_snapshot('test-tenant', 'snap-2');
 
-      const groups = vi.mocked(save_entries_to_archive).mock.lastCall?.[4];
+      const groups = vi.mocked(save_entries_to_archive).mock.lastCall?.[1];
       const saved = [...(groups?.values() ?? [])].flat().map((e) => e.object_id);
       expect(saved.sort()).toEqual(['msg-1', 'msg-2', 'msg-3']);
     });
@@ -150,8 +150,8 @@ describe('SaveService', () => {
       vi.mocked(mock_manifests.find_by_snapshot).mockResolvedValue(manifest);
       let interrupted = false;
       vi.mocked(save_entries_to_archive).mockImplementationOnce(async (...args) => {
-        const dashboard = args[6];
-        const is_interrupted = args[7];
+        const dashboard = args[0].dashboard;
+        const is_interrupted = args[2];
         dashboard.update_total(1, 2, 1, 1);
         interrupted = true;
         expect(is_interrupted()).toBe(true);

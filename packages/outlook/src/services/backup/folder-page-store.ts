@@ -11,10 +11,8 @@ import {
   flush_pending_attachments,
   type PendingAttachment,
 } from '@/services/backup/attachment-storage-sync';
-import type {
-  MessageCapture,
-  MessageCaptureScope,
-} from '@/services/backup/folder-message-processor';
+import type { MessageCapture } from '@/services/backup/folder-message-processor';
+import type { MessageCaptureScope } from '@/services/backup/mailbox-sync-run';
 import { capture_page_messages } from '@/services/backup/message-page-capture';
 import {
   capture_page_extended_properties,
@@ -81,12 +79,7 @@ export async function store_folder_page(
   // needs them only once the message is stored, so the read runs beside the captures (issue #796).
   // Started first: it is one request chained over the whole page, so it should not queue behind
   // the captures for one of the mailbox's request slots.
-  const reading_properties = capture_page_extended_properties(
-    scope.connector,
-    scope.tenant_id,
-    scope.owner_id,
-    messages,
-  );
+  const reading_properties = capture_page_extended_properties(scope, messages);
   const capturing = capture_page_messages(scope, messages, {
     is_interrupted: scope.is_interrupted,
     on_captured: (message) => report_message_stored(scope, state, message),
@@ -95,18 +88,7 @@ export async function store_folder_page(
   state.stats.reactions_failed += properties.failed;
   record_page_captures(state, messages, page.captures, properties);
 
-  const drained = await flush_pending_attachments(
-    scope.ctx,
-    scope.connector,
-    scope.tenant_id,
-    scope.owner_id,
-    state.entries,
-    state.stats,
-    state.pending_attachments,
-    state.message_errors,
-    scope.is_interrupted,
-    scope.object_lock_policy,
-  );
+  const drained = await flush_pending_attachments(scope, state, scope.is_interrupted);
   return drained && !page.interrupted;
 }
 

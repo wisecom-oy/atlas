@@ -93,7 +93,7 @@ async function sync_folder(pages: GraphPageResponse[]) {
     operation_control: {},
     previous_manifest_entries: 0,
   });
-  const manifest = build_manifest('user-1', 'snap-1', result.entries, {});
+  const manifest = build_manifest({ id: 'snap-1', owner_id: 'user-1' }, result.entries, {});
   return {
     entry_ids: result.entries.map((entry) => entry.object_id),
     removed_ids: result.removed_ids,

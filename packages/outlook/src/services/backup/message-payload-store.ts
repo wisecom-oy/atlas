@@ -1,7 +1,6 @@
 import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
 import type {
   MailAddress,
-  MailboxConnector,
   MailMessage,
   ManifestEntry,
   MessageExtendedProperties,
@@ -16,6 +15,7 @@ import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/sto
 import { run_one_upload_per_key } from '@/services/backup/content-upload-queue';
 import { parse_mime_envelope } from '@/services/shared/mime-message-parser';
 import type { MimeEnvelope } from '@/services/shared/mime-message-parser';
+import type { MailboxSource } from '@/services/backup/mailbox-sync-run';
 
 export interface StoredMessage {
   readonly manifest_entry: ManifestEntry;
@@ -53,11 +53,10 @@ export interface MimeCapture {
  * #372), and so does an exhausted retry budget, which is an outage (issue #881).
  */
 export async function capture_mime_payload(
-  connector: MailboxConnector,
-  tenant_id: string,
-  owner_id: string,
+  source: MailboxSource,
   message: MailMessage,
 ): Promise<MimeCapture> {
+  const { connector, tenant_id, owner_id } = source;
   if (!connector.fetch_mime) return { mime: undefined };
   try {
     const mime = await connector.fetch_mime(tenant_id, owner_id, message.message_id);
@@ -125,11 +124,10 @@ const NO_PROPERTIES: PageExtendedProperties = { by_message: new Map(), failed: 0
  * report it: the delta link moves past the page, so it is read again only when the message changes.
  */
 export async function capture_page_extended_properties(
-  connector: MailboxConnector,
-  tenant_id: string,
-  owner_id: string,
+  source: MailboxSource,
   messages: readonly MailMessage[],
 ): Promise<PageExtendedProperties> {
+  const { connector, tenant_id, owner_id } = source;
   if (!connector.fetch_extended_properties || messages.length === 0) return NO_PROPERTIES;
   const ids = messages.map((m) => m.message_id);
   try {

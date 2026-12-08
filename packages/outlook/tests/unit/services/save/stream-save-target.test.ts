@@ -67,15 +67,18 @@ describe('outlook save to a stream target', () => {
     const before = readdirSync(process.cwd());
 
     const result = await save_entries_to_archive(
-      make_context(),
-      sink,
-      '',
-      true,
+      {
+        ctx: make_context(),
+        snapshot_id: 'snap-1',
+        target: sink,
+        output_path: '',
+        skip_integrity: true,
+        folder_map: new Map([['f1', 'Inbox']]),
+        dashboard: make_dashboard(),
+        control: control,
+      },
       new Map([['f1', [make_entry()]]]),
-      new Map([['f1', 'Inbox']]),
-      make_dashboard(),
       () => false,
-      control,
     );
 
     const body = Buffer.concat(chunks);
@@ -98,15 +101,18 @@ describe('outlook save to a stream target', () => {
     });
 
     const result = await save_entries_to_archive(
-      ctx,
-      sink,
-      '',
-      true,
+      {
+        ctx: ctx,
+        snapshot_id: 'snap-1',
+        target: sink,
+        output_path: '',
+        skip_integrity: true,
+        folder_map: new Map([['f1', 'Inbox']]),
+        dashboard: make_dashboard(),
+        control: control,
+      },
       new Map([['f1', [make_entry()]]]),
-      new Map([['f1', 'Inbox']]),
-      make_dashboard(),
       () => interrupted,
-      control,
     );
 
     expect(result).toMatchObject({ saved_count: 1, interrupted: true });
@@ -128,15 +134,18 @@ describe('outlook save to a stream target', () => {
 
     await expect(
       save_entries_to_archive(
-        ctx,
-        sink,
-        '',
-        true,
+        {
+          ctx: ctx,
+          snapshot_id: 'snap-1',
+          target: sink,
+          output_path: '',
+          skip_integrity: true,
+          folder_map: new Map([['f1', 'Inbox']]),
+          dashboard: dashboard,
+          control: control,
+        },
         new Map([['f1', [make_entry()]]]),
-        new Map([['f1', 'Inbox']]),
-        dashboard,
         () => false,
-        control,
       ),
     ).rejects.toThrow('finalize failed');
 

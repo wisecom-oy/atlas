@@ -45,7 +45,10 @@ describe('capture_mime_payload', () => {
   ])('passes an exhausted budget (%s) up instead of storing a JSON stand-in', async (_, err) => {
     const connector = connector_with({ fetch_mime: vi.fn().mockRejectedValue(err) });
 
-    const capture = capture_mime_payload(connector, 't', 'o', make_message('msg-1', '{}'));
+    const capture = capture_mime_payload(
+      { connector, tenant_id: 't', owner_id: 'o' },
+      make_message('msg-1', '{}'),
+    );
 
     await expect(capture).rejects.toBe(err);
   });
@@ -53,7 +56,10 @@ describe('capture_mime_payload', () => {
   it("still records a failure of the message's own as a capture that failed for now", async () => {
     const connector = connector_with({ fetch_mime: vi.fn().mockRejectedValue(NOT_FOUND) });
 
-    const capture = await capture_mime_payload(connector, 't', 'o', make_message('msg-1', '{}'));
+    const capture = await capture_mime_payload(
+      { connector, tenant_id: 't', owner_id: 'o' },
+      make_message('msg-1', '{}'),
+    );
 
     expect(capture).toEqual({ mime: undefined, failure: 'Not Found' });
   });
@@ -67,7 +73,9 @@ describe('capture_page_extended_properties', () => {
       fetch_extended_properties: vi.fn().mockRejectedValue(OUTAGE),
     });
 
-    await expect(capture_page_extended_properties(connector, 't', 'o', page)).rejects.toBe(OUTAGE);
+    await expect(
+      capture_page_extended_properties({ connector, tenant_id: 't', owner_id: 'o' }, page),
+    ).rejects.toBe(OUTAGE);
   });
 
   it('still counts the page as not captured on a failure of its own', async () => {
@@ -75,7 +83,10 @@ describe('capture_page_extended_properties', () => {
       fetch_extended_properties: vi.fn().mockRejectedValue(NOT_FOUND),
     });
 
-    const properties = await capture_page_extended_properties(connector, 't', 'o', page);
+    const properties = await capture_page_extended_properties(
+      { connector, tenant_id: 't', owner_id: 'o' },
+      page,
+    );
 
     expect(properties.failed).toBe(2);
   });
@@ -86,17 +97,21 @@ describe('flush_pending_attachments', () => {
     const entries = [{ object_id: 'msg-1' }, { object_id: 'msg-2' }] as ManifestEntry[];
     const message_errors: string[] = [];
     const flushing = flush_pending_attachments(
-      make_ctx(),
-      connector_with({ fetch_attachments }),
-      't',
-      'o',
-      entries,
-      { stored: 0, deduplicated: 0, att_stored: 0 },
-      [
-        { entry_index: 0, message_id: 'msg-1' },
-        { entry_index: 1, message_id: 'msg-2' },
-      ],
-      message_errors,
+      {
+        ctx: make_ctx(),
+        connector: connector_with({ fetch_attachments }),
+        tenant_id: 't',
+        owner_id: 'o',
+      },
+      {
+        entries,
+        stats: { stored: 0, deduplicated: 0, att_stored: 0 },
+        pending_attachments: [
+          { entry_index: 0, message_id: 'msg-1' },
+          { entry_index: 1, message_id: 'msg-2' },
+        ],
+        message_errors,
+      },
       () => false,
     );
     return { flushing, message_errors };

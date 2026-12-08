@@ -43,7 +43,17 @@ describe('FolderReusingRestoreConnector', () => {
     const mailbox = make_mailbox(PREVIOUS_RUN);
 
     await expect(
-      ensure_subfolder(mailbox, 't', 'u', 'dest', 'src-projects', FOLDER_MAP, new Map()),
+      ensure_subfolder(
+        {
+          restore_connector: mailbox,
+          tenant_id: 't',
+          target_mailbox: 'u',
+          root: { folder_id: 'dest' },
+          folder_map: FOLDER_MAP,
+          created_folders: new Map(),
+        },
+        'src-projects',
+      ),
     ).rejects.toThrow('ErrorFolderExists');
   });
 
@@ -52,13 +62,15 @@ describe('FolderReusingRestoreConnector', () => {
     const reusing = new FolderReusingRestoreConnector(mailbox);
 
     const target = await ensure_subfolder(
-      reusing,
-      't',
-      'u',
-      'dest',
+      {
+        restore_connector: reusing,
+        tenant_id: 't',
+        target_mailbox: 'u',
+        root: { folder_id: 'dest' },
+        folder_map: FOLDER_MAP,
+        created_folders: new Map(),
+      },
       'src-projects',
-      FOLDER_MAP,
-      new Map(),
     );
 
     expect(target).toBe('prev-projects');
@@ -70,7 +82,17 @@ describe('FolderReusingRestoreConnector', () => {
     const reusing = new FolderReusingRestoreConnector(mailbox);
     const created = new Map<string, string>();
 
-    await ensure_subfolder(reusing, 't', 'u', 'dest', 'src-2026', FOLDER_MAP, created);
+    await ensure_subfolder(
+      {
+        restore_connector: reusing,
+        tenant_id: 't',
+        target_mailbox: 'u',
+        root: { folder_id: 'dest' },
+        folder_map: FOLDER_MAP,
+        created_folders: created,
+      },
+      'src-2026',
+    );
     const deeper = await reusing.create_mail_folder('t', 'u', 'Q1', 'new-2026');
 
     expect(vi.mocked(mailbox.create_mail_folder).mock.calls).toEqual([

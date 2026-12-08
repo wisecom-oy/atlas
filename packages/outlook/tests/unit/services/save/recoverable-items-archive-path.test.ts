@@ -83,7 +83,7 @@ function make_service(manifest: Manifest): SaveService {
 
 /** The folder path the archive writer was given for one source folder. */
 function archived_folder_path(folder_id: string): string | undefined {
-  const folder_map = vi.mocked(save_entries_to_archive).mock.calls[0]![5];
+  const folder_map = vi.mocked(save_entries_to_archive).mock.calls[0]![0].folder_map;
   return folder_map.get(folder_id);
 }
 

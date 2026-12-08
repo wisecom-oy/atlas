@@ -7,7 +7,7 @@ import {
   MESSAGE_CAPTURE_CONCURRENCY,
   type PageCapture,
 } from '@/services/backup/message-page-capture';
-import type { MessageCaptureScope } from '@/services/backup/folder-message-processor';
+import type { MessageCaptureScope } from '@/services/backup/mailbox-sync-run';
 import {
   deferred,
   mime_of,

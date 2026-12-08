@@ -92,19 +92,18 @@ describe('an attachment that fails to authenticate (issue #341)', () => {
     const connector = make_restore_connector();
 
     const result = await restore_folder_entries(
-      make_ctx(),
-      connector,
-      'tenant-1',
-      'user@test.com',
+      {
+        ctx: make_ctx(),
+        restore_connector: connector,
+        tenant_id: 'tenant-1',
+        target_mailbox: 'user@test.com',
+        dashboard: make_dashboard(),
+        control: {},
+      },
       'target-folder',
       [make_entry()],
-      0,
-      0,
-      1,
-      Date.now(),
-      make_dashboard(),
+      { folder_index: 0, global_before: 0, global_total: 1, start: Date.now() },
       () => false,
-      {},
     );
 
     // The message did land, so it counts as restored. What must not happen is the failure
@@ -123,15 +122,24 @@ describe('an attachment that fails to authenticate (issue #341)', () => {
     } as unknown as MailboxConnector;
 
     const result = await restore_single_message(
-      make_ctx(),
-      mailbox,
-      connector,
-      'tenant-1',
-      'user@test.com',
-      'user@test.com',
-      'snap-1',
-      make_entry(),
-      await create_restore_root(connector, 'tenant-1', 'user@test.com'),
+      {
+        ctx: make_ctx(),
+        connector: mailbox,
+        tenant_id: 'tenant-1',
+        source_mailbox: 'user@test.com',
+        target_mailbox: 'user@test.com',
+        snapshot_id: 'snap-1',
+        entry: make_entry(),
+        manifests: [],
+      },
+      {
+        folder: await create_restore_root({
+          restore_connector: connector,
+          tenant_id: 'tenant-1',
+          target_mailbox: 'user@test.com',
+        }),
+        connector: connector,
+      },
     );
 
     expect(result.restored_count).toBe(1);

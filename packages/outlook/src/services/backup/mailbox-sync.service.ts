@@ -15,6 +15,7 @@ import {
   finish_operation_progress,
 } from '@wisecom/atlas-core/services/shared/operation-progress';
 import { sync_single_folder_with_progress } from '@/services/backup/folder-sync-attempt';
+import type { MailboxSyncRun } from '@/services/backup/mailbox-sync-run';
 import { folder_error_line, to_folder_failure } from '@/services/backup/folder-failure-report';
 import { persist_mailbox_run, resolve_resume_state } from '@/services/backup/mailbox-run-persister';
 import { count_run_objects, distinct_unreadable_keys } from '@/services/backup/run-object-count';
@@ -74,7 +75,7 @@ export class MailboxSyncService implements BackupUseCase {
     owner_id = normalize_owner_id(owner_id);
     const cancelled = (): SyncResult => {
       finish_operation_progress(options, 'backup', 'outlook', 0, 0, true);
-      return build_interrupted_result(tenant_id, owner_id, options);
+      return build_interrupted_result({ tenant_id, owner_id }, options);
     };
     if (begin_operation_progress(options, 'backup', 'outlook')) return cancelled();
     return run_cancellable_backup(
@@ -104,10 +105,13 @@ export class MailboxSyncService implements BackupUseCase {
         exclude_junk: options.exclude_junk,
         include_recoverable_items: options.include_recoverable_items,
       });
-      const snapshot = create_pending_snapshot(tenant_id, owner_id, {
-        owner_email: options.owner_email,
-        owner_display_name: options.owner_display_name,
-      });
+      const snapshot = create_pending_snapshot(
+        { tenant_id, owner_id },
+        {
+          owner_email: options.owner_email,
+          owner_display_name: options.owner_display_name,
+        },
+      );
       const sync_start = Date.now();
       const should_interrupt = (): boolean =>
         options.should_interrupt?.() === true || options.abort_signal?.aborted === true;
@@ -152,29 +156,27 @@ export class MailboxSyncService implements BackupUseCase {
       // A selector that matched nothing leaves the run incomplete while others still matched.
       const folder_errors: string[] = [...folder_selection.selector_errors];
       const folder_failures: FolderFailure[] = [];
+      const run: MailboxSyncRun = {
+        ctx,
+        connector: this._connector,
+        tenant_id,
+        owner_id,
+        options,
+        progress,
+        saved_links,
+        previous_entry_count,
+        global_total,
+        sync_start,
+        should_interrupt,
+        should_force_stop,
+      };
 
       for (let i = 0; i < folders.length; i++) {
         if (should_interrupt()) break;
         const folder = folders[i]!;
         progress.mark_active(i);
 
-        const outcome = await sync_single_folder_with_progress(
-          this._connector,
-          ctx,
-          tenant_id,
-          owner_id,
-          folder,
-          i,
-          saved_links,
-          previous_entry_count,
-          global_total,
-          global_processed,
-          sync_start,
-          progress,
-          options,
-          should_interrupt,
-          should_force_stop,
-        );
+        const outcome = await sync_single_folder_with_progress(run, folder, i, global_processed);
 
         if (outcome.error) {
           folder_errors.push(folder_error_line(folder.folder_path, outcome));
@@ -238,7 +240,7 @@ export class MailboxSyncService implements BackupUseCase {
           count_folders_to_finish(folders, excluded_folders, options.folder_filter),
         ),
       };
-      const manifest = build_manifest(owner_id, snapshot.id, all_entries, merged_links, {
+      const manifest = build_manifest(snapshot, all_entries, merged_links, {
         previous_total_objects: previous_entry_count,
         object_lock: build_manifest_object_lock_policy(
           options.object_lock_request,
@@ -260,19 +262,21 @@ export class MailboxSyncService implements BackupUseCase {
         { manifests: this._manifests, cursors: this._cursors },
         ctx,
         lease,
-        manifest,
-        snapshot,
-        previous,
-        await count_run_objects(
-          {
-            ctx,
-            owner_id,
-            rows: chain_rows.summaries,
-            read_manifest: (c, key) => this._manifests.read_manifest_at(c, key),
-          },
+        {
           manifest,
+          snapshot,
           previous,
-        ),
+          object_count: await count_run_objects(
+            {
+              ctx,
+              owner_id,
+              rows: chain_rows.summaries,
+              read_manifest: (c, key) => this._manifests.read_manifest_at(c, key),
+            },
+            manifest,
+            previous,
+          ),
+        },
       );
 
       interrupted ||= should_interrupt();

@@ -12,6 +12,7 @@ import type {
 } from '@wisecom/atlas-types';
 import type { BackupSyncMode } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import type { BackupMailbox } from '@/services/backup/mailbox-sync-run';
 
 export interface OwnerIdentityHint {
   readonly owner_email?: string | undefined;
@@ -20,14 +21,13 @@ export interface OwnerIdentityHint {
 
 /** Creates a snapshot record in IN_PROGRESS state. */
 export function create_pending_snapshot(
-  tenant_id: string,
-  owner_id: string,
+  mailbox: BackupMailbox,
   identity?: OwnerIdentityHint,
 ): Snapshot {
   return {
     id: randomUUID(),
-    tenant_id,
-    owner_id,
+    tenant_id: mailbox.tenant_id,
+    owner_id: mailbox.owner_id,
     ...(identity?.owner_email !== undefined && { owner_email: identity.owner_email }),
     ...(identity?.owner_display_name !== undefined && {
       owner_display_name: identity.owner_display_name,
@@ -62,14 +62,13 @@ export interface ManifestBuildExtras extends OwnerIdentityHint {
 }
 
 /**
- * Assembles a complete manifest. When the current sync found no new entries,
- * carries forward the prior backup's total_objects so the stale-delta
+ * Assembles the manifest of `snapshot`, recording its id and owner. When the current sync found
+ * no new entries, carries forward the prior backup's total_objects so the stale-delta
  * safeguard does not mistake an unchanged mailbox for a never-backed-up one.
  * mailbox_purpose (Graph userPurpose at backup time) is recorded when known.
  */
 export function build_manifest(
-  owner_id: string,
-  snapshot_id: string,
+  snapshot: Pick<Snapshot, 'id' | 'owner_id'>,
   entries: ManifestEntry[],
   delta_links: Record<string, string>,
   extras: ManifestBuildExtras = {},
@@ -81,8 +80,8 @@ export function build_manifest(
   return {
     id: randomUUID(),
     tenant_id: '',
-    owner_id,
-    snapshot_id,
+    owner_id: snapshot.owner_id,
+    snapshot_id: snapshot.id,
     created_at: new Date(),
     total_objects: Math.max(entries.length, extras.previous_total_objects ?? 0),
     total_size_bytes,

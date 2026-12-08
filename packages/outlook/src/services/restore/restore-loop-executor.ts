@@ -1,6 +1,4 @@
-import type { TenantContext } from '@wisecom/atlas-types';
 import type { ManifestEntry } from '@wisecom/atlas-types';
-import type { RestoreConnector } from '@wisecom/atlas-types';
 import type {
   OutcomeUnknownMessage,
   RestoreResult,
@@ -21,6 +19,7 @@ import {
   type RunFatalError,
 } from '@wisecom/atlas-core/services/shared/run-fatal-error';
 import type { OperationControlOptions, TransferProgressReporter } from '@wisecom/atlas-types';
+import type { MailboxRestoreRun } from '@/services/restore/mailbox-restore-run';
 
 /** True once the caller asked the run to stop, by flag or by abort signal. */
 function is_run_interrupted(control: OperationControlOptions): boolean {
@@ -32,32 +31,19 @@ function is_run_interrupted(control: OperationControlOptions): boolean {
  * refusal for the whole mailbox is returned apart, since it ends the restore.
  */
 async function open_target_folder(
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  target_mailbox: string,
-  root_folder_id: string,
+  run: MailboxRestoreRun,
   fid: string,
-  folder_map: Map<string, string>,
-  created_folders: Map<string, string>,
 ): Promise<
   { readonly folder_id: string } | { readonly error: string } | { readonly refusal: RunFatalError }
 > {
   try {
-    const folder_id = await ensure_subfolder(
-      restore_connector,
-      tenant_id,
-      target_mailbox,
-      root_folder_id,
-      fid,
-      folder_map,
-      created_folders,
-    );
+    const folder_id = await ensure_subfolder(run, fid);
     return { folder_id };
   } catch (err) {
     // A refusal for the whole mailbox would refuse every later folder too (issue #871).
     if (is_run_fatal_error(err) && !is_active_run_cancelled()) return { refusal: err };
     const reason = err instanceof Error ? err.message : String(err);
-    return { error: `folder ${folder_map.get(fid) ?? fid}: could not be created (${reason})` };
+    return { error: `folder ${run.folder_map.get(fid) ?? fid}: could not be created (${reason})` };
   }
 }
 
@@ -98,18 +84,10 @@ function close_restore_run(
  * sent, the summary of what was restored is logged, and the error is thrown (issue #871).
  */
 export async function execute_restore_loop(
-  ctx: TenantContext,
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  target_mailbox: string,
-  snapshot_id: string,
-  root: { folder_id: string; display_name: string },
+  run: MailboxRestoreRun,
   groups: Map<string, ManifestEntry[]>,
-  folder_map: Map<string, string>,
-  created_folders: Map<string, string>,
-  dashboard: TransferProgressReporter,
-  control: OperationControlOptions = {},
 ): Promise<RestoreResult> {
+  const { dashboard, control } = run;
   let global_restored = 0;
   let global_att = 0;
   let global_errors = 0;
@@ -140,15 +118,7 @@ export async function execute_restore_loop(
     // drive restores have always degraded per folder; this was the one path where one Graph
     // 4xx on create_mail_folder aborted the run and left every later folder untouched, in a
     // state indistinguishable from an interrupt (issue #360).
-    const target = await open_target_folder(
-      restore_connector,
-      tenant_id,
-      target_mailbox,
-      root.folder_id,
-      fid,
-      folder_map,
-      created_folders,
-    );
+    const target = await open_target_folder(run, fid);
     // A create cut short by Ctrl+C is the run stopping, not a folder that cannot exist (#682).
     if (is_interrupted()) break;
     if ('refusal' in target) {
@@ -165,19 +135,11 @@ export async function execute_restore_loop(
     const target_fid = target.folder_id;
 
     const result = await restore_folder_entries(
-      ctx,
-      restore_connector,
-      tenant_id,
-      target_mailbox,
+      run,
       target_fid,
       folder_items,
-      folder_index,
-      global_restored,
-      global_total,
-      start,
-      dashboard,
+      { folder_index, global_before: global_restored, global_total, start },
       is_interrupted,
-      control,
     );
 
     global_restored += result.restored;
@@ -217,7 +179,7 @@ export async function execute_restore_loop(
   );
 
   return {
-    snapshot_id,
+    snapshot_id: run.snapshot_id,
     restored_count: global_restored,
     attachment_count: global_att,
     error_count: global_errors,
@@ -225,7 +187,7 @@ export async function execute_restore_loop(
     errors: all_errors,
     verification_warnings: warnings,
     messages,
-    restore_folder_name: root.display_name,
+    restore_folder_name: run.root.display_name,
     outcome_unknown,
     interrupted: was_interrupted,
   };

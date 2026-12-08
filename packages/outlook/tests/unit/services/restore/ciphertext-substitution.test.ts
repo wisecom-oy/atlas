@@ -81,10 +81,12 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
     const connector = make_restore_connector();
 
     await restore_one_entry(
-      ctx,
-      connector,
-      'tenant-1',
-      'user@test.com',
+      {
+        ctx: ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant-1',
+        target_mailbox: 'user@test.com',
+      },
       'f1',
       make_entry(sha(MESSAGE_A)),
     );
@@ -100,10 +102,12 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
 
     await expect(
       restore_one_entry(
-        ctx,
-        connector,
-        'tenant-1',
-        'user@test.com',
+        {
+          ctx: ctx,
+          restore_connector: connector,
+          tenant_id: 'tenant-1',
+          target_mailbox: 'user@test.com',
+        },
         'f1',
         make_entry(sha(MESSAGE_A)),
       ),
@@ -117,7 +121,16 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
     const connector = make_restore_connector();
 
     await expect(
-      restore_one_entry(ctx, connector, 'tenant-1', 'user@test.com', 'f1', make_entry('')),
+      restore_one_entry(
+        {
+          ctx: ctx,
+          restore_connector: connector,
+          tenant_id: 'tenant-1',
+          target_mailbox: 'user@test.com',
+        },
+        'f1',
+        make_entry(''),
+      ),
     ).rejects.toThrow(/does not match its manifest checksum/);
 
     expect(connector.create_message).not.toHaveBeenCalled();
@@ -128,10 +141,12 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
     const connector = make_restore_connector();
 
     const result = await restore_entry_attachments(
-      ctx,
-      connector,
-      'tenant-1',
-      'user@test.com',
+      {
+        ctx: ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant-1',
+        target_mailbox: 'user@test.com',
+      },
       'new-msg-1',
       [make_attachment(sha(ATTACHMENT_A))],
     );

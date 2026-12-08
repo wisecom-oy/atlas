@@ -1,11 +1,7 @@
 import type {
   ManifestEntry,
-  OperationControlOptions,
   OutcomeUnknownMessage,
-  RestoreConnector,
   RestoredMessageReport,
-  TenantContext,
-  TransferProgressReporter,
 } from '@wisecom/atlas-types';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
@@ -25,6 +21,7 @@ import {
   unknown_message_create,
 } from '@/services/restore/outcome-unknown-messages';
 import { WriteOutcomeUnknownError } from '@wisecom/atlas-types';
+import type { RestoreProgressScope } from '@/services/restore/mailbox-restore-run';
 
 /** What one folder's restore produced. */
 export interface FolderRestoreTally {
@@ -41,13 +38,12 @@ export interface FolderRestoreTally {
 }
 
 /** Where a folder sits in the run, for the dashboard and progress events. */
-interface FolderProgress {
+export interface FolderRestorePosition {
   readonly folder_index: number;
+  /** Messages the run restored before this folder. */
   readonly global_before: number;
   readonly global_total: number;
   readonly start: number;
-  readonly dashboard: TransferProgressReporter;
-  readonly control: OperationControlOptions;
 }
 
 /**
@@ -55,39 +51,23 @@ interface FolderProgress {
  * `AuthError` or `MailboxNotLicensedError` and returns it as `refusal`, with what came before.
  */
 export async function restore_folder_entries(
-  ctx: TenantContext,
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  owner_id: string,
+  run: RestoreProgressScope,
   target_folder_id: string,
   entries: ManifestEntry[],
-  folder_index: number,
-  global_before: number,
-  global_total: number,
-  start: number,
-  dashboard: TransferProgressReporter,
+  position: FolderRestorePosition,
   is_interrupted: () => boolean,
-  control: OperationControlOptions,
 ): Promise<FolderRestoreTally> {
   const tally = empty_tally();
-  const progress = { folder_index, global_before, global_total, start, dashboard, control };
 
   for (const entry of entries) {
     if (is_interrupted()) break;
     try {
-      const outcome = await restore_one_entry(
-        ctx,
-        restore_connector,
-        tenant_id,
-        owner_id,
-        target_folder_id,
-        entry,
-      );
+      const outcome = await restore_one_entry(run, target_folder_id, entry);
       record_restored_message(tally, entry, target_folder_id, outcome);
     } catch (err) {
       if (!record_failed_message(tally, entry, target_folder_id, err)) break;
     }
-    report_message_progress(progress, tally, entry);
+    report_message_progress(run, position, tally, entry);
     if (tally.refusal !== undefined) break;
   }
 
@@ -165,21 +145,22 @@ function record_failed_message(
 
 /** Updates the dashboard and emits the progress event after one message. */
 function report_message_progress(
-  progress: FolderProgress,
+  run: RestoreProgressScope,
+  progress: FolderRestorePosition,
   tally: FolderRestoreTally,
   entry: ManifestEntry,
 ): void {
   const gp = progress.global_before + tally.restored;
   const rate = calc_rate(gp, Date.now() - progress.start);
   const eta = rate > 0 ? (progress.global_total - gp) / rate : 0;
-  progress.dashboard.update_active(progress.folder_index, {
+  run.dashboard.update_active(progress.folder_index, {
     transferred: tally.restored,
     attachments: tally.attachments,
     rate,
     eta_seconds: eta,
   });
-  progress.dashboard.update_total(gp, progress.global_total, rate, eta);
-  emit_operation_progress(progress.control, {
+  run.dashboard.update_total(gp, progress.global_total, rate, eta);
+  emit_operation_progress(run.control, {
     operation: 'restore',
     workload: 'outlook',
     phase: 'processing',

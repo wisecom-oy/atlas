@@ -62,7 +62,10 @@ describe('open_restore_root', () => {
   it('creates the generated Restore-<timestamp> root without a destination, as before', async () => {
     const connector = make_connector();
 
-    const root = await open_restore_root(connector, 't', 'user@example.com', undefined);
+    const root = await open_restore_root(
+      { restore_connector: connector, tenant_id: 't', target_mailbox: 'user@example.com' },
+      undefined,
+    );
 
     expect(root.connector).toBe(connector);
     expect(root.folder.display_name).toMatch(/^Restore-\d{4}-\d{2}-\d{2}T/);
@@ -74,7 +77,10 @@ describe('open_restore_root', () => {
   it('creates every missing level, looking up only the first', async () => {
     const connector = make_connector();
 
-    const root = await open_restore_root(connector, 't', 'u', 'Recovered/2026-03');
+    const root = await open_restore_root(
+      { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+      'Recovered/2026-03',
+    );
 
     expect(vi.mocked(connector.create_mail_folder).mock.calls).toEqual([
       ['t', 'u', 'Recovered', undefined],
@@ -92,7 +98,10 @@ describe('open_restore_root', () => {
   it('reuses existing levels and creates only the missing ones', async () => {
     const connector = make_connector({ 'root/recovered': folder('rec', 'Recovered') });
 
-    const root = await open_restore_root(connector, 't', 'u', 'recovered/2026-03');
+    const root = await open_restore_root(
+      { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+      'recovered/2026-03',
+    );
 
     expect(vi.mocked(connector.create_mail_folder).mock.calls).toEqual([
       ['t', 'u', '2026-03', 'rec'],
@@ -108,7 +117,10 @@ describe('open_restore_root', () => {
       'rec/2026-03': folder('rec-2026', '2026-03'),
     });
 
-    const root = await open_restore_root(connector, 't', 'u', 'Recovered/2026-03');
+    const root = await open_restore_root(
+      { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+      'Recovered/2026-03',
+    );
 
     expect(connector.create_mail_folder).not.toHaveBeenCalled();
     expect(root.folder.folder_id).toBe('rec-2026');
@@ -122,9 +134,12 @@ describe('open_restore_root', () => {
         { 'inbox-id': 'inbox' },
       );
 
-      await expect(open_restore_root(connector, 't', 'u', destination)).rejects.toThrow(
-        'well-known folder "Inbox" (inbox)',
-      );
+      await expect(
+        open_restore_root(
+          { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+          destination,
+        ),
+      ).rejects.toThrow('well-known folder "Inbox" (inbox)');
       expect(connector.create_mail_folder).not.toHaveBeenCalled();
     },
   );
@@ -135,7 +150,10 @@ describe('open_restore_root', () => {
       'rec/inbox': folder('rec-inbox', 'Inbox'),
     });
 
-    const root = await open_restore_root(connector, 't', 'u', 'Recovered');
+    const root = await open_restore_root(
+      { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+      'Recovered',
+    );
     const inbox = await root.connector.create_mail_folder('t', 'u', 'Inbox', root.folder.folder_id);
 
     expect(inbox.folder_id).toBe('rec-inbox');

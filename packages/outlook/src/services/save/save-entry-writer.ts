@@ -14,6 +14,13 @@ interface DecryptedAttachment {
   readonly content_id?: string;
 }
 
+/** The archive folder one message is written into, and the file names already used there. */
+export interface ArchiveFolderSlot {
+  readonly archive: SaveArchive;
+  readonly folder_name: string;
+  readonly used_names: Set<string>;
+}
+
 /** Per-entry counters accumulated while writing one message into the archive. */
 export interface EntryResult {
   attachment_count: number;
@@ -30,15 +37,13 @@ export interface EntryResult {
  */
 export async function save_mime_entry(
   entry: ManifestEntry,
-  folder_name: string,
   mime: Buffer,
-  archive: SaveArchive,
-  used_names: Set<string>,
+  slot: ArchiveFolderSlot,
 ): Promise<void> {
   const raw_filename = build_eml_filename(entry.received_at, entry.subject);
-  const filename = deduplicate_filename(raw_filename, used_names);
+  const filename = deduplicate_filename(raw_filename, slot.used_names);
 
-  await add_eml_to_archive(archive, folder_name, filename, mime);
+  await add_eml_to_archive(slot.archive, slot.folder_name, filename, mime);
 }
 
 /**
@@ -48,11 +53,9 @@ export async function save_mime_entry(
 export async function save_json_entry(
   ctx: TenantContext,
   entry: ManifestEntry,
-  folder_name: string,
   plaintext: Buffer,
   skip_integrity: boolean,
-  archive: SaveArchive,
-  used_names: Set<string>,
+  slot: ArchiveFolderSlot,
   result: EntryResult,
 ): Promise<void> {
   const message_json = JSON.parse(plaintext.toString('utf-8')) as Record<string, unknown>;
@@ -62,9 +65,9 @@ export async function save_json_entry(
   const received = message_json['receivedDateTime'] as string | undefined;
   const subject = message_json['subject'] as string | undefined;
   const raw_filename = build_eml_filename(received, subject);
-  const filename = deduplicate_filename(raw_filename, used_names);
+  const filename = deduplicate_filename(raw_filename, slot.used_names);
 
-  await add_eml_to_archive(archive, folder_name, filename, eml_buffer);
+  await add_eml_to_archive(slot.archive, slot.folder_name, filename, eml_buffer);
   result.attachment_count = attachments.length;
 }
 

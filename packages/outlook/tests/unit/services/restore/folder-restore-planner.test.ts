@@ -27,13 +27,15 @@ describe('ensure_subfolder', () => {
     const folder_map = new Map([['orig', 'Inbox/Projects/2026']]);
 
     const target = await ensure_subfolder(
-      connector,
-      't',
-      'user@test.com',
-      'root',
+      {
+        restore_connector: connector,
+        tenant_id: 't',
+        target_mailbox: 'user@test.com',
+        root: { folder_id: 'root' },
+        folder_map: folder_map,
+        created_folders: new Map(),
+      },
       'orig',
-      folder_map,
-      new Map(),
     );
 
     const calls = vi.mocked(connector.create_mail_folder).mock.calls;
@@ -53,8 +55,28 @@ describe('ensure_subfolder', () => {
     ]);
     const created = new Map<string, string>();
 
-    await ensure_subfolder(connector, 't', 'user@test.com', 'root', 'a', folder_map, created);
-    await ensure_subfolder(connector, 't', 'user@test.com', 'root', 'b', folder_map, created);
+    await ensure_subfolder(
+      {
+        restore_connector: connector,
+        tenant_id: 't',
+        target_mailbox: 'user@test.com',
+        root: { folder_id: 'root' },
+        folder_map: folder_map,
+        created_folders: created,
+      },
+      'a',
+    );
+    await ensure_subfolder(
+      {
+        restore_connector: connector,
+        tenant_id: 't',
+        target_mailbox: 'user@test.com',
+        root: { folder_id: 'root' },
+        folder_map: folder_map,
+        created_folders: created,
+      },
+      'b',
+    );
 
     const names = vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[2]);
     expect(names).toEqual(['Inbox', 'Projects', '2025', '2026']);
@@ -66,22 +88,26 @@ describe('ensure_subfolder', () => {
     const created = new Map<string, string>();
 
     const first = await ensure_subfolder(
-      connector,
-      't',
-      'user@test.com',
-      'root',
+      {
+        restore_connector: connector,
+        tenant_id: 't',
+        target_mailbox: 'user@test.com',
+        root: { folder_id: 'root' },
+        folder_map: folder_map,
+        created_folders: created,
+      },
       'orig',
-      folder_map,
-      created,
     );
     const second = await ensure_subfolder(
-      connector,
-      't',
-      'user@test.com',
-      'root',
+      {
+        restore_connector: connector,
+        tenant_id: 't',
+        target_mailbox: 'user@test.com',
+        root: { folder_id: 'root' },
+        folder_map: folder_map,
+        created_folders: created,
+      },
       'orig',
-      folder_map,
-      created,
     );
 
     expect(second).toBe(first);
@@ -91,7 +117,17 @@ describe('ensure_subfolder', () => {
   it('falls back to a single Unknown folder when the path is missing', async () => {
     const connector = make_restore_connector();
 
-    await ensure_subfolder(connector, 't', 'user@test.com', 'root', 'gone', new Map(), new Map());
+    await ensure_subfolder(
+      {
+        restore_connector: connector,
+        tenant_id: 't',
+        target_mailbox: 'user@test.com',
+        root: { folder_id: 'root' },
+        folder_map: new Map(),
+        created_folders: new Map(),
+      },
+      'gone',
+    );
 
     expect(vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[2])).toEqual([
       'Unknown',
@@ -105,13 +141,15 @@ describe('ensure_subfolder for Drafts', () => {
     const folder_map = new Map([['f-drafts', 'Drafts']]);
 
     await ensure_subfolder(
-      connector,
-      't',
-      'user@test.com',
-      'root',
+      {
+        restore_connector: connector,
+        tenant_id: 't',
+        target_mailbox: 'user@test.com',
+        root: { folder_id: 'root' },
+        folder_map: folder_map,
+        created_folders: new Map(),
+      },
       'f-drafts',
-      folder_map,
-      new Map(),
     );
 
     expect(vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[2])).toEqual(['Drafts']);

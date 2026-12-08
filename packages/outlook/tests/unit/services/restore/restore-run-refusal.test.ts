@@ -104,20 +104,22 @@ function two_folders(attachments = 0): Map<string, ManifestEntry[]> {
 
 function run(connector: RestoreConnector, groups = two_folders(), dashboard = make_dashboard()) {
   return execute_restore_loop(
-    make_ctx(),
-    connector,
-    'tenant-1',
-    'john.doe@example.com',
-    'snap-1',
-    { folder_id: 'root-1', display_name: 'Restore-2026' },
+    {
+      ctx: make_ctx(),
+      restore_connector: connector,
+      tenant_id: 'tenant-1',
+      target_mailbox: 'john.doe@example.com',
+      snapshot_id: 'snap-1',
+      root: { folder_id: 'root-1', display_name: 'Restore-2026' },
+      folder_map: new Map([
+        ['f1', 'Inbox'],
+        ['f2', 'Archive'],
+      ]),
+      created_folders: new Map<string, string>(),
+      dashboard: dashboard,
+      control: {},
+    },
     groups,
-    new Map([
-      ['f1', 'Inbox'],
-      ['f2', 'Archive'],
-    ]),
-    new Map<string, string>(),
-    dashboard,
-    {},
   );
 }
 
@@ -201,17 +203,19 @@ describe('Outlook restore refused for the whole mailbox (issue #871)', () => {
 
     const result = await run_with_abort_signal(controller.signal, () =>
       execute_restore_loop(
-        make_ctx(),
-        connector,
-        'tenant-1',
-        'john.doe@example.com',
-        'snap-1',
-        { folder_id: 'root-1', display_name: 'Restore-2026' },
+        {
+          ctx: make_ctx(),
+          restore_connector: connector,
+          tenant_id: 'tenant-1',
+          target_mailbox: 'john.doe@example.com',
+          snapshot_id: 'snap-1',
+          root: { folder_id: 'root-1', display_name: 'Restore-2026' },
+          folder_map: new Map([['f1', 'Inbox']]),
+          created_folders: new Map<string, string>(),
+          dashboard: make_dashboard(),
+          control: { abort_signal: controller.signal },
+        },
         two_folders(),
-        new Map([['f1', 'Inbox']]),
-        new Map<string, string>(),
-        make_dashboard(),
-        { abort_signal: controller.signal },
       ),
     );
 

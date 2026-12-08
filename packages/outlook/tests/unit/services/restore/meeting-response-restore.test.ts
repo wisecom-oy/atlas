@@ -47,10 +47,12 @@ async function restore_and_read_properties(mime: Buffer): Promise<Map<string, st
   const restore_connector = make_restore_connector();
 
   await restore_one_entry(
-    ctx,
-    restore_connector,
-    'tenant-1',
-    'john.doe@example.com',
+    {
+      ctx: ctx,
+      restore_connector: restore_connector,
+      tenant_id: 'tenant-1',
+      target_mailbox: 'john.doe@example.com',
+    },
     'target-folder',
     build_mime_entry(mime),
   );
@@ -85,10 +87,12 @@ describe('restore of a meeting response captured as MIME', () => {
     const restore_connector = make_restore_connector();
 
     const outcome = await restore_one_entry(
-      ctx,
-      restore_connector,
-      'tenant-1',
-      'john.doe@example.com',
+      {
+        ctx: ctx,
+        restore_connector: restore_connector,
+        tenant_id: 'tenant-1',
+        target_mailbox: 'john.doe@example.com',
+      },
       'target-folder',
       MEETING_RESPONSE_ENTRY,
     );
@@ -106,10 +110,12 @@ describe('restore of a meeting response captured as MIME', () => {
     const restore_connector = make_restore_connector();
 
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'tenant-1',
-      'john.doe@example.com',
+      {
+        ctx: ctx,
+        restore_connector: restore_connector,
+        tenant_id: 'tenant-1',
+        target_mailbox: 'john.doe@example.com',
+      },
       'target-folder',
       MEETING_RESPONSE_ENTRY,
     );

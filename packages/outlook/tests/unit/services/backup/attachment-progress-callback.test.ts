@@ -98,10 +98,7 @@ describe('fetch_and_store_attachments – on_progress callback', () => {
     };
 
     const entries = await fetch_and_store_attachments(
-      ctx,
-      connector,
-      'tenant-1',
-      'user@test.com',
+      { ctx, connector, tenant_id: 'tenant-1', owner_id: 'user@test.com' },
       'msg-1',
       on_progress,
     );
@@ -129,10 +126,7 @@ describe('fetch_and_store_attachments – on_progress callback', () => {
     ]);
 
     const entries = await fetch_and_store_attachments(
-      ctx,
-      connector,
-      'tenant-1',
-      'user@test.com',
+      { ctx, connector, tenant_id: 'tenant-1', owner_id: 'user@test.com' },
       'msg-1',
     );
 

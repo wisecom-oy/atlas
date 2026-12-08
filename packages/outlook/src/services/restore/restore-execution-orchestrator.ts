@@ -1,7 +1,5 @@
 import type { TenantContext } from '@wisecom/atlas-types';
-import type { MailboxConnector, MailFolder } from '@wisecom/atlas-types';
-import type { RestoreConnector } from '@wisecom/atlas-types';
-import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
+import type { ManifestEntry } from '@wisecom/atlas-types';
 import type { RestoreResult, RestoredMessageReport } from '@wisecom/atlas-types';
 import {
   decrypt_and_parse_message,
@@ -31,23 +29,26 @@ import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 import { resolve_folder_paths } from '@/services/shared/recorded-folder-catalog';
 import type { RunFatalError } from '@wisecom/atlas-core/services/shared/run-fatal-error';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import type { RestoreRoot } from '@/services/restore/restore-destination';
+import type {
+  RestoreFolderTree,
+  RestoreWriteScope,
+  SingleMessageRestore,
+} from '@/services/restore/mailbox-restore-run';
 
 /** The folder_id of a legacy MIME entry, whose RFC 822 payload records no source folder. */
 const UNKNOWN_FOLDER_ID = '__unknown__';
 
 /** Creates one message via Graph from its stored payload, then uploads attachments. */
 export async function restore_one_entry(
-  ctx: TenantContext,
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  owner_id: string,
+  scope: RestoreWriteScope,
   target_folder_id: string,
   entry: ManifestEntry,
 ): Promise<EntryRestoreOutcome> {
   if (entry.payload_format === 'mime') {
-    return restore_mime_entry(ctx, restore_connector, tenant_id, owner_id, target_folder_id, entry);
+    return restore_mime_entry(scope, target_folder_id, entry);
   }
-  return restore_json_entry(ctx, restore_connector, tenant_id, owner_id, target_folder_id, entry);
+  return restore_json_entry(scope, target_folder_id, entry);
 }
 
 /**
@@ -95,18 +96,15 @@ function entry_outcome(
 
 /** Restores a legacy Graph JSON entry, pulling attachments back from storage. */
 async function restore_json_entry(
-  ctx: TenantContext,
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  owner_id: string,
+  scope: RestoreWriteScope,
   target_folder_id: string,
   entry: ManifestEntry,
 ): Promise<EntryRestoreOutcome> {
-  const json = await decrypt_and_parse_message(ctx, entry);
+  const json = await decrypt_and_parse_message(scope.ctx, entry);
   const sanitized = sanitize_message_for_restore(json, entry);
-  const new_msg_id = await restore_connector.create_message(
-    tenant_id,
-    owner_id,
+  const new_msg_id = await scope.restore_connector.create_message(
+    scope.tenant_id,
+    scope.target_mailbox,
     target_folder_id,
     sanitized,
   );
@@ -114,14 +112,7 @@ async function restore_json_entry(
   const expected = entry.attachments ?? [];
   if (expected.length === 0)
     return entry_outcome(entry.object_id, new_msg_id, target_folder_id, expected);
-  const result = await restore_entry_attachments(
-    ctx,
-    restore_connector,
-    tenant_id,
-    owner_id,
-    new_msg_id,
-    expected,
-  );
+  const result = await restore_entry_attachments(scope, new_msg_id, expected);
   return entry_outcome(entry.object_id, new_msg_id, target_folder_id, expected, result);
 }
 
@@ -132,17 +123,14 @@ async function restore_json_entry(
  * in the blob, so they come from the parse rather than from storage.
  */
 async function restore_mime_entry(
-  ctx: TenantContext,
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  owner_id: string,
+  scope: RestoreWriteScope,
   target_folder_id: string,
   entry: ManifestEntry,
 ): Promise<EntryRestoreOutcome> {
-  const parsed = await decrypt_and_parse_mime(ctx, entry);
-  const new_msg_id = await restore_connector.create_message(
-    tenant_id,
-    owner_id,
+  const parsed = await decrypt_and_parse_mime(scope.ctx, entry);
+  const new_msg_id = await scope.restore_connector.create_message(
+    scope.tenant_id,
+    scope.target_mailbox,
     target_folder_id,
     build_restore_payload_from_mime(parsed, entry),
   );
@@ -150,67 +138,52 @@ async function restore_mime_entry(
   if (parsed.attachments.length === 0)
     return entry_outcome(entry.object_id, new_msg_id, target_folder_id, []);
 
-  const result = await restore_parsed_attachments(
-    restore_connector,
-    tenant_id,
-    owner_id,
-    new_msg_id,
-    parsed.attachments,
-  );
+  const result = await restore_parsed_attachments(scope, new_msg_id, parsed.attachments);
   return entry_outcome(entry.object_id, new_msg_id, target_folder_id, parsed.attachments, result);
 }
 
 /**
  * Restores a single message with its attachments under an opened restore root. No dashboard
- * needed. `restore_connector` is the root's connector, so a chosen destination also reuses the
- * source folder levels beneath it. `manifests` name the source folder as the backup recorded it.
+ * needed. Writes go through `root.connector`, so a chosen destination also reuses the source
+ * folder levels beneath it. `run.manifests` name the source folder as the backup recorded it.
  */
 export async function restore_single_message(
-  ctx: TenantContext,
-  connector: MailboxConnector,
-  restore_connector: RestoreConnector,
-  tenant_id: string,
-  source_mailbox: string,
-  target_mailbox: string,
-  snapshot_id: string,
-  entry: ManifestEntry,
-  root: MailFolder,
-  manifests: readonly Manifest[] = [],
+  run: SingleMessageRestore,
+  root: RestoreRoot,
 ): Promise<RestoreResult> {
+  const { ctx, entry, snapshot_id } = run;
   const folder_id = await resolve_source_folder_id(ctx, entry);
 
   const named = folder_id === UNKNOWN_FOLDER_ID ? [] : [{ ...entry, folder_id }];
   const folder_map = await resolve_folder_paths(
-    { connector, tenant_id, owner_id: source_mailbox, manifests },
+    {
+      connector: run.connector,
+      tenant_id: run.tenant_id,
+      owner_id: run.source_mailbox,
+      manifests: run.manifests,
+    },
     named,
   );
-  const created_folders = new Map<string, string>();
-  const target_fid = await ensure_subfolder(
-    restore_connector,
-    tenant_id,
-    target_mailbox,
-    root.folder_id,
-    folder_id,
+  const tree: RestoreWriteScope & RestoreFolderTree = {
+    ctx,
+    restore_connector: root.connector,
+    tenant_id: run.tenant_id,
+    target_mailbox: run.target_mailbox,
+    root: root.folder,
     folder_map,
-    created_folders,
-  );
+    created_folders: new Map<string, string>(),
+  };
+  const target_fid = await ensure_subfolder(tree, folder_id);
 
   let outcome: EntryRestoreOutcome;
   try {
-    outcome = await restore_one_entry(
-      ctx,
-      restore_connector,
-      tenant_id,
-      target_mailbox,
-      target_fid,
-      entry,
-    );
+    outcome = await restore_one_entry(tree, target_fid, entry);
   } catch (err) {
     // A create that may have committed is reported on the result, not thrown (issue #893).
     const line = `${entry.object_id}: ${err instanceof Error ? err.message : String(err)}`;
     const unknown = unknown_message_create(entry.object_id, target_fid, line, err);
     if (unknown === undefined) throw err;
-    return unknown_single_message_result(snapshot_id, root.display_name, unknown);
+    return unknown_single_message_result(snapshot_id, root.folder.display_name, unknown);
   }
   const att_count = outcome.att;
   const shortfall = attachment_shortfall_warning(outcome.report);
@@ -227,7 +200,7 @@ export async function restore_single_message(
     errors: outcome.attachment_errors,
     verification_warnings: shortfall ? [shortfall] : [],
     messages: [outcome.report],
-    restore_folder_name: root.display_name,
+    restore_folder_name: root.folder.display_name,
     outcome_unknown: unknown_attachment_creates(
       entry.object_id,
       target_fid,
