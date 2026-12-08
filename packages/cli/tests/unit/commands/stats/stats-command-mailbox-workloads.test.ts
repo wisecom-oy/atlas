@@ -26,10 +26,10 @@ let stdout: CapturedStdout;
 let logged: string[];
 let errored: string[];
 
-function program(): Command {
+function program(bind_outlook_stats = true): Command {
   const container = new Container();
   container.bind(ATLAS_CONFIG_TOKEN).toConstantValue({ tenant_id: 'tenant-1' });
-  container.bind(STATS_USE_CASE_TOKEN).toConstantValue(stats);
+  if (bind_outlook_stats) container.bind(STATS_USE_CASE_TOKEN).toConstantValue(stats);
   container.bind(CALENDAR_STATS_USE_CASE_TOKEN).toConstantValue(calendar);
   container.bind(CONTACTS_STATS_USE_CASE_TOKEN).toConstantValue(contacts);
   container
@@ -97,6 +97,20 @@ describe('atlas stats --service calendar|contacts', () => {
     expect(resolve_user).not.toHaveBeenCalled();
     expect(contacts.get_contacts_stats).toHaveBeenCalledWith('tenant-1', 'owner-9');
     expect(stdout.text()).toContain('Team/Suppliers');
+  });
+
+  it('reports Calendar stats without resolving the Outlook stats use case', async () => {
+    await program(false).parseAsync([
+      'node',
+      'atlas',
+      'stats',
+      '-m',
+      'owner-1',
+      '--service',
+      'calendar',
+    ]);
+
+    expect(calendar.get_calendar_stats).toHaveBeenCalledWith('tenant-1', 'owner-1');
   });
 
   it('keeps --mailbox alone on Outlook', async () => {

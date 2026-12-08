@@ -67,6 +67,7 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
     ...build_contacts_restore_api(scope),
     ...build_contacts_save_api(scope),
     ...build_contacts_status_api(scope),
+    ...build_contacts_stats_api(scope),
     ...build_contacts_catalog_api(scope),
     ...build_contacts_deletion_api(scope),
     ...build_quarantine_api(scope),
@@ -182,14 +183,9 @@ function build_contacts_restore_api(scope: ContactsApiScope): Pick<ContactsApi, 
   };
 }
 
-/**
- * Builds the ContactsApi status methods: `checkStatus`, which peeks at Graph delta state with its
- * Graph cost, and `getStats`, which reads stored backups only.
- */
-function build_contacts_status_api(
-  scope: ContactsApiScope,
-): Pick<ContactsApi, 'checkStatus' | 'getStats'> {
-  const { tenant_id, status, stats, resolve_mailbox_id, resolve_stored_mailbox_id } = scope;
+/** Builds the ContactsApi `checkStatus` method, which peeks at Graph delta state with its Graph cost. */
+function build_contacts_status_api(scope: ContactsApiScope): Pick<ContactsApi, 'checkStatus'> {
+  const { tenant_id, status, resolve_mailbox_id } = scope;
   return {
     async checkStatus(mailbox) {
       const [result, graph_cost] = await run_with_cost_tracking(async () =>
@@ -197,6 +193,13 @@ function build_contacts_status_api(
       );
       return camelize({ ...result, graph_cost });
     },
+  };
+}
+
+/** Builds the ContactsApi `getStats` method, which reads stored backups only. */
+function build_contacts_stats_api(scope: ContactsApiScope): Pick<ContactsApi, 'getStats'> {
+  const { tenant_id, stats, resolve_stored_mailbox_id } = scope;
+  return {
     async getStats(mailbox) {
       const mailbox_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(await stats.get_contacts_stats(tenant_id, mailbox_id));

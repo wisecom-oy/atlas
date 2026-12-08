@@ -75,14 +75,13 @@ export async function collect_service_stats(
   service: StatsServiceName,
   scope: StatsScope,
 ): Promise<CollectedStats> {
-  const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
   switch (service) {
     case 'outlook':
-      return { service, stats: await collect_outlook_stats(container, tenant_id, stats, scope) };
+      return { service, stats: await collect_outlook_stats(container, tenant_id, scope) };
     case 'onedrive':
-      return { service, stats: await collect_onedrive_stats(container, tenant_id, stats, scope) };
+      return { service, stats: await collect_onedrive_stats(container, tenant_id, scope) };
     case 'sharepoint':
-      return { service, stats: await collect_sharepoint_stats(container, tenant_id, stats, scope) };
+      return { service, stats: await collect_sharepoint_stats(container, tenant_id, scope) };
     case 'calendar': {
       const calendar = container.get<CalendarStatsUseCase>(CALENDAR_STATS_USE_CASE_TOKEN);
       const mailbox_id = await resolve_scoped_mailbox(container, tenant_id, scope);
@@ -100,9 +99,9 @@ export async function collect_service_stats(
 async function collect_outlook_stats(
   container: Container,
   tenant_id: string,
-  stats: StatsUseCase,
   scope: StatsScope,
 ): Promise<BucketStats | MailboxStats> {
+  const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
   if (!scope.mailbox) return stats.get_bucket_stats(tenant_id);
   return stats.get_mailbox_stats(
     tenant_id,
@@ -114,9 +113,9 @@ async function collect_outlook_stats(
 async function collect_onedrive_stats(
   container: Container,
   tenant_id: string,
-  stats: StatsUseCase,
   scope: StatsScope,
 ): Promise<DriveStats> {
+  const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
   if (!scope.owner) return stats.get_onedrive_stats(tenant_id);
   const owner = await resolve_stored_owner(container, tenant_id, scope.owner);
   return stats.get_onedrive_stats(tenant_id, owner.object_id);
@@ -126,9 +125,9 @@ async function collect_onedrive_stats(
 async function collect_sharepoint_stats(
   container: Container,
   tenant_id: string,
-  stats: StatsUseCase,
   scope: StatsScope,
 ): Promise<DriveStats> {
+  const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
   if (!scope.site) return stats.get_sharepoint_stats(tenant_id);
   return stats.get_sharepoint_stats(
     tenant_id,

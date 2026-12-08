@@ -67,6 +67,7 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
     ...build_calendar_restore_api(scope),
     ...build_calendar_save_api(scope),
     ...build_calendar_status_api(scope),
+    ...build_calendar_stats_api(scope),
     ...build_calendar_catalog_api(scope),
     ...build_calendar_deletion_api(scope),
     ...build_quarantine_api(scope),
@@ -182,14 +183,9 @@ function build_calendar_restore_api(scope: CalendarApiScope): Pick<CalendarApi, 
   };
 }
 
-/**
- * Builds the CalendarApi status methods: `checkStatus`, which peeks at Graph delta state with its
- * Graph cost, and `getStats`, which reads stored backups only.
- */
-function build_calendar_status_api(
-  scope: CalendarApiScope,
-): Pick<CalendarApi, 'checkStatus' | 'getStats'> {
-  const { tenant_id, status, stats, resolve_mailbox_id, resolve_stored_mailbox_id } = scope;
+/** Builds the CalendarApi `checkStatus` method, which peeks at Graph delta state with its Graph cost. */
+function build_calendar_status_api(scope: CalendarApiScope): Pick<CalendarApi, 'checkStatus'> {
+  const { tenant_id, status, resolve_mailbox_id } = scope;
   return {
     async checkStatus(mailbox) {
       const [result, graph_cost] = await run_with_cost_tracking(async () =>
@@ -197,6 +193,13 @@ function build_calendar_status_api(
       );
       return camelize({ ...result, graph_cost });
     },
+  };
+}
+
+/** Builds the CalendarApi `getStats` method, which reads stored backups only. */
+function build_calendar_stats_api(scope: CalendarApiScope): Pick<CalendarApi, 'getStats'> {
+  const { tenant_id, stats, resolve_stored_mailbox_id } = scope;
+  return {
     async getStats(mailbox) {
       const mailbox_id = await resolve_stored_mailbox_id(mailbox);
       return camelize(await stats.get_calendar_stats(tenant_id, mailbox_id));
