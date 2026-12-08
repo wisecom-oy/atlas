@@ -1,0 +1,83 @@
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { stop_restore_on_refusal } from '@wisecom/atlas-drive/restore/restore-run-refusal';
+import { resolve_entry_destination } from '@/services/restore/entry-routing';
+import { restore_sharepoint_file_entry } from '@/services/restore/restore-file-entry';
+import { restore_sharepoint_item_metadata } from '@/services/restore/restore-item-metadata';
+import { is_run_interrupted } from '@/services/restore/restore-result';
+import type { RestoreFileCounts, SharePointRestoreRun } from '@/services/restore/restore-run';
+
+/**
+ * Restores each selected file into the library its routing names, stopping at an interrupt, at a
+ * cancelled file, or at a refusal of every restore write. Reports progress after each file.
+ */
+export async function restore_selected_files(
+  run: SharePointRestoreRun,
+): Promise<RestoreFileCounts> {
+  const { options, selection, errors, outcome_unknown } = run;
+  const restorable = selection.files;
+  let files_restored = 0;
+  let files_skipped = 0;
+  for (const entry of restorable) {
+    if (is_run_interrupted(options)) break;
+    const destination_drive_id = resolve_entry_destination(entry, run.routing, errors);
+    const outcome = destination_drive_id
+      ? await restore_sharepoint_file_entry(
+          run.connector,
+          run.ctx,
+          entry,
+          {
+            tenant_id: run.tenant_id,
+            target_site: run.target_site,
+            drive_id: destination_drive_id,
+            conflict: run.conflict,
+            folder_ids: run.folder_ids,
+            root: run.restore_root,
+            file_name: options.rename_to ?? entry.file_name,
+          },
+          { errors, outcome_unknown },
+          run.sharing,
+        ).catch((err: unknown) => stop_restore_on_refusal('sharepoint', files_restored, err))
+      : 'skipped';
+    // Cut short by Ctrl+C: neither restored nor skipped, so the count reads as interrupted.
+    if (outcome === 'cancelled') break;
+    if (outcome === 'restored') files_restored++;
+    else files_skipped++;
+    emit_operation_progress(options, {
+      operation: 'restore',
+      workload: 'sharepoint',
+      phase: 'processing',
+      processed: files_restored + files_skipped,
+      total: restorable.length,
+      current: entry.file_name,
+    });
+  }
+  return { files_restored, files_skipped };
+}
+
+/**
+ * Reapplies the selected folders' metadata once every file was handled, adding its errors to the
+ * run's. With files left over it does nothing. Returns whether the folder pass was interrupted.
+ */
+export async function restore_selected_metadata(
+  run: SharePointRestoreRun,
+  files_done: boolean,
+): Promise<boolean> {
+  const { tenant_id, target_site, restore_root, folder_ids, routing, errors } = run;
+  return (
+    files_done &&
+    (await restore_sharepoint_item_metadata(
+      run.connector,
+      run.selection.item_metadata,
+      {
+        tenant_id,
+        target_site,
+        restore_root,
+        folder_ids,
+        resolve_destination: (entry) => resolve_entry_destination(entry, routing, errors),
+      },
+      run.sharing,
+      run.options,
+      errors,
+    ))
+  );
+}

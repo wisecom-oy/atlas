@@ -20,7 +20,7 @@ export interface SiteRunIdentity {
 
 /**
  * The values one SharePoint site backup carries unchanged through every layer of its library scan,
- * built once by the service. The mutable members (tracking, delta links, version collector and
+ * built once by `open_backup_run`. The mutable members (tracking, delta links, version collector and
  * stats) are the run's own objects, shared by reference, so every layer updates the same state.
  */
 export interface SiteBackupRun extends SiteRunIdentity {
