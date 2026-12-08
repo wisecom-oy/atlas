@@ -14,7 +14,7 @@ import { plan_fault } from '../planning/fault-planner.mjs';
 import { request_rng } from '../planning/seeded-random.mjs';
 
 const ATLAS_RETRY_AFTER_SOURCE = new URL(
-  '../../../../packages/m365-graph/src/graph-retry-after.ts',
+  '../../../../packages/m365-graph/src/retry/graph-retry-after.ts',
   import.meta.url,
 );
 const OVER_CAP_FAULT = 'throttle_429_retry_after_over_cap';
