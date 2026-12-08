@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { exchange_limits_with } from './exchange-owner-rate-limits.fixtures';
 
 const WINDOW_MS = 600_000;
 const WINDOW_CAPACITY = 2;
@@ -68,7 +69,7 @@ beforeEach(() => {
   graph = stub_graph();
   connector = new RateLimitedGraphConnector(
     graph.inner,
-    new DefaultMailboxRateLimiterFactory(WINDOW_CAPACITY),
+    new DefaultOwnerRateLimiterFactory(exchange_limits_with({ window_capacity: WINDOW_CAPACITY })),
     throttle,
   );
 });

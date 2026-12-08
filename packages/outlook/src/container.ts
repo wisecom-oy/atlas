@@ -22,7 +22,8 @@ import { CostTrackingRestoreConnector } from '@/adapters/cost-tracking-restore-c
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 import { S3MailboxDeltaCursorRepository } from '@/adapters/s3-mailbox-delta-cursor-repository.adapter';
 import { RateLimitedGraphConnector, scope_connector_throttling } from '@wisecom/atlas-m365-graph';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { EXCHANGE_MAILBOX_RATE_LIMITS } from '@/adapters/exchange-mailbox-rate-limits';
 import { MailboxSyncService } from '@/services/backup/mailbox-sync.service';
 import { RestoreService } from '@/services/restore/restore.service';
 import { SaveService } from '@/services/save/save.service';
@@ -47,7 +48,11 @@ export function bind_outlook(container: Container): void {
     .toDynamicValue((ctx) => {
       const inner = ctx.get(GraphMailboxConnector);
       const throttle = ctx.get<ThrottleCoordinator>(THROTTLE_COORDINATOR_TOKEN);
-      return new RateLimitedGraphConnector(inner, new DefaultMailboxRateLimiterFactory(), throttle);
+      return new RateLimitedGraphConnector(
+        inner,
+        new DefaultOwnerRateLimiterFactory(EXCHANGE_MAILBOX_RATE_LIMITS),
+        throttle,
+      );
     })
     .inSingletonScope();
 

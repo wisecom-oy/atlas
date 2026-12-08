@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types';
 import { RateLimitedGraphConnector, with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { EXCHANGE_MAILBOX_RATE_LIMITS } from '@/adapters/exchange-mailbox-rate-limits';
 import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
 import { sync_single_folder } from '@/services/backup/folder-sync-executor';
 import { MESSAGE_CAPTURE_CONCURRENCY } from '@/services/backup/message-page-capture';
@@ -66,7 +67,7 @@ beforeEach(() => {
   };
   limited = new RateLimitedGraphConnector(
     inner as MailboxConnector,
-    new DefaultMailboxRateLimiterFactory(),
+    new DefaultOwnerRateLimiterFactory(EXCHANGE_MAILBOX_RATE_LIMITS),
     throttle,
   );
 });

@@ -5,12 +5,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DefaultMailboxRateLimiter } from '@/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiter } from '@/services/shared/owner-rate-limiter';
 
 const WINDOW_MS = 600_000;
 const INTERRUPTED = new Error('Run interrupted by Ctrl+C');
 
-let limiter: DefaultMailboxRateLimiter;
+let limiter: DefaultOwnerRateLimiter;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -21,10 +21,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('DefaultMailboxRateLimiter.charge', () => {
+describe('DefaultOwnerRateLimiter.charge', () => {
   it('takes window tokens while every slot is held', async () => {
     // A window of 3 tokens and 1 slot, and the slot is taken.
-    limiter = new DefaultMailboxRateLimiter(3, 1);
+    limiter = new DefaultOwnerRateLimiter({
+      window_ms: WINDOW_MS,
+      window_capacity: 3,
+      max_concurrent_requests: 1,
+    });
     await limiter.acquire();
 
     await limiter.charge();
@@ -42,7 +46,11 @@ describe('DefaultMailboxRateLimiter.charge', () => {
   });
 
   it('waits for the window when it is spent, and stops waiting once cancelled', async () => {
-    limiter = new DefaultMailboxRateLimiter(1, 1);
+    limiter = new DefaultOwnerRateLimiter({
+      window_ms: WINDOW_MS,
+      window_capacity: 1,
+      max_concurrent_requests: 1,
+    });
     await limiter.acquire();
     const controller = new AbortController();
 

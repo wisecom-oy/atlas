@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import { ThrottledError } from '@wisecom/atlas-types';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { exchange_limits_with } from './exchange-owner-rate-limits.fixtures';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import {
   record_graph_outage,
@@ -28,7 +29,9 @@ let connector: RateLimitedGraphConnector;
 function build(window?: number, slots?: number): void {
   connector = new RateLimitedGraphConnector(
     { fetch_mime: send } as unknown as MailboxConnector,
-    new DefaultMailboxRateLimiterFactory(window, slots),
+    new DefaultOwnerRateLimiterFactory(
+      exchange_limits_with({ window_capacity: window, max_concurrent_requests: slots }),
+    ),
     throttle,
   );
 }

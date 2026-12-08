@@ -1,21 +1,29 @@
 /**
- * Composes SlidingWindowLimiter + ConcurrencySemaphore into a single per-mailbox pacer. Each
- * mailbox gets its own sliding window and semaphore.
+ * Composes SlidingWindowLimiter + ConcurrencySemaphore into a single per-owner pacer. Each owner
+ * (a mailbox, for the Outlook connector) gets its own sliding window and semaphore, sized by the
+ * `OwnerRateLimits` the caller passes in, so the limiter carries no workload's service limits.
  *
- * Pacing only. The mailbox cooldown a 429 raises is waited out by the connector before it calls
+ * Pacing only. The owner cooldown a 429 raises is waited out by the connector before it calls
  * `acquire`, because that wait counts against the call's retry budget and these do not (issue #884).
  */
 
 import { SlidingWindowLimiter } from '@/services/shared/sliding-window-limiter';
 import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
-import { GRAPH_SERVICE_LIMITS } from '@wisecom/atlas-types';
 
-const EXCHANGE_WINDOW_MS = GRAPH_SERVICE_LIMITS.outlook.window_duration_ms;
-const EXCHANGE_SLIDE_MS = 1_000;
-const EXCHANGE_CAPACITY = Math.floor(GRAPH_SERVICE_LIMITS.outlook.requests_per_window * 0.96);
-const EXCHANGE_CONCURRENCY = GRAPH_SERVICE_LIMITS.outlook.max_concurrent_requests;
+/** Granularity at which the request window slides; a pacing detail, not a service limit. */
+const WINDOW_SLIDE_MS = 1_000;
 
-export interface MailboxRateLimiter {
+/** The request window and concurrency an owner rate limiter enforces for each owner. */
+export interface OwnerRateLimits {
+  /** Length of the sliding request window, in milliseconds. A multiple of one second. */
+  readonly window_ms: number;
+  /** Requests admitted per owner within one window. */
+  readonly window_capacity: number;
+  /** Requests per owner allowed in flight at once. */
+  readonly max_concurrent_requests: number;
+}
+
+export interface OwnerRateLimiter {
   /**
    * Takes `cost` request-window tokens, then a concurrency slot. Rejects as soon as `signal` fires,
    * holding no slot, so a cancelled run stops waiting at once (issue #874).
@@ -24,7 +32,7 @@ export interface MailboxRateLimiter {
   /**
    * Takes `cost` request-window tokens and no concurrency slot, for a further request sent under a
    * slot the caller already holds: the next page of a listing, or a retry. Graph counts each of
-   * them against the mailbox. Rejects as soon as `signal` fires.
+   * them against the owner. Rejects as soon as `signal` fires.
    */
   charge(cost?: number, signal?: AbortSignal): Promise<void>;
   release(): void;
@@ -33,17 +41,17 @@ export interface MailboxRateLimiter {
   shutdown(): void;
 }
 
-export class DefaultMailboxRateLimiter implements MailboxRateLimiter {
+export class DefaultOwnerRateLimiter implements OwnerRateLimiter {
   private readonly _window: SlidingWindowLimiter;
   private readonly _semaphore: ConcurrencySemaphore;
 
-  constructor(window_capacity?: number, concurrency?: number) {
+  constructor(limits: OwnerRateLimits) {
     this._window = new SlidingWindowLimiter(
-      EXCHANGE_WINDOW_MS,
-      EXCHANGE_SLIDE_MS,
-      window_capacity ?? EXCHANGE_CAPACITY,
+      limits.window_ms,
+      WINDOW_SLIDE_MS,
+      limits.window_capacity,
     );
-    this._semaphore = new ConcurrencySemaphore(concurrency ?? EXCHANGE_CONCURRENCY);
+    this._semaphore = new ConcurrencySemaphore(limits.max_concurrent_requests);
   }
 
   /**
@@ -81,27 +89,25 @@ export class DefaultMailboxRateLimiter implements MailboxRateLimiter {
   }
 }
 
-export interface MailboxRateLimiterFactory {
-  create(): MailboxRateLimiter;
+export interface OwnerRateLimiterFactory {
+  create(): OwnerRateLimiter;
   /** Releases the process hold of every limiter, created now or later. */
   release_process_hold(): void;
   shutdown_all(): void;
 }
 
-export class DefaultMailboxRateLimiterFactory implements MailboxRateLimiterFactory {
-  private readonly _window_capacity: number;
-  private readonly _concurrency: number;
-  private readonly _created: MailboxRateLimiter[] = [];
+export class DefaultOwnerRateLimiterFactory implements OwnerRateLimiterFactory {
+  private readonly _limits: OwnerRateLimits;
+  private readonly _created: OwnerRateLimiter[] = [];
   private _holds_process = true;
 
-  constructor(window_capacity?: number, concurrency?: number) {
-    this._window_capacity = window_capacity ?? EXCHANGE_CAPACITY;
-    this._concurrency = concurrency ?? EXCHANGE_CONCURRENCY;
+  constructor(limits: OwnerRateLimits) {
+    this._limits = limits;
   }
 
-  /** Creates a new per-mailbox rate limiter. */
-  create(): MailboxRateLimiter {
-    const limiter = new DefaultMailboxRateLimiter(this._window_capacity, this._concurrency);
+  /** Creates a new per-owner rate limiter with the factory's limits. */
+  create(): OwnerRateLimiter {
+    const limiter = new DefaultOwnerRateLimiter(this._limits);
     if (!this._holds_process) limiter.release_process_hold();
     this._created.push(limiter);
     return limiter;

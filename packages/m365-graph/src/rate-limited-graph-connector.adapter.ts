@@ -22,9 +22,9 @@ import type {
 } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import type { MailboxPurpose } from '@wisecom/atlas-types/domain/outlook/manifest';
 import type {
-  MailboxRateLimiter,
-  MailboxRateLimiterFactory,
-} from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+  OwnerRateLimiter,
+  OwnerRateLimiterFactory,
+} from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
 import {
   get_active_abort_signal,
   run_with_graph_operation,
@@ -47,14 +47,14 @@ const DEFAULT_REQUEST_COST = 1;
 
 export class RateLimitedGraphConnector implements MailboxConnector {
   private readonly _inner: MailboxConnector;
-  private readonly _factory: MailboxRateLimiterFactory;
+  private readonly _factory: OwnerRateLimiterFactory;
   private readonly _throttle: ThrottleCoordinator;
-  private readonly _limiters = new Map<string, MailboxRateLimiter>();
+  private readonly _limiters = new Map<string, OwnerRateLimiter>();
   private _extended_properties_unsupported_logged = false;
 
   constructor(
     inner: MailboxConnector,
-    factory: MailboxRateLimiterFactory,
+    factory: OwnerRateLimiterFactory,
     throttle: ThrottleCoordinator,
   ) {
     this._inner = inner;
@@ -224,7 +224,7 @@ export class RateLimitedGraphConnector implements MailboxConnector {
     this._limiters.clear();
   }
 
-  private getLimiter(owner_id: string): MailboxRateLimiter {
+  private getLimiter(owner_id: string): OwnerRateLimiter {
     let limiter = this._limiters.get(owner_id);
     if (!limiter) {
       limiter = this._factory.create();
@@ -284,7 +284,7 @@ export class RateLimitedGraphConnector implements MailboxConnector {
    * The waits before a call is sent: the cooldown first, so a parked call holds neither tokens nor
    * a slot, then the pacing. Resolves with the cooldown wait, which the call's budget is charged.
    */
-  private async waitForAdmission(limiter: MailboxRateLimiter, cost: number): Promise<number> {
+  private async waitForAdmission(limiter: OwnerRateLimiter, cost: number): Promise<number> {
     const stop = link_signals(get_active_abort_signal(), get_active_graph_outage_signal());
     try {
       const waited_ms = await wait_out_cooldown_before_send(stop.signal);
@@ -309,7 +309,7 @@ export class RateLimitedGraphConnector implements MailboxConnector {
  * pacing, so a call made from inside another, such as a MIME read from a delta page callback, is
  * charged for its own requests and not for its caller's.
  */
-function further_request_pacing(limiter: MailboxRateLimiter): RequestPacing {
+function further_request_pacing(limiter: OwnerRateLimiter): RequestPacing {
   let first_request_paid = true;
   return {
     before_attempt: async (signal): Promise<void> => {

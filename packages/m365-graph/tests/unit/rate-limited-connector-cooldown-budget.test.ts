@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import { ThrottledError } from '@wisecom/atlas-types';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { exchange_limits_with } from './exchange-owner-rate-limits.fixtures';
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
 import { with_graph_retry } from '@/graph-request-error-handler';
 import { take_uncharged_wait_ms } from '@/graph-presend-cooldown';
@@ -35,7 +36,7 @@ function throttled(retry_after_seconds: string): Record<string, unknown> {
 function build(list: () => Promise<unknown>, window?: number): void {
   connector = new RateLimitedGraphConnector(
     { list_mail_folders: list } as unknown as MailboxConnector,
-    new DefaultMailboxRateLimiterFactory(window),
+    new DefaultOwnerRateLimiterFactory(exchange_limits_with({ window_capacity: window })),
     throttle,
   );
 }

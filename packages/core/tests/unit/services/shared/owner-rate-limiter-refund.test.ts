@@ -4,10 +4,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DefaultMailboxRateLimiter } from '@/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiter } from '@/services/shared/owner-rate-limiter';
 import { SlidingWindowLimiter } from '@/services/shared/sliding-window-limiter';
 
 const WINDOW_MS = 10_000;
+/** The Exchange window the owner limiter test ran with before it took its limits as a parameter. */
+const OWNER_WINDOW_MS = 600_000;
 const SLIDE_MS = 1_000;
 const INTERRUPTED = new Error('Run interrupted by Ctrl+C');
 
@@ -28,10 +30,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('DefaultMailboxRateLimiter refund on a cancelled slot wait', () => {
+describe('DefaultOwnerRateLimiter refund on a cancelled slot wait', () => {
   it('returns the window tokens of a caller cancelled while waiting for a slot', async () => {
     // A window of 2 tokens and 1 slot: the first caller holds the slot, the second parks on it.
-    const limiter = track(new DefaultMailboxRateLimiter(2, 1));
+    const limiter = track(
+      new DefaultOwnerRateLimiter({
+        window_ms: OWNER_WINDOW_MS,
+        window_capacity: 2,
+        max_concurrent_requests: 1,
+      }),
+    );
     await limiter.acquire();
     const controller = new AbortController();
     const parked = limiter.acquire(1, controller.signal).catch((err: unknown) => err);

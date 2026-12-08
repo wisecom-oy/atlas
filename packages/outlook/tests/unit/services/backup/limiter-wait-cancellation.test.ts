@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector, MailMessage } from '@wisecom/atlas-types';
 import { RateLimitedGraphConnector } from '@wisecom/atlas-m365-graph';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { EXCHANGE_MAILBOX_RATE_LIMITS } from '@/adapters/exchange-mailbox-rate-limits';
 import {
   create_mailbox_sync_harness,
   make_delta,
@@ -43,7 +44,7 @@ function harness_with_mime_parked_on_cooldown(): MailboxSyncHarness {
   );
   limited = new RateLimitedGraphConnector(
     { fetch_mime: send_mime } as unknown as MailboxConnector,
-    new DefaultMailboxRateLimiterFactory(),
+    new DefaultOwnerRateLimiterFactory(EXCHANGE_MAILBOX_RATE_LIMITS),
     throttle,
   );
   const connector = h.mock_connector as MailboxConnector & { fetch_mime: unknown };

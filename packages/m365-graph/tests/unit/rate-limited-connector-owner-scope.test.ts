@@ -3,7 +3,8 @@ import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connec
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
 import { with_graph_retry } from '@/graph-request-error-handler';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { EXCHANGE_OWNER_RATE_LIMITS } from './exchange-owner-rate-limits.fixtures';
 
 function throttled(): Error {
   return Object.assign(new Error('Too Many Requests'), { statusCode: 429 });
@@ -26,7 +27,11 @@ function connector_throttling_only(owner_to_throttle: string): RateLimitedGraphC
       }),
   } as unknown as MailboxConnector;
   const throttle = new InProcessThrottleCoordinator();
-  return new RateLimitedGraphConnector(inner, new DefaultMailboxRateLimiterFactory(), throttle);
+  return new RateLimitedGraphConnector(
+    inner,
+    new DefaultOwnerRateLimiterFactory(EXCHANGE_OWNER_RATE_LIMITS),
+    throttle,
+  );
 }
 
 /**
@@ -76,7 +81,7 @@ describe('RateLimitedGraphConnector per-mailbox throttle scope', () => {
     const raise = vi.spyOn(throttle, 'raise');
     const connector = new RateLimitedGraphConnector(
       inner,
-      new DefaultMailboxRateLimiterFactory(),
+      new DefaultOwnerRateLimiterFactory(EXCHANGE_OWNER_RATE_LIMITS),
       throttle,
     );
 
