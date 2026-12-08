@@ -12,7 +12,7 @@ export interface ScanProgressTotals {
 }
 
 /** Builds the per-item callback that feeds row and TOTAL progress updates. */
-export function make_item_progress_callback(
+function make_item_progress_callback(
   progress: BackupProgressReporter | undefined,
   index: number,
   totals: ScanProgressTotals,
