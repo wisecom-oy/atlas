@@ -48,3 +48,4 @@ export type {
   ContactsStatusResult,
   ContactsStatusUseCase,
 } from '@/ports/contacts/status.port';
+export type { ContactsStatsUseCase } from '@/ports/contacts/stats.port';

@@ -54,3 +54,4 @@ export type {
   CalendarStatusResult,
   CalendarStatusUseCase,
 } from '@/ports/calendar/status.port';
+export type { CalendarStatsUseCase } from '@/ports/calendar/stats.port';
