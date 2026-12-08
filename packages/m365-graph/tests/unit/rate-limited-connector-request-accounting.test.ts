@@ -16,10 +16,11 @@ import { with_graph_retry } from '@/graph-request-error-handler';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
 import {
-  DefaultMailboxRateLimiter,
-  type MailboxRateLimiter,
-  type MailboxRateLimiterFactory,
-} from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+  DefaultOwnerRateLimiter,
+  type OwnerRateLimiter,
+  type OwnerRateLimiterFactory,
+} from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { exchange_limits_with } from './exchange-owner-rate-limits.fixtures';
 
 const TENANT = 'tenant-a';
 const MAILBOX = 'mailbox-a';
@@ -32,7 +33,7 @@ const DELTA = {
 };
 
 let throttle: InProcessThrottleCoordinator;
-let limiter: DefaultMailboxRateLimiter;
+let limiter: DefaultOwnerRateLimiter;
 /** Window tokens taken, in order: `acquire` for a call's first request, `charge` for each later one. */
 let taken: string[];
 let sent: string[];
@@ -45,8 +46,8 @@ function send(label: string): Promise<void> {
 }
 
 /** A factory handing out one limiter whose token takes are recorded. */
-function recording_factory(window_capacity: number): MailboxRateLimiterFactory {
-  limiter = new DefaultMailboxRateLimiter(window_capacity);
+function recording_factory(window_capacity: number): OwnerRateLimiterFactory {
+  limiter = new DefaultOwnerRateLimiter(exchange_limits_with({ window_capacity }));
   const acquire = limiter.acquire.bind(limiter);
   const charge = limiter.charge.bind(limiter);
   limiter.acquire = async (cost, signal) => {
@@ -58,7 +59,7 @@ function recording_factory(window_capacity: number): MailboxRateLimiterFactory {
     taken.push(`charge ${cost}`);
   };
   return {
-    create: (): MailboxRateLimiter => limiter,
+    create: (): OwnerRateLimiter => limiter,
     release_process_hold: () => limiter.release_process_hold(),
     shutdown_all: () => limiter.shutdown(),
   };

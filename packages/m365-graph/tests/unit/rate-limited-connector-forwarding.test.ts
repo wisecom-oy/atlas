@@ -2,12 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { EXCHANGE_OWNER_RATE_LIMITS } from './exchange-owner-rate-limits.fixtures';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 
 function wrap(inner: MailboxConnector): RateLimitedGraphConnector {
   const throttle = new InProcessThrottleCoordinator();
-  return new RateLimitedGraphConnector(inner, new DefaultMailboxRateLimiterFactory(), throttle);
+  return new RateLimitedGraphConnector(
+    inner,
+    new DefaultOwnerRateLimiterFactory(EXCHANGE_OWNER_RATE_LIMITS),
+    throttle,
+  );
 }
 
 /**

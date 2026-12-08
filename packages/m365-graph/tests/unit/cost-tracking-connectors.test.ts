@@ -13,7 +13,8 @@ import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connec
 import type { GraphOperation } from '@wisecom/atlas-types';
 import { RateLimitedGraphConnector } from '@/rate-limited-graph-connector.adapter';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/owner-rate-limiter';
+import { EXCHANGE_OWNER_RATE_LIMITS } from './exchange-owner-rate-limits.fixtures';
 import { get_active_operation } from '@wisecom/atlas-core/services/shared/graph-request-context';
 import { GRAPH_SERVICE_LIMITS } from '@wisecom/atlas-types';
 
@@ -41,7 +42,7 @@ function make_capturing_stub(seen: GraphOperation[]): MailboxConnector {
 
 function make_rate_limited(inner: MailboxConnector): RateLimitedGraphConnector {
   const throttle = new InProcessThrottleCoordinator();
-  const factory = new DefaultMailboxRateLimiterFactory();
+  const factory = new DefaultOwnerRateLimiterFactory(EXCHANGE_OWNER_RATE_LIMITS);
   return new RateLimitedGraphConnector(inner, factory, throttle);
 }
 
