@@ -1,31 +1,35 @@
 import type {
   FullSnapshotHistoryStats,
-  ReadableSnapshotSummaries,
   SnapshotSummary,
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
-import { normalize_owner_id } from '@/services/shared/identifier-normalization';
+import {
+  with_mailbox,
+  type FullSnapshotCatalogManifests,
+} from '@/services/catalog/full-snapshot-catalog';
+import type { FullSnapshotManifest } from '@/services/shared/full-snapshot-manifest-store';
 import { with_aggregation_time } from '@/services/stats/aggregation-timer';
 import { require_every_summary } from '@/services/stats/require-every-summary';
 import { to_month_key } from '@/services/stats/stats-aggregator';
 
-/** The manifest repository reads Calendar or Contacts stats make; both repositories satisfy it. */
-export interface FullSnapshotStatsManifests<M, S extends SnapshotSummary> {
-  list_snapshot_summaries(
-    ctx: TenantContext,
-    mailbox_id: string,
-  ): Promise<ReadableSnapshotSummaries<S>>;
-  find_by_snapshot(
-    ctx: TenantContext,
-    mailbox_id: string,
-    snapshot_id: string,
-  ): Promise<M | undefined>;
-}
+/**
+ * The manifest repository reads Calendar or Contacts stats make; both repositories satisfy it. The
+ * newest manifest is read at the key its summary row names, the key the index listing saw.
+ */
+export type FullSnapshotStatsManifests<
+  M extends FullSnapshotManifest,
+  S extends SnapshotSummary,
+> = Pick<FullSnapshotCatalogManifests<M, S>, 'list_snapshot_summaries'> & {
+  read_manifest_at(ctx: TenantContext, storage_key: string): Promise<M | undefined>;
+};
 
 /** One Contacts or Calendar workload's stats source: its tenant contexts, manifests and name. */
-export interface FullSnapshotStatsSource<M, S extends SnapshotSummary> {
+export interface FullSnapshotStatsSource<
+  M extends FullSnapshotManifest,
+  S extends SnapshotSummary,
+> {
   readonly tenant_factory: TenantContextFactory;
   readonly manifests: FullSnapshotStatsManifests<M, S>;
   /** Workload name for error messages, e.g. `Calendar`. */
@@ -52,20 +56,24 @@ export interface FullSnapshotStatsInput<M> {
  * Reads one mailbox's Calendar or Contacts stats: its summary index for the history and its newest
  * manifest for the content totals, on a read-only context it closes afterwards. Every snapshot is
  * complete, so the newest one describes all the mailbox holds and no older manifest is decrypted.
+ * A newest manifest without a summary row is decrypted twice: once by the listing to build its
+ * row, and once here for its entries.
  *
  * @throws UnreadableObjectsError naming each rowless manifest that could not be read, or the
  *   newest manifest when it is damaged.
  * @throws NotFoundError when the newest manifest was removed after the index listed it.
  */
-export async function read_full_snapshot_stats<M, S extends SnapshotSummary, R>(
+export async function read_full_snapshot_stats<
+  M extends FullSnapshotManifest,
+  S extends SnapshotSummary,
+  R,
+>(
   source: FullSnapshotStatsSource<M, S>,
   tenant_id: string,
   mailbox_id: string,
   aggregate: (input: FullSnapshotStatsInput<M>) => R,
 ): Promise<R & { aggregation_us: number }> {
-  const owner_id = normalize_owner_id(mailbox_id);
-  const ctx = await source.tenant_factory.create_readonly(tenant_id);
-  try {
+  return with_mailbox(source.tenant_factory, tenant_id, mailbox_id, async (ctx, owner_id) => {
     const listing = await source.manifests.list_snapshot_summaries(ctx, owner_id);
     const summaries = require_every_summary(listing, source.label);
     const newest_row = newest_summary(summaries);
@@ -80,19 +88,17 @@ export async function read_full_snapshot_stats<M, S extends SnapshotSummary, R>(
         newest,
       }),
     );
-  } finally {
-    ctx.destroy();
-  }
+  });
 }
 
 /** Reads the manifest of the newest row, which must exist because the index just listed it. */
-async function read_newest_manifest<M, S extends SnapshotSummary>(
+async function read_newest_manifest<M extends FullSnapshotManifest, S extends SnapshotSummary>(
   ctx: TenantContext,
   source: FullSnapshotStatsSource<M, S>,
   owner_id: string,
   row: S,
 ): Promise<M> {
-  const manifest = await source.manifests.find_by_snapshot(ctx, owner_id, row.snapshot_id);
+  const manifest = await source.manifests.read_manifest_at(ctx, row.manifest_key);
   if (manifest === undefined) {
     throw new NotFoundError(
       `${source.label} snapshot ${row.snapshot_id} of mailbox ${owner_id} was removed while ` +

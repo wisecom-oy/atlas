@@ -38,8 +38,11 @@ export interface FullSnapshotCatalog<M extends FullSnapshotManifest, S extends S
   readonly label: string;
 }
 
-/** Runs a read on a read-only context for the mailbox, closing the context afterwards. */
-async function with_mailbox<T>(
+/**
+ * Runs a read on a read-only context for the mailbox, with its ID normalized, closing the context
+ * afterwards.
+ */
+export async function with_mailbox<T>(
   tenant_factory: TenantContextFactory,
   tenant_id: string,
   mailbox_id: string,
