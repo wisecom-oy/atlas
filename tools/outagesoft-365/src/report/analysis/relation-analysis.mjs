@@ -61,6 +61,7 @@ function tracks_content(a) {
 }
 
 /** Creates the accumulator for next-attempt relations. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export function create_relation_analysis() {
   const ra = {
     advised: 0,

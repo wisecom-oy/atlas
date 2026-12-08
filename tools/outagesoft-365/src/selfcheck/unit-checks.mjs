@@ -30,6 +30,7 @@ const BASE_PLAN = {
 const RUN = (...args) => parse_run_args([...args, '--', 'node', 'x.mjs']);
 
 /** Registers the pure-module checks. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function run_unit_checks(check) {
   await check('invalid input is rejected with the bad value named', () => {
     assert.throws(() => RUN('--profile', 'stormy'), /stormy/);

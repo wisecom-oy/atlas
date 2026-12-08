@@ -106,6 +106,7 @@ export function render_requested_section(model) {
   ].join('\n');
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 function compare_block_lines(model) {
   const c = model.compare;
   const t = model.requested.totals;

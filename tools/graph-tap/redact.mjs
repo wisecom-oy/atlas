@@ -169,15 +169,21 @@ function template_segment(seg, parent, host_kind, index, colon) {
   if (seg.includes('(')) return seg.replace(SINGLE_QUOTED, "'{value}'").replace(EMAIL, '{upn}');
   if (host_kind === 'identity' && index === 0)
     return PUBLIC_TENANTS.has(seg.toLowerCase()) ? seg : '{tenant}';
-  if (host_kind === 'sharepoint') {
-    if (parent === 'personal') return '{upn}';
-    if (parent === 'sites' || parent === 'teams') return '{site}';
-    if (SHAREPOINT_KEEP.has(seg.toLowerCase())) return seg;
-    if (parent === 'drives' || parent === 'items') return '{id}';
-    return template_by_shape(seg) ?? '{path}';
-  }
+  if (host_kind === 'sharepoint') return template_sharepoint_segment(seg, parent);
   if (ID_PARENTS.has(parent) && !is_keyword(seg)) return positional_placeholder(parent, seg, colon);
   return template_by_shape(seg) ?? seg;
+}
+
+/**
+ * Templates a SharePoint host's path segment. Anything not known to be safe becomes a placeholder,
+ * because SharePoint paths carry personal-site UPNs, site names and folder names.
+ */
+function template_sharepoint_segment(seg, parent) {
+  if (parent === 'personal') return '{upn}';
+  if (parent === 'sites' || parent === 'teams') return '{site}';
+  if (SHAREPOINT_KEEP.has(seg.toLowerCase())) return seg;
+  if (parent === 'drives' || parent === 'items') return '{id}';
+  return template_by_shape(seg) ?? '{path}';
 }
 
 /** Classifies a host for the host-specific rules: identity, sharepoint or other. */

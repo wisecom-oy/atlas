@@ -55,6 +55,7 @@ function create_reader_stats() {
   };
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 function count_line(stats, parsed) {
   stats.lines += 1;
   if (parsed.kind === 'blank') {

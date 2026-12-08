@@ -32,6 +32,7 @@ const KILL_FRACTION = 0.25;
  * @param {{args: object, store: string, passphrase: string}} run
  * @returns {Promise<{runs: object[], checks: object[]}>}
  */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function run_kill_resume({ args, store, passphrase }) {
   const tenant = build_tenant(args);
   const team_ids = tenant.teams.map((t) => t.id);

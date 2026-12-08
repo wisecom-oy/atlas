@@ -99,6 +99,7 @@ async function run_scenario({ work, fake, name, args, script, env = {} }) {
 }
 
 /** Runs the outage, verify, determinism and replay scenarios and registers their checks. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function run_replay_checks({ work, fake, check }) {
   const outage_script = write_script(work, 'outage-child.mjs', OUTAGE_CHILD);
   const verify_script = write_script(work, 'verify.mjs', VERIFY_SCRIPT);

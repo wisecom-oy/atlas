@@ -102,6 +102,7 @@ const DELTA_SEGMENT = /^(microsoft\.graph\.)?delta(\(.*\))?$/;
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Classifies a request into its kind, given its service, method and path. */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 export function classify_kind(service, method, path) {
   const verb = String(method).toUpperCase();
   const segments = graph_segments(path);

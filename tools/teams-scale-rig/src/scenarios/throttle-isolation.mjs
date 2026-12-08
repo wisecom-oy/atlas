@@ -24,6 +24,7 @@ const SLOWDOWN_SLACK_MS = 2000;
  * @param {{args: object, store: string, passphrase: string}} run
  * @returns {Promise<{runs: object[], checks: object[]}>}
  */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function run_throttle_isolation({ args, store, passphrase }) {
   const tenant = build_tenant(args);
   if (tenant.teams.length < 2)
