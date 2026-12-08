@@ -4,10 +4,7 @@ import {
   type OutlookSnapshotIdSets,
   type TenantContext,
 } from '@wisecom/atlas-types';
-import {
-  is_hashed_ids,
-  join_hashed_ids,
-} from '@wisecom/atlas-core/services/catalog/outlook-snapshot-aggregates';
+import { is_hashed_ids, join_hashed_ids } from '@/services/catalog/snapshot-aggregates';
 import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/run-object-lock';
 import {
   is_json_record,

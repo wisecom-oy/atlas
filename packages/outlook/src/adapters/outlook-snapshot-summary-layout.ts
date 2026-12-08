@@ -21,7 +21,7 @@ import {
 import {
   build_outlook_aggregates,
   parse_outlook_aggregates,
-} from '@wisecom/atlas-core/services/catalog/outlook-snapshot-aggregates';
+} from '@/services/catalog/snapshot-aggregates';
 import {
   complete_chain_counts_for_read,
   complete_chain_counts_for_write,
