@@ -8,7 +8,7 @@
  */
 
 /** The shape both drive manifests share: entries keyed by drive item id. */
-export interface DriveChainManifest<Entry> {
+export interface ChainFoldManifest<Entry> {
   readonly snapshot_id: string;
   readonly entries: readonly Entry[];
 }
@@ -28,7 +28,7 @@ export interface DriveChainEntry<Entry> {
  * user removed. Callers that need only the entries map over `.entry`.
  */
 export function fold_drive_snapshot_chain<Entry extends { readonly file_id: string }>(
-  manifests: readonly DriveChainManifest<Entry>[],
+  manifests: readonly ChainFoldManifest<Entry>[],
 ): DriveChainEntry<Entry>[] {
   const seen = new Set<string>();
   const folded: DriveChainEntry<Entry>[] = [];

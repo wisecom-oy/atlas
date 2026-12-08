@@ -18,7 +18,7 @@ import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/sn
 import {
   fold_drive_snapshot_chain,
   select_drive_manifest_chain,
-} from '@wisecom/atlas-core/services/shared/drive-snapshot-chain';
+} from '@/shared/snapshot-chain-fold';
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
 import { drive_prune_target, type DrivePruneOwner } from '@/retention/drive-prune-target';
 import { records_file_content } from '@/shared/entry-kind';

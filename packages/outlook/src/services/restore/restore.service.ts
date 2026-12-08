@@ -31,7 +31,7 @@ import { execute_restore_loop } from '@/services/restore/restore-loop-executor';
 import type { MailboxRestoreScope } from '@/services/restore/mailbox-restore-run';
 import { NoopTransferProgressReporter } from '@/services/shared/noop-transfer-progress-reporter';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { assert_mailbox_exists } from '@wisecom/atlas-core/services/shared/mailbox-assertions';
+import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
 import type { RestoreUseCase, RestoreResult, RestoreOptions } from '@wisecom/atlas-types';
 import {
   TENANT_CONTEXT_FACTORY_TOKEN,
