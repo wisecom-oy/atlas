@@ -8,23 +8,17 @@ import {
   VERIFICATION_USE_CASE_TOKEN,
   STATS_USE_CASE_TOKEN,
   STORAGE_USAGE_USE_CASE_TOKEN,
-  ONEDRIVE_DELETION_USE_CASE_TOKEN,
-  SHAREPOINT_DELETION_USE_CASE_TOKEN,
   OWNER_LEASE_TOKEN,
   OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   type OwnerExclusion,
   type SnapshotPruneUseCase,
   type OwnerLeasePort,
-  type OneDriveDeletionUseCase,
-  type SharePointDeletionUseCase,
 } from '@wisecom/atlas-types';
 import { CatalogService } from '@/services/catalog/catalog.service';
 import { DeletionService } from '@/services/deletion/deletion.service';
 import { DekRewrapService } from '@/services/keys/dek-rewrap.service';
 import { StorageOwnerLeases } from '@/services/lease/storage-owner-leases';
 import { ExclusionOwnerLeases } from '@/services/lease/exclusion-owner-leases';
-import { OneDriveDeletionService } from '@/services/deletion/onedrive-deletion.service';
-import { SharePointDeletionService } from '@/services/deletion/sharepoint-deletion.service';
 import { VerificationService } from '@/services/verification/verification.service';
 import { StatsService } from '@/services/stats/stats.service';
 import { StorageUsageService } from '@/services/stats/storage-usage.service';
@@ -52,14 +46,6 @@ export function bind_core_services(container: Container, owner_exclusion?: Owner
   container.bind(TENANT_SET_REWRAP_USE_CASE_TOKEN).toService(TenantSetRewrapService);
   container.bind(OldWrapperPurgeService).toSelf();
   container.bind(OLD_WRAPPER_PURGE_USE_CASE_TOKEN).toService(OldWrapperPurgeService);
-  container.bind(OneDriveDeletionService).toSelf();
-  container
-    .bind<OneDriveDeletionUseCase>(ONEDRIVE_DELETION_USE_CASE_TOKEN)
-    .toService(OneDriveDeletionService);
-  container.bind(SharePointDeletionService).toSelf();
-  container
-    .bind<SharePointDeletionUseCase>(SHAREPOINT_DELETION_USE_CASE_TOKEN)
-    .toService(SharePointDeletionService);
   container.bind(OutlookSnapshotPruneService).toSelf();
   container
     .bind<SnapshotPruneUseCase>(OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN)

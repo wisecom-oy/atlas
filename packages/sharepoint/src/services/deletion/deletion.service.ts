@@ -1,4 +1,4 @@
-import { normalize_owner_id } from '@/services/shared/identifier-normalization';
+import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { inject, injectable } from 'inversify';
 import type {
   SharePointDeletionUseCase,
@@ -17,10 +17,10 @@ import {
   run_owner_deletion,
   run_owner_erasure,
   type LeasedDeletionPorts,
-} from '@/services/deletion/shared/leased-owner-deletion';
-import { delete_newest_drive_snapshot } from '@/services/deletion/drive-snapshot-deleter';
-import { abort_staging_uploads } from '@/services/deletion/shared/staging-upload-purge';
-import { quarantined_copies_of } from '@/services/quarantine/stored-object-quarantine';
+} from '@wisecom/atlas-core/services/deletion/shared/leased-owner-deletion';
+import { delete_newest_drive_snapshot } from '@wisecom/atlas-drive/deletion/drive-snapshot-deleter';
+import { abort_staging_uploads } from '@wisecom/atlas-core/services/deletion/shared/staging-upload-purge';
+import { quarantined_copies_of } from '@wisecom/atlas-core/services/quarantine/stored-object-quarantine';
 
 @injectable()
 export class SharePointDeletionService implements SharePointDeletionUseCase {

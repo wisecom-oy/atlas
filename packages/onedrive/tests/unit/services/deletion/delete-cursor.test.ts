@@ -15,8 +15,7 @@ import {
   type TenantContext,
   type TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { OneDriveDeletionService } from '@/services/deletion/onedrive-deletion.service';
-import { SharePointDeletionService } from '@/services/deletion/sharepoint-deletion.service';
+import { OneDriveDeletionService } from '@/services/deletion/deletion.service';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 interface StoredSnapshot {
@@ -45,46 +44,25 @@ interface Workload {
   ) => (snapshot_id: string) => Promise<DeletionResult>;
 }
 
-const WORKLOADS: Workload[] = [
-  {
-    name: 'OneDrive',
-    prefix: 'onedrive',
-    owner: '00000000-0000-0000-0000-00000000abcd',
-    owner_noun: 'OneDrive',
-    build: (factory, reads) => {
-      const service = new OneDriveDeletionService(
-        factory,
-        {
-          find_by_snapshot: reads.find_by_snapshot,
-          list_snapshots_by_owner: reads.list_owner_manifests,
-          forget_snapshot_summary: reads.forget_snapshot_summary,
-        } as never,
-        stub_owner_leases().leases,
-      );
-      return (snapshot_id) =>
-        service.delete_snapshot('t', '00000000-0000-0000-0000-00000000abcd', snapshot_id);
-    },
+const workload: Workload = {
+  name: 'OneDrive',
+  prefix: 'onedrive',
+  owner: '00000000-0000-0000-0000-00000000abcd',
+  owner_noun: 'OneDrive',
+  build: (factory, reads) => {
+    const service = new OneDriveDeletionService(
+      factory,
+      {
+        find_by_snapshot: reads.find_by_snapshot,
+        list_snapshots_by_owner: reads.list_owner_manifests,
+        forget_snapshot_summary: reads.forget_snapshot_summary,
+      } as never,
+      stub_owner_leases().leases,
+    );
+    return (snapshot_id) =>
+      service.delete_snapshot('t', '00000000-0000-0000-0000-00000000abcd', snapshot_id);
   },
-  {
-    name: 'SharePoint',
-    prefix: 'sharepoint',
-    owner: 'contoso.sharepoint.com,site-guid,web-guid',
-    owner_noun: 'site',
-    build: (factory, reads) => {
-      const service = new SharePointDeletionService(
-        factory,
-        {
-          find_by_snapshot: reads.find_by_snapshot,
-          list_snapshots_by_site: reads.list_owner_manifests,
-          forget_snapshot_summary: reads.forget_snapshot_summary,
-        } as never,
-        stub_owner_leases().leases,
-      );
-      return (snapshot_id) =>
-        service.delete_snapshot('t', 'contoso.sharepoint.com,site-guid,web-guid', snapshot_id);
-    },
-  },
-];
+};
 
 /** A bucket of keys whose listing and deletes behave like an unversioned S3 backend. */
 function make_bucket(initial: string[]) {
@@ -100,7 +78,7 @@ function make_bucket(initial: string[]) {
   return { keys, storage, ctx, destroy };
 }
 
-describe.each(WORKLOADS)('$name delete -s and the delta cursor', (workload) => {
+describe(`${workload.name} delete -s and the delta cursor`, () => {
   const { prefix, owner } = workload;
   const manifest_key = (snapshot_id: string) => `${prefix}/manifests/${owner}/${snapshot_id}.json`;
   const cursor_key = `${prefix}/_meta/${owner}/delta.json`;

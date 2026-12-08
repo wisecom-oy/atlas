@@ -7,18 +7,15 @@ import 'reflect-metadata';
 import { Container } from 'inversify';
 import {
   ONEDRIVE_MANIFEST_REPOSITORY_TOKEN,
-  SHAREPOINT_MANIFEST_REPOSITORY_TOKEN,
   OWNER_LEASE_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
 import type { TenantContextFactory } from '@wisecom/atlas-types';
-import { OneDriveDeletionService } from '@/services/deletion/onedrive-deletion.service';
-import { SharePointDeletionService } from '@/services/deletion/sharepoint-deletion.service';
+import { OneDriveDeletionService } from '@/services/deletion/deletion.service';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 const LOWER = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
 const UPPER = LOWER.toUpperCase();
-const SITE_LOWER = 'contoso.sharepoint.com,site-guid,web-guid';
 
 /** The slice of storage a deletion sweep touches, with calls recorded. */
 interface RecordingStorage {
@@ -60,9 +57,7 @@ describe('deletion prefixes ignore identifier case', () => {
       list_snapshots_by_owner: vi.fn().mockResolvedValue([snap]),
       forget_snapshot_summary: vi.fn(),
     });
-    container.bind(SHAREPOINT_MANIFEST_REPOSITORY_TOKEN).toConstantValue({});
     container.bind(OneDriveDeletionService).toSelf();
-    container.bind(SharePointDeletionService).toSelf();
   });
 
   const swept = (): string[] => storage.list_versions.mock.calls.map(([scope]) => scope as string);
@@ -83,14 +78,6 @@ describe('deletion prefixes ignore identifier case', () => {
       `stub-lease/onedrive/${LOWER}.json`,
     ]);
     expect(swept().some((scope) => scope.includes(UPPER))).toBe(false);
-  });
-
-  it('sweeps the lowercase site tree when handed a mixed-case site id', async () => {
-    await container
-      .get(SharePointDeletionService)
-      .delete_site_data('t', 'Contoso.SharePoint.com,SITE-GUID,WEB-GUID');
-
-    expect(swept()[0]).toBe(`sharepoint/manifests/${SITE_LOWER}/`);
   });
 
   it('addresses one snapshot manifest regardless of spelling', async () => {

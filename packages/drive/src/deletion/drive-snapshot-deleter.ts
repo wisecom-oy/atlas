@@ -10,11 +10,11 @@ import {
   delete_snapshot_manifest,
   has_survivors,
   merge_deletion_results,
-} from '@/services/deletion/shared/prefix-deleter';
+} from '@wisecom/atlas-core/services/deletion/shared/prefix-deleter';
 import {
   assert_snapshot_is_newest,
   type OrderedSnapshot,
-} from '@/services/deletion/snapshot-order-guard';
+} from '@wisecom/atlas-core/services/deletion/snapshot-order-guard';
 
 /**
  * One drive provider's snapshot to delete. OneDrive and SharePoint differ only in the namespace,

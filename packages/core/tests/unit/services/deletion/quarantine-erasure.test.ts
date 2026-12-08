@@ -1,13 +1,8 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
-import type {
-  ManifestRepository,
-  OneDriveManifestRepository,
-  TenantContextFactory,
-} from '@wisecom/atlas-types';
+import type { ManifestRepository, TenantContextFactory } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
 import { DeletionService } from '@/services/deletion/deletion.service';
-import { OneDriveDeletionService } from '@/services/deletion/onedrive-deletion.service';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 const OWNER = '00000000-0000-0000-0000-00000000abcd';
@@ -39,21 +34,5 @@ describe('owner erasure covers quarantined copies', () => {
     ).delete_mailbox_data('t', OWNER);
 
     expect(harness.keys()).toEqual([other]);
-  });
-
-  it('removes a OneDrive owner quarantined manifest and version index', async () => {
-    const { harness, factory } = bucket([
-      `_quarantine/onedrive/manifests/${OWNER}/od-snap-1-abc.json`,
-      `_quarantine/onedrive/index/${OWNER}/runs/od-snap-1-abc.json`,
-    ]);
-
-    const manifests = {} as OneDriveManifestRepository;
-    await new OneDriveDeletionService(
-      factory,
-      manifests,
-      stub_owner_leases().leases,
-    ).delete_owner_data('t', OWNER);
-
-    expect(harness.keys()).toEqual([]);
   });
 });
