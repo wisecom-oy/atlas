@@ -1,6 +1,3 @@
-import type { ReadableSnapshotSummaries } from '@/ports/storage/readable-listing.port';
-import type { CalendarSnapshotSummary } from '@/domain/shared/snapshot-summary';
-import type { CalendarDeltaCursor, CalendarSnapshotManifest } from '@/domain/calendar/manifest';
 import type {
   CalendarConnector,
   CalendarEventDelta,
@@ -9,10 +6,6 @@ import type {
   GraphEventAttachment,
   GraphEventPayload,
 } from '@/ports/calendar/connector.port';
-import type {
-  CalendarDeltaCursorRepository,
-  CalendarManifestRepository,
-} from '@/ports/calendar/repository.port';
 
 /**
  * Failure injection. Each hook returns the error to throw for that call, or undefined to let it
@@ -141,9 +134,54 @@ function no_script(what: string): never {
   throw new Error(`${what} not scripted`);
 }
 
+/** The script, the call log and the id counter, shared by every method of one fake connector. */
+interface FakeCalendarState {
+  readonly script: CalendarScript;
+  readonly calls: CalendarCalls;
+  /** The number of calendars and events created so far, which names the next one. */
+  next_id: number;
+}
+
+/** The connector methods the backup path calls. */
+type BackupReadMethods = Pick<
+  CalendarConnector,
+  | 'list_calendars'
+  | 'fetch_event_delta'
+  | 'fetch_series_master'
+  | 'list_event_attachments'
+  | 'fetch_attachment_content'
+>;
+
+/** The connector methods the restore path calls. */
+type RestoreMethods = Pick<
+  CalendarConnector,
+  | 'list_calendar_events'
+  | 'create_calendar'
+  | 'create_event'
+  | 'list_series_instances'
+  | 'update_event'
+  | 'delete_occurrence'
+  | 'delete_event'
+  | 'upload_event_attachment'
+>;
+
 /** Scriptable connector. Reads return what the script holds; writes are recorded and get fresh ids. */
 export function fake_calendar_connector(): FakeCalendarConnector {
-  const script: CalendarScript = {
+  const state: FakeCalendarState = {
+    script: default_calendar_script(),
+    calls: empty_calendar_calls(),
+    next_id: 0,
+  };
+  const connector: CalendarConnector = {
+    ...build_backup_read_methods(state),
+    ...build_restore_methods(state),
+  };
+  return { connector, script: state.script, calls: state.calls };
+}
+
+/** A script with the default calendars and nothing else scripted. */
+function default_calendar_script(): CalendarScript {
+  return {
     calendars: default_calendars(),
     deltas: {},
     series_masters: {},
@@ -153,7 +191,11 @@ export function fake_calendar_connector(): FakeCalendarConnector {
     instances: {},
     hooks: {},
   };
-  const calls: CalendarCalls = {
+}
+
+/** A call log with nothing recorded. */
+function empty_calendar_calls(): CalendarCalls {
+  return {
     delta: [],
     series_master: [],
     listed_events: [],
@@ -165,48 +207,60 @@ export function fake_calendar_connector(): FakeCalendarConnector {
     deleted_events: [],
     uploads: [],
   };
-  const hook = <A extends unknown[]>(
-    fn: ((...args: A) => Error | undefined) | undefined,
-    ...args: A
-  ): void => {
-    const error = fn?.(...args);
-    if (error !== undefined) throw error;
-  };
-  let next_id = 0;
+}
 
-  const connector: CalendarConnector = {
+/** Throws the error a failure hook returns for these arguments, if it returns one. */
+function throw_hooked_error<A extends unknown[]>(
+  fn: ((...args: A) => Error | undefined) | undefined,
+  ...args: A
+): void {
+  const error = fn?.(...args);
+  if (error !== undefined) throw error;
+}
+
+/** The reads the backup path makes: calendars, event deltas, series masters and attachments. */
+function build_backup_read_methods({ script, calls }: FakeCalendarState): BackupReadMethods {
+  const methods: BackupReadMethods = {
     list_calendars: async () => script.calendars,
     fetch_event_delta: async (_tenant, _mailbox, calendar_id, delta_link) => {
       calls.delta.push({ calendar_id, delta_link });
-      hook(script.hooks.delta, calendar_id, delta_link);
+      throw_hooked_error(script.hooks.delta, calendar_id, delta_link);
       return script.deltas[calendar_id] ?? no_script(`delta for ${calendar_id}`);
     },
     fetch_series_master: async (_tenant, _mailbox, event_id, time_zone) => {
       calls.series_master.push({ event_id, time_zone });
-      hook(script.hooks.series_master, event_id, time_zone);
+      throw_hooked_error(script.hooks.series_master, event_id, time_zone);
       return script.series_masters[event_id] ?? no_script(`series master ${event_id}`);
     },
     list_event_attachments: async (_tenant, _mailbox, event_id) =>
       script.attachments[event_id] ?? [],
     fetch_attachment_content: async (_tenant, _mailbox, _event_id, attachment_id) => {
-      hook(script.hooks.attachment_content, attachment_id);
+      throw_hooked_error(script.hooks.attachment_content, attachment_id);
       return script.attachment_bytes[attachment_id] ?? no_script(`attachment ${attachment_id}`);
     },
+  };
+  return methods;
+}
+
+/** The target reads and the writes the restore path makes, each recorded in the call log. */
+function build_restore_methods(state: FakeCalendarState): RestoreMethods {
+  const { script, calls } = state;
+  const methods: RestoreMethods = {
     list_calendar_events: async (_tenant, _mailbox, calendar_id) => {
       calls.listed_events.push(calendar_id);
-      hook(script.hooks.list_events, calendar_id);
+      throw_hooked_error(script.hooks.list_events, calendar_id);
       return script.target_events[calendar_id] ?? [];
     },
     create_calendar: async (_tenant, _mailbox, name) => {
-      hook(script.hooks.create_calendar, name);
+      throw_hooked_error(script.hooks.create_calendar, name);
       calls.created_calendars.push(name);
-      const created = calendar(`cal-new-${++next_id}`, name);
+      const created = calendar(`cal-new-${++state.next_id}`, name);
       script.calendars = [...script.calendars, created];
       return created;
     },
     create_event: async (_tenant, _mailbox, calendar_id, payload) => {
-      hook(script.hooks.create_event, payload);
-      const event_id = `evt-new-${++next_id}`;
+      throw_hooked_error(script.hooks.create_event, payload);
+      const event_id = `evt-new-${++state.next_id}`;
       calls.created_events.push({ event_id, calendar_id, payload });
       return event_id;
     },
@@ -215,78 +269,21 @@ export function fake_calendar_connector(): FakeCalendarConnector {
       return script.instances[series_id] ?? [];
     },
     update_event: async (_tenant, _mailbox, event_id, patch) => {
-      hook(script.hooks.update_event, event_id, patch);
+      throw_hooked_error(script.hooks.update_event, event_id, patch);
       calls.patches.push({ event_id, patch });
     },
     delete_occurrence: async (_tenant, _mailbox, occurrence_id) => {
-      hook(script.hooks.delete_occurrence, occurrence_id);
+      throw_hooked_error(script.hooks.delete_occurrence, occurrence_id);
       calls.deleted_occurrences.push(occurrence_id);
     },
     delete_event: async (_tenant, _mailbox, event_id) => {
-      hook(script.hooks.delete_event, event_id);
+      throw_hooked_error(script.hooks.delete_event, event_id);
       calls.deleted_events.push(event_id);
     },
     upload_event_attachment: async (_tenant, _mailbox, event_id, attachment) => {
-      hook(script.hooks.upload_attachment, attachment);
+      throw_hooked_error(script.hooks.upload_attachment, attachment);
       calls.uploads.push({ event_id, attachment });
     },
   };
-  return { connector, script, calls };
-}
-
-/** Manifest repository that keeps every saved manifest in memory; latest is the last one saved. */
-export interface MemoryCalendarManifests extends CalendarManifestRepository {
-  readonly saved: CalendarSnapshotManifest[];
-}
-
-export function memory_calendar_manifests(
-  initial: CalendarSnapshotManifest[] = [],
-): MemoryCalendarManifests {
-  const saved = [...initial];
-  const list_summaries = async (): Promise<ReadableSnapshotSummaries<CalendarSnapshotSummary>> => ({
-    summaries: [...saved].reverse().map((m) => ({
-      snapshot_id: m.snapshot_id,
-      created_at: new Date(m.created_at),
-      manifest_key: `calendar/manifests/${m.mailbox_id}/${m.snapshot_id}.json`,
-      entry_count: m.entries.length,
-      total_size_bytes: m.total_size_bytes,
-      mailbox_id: m.mailbox_id,
-      total_events: m.total_events,
-    })),
-    unreadable_keys: [],
-  });
-  return {
-    saved,
-    save: async (_ctx, manifest): Promise<void> => {
-      saved.push(manifest);
-    },
-    find_by_snapshot: async (_ctx, _mailbox, snapshot_id) =>
-      saved.find((m) => m.snapshot_id === snapshot_id),
-    find_latest_readable: async () => ({ manifest: saved.at(-1), unreadable_keys: [] }),
-    list_readable_snapshots_by_mailbox: async () => ({
-      manifests: [...saved].reverse(),
-      unreadable_keys: [],
-    }),
-    list_snapshot_summaries: async () => list_summaries(),
-    list_all_snapshot_summaries: async () => list_summaries(),
-    forget_snapshot_summary: async () => undefined,
-    read_manifest_at: async (_ctx, key) =>
-      saved.find((m) => key.endsWith(`/${m.snapshot_id}.json`)),
-  };
-}
-
-/** Cursor repository that keeps every saved cursor in memory; latest is the last one saved. */
-export interface MemoryCalendarCursors extends CalendarDeltaCursorRepository {
-  readonly saved: CalendarDeltaCursor[];
-}
-
-export function memory_calendar_cursors(initial?: CalendarDeltaCursor): MemoryCalendarCursors {
-  const saved: CalendarDeltaCursor[] = initial === undefined ? [] : [initial];
-  return {
-    saved,
-    load: async () => saved.at(-1),
-    save: async (_ctx, cursor): Promise<void> => {
-      saved.push(cursor);
-    },
-  };
+  return methods;
 }

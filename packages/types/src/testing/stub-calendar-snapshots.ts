@@ -6,7 +6,7 @@ import type {
   CalendarRecord,
 } from '@/domain/calendar/manifest';
 import type { GraphEventPayload } from '@/ports/calendar/connector.port';
-import type { MemoryCalendarManifests } from '@/testing/stub-calendar-ports';
+import type { MemoryCalendarManifests } from '@/testing/stub-calendar-repositories';
 
 export const TENANT = 'tenant-1';
 export const MAILBOX = '00000000-0000-0000-0000-00000000abcd';

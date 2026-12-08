@@ -1,15 +1,14 @@
 import type { TenantContextFactory } from '@/ports/tenant/context.port';
+import { delta_of, fake_calendar_connector } from '@/testing/stub-calendar-ports';
+import type { FakeCalendarConnector } from '@/testing/stub-calendar-ports';
 import {
-  delta_of,
-  fake_calendar_connector,
   memory_calendar_cursors,
   memory_calendar_manifests,
-} from '@/testing/stub-calendar-ports';
+} from '@/testing/stub-calendar-repositories';
 import type {
-  FakeCalendarConnector,
   MemoryCalendarCursors,
   MemoryCalendarManifests,
-} from '@/testing/stub-calendar-ports';
+} from '@/testing/stub-calendar-repositories';
 import { tenant_factory_for } from '@/testing/stub-contacts-ports';
 import { stub_tenant_context } from '@/testing/stub-tenant-context';
 

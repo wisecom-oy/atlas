@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import { NotFoundError, UnreadableObjectsError } from '@wisecom/atlas-types';
 import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-ports';
+import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-repositories';
 import {
   MAILBOX,
   SNAPSHOT,

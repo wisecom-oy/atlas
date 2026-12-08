@@ -7,8 +7,8 @@ import {
   calendar_event,
   delta_of,
   fake_calendar_connector,
-  memory_calendar_cursors,
 } from '@wisecom/atlas-types/testing/stub-calendar-ports';
+import { memory_calendar_cursors } from '@wisecom/atlas-types/testing/stub-calendar-repositories';
 import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { S3CalendarManifestRepository } from '@/adapters/s3-calendar-manifest-repository.adapter';
