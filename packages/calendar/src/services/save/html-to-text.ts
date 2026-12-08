@@ -26,6 +26,11 @@ function code_point(value: number): string | undefined {
  * Plain text from an event's HTML body, for the iCalendar `DESCRIPTION` every client shows. Block
  * ends become line breaks, other tags and `style` or `script` contents are dropped. The result is
  * only ever written as an escaped text value, never interpreted as markup.
+ *
+ * A readability conversion, not an HTML sanitiser: the same event carries the original HTML body
+ * unchanged in `X-ALT-DESC`, so nothing here is a security boundary. CodeQL's
+ * `js/incomplete-multi-character-sanitization` on `strip_markup` is a false positive for that
+ * reason (issue #1050).
  */
 export function html_to_text(html: string): string {
   return strip_markup(html)
@@ -38,7 +43,8 @@ export function html_to_text(html: string): string {
 
 /**
  * Drops every tag, repeating until nothing changes, so a tag split by another one, such as
- * `<scr<b>ipt>`, cannot reassemble into markup once the inner one is removed.
+ * `<scr<b>ipt>`, does not reassemble into tag text in the description once the inner one is
+ * removed.
  */
 function strip_markup(html: string): string {
   let text = html;
