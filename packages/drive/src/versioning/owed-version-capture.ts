@@ -1,6 +1,5 @@
-import type { TenantContext } from '@wisecom/atlas-types';
-import type { DriveContentConnector, DriveDeltaItem } from '@/drive-ports';
-import type { DriveStorageKeys } from '@/shared/storage-keys';
+import type { DriveDeltaItem } from '@/drive-ports';
+import type { VersionCaptureScope } from '@/versioning/version-capture-scope';
 import { collect_run_versions, type RunVersionCollector } from '@/versioning/run-version-collector';
 import { sync_file_versions, type VersionSyncOutcome } from '@/versioning/version-sync';
 
@@ -31,29 +30,18 @@ export function owes_version_capture(
  * watermark keeps that repeat cheap: versions already captured are not downloaded again.
  */
 export async function capture_owed_file_versions(
-  keys: DriveStorageKeys,
-  connector: DriveContentConnector,
+  scope: VersionCaptureScope,
   item: DriveDeltaItem,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
   versions: RunVersionCollector,
   content_deduplicated: boolean,
-  abort_signal?: AbortSignal,
 ): Promise<VersionSyncOutcome | undefined> {
   if (!owes_version_capture(versions, item.item_id, content_deduplicated)) return undefined;
   const pending = versions.pending[item.item_id];
   versions.pending[item.item_id] = pending ?? {};
-  const outcome = await sync_file_versions(
-    keys,
-    connector,
-    item,
-    owner_id,
-    snapshot_id,
-    ctx,
-    { watermark: versions.watermarks[item.item_id], not_found: pending?.not_found },
-    abort_signal,
-  );
+  const outcome = await sync_file_versions(scope, item, {
+    watermark: versions.watermarks[item.item_id],
+    not_found: pending?.not_found,
+  });
   collect_run_versions(versions, item.item_id, outcome);
   return outcome;
 }

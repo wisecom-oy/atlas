@@ -114,6 +114,7 @@ Atlas enforces conventions via ESLint and Prettier. The linter config in `eslint
 | `UPPER_CASE` enum members                            | `@typescript-eslint/naming-convention` |
 | Max 300 effective lines per file                     | `max-lines` ESLint rule                |
 | Max 80 effective lines per function (warning)        | `max-lines-per-function` ESLint rule   |
+| Max 6 parameters per function                        | `max-params` ESLint rule               |
 | Single quotes, trailing commas, 100-char print width | Prettier                               |
 | `@/` path aliases, no relative imports (barrels too) | `no-restricted-imports` ESLint rule    |
 | Type-aware: promises, unsafe `any`, assertions       | `typescript-eslint` type-checked       |
@@ -126,6 +127,12 @@ exceed it. It moves to an error once those are split. Until then each package's
 `pnpm run lint` and CI fail when a package's warnings rise above its cap. A PR
 that removes warnings lowers the cap in the same package's `package.json`, so
 the room it frees is not reused.
+
+The parameter limit has one sanctioned exception: an Inversify constructor takes
+one injected port per parameter, and splitting it would only hide its
+dependencies. Such a constructor carries
+`// eslint-disable-next-line max-params -- DI constructor: one injected port per parameter`
+and nothing else does. Run-scoped values elsewhere travel in a context object.
 
 `target.push(...items)` passes every element as a separate call argument, and V8
 throws `RangeError: Maximum call stack size exceeded` once an array passes

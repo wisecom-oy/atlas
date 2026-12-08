@@ -79,7 +79,7 @@ describe('a large file and the multipart part limit (issue #925)', () => {
     const item = large_item(max_streamed_object_bytes() + 1);
 
     const outcome = await settle(
-      process_drive_backup_file(large_deps, graph, item, 'owner-1', ctx, vi.fn()),
+      process_drive_backup_file(large_deps, graph, item, 'owner-1', ctx, { refetch_item: vi.fn() }),
     );
 
     expect(is_listed_size_part_limit_refusal(outcome.error)).toBe(true);
@@ -98,14 +98,9 @@ describe('a large file and the multipart part limit (issue #925)', () => {
       deduplicated: false,
     });
 
-    await process_drive_backup_file(
-      deps(),
-      connector(),
-      item,
-      'owner-1',
-      recording_storage_ctx(),
-      vi.fn(),
-    );
+    await process_drive_backup_file(deps(), connector(), item, 'owner-1', recording_storage_ctx(), {
+      refetch_item: vi.fn(),
+    });
 
     expect(vi.mocked(stream_to_content_addressed_storage).mock.calls[0]?.[2]).toMatchObject({
       listed_bytes: max_streamed_object_bytes(),
@@ -128,7 +123,7 @@ describe('a large file and the multipart part limit (issue #925)', () => {
         large_item(64 * 1024 * 1024),
         'owner-1',
         recording_storage_ctx(),
-        vi.fn(),
+        { refetch_item: vi.fn() },
       ),
     );
 

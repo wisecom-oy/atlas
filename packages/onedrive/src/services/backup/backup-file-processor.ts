@@ -15,14 +15,9 @@ export async function process_backup_file(
   ctx: TenantContext,
   abort_signal?: AbortSignal,
 ): Promise<FileProcessResult | undefined> {
-  return process_drive_backup_file(
-    ONEDRIVE_LARGE_FILE_DEPS,
-    connector,
-    item,
-    owner_id,
-    ctx,
-    (current) =>
+  return process_drive_backup_file(ONEDRIVE_LARGE_FILE_DEPS, connector, item, owner_id, ctx, {
+    refetch_item: (current) =>
       connector.fetch_item_by_id(ctx.tenant_id, owner_id, current.drive_id, current.item_id),
     abort_signal,
-  );
+  });
 }

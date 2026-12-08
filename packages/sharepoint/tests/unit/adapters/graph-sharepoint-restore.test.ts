@@ -111,13 +111,9 @@ describe('graph_sharepoint_upload_small_file', () => {
 
     await graph_sharepoint_upload_small_file(
       client as never,
-      SITE,
-      DRIVE,
-      'root',
-      'Q1 report#1.docx',
+      { owner_id: SITE, drive_id: DRIVE, parent_id: 'root', file_name: 'Q1 report#1.docx' },
       Buffer.from('content'),
-      'replace',
-      CAPTURED,
+      { conflict_behavior: 'replace', file_system_info: CAPTURED },
     );
 
     expect(calls).toEqual([
@@ -146,12 +142,9 @@ describe('graph_sharepoint_upload_small_file', () => {
 
     await graph_sharepoint_upload_small_file(
       client as never,
-      SITE,
-      DRIVE,
-      'root',
-      'a.txt',
+      { owner_id: SITE, drive_id: DRIVE, parent_id: 'root', file_name: 'a.txt' },
       Buffer.from('x'),
-      'rename&@microsoft.graph.conflictBehavior=replace',
+      { conflict_behavior: 'rename&@microsoft.graph.conflictBehavior=replace' },
     );
 
     expect(calls[0]?.url).toMatch(/conflictBehavior=rename%26%40microsoft/);
@@ -162,10 +155,7 @@ describe('graph_sharepoint_upload_small_file', () => {
 
     await graph_sharepoint_upload_small_file(
       client as never,
-      SITE,
-      DRIVE,
-      'root',
-      'a.txt',
+      { owner_id: SITE, drive_id: DRIVE, parent_id: 'root', file_name: 'a.txt' },
       Buffer.from('x'),
     );
 
@@ -181,13 +171,9 @@ describe('graph_sharepoint_upload_small_file', () => {
     await expect(
       graph_sharepoint_upload_small_file(
         client as never,
-        SITE,
-        DRIVE,
-        'root',
-        'a.txt',
+        { owner_id: SITE, drive_id: DRIVE, parent_id: 'root', file_name: 'a.txt' },
         Buffer.from('x'),
-        'rename',
-        CAPTURED,
+        { conflict_behavior: 'rename', file_system_info: CAPTURED },
       ),
     ).resolves.toBe('item-9');
     expect(calls.map((call) => call.method)).toEqual(['put', 'patch']);
@@ -202,13 +188,9 @@ describe('graph_sharepoint_upload_large_file', () => {
 
     await graph_sharepoint_upload_large_file(
       client as never,
-      SITE,
-      DRIVE,
-      'parent-7',
-      'big.zip',
+      { owner_id: SITE, drive_id: DRIVE, parent_id: 'parent-7', file_name: 'big.zip' },
       Buffer.alloc(32),
-      'rename',
-      CAPTURED,
+      { conflict_behavior: 'rename', file_system_info: CAPTURED },
     );
 
     expect(calls).toEqual([
@@ -240,10 +222,7 @@ describe('graph_sharepoint_upload_large_file', () => {
     await expect(
       graph_sharepoint_upload_large_file(
         client as never,
-        SITE,
-        DRIVE,
-        'root',
-        'big.zip',
+        { owner_id: SITE, drive_id: DRIVE, parent_id: 'root', file_name: 'big.zip' },
         Buffer.alloc(32),
       ),
     ).rejects.toThrow('Graph createUploadSession returned no uploadUrl');

@@ -96,7 +96,7 @@ function make_harness(entries: OneDriveManifestEntry[], target_drives: string[])
 
 /** The drive id each upload was addressed to, in call order. */
 function upload_drives(connector: OneDriveConnector): string[] {
-  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => String(call[2]));
+  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => String(call[0].drive_id));
 }
 
 describe('a snapshot spanning two drives', () => {
@@ -157,5 +157,10 @@ describe('a snapshot spanning two drives', () => {
 
     expect(result.files_restored).toBe(2);
     expect(upload_drives(connector)).toEqual(['drive-target', 'drive-target']);
+    const targets = vi.mocked(connector.upload_small_file).mock.calls.map(([target]) => target);
+    expect(targets.map((target) => [target.tenant_id, target.owner_id])).toEqual([
+      ['tenant-1', 'owner-2'],
+      ['tenant-1', 'owner-2'],
+    ]);
   });
 });

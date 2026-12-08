@@ -45,12 +45,8 @@ async function capture(
 ): Promise<unknown> {
   const { ctx } = in_memory_tenant_context();
   return await capture_owed_file_versions(
-    KEYS,
-    connector,
+    { keys: KEYS, connector, ctx, owner_id: 'owner-1', snapshot_id: 'snap-1' },
     ITEM,
-    'owner-1',
-    'snap-1',
-    ctx,
     versions,
     content_deduplicated,
   );

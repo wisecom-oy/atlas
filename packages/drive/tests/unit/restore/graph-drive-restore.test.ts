@@ -31,8 +31,10 @@ describe('graph-drive-restore', () => {
       'root',
       'a b.txt',
       Buffer.from('x'),
-      'replace',
-      { last_modified_at: '2026-01-02T03:04:05Z' },
+      {
+        conflict_behavior: 'replace',
+        file_system_info: { last_modified_at: '2026-01-02T03:04:05Z' },
+      },
     );
 
     expect(id).toBe('item-7');

@@ -80,6 +80,7 @@ interface RunSettings {
 
 @injectable()
 export class TeamsBackupService implements TeamsBackupUseCase {
+  // eslint-disable-next-line max-params -- DI constructor: one injected port per parameter
   constructor(
     @inject(TENANT_CONTEXT_FACTORY_TOKEN) private readonly _tenant_factory: TenantContextFactory,
     @inject(TEAMS_CONNECTOR_TOKEN) private readonly _connector: TeamsConnector,

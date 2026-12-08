@@ -23,12 +23,9 @@ function committing_drive(respond: (written: number) => unknown) {
 function upload(client: Client, conflict_behavior: string): Promise<unknown> {
   return graph_onedrive_upload_small_file(
     client,
-    OWNER,
-    'drive-1',
-    'root',
-    'report.txt',
+    { owner_id: OWNER, drive_id: 'drive-1', parent_id: 'root', file_name: 'report.txt' },
     Buffer.from('hello'),
-    conflict_behavior,
+    { conflict_behavior },
   ).catch((e: unknown) => e);
 }
 

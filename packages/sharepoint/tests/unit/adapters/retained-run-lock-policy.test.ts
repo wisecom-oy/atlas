@@ -65,11 +65,8 @@ describe('SharePoint writes under a retained run', () => {
     } as unknown as SharePointFileVersionIndex;
 
     const content = await store_version_content(
-      SHAREPOINT_KEYS,
-      connector,
+      { keys: SHAREPOINT_KEYS, connector, ctx, owner_id: SITE },
       item,
-      SITE,
-      ctx,
       version,
     );
     await new S3SharePointManifestRepository().save(ctx, manifest);

@@ -2,6 +2,7 @@ import type { DriveFileSystemInfo, DriveItemIdentity } from '@/domain/drive/item
 import type { DriveSharingConnector } from '@/ports/drive/drive-sharing.port';
 import type { DriveFolderColorConnector } from '@/ports/drive/folder-color.port';
 import type { LargeFileContent } from '@/ports/drive/large-file-content.port';
+import type { DriveUploadOptions, DriveUploadTarget } from '@/ports/drive/upload-target.port';
 export interface OneDriveDrive {
   readonly drive_id: string;
   readonly drive_name: string;
@@ -131,19 +132,14 @@ export interface OneDriveConnector extends DriveSharingConnector, DriveFolderCol
   /**
    * Uploads a small file (< 4MB) to OneDrive.
    *
-   * `file_system_info` carries the timestamps the file had before it was
+   * `options.file_system_info` carries the timestamps the file had before it was
    * backed up. Without it the service stamps the restore time, which destroys
    * "when was this created" for every restored file.
    */
   upload_small_file(
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: Buffer,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined>;
 
   /**
@@ -151,13 +147,8 @@ export interface OneDriveConnector extends DriveSharingConnector, DriveFolderCol
    * item's id when Graph returned it, which a permission restore needs.
    */
   upload_large_file(
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: LargeFileContent,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined>;
 }

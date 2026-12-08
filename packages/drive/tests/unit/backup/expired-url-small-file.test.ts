@@ -65,7 +65,7 @@ describe.each(drive_bindings(chunk_downloader(download_file_chunked)))(
         item,
         'owner-1',
         {} as TenantContext,
-        refetch,
+        { refetch_item: refetch },
       ).then(
         (value) => ({ value }),
         (error: unknown) => ({ error }),

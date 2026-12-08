@@ -1,4 +1,8 @@
-import type { DriveFileSystemInfo, LargeFileContent } from '@wisecom/atlas-types';
+import type {
+  DriveFileSystemInfo,
+  DriveUploadOptions,
+  LargeFileContent,
+} from '@wisecom/atlas-types';
 import { build_upload_file_system_info, with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { GraphApiRequest } from '@/permissions/graph-api-client';
@@ -99,9 +103,9 @@ export async function graph_drive_upload_small_file(
   parent_id: string,
   file_name: string,
   content: Buffer,
-  conflict_behavior: string = 'rename',
-  file_system_info?: DriveFileSystemInfo,
+  options: DriveUploadOptions = {},
 ): Promise<string | undefined> {
+  const { conflict_behavior = 'rename', file_system_info } = options;
   const encoded_name = encodeURIComponent(file_name);
   // Encoded: an unescaped value could append a second conflictBehavior to the query.
   const conflict_qs = `@microsoft.graph.conflictBehavior=${encodeURIComponent(conflict_behavior)}`;
@@ -158,9 +162,9 @@ export async function graph_drive_upload_large_file(
   parent_id: string,
   file_name: string,
   content: LargeFileContent,
-  conflict_behavior: string = 'rename',
-  file_system_info?: DriveFileSystemInfo,
+  options: DriveUploadOptions = {},
 ): Promise<string | undefined> {
+  const { conflict_behavior = 'rename', file_system_info } = options;
   const file_system_body = build_upload_file_system_info(file_system_info);
   const encoded_name = encodeURIComponent(file_name);
   const session_response = await with_graph_retry(

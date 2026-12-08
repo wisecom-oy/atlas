@@ -110,8 +110,7 @@ describe.each(drive_bindings(chunk_downloader(vi.fn())))(
         ITEM,
         'owner-1',
         {} as TenantContext,
-        vi.fn(),
-        cancel.signal,
+        { refetch_item: vi.fn(), abort_signal: cancel.signal },
       ).catch((err: unknown) => err);
       await vi.advanceTimersByTimeAsync(1_000);
       cancel.abort(new Error('Run interrupted by Ctrl+C'));

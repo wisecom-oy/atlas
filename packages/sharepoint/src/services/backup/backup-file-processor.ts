@@ -19,14 +19,9 @@ export async function process_backup_file(
   ctx: TenantContext,
   abort_signal?: AbortSignal,
 ): Promise<FileProcessResult | undefined> {
-  return process_drive_backup_file(
-    SHAREPOINT_LARGE_FILE_DEPS,
-    connector,
-    item,
-    site_id,
-    ctx,
-    (current) =>
+  return process_drive_backup_file(SHAREPOINT_LARGE_FILE_DEPS, connector, item, site_id, ctx, {
+    refetch_item: (current) =>
       connector.fetch_item_by_id(ctx.tenant_id, site_id, current.drive_id, current.item_id),
     abort_signal,
-  );
+  });
 }

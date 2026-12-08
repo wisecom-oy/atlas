@@ -65,11 +65,8 @@ describe('OneDrive writes under a retained run', () => {
     } as unknown as OneDriveFileVersionIndex;
 
     const content = await store_version_content(
-      ONEDRIVE_KEYS,
-      connector,
+      { keys: ONEDRIVE_KEYS, connector, ctx, owner_id: OWNER },
       item,
-      OWNER,
-      ctx,
       version,
     );
     await new S3OneDriveManifestRepository().save(ctx, manifest);

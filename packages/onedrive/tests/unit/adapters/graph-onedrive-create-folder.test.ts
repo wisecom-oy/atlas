@@ -88,10 +88,7 @@ describe('graph_onedrive_upload_large_file', () => {
     await expect(
       graph_onedrive_upload_large_file(
         client as never,
-        OWNER,
-        DRIVE,
-        'root',
-        'big.zip',
+        { owner_id: OWNER, drive_id: DRIVE, parent_id: 'root', file_name: 'big.zip' },
         Buffer.alloc(32),
       ),
     ).rejects.toThrow('Graph createUploadSession returned no uploadUrl');

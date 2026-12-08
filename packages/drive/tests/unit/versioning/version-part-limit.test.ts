@@ -43,12 +43,14 @@ function connector_listing(version: DriveFileVersion): DriveContentConnector {
 
 function sync(connector: DriveContentConnector) {
   return sync_file_versions(
-    build_drive_storage_keys('onedrive'),
-    connector,
+    {
+      keys: build_drive_storage_keys('onedrive'),
+      connector,
+      ctx: {} as TenantContext,
+      owner_id: 'owner-1',
+      snapshot_id: 'snap-1',
+    },
     ITEM,
-    'owner-1',
-    'snap-1',
-    {} as TenantContext,
     {},
   );
 }

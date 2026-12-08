@@ -92,7 +92,11 @@ describe('version content source lifetime (issue #344)', () => {
     const source = tracked_source(5);
 
     await expect(
-      store_version_content(KEYS, source.connector, ITEM, 'owner-1', failing_upload_ctx(), VERSION),
+      store_version_content(
+        { keys: KEYS, connector: source.connector, ctx: failing_upload_ctx(), owner_id: 'owner-1' },
+        ITEM,
+        VERSION,
+      ),
     ).rejects.toThrow(/refused the part/);
 
     expect(source.closed()).toBe(true);

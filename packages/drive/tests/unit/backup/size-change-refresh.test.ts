@@ -168,7 +168,7 @@ describe('a file that grows on its first download and is then stable (issue #759
       make_item(SMALL_PLANNED),
       'owner-1',
       ctx,
-      refetch,
+      { refetch_item: refetch },
     );
 
     expect(result?.stored).toBe(true);
@@ -190,7 +190,7 @@ describe('a file that grows on its first download and is then stable (issue #759
       make_item(CHUNKED_PLANNED),
       'owner-1',
       ctx,
-      refetch,
+      { refetch_item: refetch },
     );
 
     expect(result?.stored).toBe(true);
@@ -209,7 +209,7 @@ describe('a file that grows on its first download and is then stable (issue #759
       make_item(LARGE_PLANNED),
       'owner-1',
       ctx,
-      refetch,
+      { refetch_item: refetch },
     );
 
     expect(result?.stored).toBe(true);
@@ -234,7 +234,7 @@ describe('a file whose size keeps changing (issue #759)', () => {
       make_item(SMALL_PLANNED),
       'owner-1',
       ctx,
-      refetch,
+      { refetch_item: refetch },
     );
 
     expect(result).toBeUndefined();
@@ -255,7 +255,7 @@ describe('a file whose size keeps changing (issue #759)', () => {
       make_item(SMALL_PLANNED),
       'owner-1',
       ctx,
-      refetch,
+      { refetch_item: refetch },
     );
 
     expect(result).toBeUndefined();
@@ -282,7 +282,7 @@ describe('a truncation or wrong-body failure (issues #338, #368, #721)', () => {
       make_item(SMALL_PLANNED),
       'owner-1',
       ctx,
-      refetch,
+      { refetch_item: refetch },
     );
 
     expect(result).toBeUndefined();

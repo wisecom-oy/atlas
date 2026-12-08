@@ -37,6 +37,13 @@ export interface DriveLargeFileDeps {
   ) => AsyncIterable<Buffer>;
 }
 
+/** How one large-file transfer is stored and cancelled. */
+export interface LargeFileStreamOptions {
+  /** Retention applied to the stored object, when the bucket enforces one. */
+  readonly object_lock_policy?: StorageObjectLockPolicy | undefined;
+  readonly abort_signal?: AbortSignal | undefined;
+}
+
 /**
  * Single-download, zero-disk pipeline for files at or above the large-file threshold. Streams
  * encrypted parts to an S3 staging key, then either aborts (dedup) or copies to the canonical
@@ -52,9 +59,9 @@ export async function process_large_drive_file(
   item: DriveDeltaItem,
   owner_id: string,
   ctx: TenantContext,
-  object_lock_policy?: StorageObjectLockPolicy,
-  abort_signal?: AbortSignal,
+  options: LargeFileStreamOptions = {},
 ): Promise<LargeFileResult> {
+  const { object_lock_policy, abort_signal } = options;
   // A file too large to upload is refused before Graph is asked for anything (issue #925).
   assert_listed_size_fits_part_limit(item.size_bytes);
   const download_url = await connector.resolve_download_url(item);
