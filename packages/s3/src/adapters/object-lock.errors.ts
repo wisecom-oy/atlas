@@ -2,7 +2,7 @@ import { ConfigError, StorageError } from '@wisecom/atlas-types';
 
 /**
  * These are storage-configuration failures, so they carry `ATLAS_CONFIG_INVALID` or
- * `ATLAS_STORAGE_FAILURE` and are reachable as {@link AtlasError} by an SDK consumer that only
+ * `ATLAS_STORAGE_FAILURE` and are reachable as `AtlasError` by an SDK consumer that only
  * wants to know which category it is in (issue #40). The classes stay, because the operator-facing
  * remediation text differs per case and is the point of each one.
  */
