@@ -50,6 +50,7 @@ function response_of(id, service, params = {}) {
 }
 
 /** Registers the status-fault checks. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function run_status_fault_unit_checks(check) {
   await check('status faults are Graph-only, opt-in, and in no built-in profile', () => {
     for (const [id, category] of STATUS_FAULTS) {

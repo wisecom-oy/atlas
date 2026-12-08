@@ -48,6 +48,7 @@ function refetch_kind(kind) {
 }
 
 /** Creates the identity tracker; feed attempts in arrival order. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export function create_identity_tracker() {
   const completed = new Set();
   const refetch = new Map();

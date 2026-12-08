@@ -105,6 +105,7 @@ const REDACTION_SHAPES = [
 ];
 
 /** Registers the review-fix unit checks. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function run_safety_unit_checks(check) {
   await check(
     'tenant content in URLs is templated: paths, sites, hosts, literals, tenants, ids by position',

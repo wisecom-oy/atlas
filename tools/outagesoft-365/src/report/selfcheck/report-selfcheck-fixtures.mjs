@@ -54,6 +54,7 @@ function build_fault(fault, params) {
  * One journal record. `key` sets url_key and, unless `identity` is given, identity_key too.
  * Pass `identity: null` to omit identity_key, as an older engine would.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 export function rec(o) {
   const status = o.status === undefined ? 200 : o.status;
   const forwarded = o.forwarded ?? !o.fault;

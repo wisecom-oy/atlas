@@ -224,12 +224,13 @@ Choose this path knowingly. Proxy mode needs an install, a trusted CA certificat
 
 ## Files
 
-| Path                            | Purpose                                                                |
-| ------------------------------- | ---------------------------------------------------------------------- |
-| `tools/graph-tap/graph-tap`     | Shell entry point: `doctor`, `run`, `summary`, `proxy`                 |
-| `tools/graph-tap/tap.mjs`       | Capture engine; `diagnostics_channel` subscriber loaded via `--import` |
-| `tools/graph-tap/summary.mjs`   | Aggregates a capture into the report above                             |
-| `tools/graph-tap/selfcheck.mjs` | Assert-based regression check; no network or credentials needed        |
+| Path                                     | Purpose                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| `tools/graph-tap/graph-tap`              | Shell entry point: `doctor`, `run`, `summary`, `proxy`                 |
+| `tools/graph-tap/tap.mjs`                | Capture engine; `diagnostics_channel` subscriber loaded via `--import` |
+| `tools/graph-tap/summary.mjs`            | Aggregates a capture into the report above                             |
+| `tools/graph-tap/selfcheck.mjs`          | Assert-based regression check; no network or credentials needed        |
+| `tools/graph-tap/url-shape-fixtures.mjs` | Tenant URL shapes the selfcheck runs through the redactor              |
 
 Run it after changing anything in `tools/graph-tap/`:
 

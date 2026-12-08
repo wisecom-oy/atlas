@@ -79,6 +79,7 @@ function origin_to_json(o) {
 }
 
 /** Creates the accumulator for finished chains. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export function create_chain_analysis() {
   const origins = new Map();
   const shapes = new Map();

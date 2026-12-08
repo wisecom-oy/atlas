@@ -29,6 +29,7 @@ export const USAGE = `usage: teams-scale-rig <${SCENARIO_NAMES.join('|')}> [opti
  * Parses `<scenario> [--flag value ...]` into options. Throws on unknown flags or bad numbers.
  * @param {string[]} argv arguments after the script path
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 export function parse_args(argv) {
   const [scenario, ...rest] = argv;
   if (!scenario || !SCENARIO_NAMES.includes(scenario))

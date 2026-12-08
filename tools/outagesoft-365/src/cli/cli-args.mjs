@@ -106,6 +106,7 @@ function parse_upstream(text) {
 }
 
 /** Collects raw `--name value` pairs up to `--`, rejecting unknown options. */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 function collect_run_options(argv) {
   const raw = { outage: [] };
   let i = 0;
@@ -148,6 +149,7 @@ function check_combinations(raw) {
 }
 
 /** Parses and validates `run` arguments into options plus the child command. */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 export function parse_run_args(argv) {
   const { raw, command } = collect_run_options(argv);
   if (!command.length)

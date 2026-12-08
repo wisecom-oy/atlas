@@ -155,14 +155,13 @@ export class FsObjectStorage {
    */
   async begin_multipart_upload(key) {
     const parts = new Map();
-    const storage = this;
     return {
       async upload_part(part_number, data) {
         const copy = Buffer.from(data);
         parts.set(part_number, copy);
         return etag_of(copy);
       },
-      async complete(ordered) {
+      complete: async (ordered) => {
         const buffers = ordered
           .map((p) => ({ n: p.PartNumber, etag: p.ETag }))
           .sort((a, b) => a.n - b.n)
@@ -173,7 +172,7 @@ export class FsObjectStorage {
             }
             return part;
           });
-        await storage.write_atomic(storage.file_for(key), Buffer.concat(buffers));
+        await this.write_atomic(this.file_for(key), Buffer.concat(buffers));
         parts.clear();
       },
       async abort() {

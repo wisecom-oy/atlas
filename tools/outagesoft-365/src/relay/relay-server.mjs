@@ -71,6 +71,7 @@ function refuse(res, status, journal, note) {
 }
 
 /** Starts the relay. Resolves with { url, stats, replay_stats(), close() } once listening. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function start_relay(config) {
   const {
     token,

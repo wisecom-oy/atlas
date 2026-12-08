@@ -8,7 +8,6 @@ import type {
   FunctionSummary,
   HotPath,
   HotPathFrame,
-  ProfileEntry,
   ProfileReport,
 } from './types.js';
 

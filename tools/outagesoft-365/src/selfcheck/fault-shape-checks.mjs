@@ -31,6 +31,7 @@ const PROFILE = {
 };
 
 /** Runs the fault-shape scenario, registers its wire-shape checks, and returns what it produced. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function run_fault_shape_checks({ work, fake, check }) {
   const script = write_script(work, 'fault-shapes-child.mjs', FAULT_SHAPES_CHILD);
   const profile = write_profile(work, 'selfcheck-profile.json', PROFILE);

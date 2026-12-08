@@ -72,6 +72,7 @@ async function run_identity_child({ work, fake, name, script }) {
 }
 
 /** Runs the identity scenario twice and registers its checks. */
+// eslint-disable-next-line max-lines-per-function -- #1065
 export async function run_identity_checks({ work, fake, check }) {
   const script = write_script(work, 'identity-child.mjs', IDENTITY_CHILD);
   const first = await run_identity_child({ work, fake, name: 'run-identity-1', script });

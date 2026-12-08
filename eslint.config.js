@@ -279,5 +279,20 @@ export default tseslint.config(
       '@typescript-eslint/explicit-function-return-type': 'off',
     },
   },
+  {
+    // Developer tooling outside the workspace packages. Not type-aware, since the scripts are plain
+    // ESM; the complexity and size limits match packages/, because graph-tap's redactor decides
+    // what tenant data reaches a public issue and deserves the same review bar (#1048).
+    files: ['tools/**/*.{mjs,js,ts}'],
+    plugins: { sonarjs },
+    rules: {
+      ...sonarjs_code_smell_rules,
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': [
+        'error',
+        { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
+      ],
+    },
+  },
   prettierConfig,
 );

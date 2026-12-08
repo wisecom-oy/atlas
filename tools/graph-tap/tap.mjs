@@ -131,11 +131,20 @@ function safely(handler) {
   };
 }
 
+/** Records one finished request: one JSON line in the capture, the run totals, and the live log. */
 function finish(request, extra) {
   const slot = tracked.get(request);
   if (!slot || slot.done) return;
   slot.done = true;
 
+  const record = build_record(slot, extra);
+  writeSync(fd, `${JSON.stringify(record)}\n`);
+  count_record(slot, record);
+  if (!quiet) print_record(record);
+}
+
+/** The capture line for a finished request, with only the headers and body parts that were kept. */
+function build_record(slot, extra) {
   const record = {
     t: slot.started - run_started,
     method: slot.method,
@@ -145,7 +154,18 @@ function finish(request, extra) {
   };
   if (slot.tx) record.tx = slot.tx;
   if (slot.rx) record.rx = slot.rx;
+  attach_headers(record, slot);
+  if (slot.status >= 400 && slot.error_chunks.length) {
+    const encoding = header_value(slot.res_headers, 'content-encoding');
+    const parsed = parse_graph_error(decode_body(Buffer.concat(slot.error_chunks), encoding));
+    if (parsed) record.graph_error = parsed;
+  }
+  if (capture_bodies && slot.body) record.body = slot.body;
+  return record;
+}
 
+/** Adds the kept response headers, and the kept request headers when headers are captured. */
+function attach_headers(record, slot) {
   const res_headers = pick_headers(slot.res_headers, KEEP_RESPONSE_HEADERS);
   // content-type is only interesting when it is not the usual JSON.
   if (res_headers['content-type']?.startsWith('application/json'))
@@ -156,34 +176,33 @@ function finish(request, extra) {
     const req_headers = pick_headers(slot.req_headers, KEEP_REQUEST_HEADERS);
     if (Object.keys(req_headers).length) record.req_headers = req_headers;
   }
+}
 
-  if (slot.status >= 400 && slot.error_chunks.length) {
-    const encoding = header_value(slot.res_headers, 'content-encoding');
-    const parsed = parse_graph_error(decode_body(Buffer.concat(slot.error_chunks), encoding));
-    if (parsed) record.graph_error = parsed;
-  }
-  if (capture_bodies && slot.body) record.body = slot.body;
-
-  writeSync(fd, `${JSON.stringify(record)}\n`);
-
+/** Adds a finished request to the run totals. */
+function count_record(slot, record) {
   totals.requests += 1;
   totals.tx += slot.tx;
   totals.rx += slot.rx;
-  // A failure that already had a status is a response-body failure, not a transport one.
-  const key = record.failed
-    ? record.status
-      ? `${record.status}+failed`
-      : 'failed'
-    : String(record.status);
+  const key = status_key(record);
   totals.by_status[key] = (totals.by_status[key] || 0) + 1;
+}
 
-  if (!quiet) {
-    const label = record.failed ? `ERR ${record.failed}` : record.status;
-    const detail = record.graph_error?.code ? ` ${record.graph_error.code}` : '';
-    process.stderr.write(
-      `[graph-tap] ${label}${detail} ${record.method} ${record.url} ${record.ms}ms\n`,
-    );
-  }
+/**
+ * The totals bucket for a record. A failure that already had a status is a response-body failure,
+ * not a transport one.
+ */
+function status_key(record) {
+  if (!record.failed) return String(record.status);
+  return record.status ? `${record.status}+failed` : 'failed';
+}
+
+/** Prints one line per request to stderr while the capture runs. */
+function print_record(record) {
+  const label = record.failed ? `ERR ${record.failed}` : record.status;
+  const detail = record.graph_error?.code ? ` ${record.graph_error.code}` : '';
+  process.stderr.write(
+    `[graph-tap] ${label}${detail} ${record.method} ${record.url} ${record.ms}ms\n`,
+  );
 }
 
 dc.channel('undici:request:create').subscribe(
