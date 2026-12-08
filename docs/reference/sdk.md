@@ -362,7 +362,7 @@ for (const folder of result.summary.excludedFolders) {
 | `folderFilter`            | `string[]`    | Back up only these folders, by name, path, or Graph well-known name such as `inbox` or `sentitems`                            |
 | `excludeJunk`             | `boolean`     | Skip Junk Email and its subfolders. Junk is captured by default                                                               |
 | `includeRecoverableItems` | `boolean`     | Also capture the Recoverable Items folders. Off by default. See [Recoverable Items](#recoverable-items)                        |
-| `pageSize`                | `number`      | Messages per incremental page requested from Microsoft Graph, a whole number from 1 to 100. Any other value rejects with `ConfigError` before any Graph call, where the CLI's `--page-size` clamps. The CLI passes 10 |
+| `pageSize`                | `number`      | Messages per incremental page requested from Microsoft Graph, a whole number from 1 to 100. Any other value rejects with `ConfigError` before any Graph call. The CLI's `--page-size` clamps instead and passes 10 |
 | `ownerEmail`, `ownerDisplayName` | `string` | Owner labels recorded in the snapshot. Default: the values looked up for an email argument                                  |
 | `objectLockRequest`       | `ObjectLockRequest` | Retention for the backup data this run writes. See [Object Lock](#object-lock)                                         |
 | `objectLockPolicy`        | `ObjectLockPolicy`  | Outlook only. An absolute retention `{ mode, retainUntil }` instead of `objectLockRequest`. See [Object Lock](#object-lock) |

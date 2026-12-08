@@ -10,12 +10,33 @@ const UNIT_MS: Record<string, number> = { h: HOUR_MS, d: 24 * HOUR_MS, w: 7 * 24
  * Imports nothing, so the SDK bundle takes it without pulling in a service.
  */
 export function parse_prune_cutoff(value: string, now: Date): Date | undefined {
-  const age = /^(\d+)([hdw])$/.exec(value.trim());
+  const trimmed = value.trim();
+  const age = /^(\d+)([hdw])$/.exec(trimmed);
   if (age?.[1] !== undefined && age[2] !== undefined) {
     const unit_ms = UNIT_MS[age[2]] ?? 0;
-    return new Date(now.getTime() - Number(age[1]) * unit_ms);
+    return valid_or_undefined(new Date(now.getTime() - Number(age[1]) * unit_ms));
   }
-  if (!/^\d{4}-\d{2}-\d{2}/.test(value.trim())) return undefined;
-  const instant = new Date(value.trim());
-  return Number.isNaN(instant.getTime()) ? undefined : instant;
+  const iso = ISO_DATE_OR_DATE_TIME.exec(trimmed);
+  if (!iso || !is_calendar_date(Number(iso[1]), Number(iso[2]), Number(iso[3]))) return undefined;
+  return valid_or_undefined(new Date(trimmed));
+}
+
+/**
+ * A date, or a date-time with an optional offset. Checked in full because `Date` also reads
+ * forms such as `2026-03-01 12:00` or `2026-03-01 GMT+5`, each as some other instant.
+ */
+const ISO_DATE_OR_DATE_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+
+/** True when the day exists in that month; `Date` rolls `2026-02-30` over to March 2. */
+function is_calendar_date(year: number, month: number, day: number): boolean {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+/** The date, or undefined when it is out of range, such as an age of `99999999999999d`. */
+function valid_or_undefined(date: Date): Date | undefined {
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }

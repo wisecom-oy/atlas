@@ -4,8 +4,9 @@ import type { SnapshotPruneResult } from '@/ports/retention/use-case.port';
 /** Options of `pruneSnapshots` on every workload API. */
 export interface SnapshotPruneSdkOptions {
   /**
-   * The cut-off, as a `Date` or an ISO 8601 string. Snapshots created strictly before it are
-   * removed; one created at exactly this instant is kept. The newest snapshot is always kept.
+   * The cut-off: a `Date`, an ISO 8601 date or date-time, or an age such as `90d`, `12w` or `36h`
+   * counted back from now. Snapshots created strictly before it are removed; one created at
+   * exactly this instant is kept. The newest snapshot is always kept.
    */
   readonly before: Date | string;
   /** Report what would be removed and change nothing. */
