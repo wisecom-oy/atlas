@@ -37,7 +37,7 @@ export function create_save_archive(target: ArchiveTarget): SaveArchive {
 /**
  * Appends an EML buffer and waits for it to be compressed and taken by the destination.
  *
- * `archiver.append()` only queues, so without waiting the loop in save-entry-processor would
+ * `archiver.append()` only queues, so without waiting the loop in archive-folder-writer would
  * download the next message from S3 immediately and the queue, and the archive's readable buffer,
  * would grow without bound. For a 500 GB mailbox that means OOM long before the archive is
  * finished. Waiting keeps peak memory at roughly one message and its attachments.

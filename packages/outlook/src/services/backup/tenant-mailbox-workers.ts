@@ -38,7 +38,7 @@ export interface TenantBackupTally {
   deduplicated: number;
 }
 
-/** Queues the mailboxes to back up after the outcomes already reported, each counted as failed. */
+/** Queues the mailboxes to back up; the outcomes already reported count as failures. */
 export function create_tenant_backup_tally(
   mailboxes: readonly TenantMailbox[],
   outcomes: MailboxBackupOutcome[],
