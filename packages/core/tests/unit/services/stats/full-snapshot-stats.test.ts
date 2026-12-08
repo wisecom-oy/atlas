@@ -92,16 +92,23 @@ describe('summarize_snapshot_history', () => {
 });
 
 describe('summarize_snapshot_months', () => {
-  it('splits months on the UTC calendar month', () => {
-    const rows = [
-      row('apr-end', '2026-04-30T23:30:00Z', 4, 400),
-      row('may-start', '2026-05-01T00:30:00Z', 5, 500),
-    ];
+  it('splits months on the UTC calendar month whatever the process time zone', () => {
+    // Both instants fall on April 30 in New York, so a local-time month key would merge them.
+    const original_tz = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      const rows = [
+        row('apr-end', '2026-04-30T23:30:00Z', 4, 400),
+        row('may-start', '2026-05-01T00:30:00Z', 5, 500),
+      ];
 
-    expect(summarize_snapshot_months(rows)).toEqual([
-      { month: '2026-04', snapshot_count: 1, item_count: 4, size_bytes: 400 },
-      { month: '2026-05', snapshot_count: 1, item_count: 5, size_bytes: 500 },
-    ]);
+      expect(summarize_snapshot_months(rows)).toEqual([
+        { month: '2026-04', snapshot_count: 1, item_count: 4, size_bytes: 400 },
+        { month: '2026-05', snapshot_count: 1, item_count: 5, size_bytes: 500 },
+      ]);
+    } finally {
+      restore_tz(original_tz);
+    }
   });
 
   it("counts each month's snapshots and takes the items and size of its newest", () => {
@@ -182,3 +189,9 @@ describe('read_full_snapshot_stats', () => {
     await expect(h.read()).rejects.toThrow('Calendar snapshot s1');
   });
 });
+
+/** Puts `process.env.TZ` back as it was, deleting it when it was unset. */
+function restore_tz(tz: string | undefined): void {
+  if (tz === undefined) delete process.env.TZ;
+  else process.env.TZ = tz;
+}

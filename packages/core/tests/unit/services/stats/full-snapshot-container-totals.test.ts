@@ -44,6 +44,28 @@ describe('group_container_totals', () => {
     });
   });
 
+  it('adds every extra an item carries, not one per item', () => {
+    const three_extras = {
+      container_id: 'c1',
+      size_bytes: 10,
+      extra_count: 3,
+      extra_size_bytes: 90,
+    };
+
+    const grouped = group_container_totals(
+      [{ id: 'c1', name: 'First' }],
+      [three_extras, item('c1', 5, 20)],
+    );
+
+    expect(grouped.rows[0]).toMatchObject({ extra_count: 4, extra_size_bytes: 110 });
+    expect(grouped.totals).toEqual({
+      item_count: 2,
+      total_size_bytes: 125,
+      extra_count: 4,
+      extra_size_bytes: 110,
+    });
+  });
+
   it('labels a container the list lacks with its ID, after the listed ones', () => {
     const grouped = group_container_totals([{ id: 'c1', name: 'First' }], [item('orphan', 7)]);
 
