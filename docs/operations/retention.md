@@ -49,7 +49,7 @@ A Contacts or Calendar manifest, and a Teams snapshot index with its channel sha
 
 An owner with no snapshot at all is left alone, content included. Remove an owner's data outright with `delete`.
 
-`--before` takes an ISO 8601 date or date-time, such as `2026-08-01` (midnight UTC) or `2026-08-01T00:00:00Z` (a date-time without an offset is the host's local time), or an age counted back from now: `90d`, `12w`, or `36h`. The SDK's `before` takes the same forms, or a `Date`.
+`--before` takes an ISO 8601 date or date-time, such as `2026-08-01` (midnight UTC) or `2026-08-01T00:00:00Z`, or an age counted back from now: `90d`, `12w`, or `36h`. A date-time without an offset is the host's local time. The SDK's `before` takes the same forms, or a `Date`.
 
 When several snapshots share the oldest kept creation time, each of them becomes a baseline. This is rare, because the owner lease keeps two runs of one owner apart.
 
