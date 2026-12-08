@@ -13,14 +13,14 @@ import type {
   StorageDisposer,
   StorageInventoryFactory,
 } from '@wisecom/atlas-types';
-import { S3StorageInventory } from '@/adapters/s3-storage-inventory';
-import { ConfiguredBucketNameResolver } from '@/adapters/configured-bucket-name-resolver';
-import { create_s3_client, S3_CLIENT_TOKEN } from '@/adapters/s3-client.factory';
+import { S3StorageInventory } from '@/adapters/listing/s3-storage-inventory';
+import { ConfiguredBucketNameResolver } from '@/adapters/bucket-management/configured-bucket-name-resolver';
+import { create_s3_client, S3_CLIENT_TOKEN } from '@/adapters/client/s3-client.factory';
 import { S3IdentityRegistryRepository } from '@/adapters/s3-identity-registry-repository.adapter';
-import { DefaultTenantContextFactory } from '@/adapters/tenant-context.factory';
+import { DefaultTenantContextFactory } from '@/adapters/tenant-context/tenant-context.factory';
 import { StorageCheckService } from '@/services/storage-check.service';
-import { BucketCache } from '@/adapters/bucket-cache';
-import { ConditionalWritePolicy } from '@/adapters/conditional-write-policy';
+import { BucketCache } from '@/adapters/bucket-management/bucket-cache';
+import { ConditionalWritePolicy } from '@/adapters/conditional-writes/conditional-write-policy';
 
 /** Binds the S3 client, the bucket-name resolver and every S3-backed adapter and service. */
 export function bind_s3_storage(container: Container, config: S3Config & CryptoConfig): void {
