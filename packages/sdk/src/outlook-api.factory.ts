@@ -45,6 +45,7 @@ import type { SyncOptions } from '@wisecom/atlas-types/ports/backup/use-case.por
 import type { RestoreOptions } from '@wisecom/atlas-types';
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
 import { adapt_prune_options } from '@/snapshot-prune-options';
+import { resolve_target_owner_id } from '@/restore-target-lookup';
 import {
   refuse_blank_snapshot_message_ref,
   refuse_mailbox_message_ref,
@@ -78,10 +79,11 @@ export function create_outlook_api(tenant_id: string, container: Container): Out
     if (adapted?.target_mailbox === undefined || adapted.should_interrupt?.() === true) {
       return adapted;
     }
-    const target_mailbox = await resolve_owner_object_id(
+    const target_mailbox = await resolve_target_owner_id(
       target_identity,
       tenant_id,
       adapted.target_mailbox,
+      'mailbox',
     );
     return { ...adapted, target_mailbox };
   };

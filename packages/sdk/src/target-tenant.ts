@@ -11,7 +11,6 @@ import { bind_graph_client } from '@wisecom/atlas-m365-graph';
 import { observe_storage_requests, S3_CLIENT_TOKEN } from '@wisecom/atlas-s3';
 import {
   ConfigError,
-  USER_IDENTITY_RESOLVER_TOKEN,
   type AtlasTenant,
   type AtlasTenantConfig,
   type OwnerExclusion,
@@ -102,7 +101,12 @@ export function create_tenant(config: AtlasTenantConfig): AtlasTenant {
   return new SdkTenant(graph);
 }
 
-/** Where a restore writes: the container doing the Graph writes and the resolver for its target. */
+/**
+ * Where a restore writes: the container doing the Graph writes and the resolver for its target.
+ * The resolver is Graph alone in both cases, as the CLI's `resolve_restore_target` is: a target is
+ * a live user, so a `404` means it is absent, and it is never read from or written to the identity
+ * registry, which records backed-up owners.
+ */
 export interface RestoreSide {
   readonly container: Container;
   readonly target_identity: UserIdentityResolver;
@@ -125,7 +129,7 @@ export async function with_restore_side<T>(
   run: (side: RestoreSide) => Promise<T>,
 ): Promise<T> {
   if (target_tenant === undefined) {
-    const identity = container.get<UserIdentityResolver>(USER_IDENTITY_RESOLVER_TOKEN);
+    const identity = container.get<UserIdentityResolver>(GRAPH_IDENTITY_RESOLVER_TOKEN);
     return run({ container, target_identity: identity });
   }
   if (target === undefined || target === '') {
