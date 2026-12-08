@@ -1,14 +1,14 @@
 import type {
   OneDriveFileVersionRecord,
   OneDriveSnapshotManifest,
-} from '../../domain/onedrive/manifest';
+} from '@/domain/onedrive/manifest';
 import type { OneDriveSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
 import type {
   BackupProgressReporter,
   NoSnapshotReason,
   ObjectLockRequest,
-} from '../backup/use-case.port';
+} from '@/ports/backup/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { DrivePermissionListing } from '@/ports/drive/permission-listing.port';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';

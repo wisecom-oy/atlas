@@ -3,11 +3,11 @@ export type {
   DriveFileSystemInfo,
   DriveFolderColor,
   StoredBlobRef,
-} from './item-metadata';
+} from '@/domain/drive/item-metadata';
 export type {
   DriveEntryKind,
   DrivePermission,
   DrivePermissionGrantee,
   DrivePermissionGranteeType,
   DriveSharingLink,
-} from './permission';
+} from '@/domain/drive/permission';

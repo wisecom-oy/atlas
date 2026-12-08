@@ -1,6 +1,6 @@
-import type { SharePointSnapshotManifest } from '../../domain/sharepoint/manifest';
+import type { SharePointSnapshotManifest } from '@/domain/sharepoint/manifest';
 import type { SharePointSnapshotSummary } from '@/domain/shared/snapshot-summary';
-import type { TenantContext } from '../tenant/context.port';
+import type { TenantContext } from '@/ports/tenant/context.port';
 import type { HeldOwnerLease } from '@/ports/lease/owner-lease.port';
 import type {
   LatestReadableManifest,

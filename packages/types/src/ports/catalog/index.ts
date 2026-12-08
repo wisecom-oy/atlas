@@ -3,4 +3,4 @@ export type {
   MailboxSummary,
   OutlookSnapshotListing,
   ReadMessageResult,
-} from './use-case.port';
+} from '@/ports/catalog/use-case.port';

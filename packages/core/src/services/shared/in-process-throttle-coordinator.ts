@@ -1,6 +1,6 @@
 import type { GraphServicePool, ThrottleCoordinator, ThrottleScope } from '@wisecom/atlas-types';
 // Relative, like its siblings: m365-graph's tests load this file from source, where core's `@/` alias does not resolve.
-import { ThrottleFence } from './throttle-fence';
+import { ThrottleFence } from '@/services/shared/throttle-fence';
 
 /**
  * The default {@link ThrottleCoordinator}: one {@link ThrottleFence} per Graph throttling pool,

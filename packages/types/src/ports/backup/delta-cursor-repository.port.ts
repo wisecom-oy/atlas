@@ -1,5 +1,5 @@
-import type { MailboxDeltaCursor } from '../../domain/outlook/manifest';
-import type { TenantContext } from '../tenant/context.port';
+import type { MailboxDeltaCursor } from '@/domain/outlook/manifest';
+import type { TenantContext } from '@/ports/tenant/context.port';
 
 export interface MailboxDeltaCursorRepository {
   /** Loads the persisted delta cursor for a mailbox; undefined before the first save. */

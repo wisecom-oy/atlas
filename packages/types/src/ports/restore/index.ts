@@ -1,4 +1,8 @@
-export type { RestoreConnector, AttachmentUpload, UploadSession } from './connector.port';
+export type {
+  RestoreConnector,
+  AttachmentUpload,
+  UploadSession,
+} from '@/ports/restore/connector.port';
 export type {
   RestoreUseCase,
   RestoreResult,
@@ -6,4 +10,4 @@ export type {
   RestoredMessageReport,
   AttachmentKindCounts,
   OutcomeUnknownMessage,
-} from './use-case.port';
+} from '@/ports/restore/use-case.port';

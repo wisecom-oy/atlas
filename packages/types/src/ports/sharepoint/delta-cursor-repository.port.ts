@@ -1,5 +1,5 @@
-import type { SharePointDeltaCursor } from '../../domain/sharepoint/manifest';
-import type { TenantContext } from '../tenant/context.port';
+import type { SharePointDeltaCursor } from '@/domain/sharepoint/manifest';
+import type { TenantContext } from '@/ports/tenant/context.port';
 
 export interface SharePointDeltaCursorRepository {
   /** Loads the persisted delta cursor for a site. */

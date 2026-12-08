@@ -7,6 +7,7 @@ import { defineConfig } from 'vitest/config';
 const root_dir = dirname(fileURLToPath(import.meta.url));
 const core_src = resolve(root_dir, '../core/src');
 const s3_src = resolve(root_dir, 'src');
+const types_src = resolve(root_dir, '../types/src');
 
 function resolve_ts_under(base: string, subpath: string): string | undefined {
   const direct = resolve(base, subpath);
@@ -19,8 +20,8 @@ function resolve_ts_under(base: string, subpath: string): string | undefined {
 }
 
 /**
- * `@wisecom/atlas-s3` and `@wisecom/atlas-core` both use `@/`; a single Vitest `alias: { '@': ... }` would
- * mis-resolve core's `@/` as paths under this package.
+ * `@wisecom/atlas-s3`, `@wisecom/atlas-core` and `@wisecom/atlas-types` all use `@/`; a single Vitest
+ * `alias: { '@': ... }` would mis-resolve theirs as paths under this package.
  */
 function resolve_atlas_at_path_aliases(): Plugin {
   return {
@@ -35,6 +36,9 @@ function resolve_atlas_at_path_aliases(): Plugin {
       if (norm.includes('/packages/core/')) {
         return resolve_ts_under(core_src, sub);
       }
+      if (norm.includes('/packages/types/')) {
+        return resolve_ts_under(types_src, sub);
+      }
       if (norm.includes('/packages/s3/')) {
         return resolve_ts_under(s3_src, sub);
       }
@@ -42,8 +46,6 @@ function resolve_atlas_at_path_aliases(): Plugin {
     },
   };
 }
-
-const types_src = resolve(root_dir, '../types/src');
 
 export default defineConfig({
   plugins: [resolve_atlas_at_path_aliases()],

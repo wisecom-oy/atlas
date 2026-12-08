@@ -10,12 +10,12 @@ export type {
   DeltaPageCallback,
   MessageAttachment,
   MessageExtendedProperties,
-} from './connector.port';
+} from '@/ports/outlook/connector.port';
 export type {
   TenantMailbox,
   MailboxDiscoveryOptions,
   MailboxDiscoveryService,
-} from './discovery.port';
+} from '@/ports/outlook/discovery.port';
 export type {
   OutlookApi,
   OutlookBackupOptions,
@@ -35,4 +35,4 @@ export type {
   OutlookMailboxStatus,
   OutlookTenantMailbox,
   OutlookMailboxDiscoveryOptions,
-} from './api.port';
+} from '@/ports/outlook/api.port';

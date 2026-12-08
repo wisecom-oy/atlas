@@ -3,5 +3,5 @@ export type {
   SnapshotPruneOptions,
   SnapshotPruneResult,
   SnapshotPruneUseCase,
-} from './use-case.port';
-export type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from './api.port';
+} from '@/ports/retention/use-case.port';
+export type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';

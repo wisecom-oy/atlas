@@ -4,7 +4,7 @@ import type {
   DriveItemIdentity,
 } from '@/domain/drive/item-metadata';
 import type { DriveEntryKind, DrivePermission } from '@/domain/drive/permission';
-import type { FailedItemLedger } from '../shared/failed-item';
+import type { FailedItemLedger } from '@/domain/shared/failed-item';
 import type { PendingVersionCapture } from '@/domain/shared/pending-version-capture';
 import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
 

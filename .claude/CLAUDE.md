@@ -123,6 +123,17 @@ import { logger } from '../../utils/logger';
 import { logger } from '@/utils/logger';
 ```
 
+Barrels follow the same rule. An `index.ts` re-exports its siblings as
+`export * from '@/ports/tokens/outgoing.tokens'`, and names a re-exported
+folder by its `index` (`'@/domain/shared/index'`). `no-restricted-imports` is
+an error, so a relative specifier under `src/` fails lint. Tests may import
+sibling fixtures relatively, since `@/` in a test resolves to the package's
+`src`, not to `tests/`.
+
+A package whose Vitest run loads another package's `src` resolves `@/` per
+importer with a `resolveId` plugin in its `vitest.config.ts`. A single `'@'`
+alias would point every package's `@/` at the `src` of the package under test.
+
 ## Architecture: Hexagonal + DI
 
 The project follows hexagonal architecture with Inversify for dependency injection.

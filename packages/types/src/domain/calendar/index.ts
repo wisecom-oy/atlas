@@ -5,4 +5,4 @@ export type {
   CalendarRecurrenceSummary,
   CalendarSnapshotManifest,
   CalendarDeltaCursor,
-} from './manifest';
+} from '@/domain/calendar/manifest';

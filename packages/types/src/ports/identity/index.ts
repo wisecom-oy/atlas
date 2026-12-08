@@ -3,8 +3,8 @@ export type {
   ResolvedUserIdentity,
   ResolveUserOptions,
   UserLookupPurpose,
-} from './user-identity-resolver.port';
+} from '@/ports/identity/user-identity-resolver.port';
 export type {
   IdentityRegistryRepository,
   IdentityRegistryMutation,
-} from './identity-registry-repository.port';
+} from '@/ports/identity/identity-registry-repository.port';

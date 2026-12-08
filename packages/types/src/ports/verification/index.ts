@@ -1,1 +1,5 @@
-export type { VerificationUseCase, VerificationResult, VerificationOptions } from './use-case.port';
+export type {
+  VerificationUseCase,
+  VerificationResult,
+  VerificationOptions,
+} from '@/ports/verification/use-case.port';
