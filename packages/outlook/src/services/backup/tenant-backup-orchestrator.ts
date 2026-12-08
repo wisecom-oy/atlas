@@ -11,6 +11,7 @@ import type {
   ManifestRepository,
   TenantContextFactory,
   TenantMailbox,
+  TenantProgressReporter,
 } from '@wisecom/atlas-types';
 import type { BackupUseCase } from '@wisecom/atlas-types';
 import type {
@@ -29,9 +30,12 @@ import {
 import { BACKUP_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import { calc_rate } from '@wisecom/atlas-core/services/shared/progress-rate';
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
-import { create_mailbox_progress_adapter } from '@/services/backup/tenant-backup-progress-adapter';
+import {
+  create_tenant_backup_tally,
+  run_mailbox_workers,
+  type TenantBackupPass,
+  type TenantBackupTally,
+} from '@/services/backup/tenant-mailbox-workers';
 
 const DEFAULT_CONCURRENCY = 4;
 const always_false = (): boolean => false;
@@ -45,16 +49,64 @@ export class DefaultTenantBackupOrchestrator implements ITenantBackupOrchestrato
     @inject(MANIFEST_REPOSITORY_TOKEN) private readonly _manifests: ManifestRepository,
   ) {}
 
+  /**
+   * Backs up every mailbox the tenant run selects, `concurrency` at a time, after failing the
+   * excluded mailboxes that already have backups. One mailbox's failure is recorded in its outcome
+   * and does not stop the others; a full storage target stops the run and is thrown with the
+   * mailboxes it never attempted.
+   */
   async backup_tenant(
     tenant_id: string,
     options: TenantBackupOptions = {},
   ): Promise<TenantBackupResult> {
-    const start = Date.now();
+    const pass = this.start_tenant_pass(tenant_id, options);
     const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
-    const should_interrupt = options.should_interrupt ?? always_false;
-    const should_force_stop = options.should_force_stop ?? always_false;
-    const progress = options.progress;
 
+    const { all, mailboxes, excluded } = await this.discover_backup_mailboxes(
+      tenant_id,
+      pass.progress,
+    );
+
+    const outcomes = await this.report_excluded_with_history(tenant_id, excluded);
+    const tally = create_tenant_backup_tally(mailboxes, outcomes);
+
+    await run_mailbox_workers(pass, tally, Math.min(concurrency, mailboxes.length));
+
+    pass.progress?.finish();
+
+    throw_if_tenant_storage_full(tally);
+
+    return {
+      outcomes,
+      total_mailboxes: all.length,
+      succeeded: tally.done_count,
+      failed: tally.error_count,
+      interrupted: pass.should_interrupt(),
+      elapsed_ms: Date.now() - pass.start,
+    };
+  }
+
+  /** Captures the run's start time, controls and progress reporter for its workers. */
+  private start_tenant_pass(tenant_id: string, options: TenantBackupOptions): TenantBackupPass {
+    return {
+      backup: this._backup,
+      tenant_id,
+      options,
+      start: Date.now(),
+      should_interrupt: options.should_interrupt ?? always_false,
+      should_force_stop: options.should_force_stop ?? always_false,
+      progress: options.progress,
+    };
+  }
+
+  /**
+   * Lists the tenant's mailboxes and splits them into those the run backs up and those it excludes,
+   * logging the counts and announcing how many will be backed up.
+   */
+  private async discover_backup_mailboxes(
+    tenant_id: string,
+    progress: TenantProgressReporter | undefined,
+  ): Promise<DiscoveredMailboxes> {
     const all = await this._discovery.list_tenant_mailboxes(tenant_id);
     const mailboxes = all.filter(is_backed_up_by_tenant_run);
     const excluded = all.filter((m) => !is_backed_up_by_tenant_run(m));
@@ -67,86 +119,7 @@ export class DefaultTenantBackupOrchestrator implements ITenantBackupOrchestrato
         `${lookup_failed_count} skipped after a failed mailboxSettings lookup)`,
     );
     progress?.set_mailbox_count(mailboxes.length);
-
-    const outcomes = await this.report_excluded_with_history(tenant_id, excluded);
-    const pending = [...mailboxes];
-    let capacity: StorageFullError | undefined;
-    let done_count = 0;
-    let error_count = outcomes.length;
-    let global_stored = 0;
-    let global_deduped = 0;
-
-    const run_worker = async (slot: number): Promise<void> => {
-      while (!capacity && pending.length > 0 && !should_interrupt()) {
-        const mailbox = pending.shift()!;
-        progress?.mark_mailbox_active(slot, mailbox.mail);
-
-        try {
-          const result = await this._backup.sync_mailbox(tenant_id, mailbox.user_id, {
-            owner_email: mailbox.mail,
-            owner_display_name: mailbox.display_name,
-            force_full: options.force_full,
-            page_size: options.page_size,
-            object_lock_request: options.object_lock_request,
-            object_lock_policy: options.object_lock_policy,
-            should_interrupt,
-            should_force_stop,
-            create_progress: create_mailbox_progress_adapter(slot, progress),
-          });
-
-          global_stored += result.summary.stored;
-          global_deduped += result.summary.deduplicated;
-          done_count++;
-          progress?.mark_mailbox_done(
-            slot,
-            mailbox.mail,
-            result.summary.stored,
-            result.summary.deduplicated,
-          );
-          outcomes.push({ owner_id: mailbox.user_id, owner_email: mailbox.mail, result });
-        } catch (err) {
-          capacity ??= find_storage_full_error(err);
-          const msg = err instanceof Error ? err.message : String(err);
-          error_count++;
-          progress?.mark_mailbox_error(slot, mailbox.mail, msg);
-          outcomes.push({ owner_id: mailbox.user_id, owner_email: mailbox.mail, error: msg });
-          logger.error(`Mailbox ${mailbox.mail} failed: ${msg}`);
-        }
-
-        const elapsed = Date.now() - start;
-        const rate = calc_rate(global_stored + global_deduped, elapsed);
-        const eta =
-          rate > 0
-            ? (pending.length * (elapsed / Math.max(done_count + error_count, 1))) / 1000
-            : 0;
-        progress?.update_totals(done_count, error_count, pending.length, rate, eta);
-      }
-    };
-
-    const worker_count = Math.min(concurrency, mailboxes.length);
-    const workers: Promise<void>[] = [];
-    for (let i = 0; i < worker_count; i++) {
-      workers.push(run_worker(i));
-    }
-    await Promise.all(workers);
-
-    progress?.finish();
-
-    if (capacity) {
-      throw new StorageFullError({
-        cause: capacity,
-        unattempted_owners: pending.map((mailbox) => mailbox.mail || mailbox.user_id),
-      });
-    }
-
-    return {
-      outcomes,
-      total_mailboxes: all.length,
-      succeeded: done_count,
-      failed: error_count,
-      interrupted: should_interrupt(),
-      elapsed_ms: Date.now() - start,
-    };
+    return { all, mailboxes, excluded };
   }
 
   /**
@@ -185,6 +158,23 @@ export class DefaultTenantBackupOrchestrator implements ITenantBackupOrchestrato
       if (err instanceof NotFoundError) return [];
       throw err;
     }
+  }
+}
+
+/** The tenant's mailboxes, and the split between those the run backs up and those it excludes. */
+interface DiscoveredMailboxes {
+  readonly all: TenantMailbox[];
+  readonly mailboxes: TenantMailbox[];
+  readonly excluded: TenantMailbox[];
+}
+
+/** Throws a storage-full error naming the mailboxes the run never attempted, if storage filled. */
+function throw_if_tenant_storage_full(tally: TenantBackupTally): void {
+  if (tally.capacity) {
+    throw new StorageFullError({
+      cause: tally.capacity,
+      unattempted_owners: tally.pending.map((mailbox) => mailbox.mail || mailbox.user_id),
+    });
   }
 }
 
