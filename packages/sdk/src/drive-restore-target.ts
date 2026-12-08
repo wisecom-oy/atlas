@@ -1,12 +1,10 @@
 import {
-  NotFoundError,
   SHAREPOINT_CONNECTOR_TOKEN,
   type OneDriveRestoreOptions,
   type SharePointRestoreOptions,
   type SharePointSiteConnector,
 } from '@wisecom/atlas-types';
-import { graph_status_of } from '@wisecom/atlas-m365-graph';
-import { resolve_owner_object_id } from '@/owner-resolution';
+import { resolve_target_owner_id, rethrow_target_not_found } from '@/restore-target-lookup';
 import type { RestoreSide } from '@/target-tenant';
 
 /**
@@ -20,8 +18,11 @@ export async function resolve_onedrive_restore_target(
 ): Promise<OneDriveRestoreOptions> {
   const target = options.target_owner_id;
   if (!needs_lookup(target, options)) return options;
-  const target_owner_id = await rethrow_target_not_found(target, 'owner', () =>
-    resolve_owner_object_id(side.target_identity, tenant_id, target),
+  const target_owner_id = await resolve_target_owner_id(
+    side.target_identity,
+    tenant_id,
+    target,
+    'owner',
   );
   return { ...options, target_owner_id };
 }
@@ -56,28 +57,4 @@ function needs_lookup(
   options: { readonly should_interrupt?: () => boolean },
 ): target is string {
   return target !== undefined && target !== '' && options.should_interrupt?.() !== true;
-}
-
-/**
- * Runs a target lookup, reporting an absent target (a Graph `404`, or the identity resolver's own
- * `NotFoundError`) as a `NotFoundError` that names it as the restore target. Any other failure,
- * such as a `403` or an outage, is passed on unchanged: it says Graph could not answer, not that
- * the target is absent.
- */
-async function rethrow_target_not_found<T>(
-  target: string,
-  kind: 'owner' | 'site',
-  lookup: () => Promise<T>,
-): Promise<T> {
-  try {
-    return await lookup();
-  } catch (err) {
-    if (!(err instanceof NotFoundError) && graph_status_of(err) !== 404) throw err;
-    throw new NotFoundError(
-      `Restore target ${kind} "${target}" was not found in Microsoft Graph.`,
-      {
-        cause: err,
-      },
-    );
-  }
 }

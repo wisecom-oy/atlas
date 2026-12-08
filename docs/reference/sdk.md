@@ -210,9 +210,10 @@ Methods accept the same identifiers as the CLI and normalize them the same way.
 | `teams`                                       | Graph team ID (GUID)                                                       | Trimmed, lowercased, and checked as a GUID. No Graph call                                             |
 
 - A failed lookup throws, so a mistyped address fails instead of addressing an empty scope. Lookups are cached per instance. `resolveUser` and `resolveSite` are available on their own.
-- An address Microsoft Graph answers `404` for, after 3 reads in about 6 s, resolves to its entry in the identity registry when one exists. A Graph outage that spends the lookup's retry budget throws `GraphUnavailableError` or `ThrottledError` rather than falling back, because the method's next Graph call would spend a second budget on the same outage.
+- An owner address Microsoft Graph answers `404` for, after 3 reads in about 6 s, resolves to its entry in the identity registry when one exists. A Graph outage that spends the lookup's retry budget throws `GraphUnavailableError` or `ThrottledError` rather than falling back, because the method's next Graph call would spend a second budget on the same outage.
 - Methods that only read stored backups (`verify`, `save`, `saveMailbox`, `listSnapshots`, `getSnapshot`, `listSnapshotSummaries`, `listFileVersions`, `listPermissions`, `getStats`, `getMailboxStats`) wait at most 15 s for Graph when the identity registry holds the address, then use the registry entry and log a warning. See [Owner lookup](/operations/reliability#owner-lookup).
 - Backups record the resolved email and display name in the snapshot, so later listings show readable owners. Object paths always use the object ID.
+- A restore target (`targetMailbox`, `targetMailboxId`, `targetOwnerId`) is a live user, so it is looked up through Microsoft Graph alone, as the CLI's `--target` and `--target-owner` are. It never falls back to the identity registry and is never recorded in it, and a `404` rejects with `NotFoundError` naming the target before anything is written.
 - Object IDs and site IDs are lowercased before they become part of an object path, so two spellings of one ID address one tree. Graph item IDs (`fileId`, `itemId`) are case-sensitive and never changed. `fileFilter` compares them case-insensitively.
 - Outlook data written by v5 used the SMTP address in its paths and is not reachable under object-ID paths. See [Migrating to v6](/migration/v6).
 
@@ -786,7 +787,7 @@ The target takes the same forms as the CLI's `--target-owner` and `--target-site
 | `targetOwnerId` | An email or an Entra object ID                               | An email is resolved, an ID is used as given |
 | `targetSiteId`  | A site URL, `hostname:/sites/<name>`, or a composite site ID | Always looked up, because the site is live   |
 
-- The lookup runs in the tenant the restore writes to, which is the destination tenant when `targetTenant` is set.
+- The lookup goes through Microsoft Graph alone, in the tenant the restore writes to, which is the destination tenant when `targetTenant` is set. See [Identifiers](#identifiers).
 - When the lookup finds no such target, the call rejects with `NotFoundError` naming it, before any file is written. Any other lookup failure, such as a `403` or an outage, rejects with that error.
 - The resolved site ID drops its hostname, as the source site's does, so `contoso.sharepoint.com,<siteGuid>,<webGuid>` names the same site as `<siteGuid>,<webGuid>`.
 
@@ -1593,7 +1594,7 @@ await atlas.outlook.restore('snapshot-id', {
 | `onedrive.restore`       | `targetOwnerId`        |
 | `sharepoint.restore`     | `targetSiteId`         |
 
-- **Who does what.** The instance reads and decrypts the backup with its own S3 credentials and passphrase. The handle's credentials perform every Microsoft Graph write. A target given as an email is looked up in the destination tenant and never written to the instance's identity registry.
+- **Who does what.** The instance reads and decrypts the backup with its own S3 credentials and passphrase. The handle's credentials perform every Microsoft Graph write. A target given as an email is looked up in the destination tenant through Graph alone.
 - **Explicit target required.** Object IDs differ between tenants, so a restore with `targetTenant` and no target fails with a `TypeError` before any Graph or storage call. A `targetTenant` that `createTenant` did not return fails with `ConfigError`.
 - **Outlook needs only the target mailbox.** An Outlook restore names folders from what the snapshots recorded, so it sends Graph requests only for the target mailbox. The same holds for `outlook.save` and `outlook.saveMailbox` of a user Microsoft 365 no longer serves. Snapshots written before Atlas 5.2.3 record no folders, and restoring one needs the source mailbox, which the destination tenant cannot see, so the restore rejects with `NotFoundError` before writing a message.
 - **Handle checks.** `createTenant` checks formats without network I/O: `tenantId` is a GUID or an `*.onmicrosoft.com` domain, `clientId` a GUID, `clientSecret` a single token. The secret is kept in a private field, so `JSON.stringify` and `console.log` of the handle never print it.

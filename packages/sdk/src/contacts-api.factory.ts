@@ -29,6 +29,7 @@ import {
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import { adapt_operation_options, adapt_required_operation_options } from '@/operation-options';
 import { adapt_prune_options } from '@/snapshot-prune-options';
+import { resolve_target_owner_id } from '@/restore-target-lookup';
 import { resolve_owner_object_id } from '@/owner-resolution';
 import { split_target_tenant, with_restore_side } from '@/target-tenant';
 
@@ -62,10 +63,11 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
     if (adapted.target_mailbox_id === undefined || adapted.should_interrupt?.() === true) {
       return adapted;
     }
-    const target_mailbox_id = await resolve_owner_object_id(
+    const target_mailbox_id = await resolve_target_owner_id(
       target_identity,
       tenant_id,
       adapted.target_mailbox_id,
+      'mailbox',
     );
     return { ...adapted, target_mailbox_id };
   };
