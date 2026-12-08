@@ -58,7 +58,7 @@ async function process_file(item: DriveDeltaItem, err: unknown): Promise<unknown
     item,
     'owner-1',
     {} as TenantContext,
-    vi.fn(),
+    { refetch_item: vi.fn() },
   ).then(
     (value) => ({ value }),
     (error: unknown) => ({ error }),
@@ -144,7 +144,7 @@ describe('process_drive_backup_file on the large-file path', () => {
       LARGE_ITEM,
       'owner-1',
       {} as TenantContext,
-      refetch,
+      { refetch_item: refetch },
     );
 
     expect(outcome).toBeUndefined();

@@ -12,7 +12,8 @@ import {
 import type {
   DriveAccessGrantRequest,
   DriveFolderColor,
-  DriveFileSystemInfo,
+  DriveUploadOptions,
+  DriveUploadTarget,
   DriveLinkRequest,
   DrivePermission,
   DriveSharingConnector,
@@ -165,47 +166,19 @@ export class GraphOneDriveConnector implements OneDriveConnector {
   }
 
   async upload_small_file(
-    _tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: Buffer,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined> {
-    return graph_onedrive_upload_small_file(
-      this._client,
-      owner_id,
-      drive_id,
-      parent_id,
-      file_name,
-      content,
-      conflict_behavior,
-      file_system_info,
-    );
+    return graph_onedrive_upload_small_file(this._client, target, content, options);
   }
 
   async upload_large_file(
-    _tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: LargeFileContent,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined> {
-    return graph_onedrive_upload_large_file(
-      this._client,
-      owner_id,
-      drive_id,
-      parent_id,
-      file_name,
-      content,
-      conflict_behavior,
-      file_system_info,
-    );
+    return graph_onedrive_upload_large_file(this._client, target, content, options);
   }
 
   /** Reads non-inherited permissions for many items, 20 per `$batch` request. */

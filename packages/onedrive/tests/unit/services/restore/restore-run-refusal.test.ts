@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AuthError,
   MissingGraphPermissionsError,
+  type DriveUploadTarget,
   type OneDriveConnector,
   type OneDriveManifestEntry,
   type OneDriveManifestRepository,
@@ -68,9 +69,9 @@ function make_service(upload_failure?: () => unknown) {
   const connector = {
     list_drives: vi.fn().mockResolvedValue([{ drive_id: 'drive-1', drive_name: 'Documents' }]),
     create_folder: vi.fn().mockResolvedValue('folder-1'),
-    upload_small_file: vi.fn(async (...args: unknown[]) => {
-      if (args[4] === 'file-2.docx' && upload_failure) throw upload_failure();
-      return `item-${String(args[4])}`;
+    upload_small_file: vi.fn(async (target: DriveUploadTarget) => {
+      if (target.file_name === 'file-2.docx' && upload_failure) throw upload_failure();
+      return `item-${target.file_name}`;
     }),
     upload_large_file: vi.fn(),
   } as unknown as OneDriveConnector;
@@ -85,7 +86,7 @@ function make_service(upload_failure?: () => unknown) {
 
 /** File names the restore sent, in order. */
 function uploaded_names(connector: OneDriveConnector): unknown[] {
-  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => call[4]);
+  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => call[0].file_name);
 }
 
 beforeEach(() => {

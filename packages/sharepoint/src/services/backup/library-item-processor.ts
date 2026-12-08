@@ -164,14 +164,10 @@ export async function process_delta_item(
 
   // Deduplicated content still owes versions when an earlier run stopped before capturing them.
   const version_result = await capture_owed_file_versions(
-    connector,
+    { connector, ctx, owner_id: site_id, snapshot_id: run.snapshot_id, abort_signal },
     item,
-    site_id,
-    run.snapshot_id,
-    ctx,
     versions,
     result.deduplicated,
-    abort_signal,
   );
   if (version_result) {
     accumulate_version_stats(version_result, version_stats, (s, u, f) => {

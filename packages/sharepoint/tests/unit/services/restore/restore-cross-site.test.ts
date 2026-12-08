@@ -107,17 +107,19 @@ describe('SharePointRestoreService cross-site routing', () => {
 
     expect(result.files_restored).toBe(1);
     expect(connector.upload_small_file).toHaveBeenCalledWith(
-      'tenant',
-      TARGET_SITE,
-      'target-drive',
-      expect.any(String),
-      'report.docx',
+      {
+        tenant_id: 'tenant',
+        owner_id: TARGET_SITE,
+        drive_id: 'target-drive',
+        parent_id: expect.any(String),
+        file_name: 'report.docx',
+      },
       CONTENT,
-      'rename',
-      undefined,
+      { conflict_behavior: 'rename', file_system_info: undefined },
     );
     // The source library must not be touched, by site or by drive.
-    const [, site_arg, drive_arg] = vi.mocked(connector.upload_small_file).mock.calls[0]!;
+    const { owner_id: site_arg, drive_id: drive_arg } = vi.mocked(connector.upload_small_file).mock
+      .calls[0]![0];
     expect(site_arg).not.toBe(SOURCE_SITE);
     expect(drive_arg).not.toBe(SOURCE_DRIVE);
   });
@@ -155,7 +157,9 @@ describe('SharePointRestoreService cross-site routing', () => {
       target_site_id: TARGET_SITE,
     });
 
-    expect(vi.mocked(connector.upload_small_file).mock.calls[0]![2]).toBe('target-tiedostot');
+    expect(vi.mocked(connector.upload_small_file).mock.calls[0]![0].drive_id).toBe(
+      'target-tiedostot',
+    );
   });
 
   it('reports an error instead of guessing when no target library matches', async () => {
@@ -241,7 +245,7 @@ describe('SharePointRestoreService cross-site routing', () => {
     });
 
     // "Documents" still matches by name; "Policies" has nowhere to go and is refused.
-    expect(vi.mocked(connector.upload_small_file).mock.calls.map((c) => c[2])).toEqual([
+    expect(vi.mocked(connector.upload_small_file).mock.calls.map((c) => c[0].drive_id)).toEqual([
       'target-docs',
     ]);
     expect(result.files_skipped).toBe(1);
@@ -277,14 +281,15 @@ describe('SharePointRestoreService cross-site routing', () => {
 
     expect(result.files_restored).toBe(1);
     expect(connector.upload_small_file).toHaveBeenCalledWith(
-      'tenant',
-      SOURCE_SITE,
-      SOURCE_DRIVE,
-      expect.any(String),
-      'report.docx',
+      {
+        tenant_id: 'tenant',
+        owner_id: SOURCE_SITE,
+        drive_id: SOURCE_DRIVE,
+        parent_id: expect.any(String),
+        file_name: 'report.docx',
+      },
       CONTENT,
-      'rename',
-      undefined,
+      { conflict_behavior: 'rename', file_system_info: undefined },
     );
     // Same-site restore must not pay for a library lookup it cannot use.
     expect(connector.list_document_libraries).not.toHaveBeenCalled();
@@ -297,6 +302,6 @@ describe('SharePointRestoreService cross-site routing', () => {
     });
 
     expect(result.files_restored).toBe(1);
-    expect(vi.mocked(connector.upload_small_file).mock.calls[0]![2]).toBe(SOURCE_DRIVE);
+    expect(vi.mocked(connector.upload_small_file).mock.calls[0]![0].drive_id).toBe(SOURCE_DRIVE);
   });
 });

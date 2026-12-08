@@ -76,7 +76,11 @@ describe('version download size check (issue #616)', () => {
     } as unknown as DriveContentConnector;
 
     const failure = await capture_failure(
-      store_version_content(KEYS, connector, ITEM, 'owner-1', ctx, make_version(4096)),
+      store_version_content(
+        { keys: KEYS, connector, ctx, owner_id: 'owner-1' },
+        ITEM,
+        make_version(4096),
+      ),
     );
 
     expect(failure.source).toBeInstanceOf(DownloadIntegrityError);
@@ -92,11 +96,8 @@ describe('version download size check (issue #616)', () => {
 
     const failure = await capture_failure(
       store_version_content(
-        KEYS,
-        connector,
+        { keys: KEYS, connector, ctx, owner_id: 'owner-1' },
         ITEM,
-        'owner-1',
-        ctx,
         make_version(LARGE_FILE_THRESHOLD),
       ),
     );
@@ -112,11 +113,8 @@ describe('version download size check (issue #616)', () => {
     } as unknown as DriveContentConnector;
 
     const stored = await store_version_content(
-      KEYS,
-      connector,
+      { keys: KEYS, connector, ctx, owner_id: 'owner-1' },
       ITEM,
-      'owner-1',
-      ctx,
       make_version(4096),
     );
 

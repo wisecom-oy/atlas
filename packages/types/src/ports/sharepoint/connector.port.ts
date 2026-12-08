@@ -2,6 +2,7 @@ import type { DriveFileSystemInfo, DriveItemIdentity } from '@/domain/drive/item
 import type { DriveSharingConnector } from '@/ports/drive/drive-sharing.port';
 import type { DriveFolderColorConnector } from '@/ports/drive/folder-color.port';
 import type { LargeFileContent } from '@/ports/drive/large-file-content.port';
+import type { DriveUploadOptions, DriveUploadTarget } from '@/ports/drive/upload-target.port';
 /**
  * What a listed site is. `file_storage_container` is a SharePoint Embedded container (web URL under
  * `/contentstorage/`): Graph refuses it to an app that holds only `Sites` permissions, because it
@@ -165,14 +166,9 @@ export interface SharePointSiteConnector extends DriveSharingConnector, DriveFol
 
   /** Uploads a small file (< 4 MiB) to a document library. */
   upload_small_file(
-    tenant_id: string,
-    site_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: Buffer,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined>;
 
   /**
@@ -180,13 +176,8 @@ export interface SharePointSiteConnector extends DriveSharingConnector, DriveFol
    * item's id when Graph returned it, which a permission restore needs.
    */
   upload_large_file(
-    tenant_id: string,
-    site_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: LargeFileContent,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined>;
 }

@@ -95,9 +95,9 @@ describe('OneDriveVersionRestoreService', () => {
     expect(result.files_restored).toBe(1);
     expect(result.placement).toBe('copy');
     const [call] = vi.mocked(mocks.connector.upload_small_file).mock.calls;
-    expect(call?.[4]).toBe('Report (restored 2026-03-01T08-15-00Z).docx');
+    expect(call?.[0].file_name).toBe('Report (restored 2026-03-01T08-15-00Z).docx');
     // 'fail' rather than 'replace': a copy must never overwrite a real file.
-    expect(call?.[6]).toBe('fail');
+    expect(call?.[2]?.conflict_behavior).toBe('fail');
   });
 
   it('uploads over the original path only when in-place is asked for', async () => {
@@ -110,10 +110,10 @@ describe('OneDriveVersionRestoreService', () => {
     });
 
     const [call] = vi.mocked(mocks.connector.upload_small_file).mock.calls;
-    expect(call?.[4]).toBe('Report.docx');
+    expect(call?.[0].file_name).toBe('Report.docx');
     // Microsoft 365 records this as a new version and keeps the poisoned one,
     // so nothing is destroyed even here.
-    expect(call?.[6]).toBe('replace');
+    expect(call?.[2]?.conflict_behavior).toBe('replace');
     expect(result.restored[0]?.restored_to).toBe('/Documents/Report.docx');
   });
 
@@ -125,7 +125,7 @@ describe('OneDriveVersionRestoreService', () => {
     // Issue #242: without this the restored file is stamped with the restore
     // time and looks authored during the incident.
     const [call] = vi.mocked(mocks.connector.upload_small_file).mock.calls;
-    expect(call?.[7]).toEqual({ last_modified_at: '2026-03-01T08:15:00.000Z' });
+    expect(call?.[2]?.file_system_info).toEqual({ last_modified_at: '2026-03-01T08:15:00.000Z' });
   });
 
   it('restores to the drive the version was recorded in, without listing drives', async () => {
@@ -138,7 +138,7 @@ describe('OneDriveVersionRestoreService', () => {
     await restore({ file_ref: 'file-1', version_id: '1.0' });
 
     const [call] = vi.mocked(mocks.connector.upload_small_file).mock.calls;
-    expect(call?.[2]).toBe('drive-second');
+    expect(call?.[0].drive_id).toBe('drive-second');
     expect(mocks.connector.list_drives).not.toHaveBeenCalled();
   });
 

@@ -133,11 +133,8 @@ async function write_drive_snapshot_to_archive(
     const integrity_failures: string[] = [];
     const { files_saved, files_skipped, errors } = await save_entries_to_archive(
       workload,
-      ctx,
-      file_archive,
+      { ctx, file_archive, skip_integrity, integrity_failures },
       entries,
-      skip_integrity,
-      integrity_failures,
       options,
     );
 
@@ -200,16 +197,25 @@ async function write_drive_snapshot_to_archive(
   }
 }
 
+/**
+ * The archive one save writes into, and how it reads entries for it. `integrity_failures` is the
+ * caller's own array, filled in place.
+ */
+interface ArchiveEntryWriter {
+  readonly ctx: TenantContext;
+  readonly file_archive: Parameters<typeof add_file_to_archive>[0];
+  readonly skip_integrity: boolean;
+  readonly integrity_failures: string[];
+}
+
 /** Saves sequential entries until cancellation, reporting partial counts. */
 async function save_entries_to_archive(
   workload: DriveWorkload,
-  ctx: TenantContext,
-  file_archive: Parameters<typeof add_file_to_archive>[0],
+  writer: ArchiveEntryWriter,
   entries: DriveManifestEntry[],
-  skip_integrity: boolean,
-  integrity_failures: string[],
   options: FileSaveOptions,
 ): Promise<{ files_saved: number; files_skipped: number; errors: string[] }> {
+  const { ctx, file_archive, skip_integrity, integrity_failures } = writer;
   let files_saved = 0;
   let files_skipped = 0;
   const errors: string[] = [];

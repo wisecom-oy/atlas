@@ -87,7 +87,9 @@ function deps_streaming(chunks: () => AsyncIterable<Buffer>): DriveLargeFileDeps
 
 /** Runs the shared file processor for the large item, settling to its value or its error. */
 function process_large(deps: DriveLargeFileDeps, ctx: TenantContext): Promise<unknown> {
-  return process_drive_backup_file(deps, CONNECTOR, ITEM, 'owner-1', ctx, vi.fn()).then(
+  return process_drive_backup_file(deps, CONNECTOR, ITEM, 'owner-1', ctx, {
+    refetch_item: vi.fn(),
+  }).then(
     (value) => ({ value }),
     (error: unknown) => ({ error }),
   );

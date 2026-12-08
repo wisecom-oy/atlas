@@ -26,14 +26,9 @@ export async function process_large_file(
   ctx: TenantContext,
   object_lock_policy?: StorageObjectLockPolicy,
 ): Promise<LargeFileResult> {
-  return process_large_drive_file(
-    ONEDRIVE_LARGE_FILE_DEPS,
-    connector,
-    item,
-    owner_id,
-    ctx,
+  return process_large_drive_file(ONEDRIVE_LARGE_FILE_DEPS, connector, item, owner_id, ctx, {
     object_lock_policy,
-  );
+  });
 }
 
 /** Removes leftover staging objects and incomplete multipart uploads. */

@@ -3,6 +3,8 @@ import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/gra
 import { restore_parent_path } from '@wisecom/atlas-core/services/shared/restore-destination';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
+  DriveUploadOptions,
+  DriveUploadTarget,
   LargeFileContent,
   OneDriveConnector,
   OutcomeUnknownFile,
@@ -107,26 +109,19 @@ async function upload_content(
   parent_id: string,
   content: LargeFileContent,
 ): Promise<string | undefined> {
-  if (Buffer.isBuffer(content)) {
-    return connector.upload_small_file(
-      target.tenant_id,
-      target.target_owner,
-      target.drive_id,
-      parent_id,
-      target.file_name,
-      content,
-      target.conflict,
-      entry.file_system_info,
-    );
-  }
-  return connector.upload_large_file(
-    target.tenant_id,
-    target.target_owner,
-    target.drive_id,
+  const upload_target: DriveUploadTarget = {
+    tenant_id: target.tenant_id,
+    owner_id: target.target_owner,
+    drive_id: target.drive_id,
     parent_id,
-    target.file_name,
-    content,
-    target.conflict,
-    entry.file_system_info,
-  );
+    file_name: target.file_name,
+  };
+  const options: DriveUploadOptions = {
+    conflict_behavior: target.conflict,
+    file_system_info: entry.file_system_info,
+  };
+  if (Buffer.isBuffer(content)) {
+    return connector.upload_small_file(upload_target, content, options);
+  }
+  return connector.upload_large_file(upload_target, content, options);
 }

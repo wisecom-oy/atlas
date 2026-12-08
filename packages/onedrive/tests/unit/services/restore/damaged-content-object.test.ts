@@ -99,7 +99,7 @@ function make_harness(damage: Damage, open_context?: () => Promise<unknown>) {
 
 /** File names the restore uploaded, in order. */
 function uploaded_names(connector: OneDriveConnector): string[] {
-  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => call[4]);
+  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => call[0].file_name);
 }
 
 describe('OneDrive restore past one damaged content object (issue #712)', () => {

@@ -96,7 +96,7 @@ function make_harness(entries: OneDriveManifestEntry[], target_drives: string[])
 
 /** The drive id each upload was addressed to, in call order. */
 function upload_drives(connector: OneDriveConnector): string[] {
-  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => String(call[2]));
+  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => String(call[0].drive_id));
 }
 
 describe('a snapshot spanning two drives', () => {

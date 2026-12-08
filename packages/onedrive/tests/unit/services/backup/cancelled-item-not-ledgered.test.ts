@@ -77,8 +77,7 @@ describe('a cancelled large-file download (issue #344)', () => {
         ITEM,
         'owner-1',
         make_ctx(),
-        async () => undefined,
-        cancel.signal,
+        { refetch_item: async () => undefined, abort_signal: cancel.signal },
       ),
     ).rejects.toThrow(/run cancelled/);
   });
@@ -90,7 +89,7 @@ describe('a cancelled large-file download (issue #344)', () => {
       ITEM,
       'owner-1',
       make_ctx(),
-      async () => undefined,
+      { refetch_item: async () => undefined },
     );
 
     expect(result).toBeUndefined();

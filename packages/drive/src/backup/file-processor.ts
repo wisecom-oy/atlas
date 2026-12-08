@@ -26,13 +26,20 @@ export interface FileProcessResult {
   size_bytes: number;
 }
 
+/** How one file's download is retried after a size change and cancelled. */
+export interface DriveFileDownloadControl {
+  /** Re-reads the item once if its size changed during the download (issue #759). */
+  readonly refetch_item: DriveItemRefetch;
+  readonly abort_signal?: AbortSignal | undefined;
+}
+
 /**
  * Downloads or deduplicates a single delta file item.
  *
- * `refetch_item` re-reads the item once if its size changed during the download (issue #759).
- * Undefined means the file's own fault ended the download; a failure outside the file throws
- * `TransientDownloadError` instead, so the caller can spare the file's ledger attempt (#857). A
- * storage failure is thrown unchanged at either size, so it fails the drive, not the file (#917).
+ * `control.refetch_item` re-reads the item once if its size changed during the download
+ * (issue #759). Undefined means the file's own fault ended the download; a failure outside the file
+ * throws `TransientDownloadError` instead, so the caller can spare the file's ledger attempt (#857).
+ * A storage failure is thrown unchanged at either size, so it fails the drive, not the file (#917).
  */
 export async function process_drive_backup_file(
   deps: DriveLargeFileDeps,
@@ -40,9 +47,9 @@ export async function process_drive_backup_file(
   item: DriveDeltaItem,
   owner_id: string,
   ctx: TenantContext,
-  refetch_item: DriveItemRefetch,
-  abort_signal?: AbortSignal,
+  control: DriveFileDownloadControl,
 ): Promise<FileProcessResult | undefined> {
+  const { refetch_item, abort_signal } = control;
   return attempt_with_size_refresh(
     item,
     refetch_item,
@@ -94,15 +101,9 @@ async function process_large_or_skip(
   abort_signal?: AbortSignal,
 ): Promise<FileProcessResult | undefined> {
   try {
-    const result = await process_large_drive_file(
-      deps,
-      connector,
-      item,
-      owner_id,
-      ctx,
-      undefined,
+    const result = await process_large_drive_file(deps, connector, item, owner_id, ctx, {
       abort_signal,
-    );
+    });
     // The stream verified its length against the planned size, so that is the stored length.
     return { ...result, size_bytes: item.size_bytes };
   } catch (err) {
