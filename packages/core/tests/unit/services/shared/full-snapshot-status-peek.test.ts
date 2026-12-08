@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthError, MailboxNotLicensedError, ThrottledError } from '@wisecom/atlas-types';
 import {
   peek_delta_containers,
-  resumable_container_links,
   summarize_delta_peeks,
   type DeltaPeekChanges,
 } from '@/services/shared/full-snapshot-status-peek';
@@ -27,35 +26,6 @@ function changes(
 }
 
 const LIMIT = { max_pages: STATUS_PEEK_MAX_PAGES };
-
-describe('resumable_container_links', () => {
-  const links = { 'c-1': 'link-1' };
-  const head = (snapshot_id: string | undefined, unreadable_keys: string[] = []) => ({
-    manifest: snapshot_id === undefined ? undefined : { snapshot_id },
-    unreadable_keys,
-  });
-
-  it('resumes the links of a cursor bound to the readable head', () => {
-    expect(resumable_container_links(links, 'snap-2', head('snap-2'))).toEqual(links);
-  });
-
-  it('keeps a cursor written before the binding while a head exists', () => {
-    expect(resumable_container_links(links, undefined, head('snap-1'))).toEqual(links);
-  });
-
-  it('drops the links of a cursor that outlived its snapshot (#704)', () => {
-    expect(resumable_container_links(links, 'snap-2', head('snap-1'))).toEqual({});
-  });
-
-  it('drops every link when no manifest exists, as for a mailbox never backed up', () => {
-    expect(resumable_container_links(undefined, undefined, head(undefined))).toEqual({});
-    expect(resumable_container_links(links, 'snap-1', head(undefined))).toEqual({});
-  });
-
-  it('drops every link while a newer manifest is unreadable, since the backup reads in full (#631)', () => {
-    expect(resumable_container_links(links, 'snap-2', head('snap-2', ['k']))).toEqual({});
-  });
-});
 
 describe('peek_delta_containers', () => {
   it('counts each container from its own link and reports it as backed up', async () => {

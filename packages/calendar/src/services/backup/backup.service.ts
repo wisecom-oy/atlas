@@ -7,7 +7,7 @@ import { apply_run_retention } from '@wisecom/atlas-core/services/shared/run-obj
 import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
 import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/cancellable-run';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
-import { resumable_container_links } from '@wisecom/atlas-core/services/shared/full-snapshot-status-peek';
+import { resumable_container_links } from '@wisecom/atlas-core/services/shared/delta-cursor-binding';
 import { inject, injectable } from 'inversify';
 import type {
   CalendarBackupOptions,

@@ -2,9 +2,9 @@ import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifi
 import {
   type DeltaContainerPeek,
   peek_delta_containers,
-  resumable_container_links,
   summarize_delta_peeks,
 } from '@wisecom/atlas-core/services/shared/full-snapshot-status-peek';
+import { resumable_container_links } from '@wisecom/atlas-core/services/shared/delta-cursor-binding';
 import { inject, injectable } from 'inversify';
 import type {
   ContactFolderStatus,

@@ -1,5 +1,4 @@
-import type { DeltaPageLimit, LatestReadableManifest } from '@wisecom/atlas-types';
-import { cursor_describes_head } from '@/services/shared/delta-cursor-binding';
+import type { DeltaPageLimit } from '@wisecom/atlas-types';
 import { STATUS_PEEK_MAX_PAGES } from '@/services/shared/status-peek-limits';
 import { describe_peek_error, rethrow_if_peek_fatal } from '@/services/shared/status-peek-error';
 import { logger } from '@/utils/logger';
@@ -66,21 +65,6 @@ export interface DeltaPeekSummary {
   readonly total_pending_changes: number;
   /** True when any row's count is a lower bound, so `total_pending_changes` is one too. */
   readonly pending_capped: boolean;
-}
-
-/**
- * The cursor links the next incremental backup would resume from, by the rule Calendar and
- * Contacts backups apply: none while a newer manifest is unreadable, since that run reads every
- * container in full (#631), and none once the cursor outlived its snapshot (#703, #704).
- */
-export function resumable_container_links(
-  links: Readonly<Record<string, string>> | undefined,
-  cursor_snapshot_id: string | undefined,
-  latest: LatestReadableManifest<{ readonly snapshot_id: string }>,
-): Readonly<Record<string, string>> {
-  if (latest.unreadable_keys.length > 0) return {};
-  if (!cursor_describes_head(cursor_snapshot_id, latest.manifest?.snapshot_id)) return {};
-  return links ?? {};
 }
 
 /**

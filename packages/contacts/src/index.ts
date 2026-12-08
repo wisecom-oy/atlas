@@ -2,8 +2,8 @@
  * The Contacts workload. Contacts and Calendar are the two mailbox workloads with full snapshots,
  * and they differ in values rather than behaviour, so their shared logic lives once in `core`
  * (#1040), in `full-snapshot-*` modules: the manifest store and save, the cursor store, the
- * catalog, verification, prune, deletion and quarantine flows, and the status peek with the
- * link-trust rule (`resumable_container_links`) that backup and status both apply.
+ * catalog, verification, prune, deletion and quarantine flows, and the status peek. The link-trust
+ * rule that backup and status both apply is `resumable_container_links` in `delta-cursor-binding`.
  *
  * What still pairs up by name with `packages/calendar` falls into two groups. Binders hold the
  * workload's values and stay one per workload: `container.ts`, `storage-keys.ts`, the manifest and
