@@ -15,10 +15,8 @@ import {
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
 import { run_owner_deletion } from '@wisecom/atlas-core/services/deletion/shared/leased-owner-deletion';
-import {
-  complete_snapshot_prune_target,
-  type PrunableSnapshot,
-} from '@wisecom/atlas-core/services/retention/complete-snapshot-prune-target';
+import type { PrunableSnapshot } from '@wisecom/atlas-core/services/retention/complete-snapshot-prune-target';
+import { full_snapshot_prune_target } from '@wisecom/atlas-core/services/retention/full-snapshot-prune-target';
 import type { SnapshotPruneTarget } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
 import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/snapshot-prune-run';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
@@ -63,27 +61,13 @@ export class CalendarSnapshotPruneService implements SnapshotPruneUseCase {
     ctx: TenantContext,
     mailbox: string,
   ): SnapshotPruneTarget<PrunableSnapshot<CalendarSnapshotManifest>> {
-    return complete_snapshot_prune_target({
+    return full_snapshot_prune_target({
       label: 'Calendar',
       ctx,
+      mailbox_id: mailbox,
+      manifests: this._manifests,
       manifest_prefix: calendar_manifest_prefix(mailbox),
       content_prefixes: [calendar_data_prefix(mailbox), calendar_attachment_prefix(mailbox)],
-      list_summaries: () => this._manifests.list_snapshot_summaries(ctx, mailbox),
-      read_manifest: async (key) => {
-        const manifest = await this._manifests.read_manifest_at(ctx, key);
-        return manifest === undefined
-          ? undefined
-          : {
-              snapshot_id: manifest.snapshot_id,
-              created_at: new Date(manifest.created_at),
-              stored: manifest,
-            };
-      },
-      forget_rows: async (snapshot_ids, lease) => {
-        for (const snapshot_id of snapshot_ids) {
-          await this._manifests.forget_snapshot_summary(ctx, mailbox, snapshot_id, lease);
-        }
-      },
       references_of: (manifest) =>
         manifest.entries.flatMap((entry) => [
           entry.storage_key,
