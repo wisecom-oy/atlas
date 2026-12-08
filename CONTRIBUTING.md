@@ -128,6 +128,12 @@ exceed it. It moves to an error once those are split. Until then each package's
 that removes warnings lowers the cap in the same package's `package.json`, so
 the room it frees is not reused.
 
+The parameter limit has one sanctioned exception: an Inversify constructor takes
+one injected port per parameter, and splitting it would only hide its
+dependencies. Such a constructor carries
+`// eslint-disable-next-line max-params -- DI constructor: one injected port per parameter`
+and nothing else does. Run-scoped values elsewhere travel in a context object.
+
 `target.push(...items)` passes every element as a separate call argument, and V8
 throws `RangeError: Maximum call stack size exceeded` once an array passes
 roughly 125k elements on Node 22. Manifest entry arrays from large folders and

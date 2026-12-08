@@ -24,7 +24,7 @@ function upload(client: Client, conflict_behavior: string): Promise<unknown> {
     client,
     { owner_id: SITE, drive_id: 'drive-1', parent_id: 'root', file_name: 'report.txt' },
     Buffer.from('hello'),
-    { conflict_behavior: conflict_behavior },
+    { conflict_behavior },
   ).catch((e: unknown) => e);
 }
 

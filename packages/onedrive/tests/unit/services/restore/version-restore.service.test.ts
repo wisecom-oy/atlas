@@ -96,6 +96,8 @@ describe('OneDriveVersionRestoreService', () => {
     expect(result.placement).toBe('copy');
     const [call] = vi.mocked(mocks.connector.upload_small_file).mock.calls;
     expect(call?.[0].file_name).toBe('Report (restored 2026-03-01T08-15-00Z).docx');
+    expect(call?.[0].tenant_id).toBe(TENANT_ID);
+    expect(call?.[0].owner_id).toBe(OWNER_ID);
     // 'fail' rather than 'replace': a copy must never overwrite a real file.
     expect(call?.[2]?.conflict_behavior).toBe('fail');
   });
