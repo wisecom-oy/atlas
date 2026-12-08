@@ -277,11 +277,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
       interrupted: state.interrupted,
       summary: summarize_run(
         scope,
-        state,
-        failed_roots,
-        ownership_warnings,
-        persisted,
-        saves,
+        { state, failed_roots, ownership_warnings, persisted, saves },
         report,
       ),
     };

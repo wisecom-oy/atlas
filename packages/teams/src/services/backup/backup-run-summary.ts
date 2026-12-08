@@ -65,6 +65,20 @@ export function empty_result(team_id: string): TeamsBackupResult {
   };
 }
 
+/** What the run's steps produced, which the summary reports on. */
+export interface RunOutcome {
+  /** The channel loop's state. */
+  readonly state: ChannelRunState;
+  /** Roots that failed this run and are still pending. */
+  readonly failed_roots: FailedItemLedger;
+  /** Warnings about channels the team does not own. */
+  readonly ownership_warnings: readonly string[];
+  /** The index step's result. */
+  readonly persisted: SnapshotPersistResult;
+  /** The channel shards this run saved. */
+  readonly saves: readonly ChannelSave[];
+}
+
 /**
  * Builds the run summary from the channel loop state and the index step's result. A run is healthy
  * only when it finished, failed no channel, and left no failed root behind. Only a healthy run
@@ -72,13 +86,10 @@ export function empty_result(team_id: string): TeamsBackupResult {
  */
 export function summarize_run(
   scope: BackupRunScope,
-  state: ChannelRunState,
-  failed_roots: FailedItemLedger,
-  ownership_warnings: string[],
-  persisted: SnapshotPersistResult,
-  saves: readonly ChannelSave[],
+  outcome: RunOutcome,
   report: RunReport,
 ): TeamsBackupSummary {
+  const { state, failed_roots, ownership_warnings, persisted, saves } = outcome;
   const healthy =
     !state.interrupted && state.errors.length === 0 && Object.keys(failed_roots).length === 0;
   const repaired = shards_repaired_in_place(saves);

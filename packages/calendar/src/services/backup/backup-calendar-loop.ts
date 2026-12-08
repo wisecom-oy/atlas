@@ -55,6 +55,13 @@ interface RunTotals {
   attachments_skipped: number;
 }
 
+/** The run-scoped values every calendar's sync shares. */
+interface CalendarLoopRun {
+  readonly deps: CalendarSyncDeps;
+  readonly reporter: BackupProgressReporter;
+  readonly totals: RunTotals;
+}
+
 /** Marks a synced calendar's progress row done, or failed when events failed or attachments were left out. */
 function report_calendar_outcome(
   reporter: BackupProgressReporter,
@@ -75,14 +82,13 @@ function report_calendar_outcome(
  * was interrupted inside it; a failed calendar keeps its previous state.
  */
 async function sync_one_calendar(
-  deps: CalendarSyncDeps,
+  run: CalendarLoopRun,
   calendar: GraphCalendar,
   index: number,
   previous: CalendarState,
   read_link: string | undefined,
-  reporter: BackupProgressReporter,
-  totals: RunTotals,
 ): Promise<{ readonly state: CalendarState; readonly interrupted: boolean }> {
+  const { deps, reporter, totals } = run;
   reporter.mark_active(index);
   try {
     const result = await sync_calendar(deps, calendar, previous.entries, read_link);
@@ -121,6 +127,7 @@ export async function sync_all_calendars(
 ): Promise<CalendarLoopOutcome> {
   const states: CalendarState[] = [];
   const totals: RunTotals = { errors: [], warnings: [], objects_stored: 0, attachments_skipped: 0 };
+  const run: CalendarLoopRun = { deps, reporter, totals };
   let interrupted = false;
   for (const [index, calendar] of calendars.entries()) {
     const previous = previous_state_for(calendar, state);
@@ -130,15 +137,7 @@ export async function sync_all_calendars(
       continue;
     }
     const link = state.read_links[calendar.id];
-    const outcome = await sync_one_calendar(
-      deps,
-      calendar,
-      index,
-      previous,
-      link,
-      reporter,
-      totals,
-    );
+    const outcome = await sync_one_calendar(run, calendar, index, previous, link);
     states.push(outcome.state);
     interrupted = outcome.interrupted;
     emit_operation_progress(control, {
