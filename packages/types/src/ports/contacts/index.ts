@@ -35,6 +35,7 @@ export type {
   ContactsSdkStoredPhoto,
   ContactsSdkSaveOptions,
   ContactsSdkSaveResult,
+  ContactsSdkStatusResult,
 } from '@/ports/contacts/api.port';
 export type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
 export type {
@@ -42,3 +43,8 @@ export type {
   ContactsSaveOptions,
   ContactsSaveResult,
 } from '@/ports/contacts/save.port';
+export type {
+  ContactFolderStatus,
+  ContactsStatusResult,
+  ContactsStatusUseCase,
+} from '@/ports/contacts/status.port';

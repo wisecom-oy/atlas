@@ -5,6 +5,7 @@ import {
   CONTACTS_QUARANTINE_USE_CASE_TOKEN,
   CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   CONTACTS_SAVE_USE_CASE_TOKEN,
+  CONTACTS_STATUS_USE_CASE_TOKEN,
   CONTACTS_BACKUP_USE_CASE_TOKEN,
   CONTACTS_CATALOG_USE_CASE_TOKEN,
   CONTACTS_CONNECTOR_TOKEN,
@@ -28,6 +29,7 @@ import { ContactsVerificationService } from '@/services/verification/verificatio
 import { ContactsQuarantineService } from '@/services/quarantine/quarantine.service';
 import { ContactsSnapshotPruneService } from '@/services/retention/prune.service';
 import { ContactsSaveService } from '@/services/save/save.service';
+import { ContactsStatusService } from '@/services/status/status.service';
 
 /** Registers contacts DI bindings. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first. */
 export function bind_contacts(container: Container): void {
@@ -82,6 +84,7 @@ export function bind_contacts(container: Container): void {
     .to(ContactsQuarantineService)
     .inSingletonScope();
   container.bind(CONTACTS_SAVE_USE_CASE_TOKEN).to(ContactsSaveService).inSingletonScope();
+  container.bind(CONTACTS_STATUS_USE_CASE_TOKEN).to(ContactsStatusService).inSingletonScope();
   container
     .bind(CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
     .to(ContactsSnapshotPruneService)

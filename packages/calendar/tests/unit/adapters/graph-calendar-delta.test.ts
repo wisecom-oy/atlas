@@ -41,6 +41,23 @@ describe('fetch_calendar_delta full reads', () => {
     expect(calls.map((c) => c.url)).toEqual([expect.stringContaining(FULL_PATH), NEXT_PAGE]);
   });
 
+  it('reads the whole calendar with GET requests and no calendarView time window', async () => {
+    const { client, calls } = client_for((call) => {
+      if (call.url === NEXT_PAGE) return { value: [{ id: 'e2' }], '@odata.deltaLink': FRESH_LINK };
+      return { value: [{ id: 'e1' }], '@odata.nextLink': NEXT_PAGE };
+    });
+
+    await fetch_calendar_delta(client, MAILBOX, CALENDAR);
+
+    // Status peeks through this same call, so it counts the events a backup would read and
+    // changes nothing in the mailbox: the delta is per calendar and not bounded by a date range.
+    const first = new URL(calls[0]!.url, 'https://graph.example.com');
+    expect(first.pathname).toBe(FULL_PATH);
+    expect(first.searchParams.has('startDateTime')).toBe(false);
+    expect(first.searchParams.has('endDateTime')).toBe(false);
+    expect(calls.map((c) => c.method)).toEqual(['get', 'get']);
+  });
+
   it('asks the first full read for the fields a restore needs', async () => {
     const { client, calls } = client_for(() => ({ value: [], '@odata.deltaLink': FRESH_LINK }));
 

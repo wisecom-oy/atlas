@@ -1,3 +1,5 @@
+import type { LatestReadableManifest } from '@wisecom/atlas-types';
+
 /**
  * Whether a delta cursor still describes the newest readable snapshot, so its links may be resumed.
  *
@@ -16,4 +18,19 @@ export function cursor_describes_head(
 ): boolean {
   if (head_snapshot_id === undefined) return false;
   return cursor_snapshot_id === undefined || cursor_snapshot_id === head_snapshot_id;
+}
+
+/**
+ * The cursor links the next incremental backup would resume from, by the rule Calendar and
+ * Contacts backups apply: none while a newer manifest is unreadable, since that run reads every
+ * container in full (#631), and none once the cursor outlived its snapshot (#703, #704).
+ */
+export function resumable_container_links(
+  links: Readonly<Record<string, string>> | undefined,
+  cursor_snapshot_id: string | undefined,
+  latest: LatestReadableManifest<{ readonly snapshot_id: string }>,
+): Readonly<Record<string, string>> {
+  if (latest.unreadable_keys.length > 0) return {};
+  if (!cursor_describes_head(cursor_snapshot_id, latest.manifest?.snapshot_id)) return {};
+  return links ?? {};
 }

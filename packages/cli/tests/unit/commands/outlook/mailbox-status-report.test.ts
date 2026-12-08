@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FolderStatus, MailboxStatusResult } from '@wisecom/atlas-types';
-import { print_mailbox_status } from '@/commands/outlook/status-presenter';
+import { print_mailbox_status } from '@/commands/outlook/mailbox-status-report';
 
 function folder(overrides: Partial<FolderStatus>): FolderStatus {
   return {

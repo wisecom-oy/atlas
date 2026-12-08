@@ -12,6 +12,9 @@ Atlas backs up each user's personal Outlook contacts: every contact folder inclu
 # Back up one mailbox, incrementally
 atlas contacts backup -m user@example.com
 
+# See what the next backup would pick up, without running it
+atlas contacts status -m user@example.com
+
 # List snapshots, then check one
 atlas contacts list -m user@example.com
 atlas contacts verify -m user@example.com -s ct-snap-1735689600000-a1b2c3
@@ -57,7 +60,7 @@ Not backed up:
 
 | Operation                  | Microsoft Graph application permission         |
 | -------------------------- | ---------------------------------------------- |
-| Backup                     | `Contacts.Read`                                |
+| Backup, status             | `Contacts.Read`                                |
 | Restore                    | `Contacts.ReadWrite`                           |
 | List, verify, save, delete | None: these read and write backup storage only |
 
@@ -70,7 +73,7 @@ The mailbox must hold an Exchange Online license. Microsoft Graph does not serve
 | Missing permission   | `ATLAS_AUTH_DENIED`, naming the permission to add              | `4`  |
 | Unlicensed mailbox   | `MailboxNotLicensedError` (`ATLAS_MAILBOX_NOT_LICENSED`)       | `4`  |
 
-Both end a backup or restore at once, because no further request can succeed.
+Both end a backup, restore, or status at once, because no further request can succeed.
 
 A `404` or `400` on the folder listing is read again, 3 reads in about 6 s, before the run ends on it. One that persists ends the run before anything is written: with `ATLAS_NOT_FOUND` (exit `7`) when the mailbox's user is gone from the directory too, and with `ATLAS_GRAPH_UNAVAILABLE` (exit `3`) otherwise. See [The first read of a run](/operations/reliability#first-reads-of-a-run).
 
@@ -241,6 +244,23 @@ Folder and file names are the display name, letters and digits only, followed by
 It holds every contact of the snapshot in clear text. Store and transfer it as you would the mailbox itself, and delete it when it has served its purpose. See [Exports leave the encryption boundary](/security#exports-leave-the-encryption-boundary).
 :::
 
+### status
+
+Reports how many contact changes the next backup would pick up, per folder, without running it.
+
+```bash
+atlas contacts status -m user@example.com
+```
+
+Status reads each folder's `contacts/delta` from its saved sync checkpoint, the same request the backup sends, and discards the checkpoint Microsoft Graph returns. It writes no snapshot, checkpoint, or lease, so the next backup still reads every change status counted. A scheduler can run it before each backup to skip mailboxes with nothing pending.
+
+- **Delta items, not stored changes.** `Pending` counts what each folder's delta reports: contacts created or changed, and contacts deleted. That is what the next backup reads, which can exceed what it stores. A contact created and deleted since the last backup counts once and leaves the snapshot unchanged.
+- **Bounded cost.** Status lists the folders, then reads at most 5 delta pages per folder, the cap `outlook status` uses. A folder with more pending changes shows the count it reached followed by `+` (`pendingCapped` in the SDK). Photos are not read.
+- **`never backed up`.** A folder with no usable checkpoint: the mailbox was never backed up, the folder is new, or `delete -s` or `quarantine` removed the checkpoint. The next backup reads it in full.
+- **An expired checkpoint.** When Microsoft Graph rejects the saved link, the folder shows `checkpoint expired, full re-read pending` and is never reported up to date (`checkpointExpired` in the SDK). Status then reads the folder from the start, as the backup would, so its contacts count as pending up to the page cap. The rejected request costs one extra call.
+
+Exit codes follow [`atlas outlook status`](/reference/cli#atlas-outlook-status): `0` when every folder was checked, `2` or `3` when one could not be, `4` for a missing permission or licence, `9` for a damaged manifest. See the [CLI reference](/reference/cli#atlas-contacts-status) for sample output.
+
 ### delete
 
 | Flag                          | Description                                     | Default        |
@@ -378,7 +398,7 @@ if (run.snapshot) {
 | `restore()`        | `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, `unmatchedContactIds`         |
 | `save()`           | `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors`, `outputPath`, `totalBytes`, `interrupted`             |
 
-`getSnapshot` returns one snapshot with its entries, reading only that manifest. `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. `atlas contacts list -s` and `atlas contacts read` make the same reads from a shell. See [Reading stored items](/reference/sdk#reading-stored-items). Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
+`getSnapshot` returns one snapshot with its entries, reading only that manifest. `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. `atlas contacts list -s` and `atlas contacts read` make the same reads from a shell. See [Reading stored items](/reference/sdk#reading-stored-items). `checkStatus` returns the [status result](/reference/sdk#status-results) with one row per folder under `folders`. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
 
 ## See also
 

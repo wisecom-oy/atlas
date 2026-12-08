@@ -1,0 +1,91 @@
+import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
+import {
+  type DeltaContainerPeek,
+  peek_delta_containers,
+  summarize_delta_peeks,
+} from '@wisecom/atlas-core/services/shared/full-snapshot-status-peek';
+import { resumable_container_links } from '@wisecom/atlas-core/services/shared/delta-cursor-binding';
+import { inject, injectable } from 'inversify';
+import type {
+  CalendarConnector,
+  CalendarDeltaCursorRepository,
+  CalendarManifestRepository,
+  CalendarStatus,
+  CalendarStatusResult,
+  CalendarStatusUseCase,
+  TenantContextFactory,
+} from '@wisecom/atlas-types';
+import {
+  CALENDAR_CONNECTOR_TOKEN,
+  CALENDAR_DELTA_CURSOR_REPOSITORY_TOKEN,
+  CALENDAR_MANIFEST_REPOSITORY_TOKEN,
+  TENANT_CONTEXT_FACTORY_TOKEN,
+} from '@wisecom/atlas-types';
+import { is_backed_up_calendar } from '@/services/shared/backed-up-calendar';
+
+/**
+ * Reports whether a mailbox's calendar backup is current by reading each calendar's delta from the
+ * link the next backup would resume, the same `fetch_event_delta` call the backup makes. The link
+ * Graph returns is dropped: the service never calls a repository's `save`, opens storage read-only
+ * and takes no lease, so the next backup still picks up every change it counted.
+ */
+@injectable()
+export class CalendarStatusService implements CalendarStatusUseCase {
+  constructor(
+    @inject(TENANT_CONTEXT_FACTORY_TOKEN) private readonly _tenant_factory: TenantContextFactory,
+    @inject(CALENDAR_CONNECTOR_TOKEN) private readonly _connector: CalendarConnector,
+    @inject(CALENDAR_MANIFEST_REPOSITORY_TOKEN)
+    private readonly _manifests: CalendarManifestRepository,
+    @inject(CALENDAR_DELTA_CURSOR_REPOSITORY_TOKEN)
+    private readonly _cursors: CalendarDeltaCursorRepository,
+  ) {}
+
+  /**
+   * Peeks at each calendar's Graph delta to report whether a calendar backup is current, without
+   * moving the sync checkpoint. Rejects with `AuthError` or `MailboxNotLicensedError` when Graph
+   * refuses the peek.
+   */
+  async check_calendar_status(
+    tenant_id: string,
+    mailbox_id: string,
+  ): Promise<CalendarStatusResult> {
+    const owner_id = normalize_owner_id(mailbox_id);
+    const ctx = await this._tenant_factory.create_readonly(tenant_id);
+    try {
+      const cursor = await this._cursors.load(ctx, owner_id);
+      // A damaged head manifest is named in the result instead of failing the mailbox (#631).
+      const latest = await this._manifests.find_latest_readable(ctx, owner_id);
+      const listed = await this._connector.list_calendars(tenant_id, owner_id);
+      const calendars = listed.filter(is_backed_up_calendar);
+      const peeks = await peek_delta_containers({
+        containers: calendars.map((calendar) => ({ id: calendar.id, name: calendar.display_name })),
+        delta_link_by_id: resumable_container_links(
+          cursor?.delta_link_by_calendar,
+          cursor?.snapshot_id,
+          latest,
+        ),
+        fetch_delta: (calendar_id, delta_link, limit) =>
+          this._connector.fetch_event_delta(tenant_id, owner_id, calendar_id, delta_link, limit),
+        item_label: 'calendar',
+      });
+      const previous = latest.manifest;
+      return {
+        owner_id,
+        last_backup_at: previous === undefined ? undefined : new Date(previous.created_at),
+        last_snapshot_id: previous?.snapshot_id,
+        total_calendars: calendars.length,
+        calendars: peeks.map(calendar_row),
+        ...summarize_delta_peeks(peeks),
+        ...(latest.unreadable_keys.length > 0 ? { unreadable_keys: latest.unreadable_keys } : {}),
+      };
+    } finally {
+      ctx.destroy();
+    }
+  }
+}
+
+/** Names a peek row with the calendar fields the status result uses. */
+function calendar_row(peek: DeltaContainerPeek): CalendarStatus {
+  const { id, name, ...counts } = peek;
+  return { calendar_id: id, calendar_name: name, ...counts };
+}

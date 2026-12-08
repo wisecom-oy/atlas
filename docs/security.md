@@ -397,7 +397,7 @@ Read and write storage access are separate, so an operator who only browses neve
 
 | Command class | Required S3 actions | Provisioning |
 | --- | --- | --- |
-| Read-only: `outlook list`, `outlook read`, `outlook status`, `outlook verify`, `onedrive list`, `contacts list`, `contacts read`, `calendar list`, `calendar read`, `sharepoint list`, `teams list-snapshots`, `teams read`, `teams verify`, `teams status`, `stats`, `list-users` | `s3:GetObject`, `s3:ListBucket` | None |
+| Read-only: `outlook list`, `outlook read`, `outlook status`, `outlook verify`, `onedrive list`, `onedrive status`, `contacts list`, `contacts read`, `contacts status`, `calendar list`, `calendar read`, `calendar status`, `sharepoint list`, `sharepoint status`, `teams list-snapshots`, `teams read`, `teams verify`, `teams status`, `stats`, `list-users` | `s3:GetObject`, `s3:ListBucket` | None |
 | Storage usage: `stats storage` | Read-only actions plus `s3:ListBucketVersions`, `s3:ListBucketMultipartUploads`, `s3:ListMultipartUploadParts` | None |
 | Restore and save: `restore`, `restore-version`, `save` | Read-only actions. The writes go to Microsoft 365 or a local file, not to the bucket | None |
 | Delete: `delete`, `keys rewrap` | Read-only actions plus `s3:PutObject`, `s3:DeleteObject`, `s3:DeleteObjectVersion` | None |

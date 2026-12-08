@@ -3,6 +3,7 @@ import type {
   GraphContactFolder,
   ContactsBackupOptions,
 } from '@wisecom/atlas-types';
+import { folder_label } from '@/services/shared/folder-label';
 
 /** Discards every progress event, for callers that pass no `create_progress` hook. */
 class NoopBackupProgressReporter implements BackupProgressReporter {
@@ -18,11 +19,6 @@ class NoopBackupProgressReporter implements BackupProgressReporter {
 }
 
 const NOOP_REPORTER = new NoopBackupProgressReporter();
-
-/** Row label: the display name for the default folder, otherwise the folder path. */
-function folder_label(folder: GraphContactFolder): string {
-  return folder.path.length === 0 ? folder.display_name : folder.path.join('/');
-}
 
 /**
  * Builds the run's reporter from the folder list the caller's `create_progress` hook asks for,

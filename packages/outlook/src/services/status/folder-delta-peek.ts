@@ -3,6 +3,7 @@ import {
   describe_peek_error,
   rethrow_if_peek_fatal,
 } from '@wisecom/atlas-core/services/shared/status-peek-error';
+import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek-limits';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 
 /**
@@ -10,14 +11,6 @@ import { logger } from '@wisecom/atlas-core/utils/logger';
  * well below the backup page size while keeping a typical incremental to one or two requests.
  */
 export const STATUS_PEEK_PAGE_SIZE = 50;
-
-/**
- * Pages a status peek reads per folder before it stops and reports its count as a lower bound.
- * Counting exactly would mean downloading every pending message body, which is the backup's job;
- * 5 pages (up to 250 changes) answers "how much is waiting" for any routine incremental and caps
- * a folder whose delta was reset to a few requests.
- */
-export const STATUS_PEEK_MAX_PAGES = 5;
 
 /** Reads a folder's pending delta, up to the page cap, without saving the advanced link. */
 export async function peek_folder_delta(

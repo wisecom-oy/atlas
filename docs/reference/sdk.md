@@ -296,6 +296,10 @@ await atlas.sharepoint.verify(site, 'sp-snap-123');
 const sites = await atlas.sharepoint.listSites();
 const spStats = await atlas.sharepoint.getStats(site); // omit the site for every site
 
+// Calendar and Contacts: mailbox by email or Entra object ID
+const calendarStatus = await atlas.calendar.checkStatus('user@example.com');
+const contactsStatus = await atlas.contacts.checkStatus('user@example.com');
+
 // Teams: one team per call, by Graph team ID
 const teamRun = await atlas.teams.backup(teamId);
 const teamStatus = await atlas.teams.status();
@@ -1051,6 +1055,7 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 | `save(mailbox, options)`                | `atlas contacts save -m`      | Export one snapshot as a zip of vCards. Reads storage only                |
 | `pruneSnapshots(mailbox, options)`      | `atlas contacts prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas contacts quarantine`   | Move an unreadable manifest aside                                         |
+| `checkStatus(mailbox)`                  | `atlas contacts status -m`    | Count pending changes per folder without moving the sync checkpoint. See [Status results](#status-results) |
 
 ```ts
 const run = await atlas.contacts.backup('user@example.com');
@@ -1085,6 +1090,7 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 | `save(mailbox, options)`                | `atlas calendar save -m`      | Export one snapshot as a zip of iCalendar files. Reads storage only       |
 | `pruneSnapshots(mailbox, options)`      | `atlas calendar prune -m`     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots) |
 | `quarantine(storageKey)`                | `atlas calendar quarantine`   | Move an unreadable manifest aside                                         |
+| `checkStatus(mailbox)`                  | `atlas calendar status -m`    | Count pending changes per calendar without moving the sync checkpoint. See [Status results](#status-results) |
 
 ```ts
 const run = await atlas.calendar.backup('user@example.com');
@@ -1356,25 +1362,26 @@ A summary row stands in for its manifest without decrypting it, so a manifest da
 
 ## Status results
 
-`checkMailboxStatus`, `onedrive.checkStatus`, and `sharepoint.checkStatus` ask Microsoft Graph for changes since the last backup without moving the saved sync checkpoint.
+`checkMailboxStatus`, `calendar.checkStatus`, `contacts.checkStatus`, `onedrive.checkStatus`, and `sharepoint.checkStatus` ask Microsoft Graph for changes since the last backup without moving the saved sync checkpoint. They write no cursor, snapshot, or lease.
 
 ```ts
 const status = await atlas.onedrive.checkStatus('user@example.com');
 if (!status.isUpToDate) scheduleBackup(status.ownerId, status.totalPendingChanges);
 ```
 
-Each result has `lastBackupAt`, `lastSnapshotId`, `isUpToDate`, `totalPendingChanges`, and one row per folder (`folders`, Outlook), drive (`drives`), or library (`libraries`) with `hasBackup`, `isUpToDate`, and its pending counts.
+Each result has `lastBackupAt`, `lastSnapshotId`, `isUpToDate`, `totalPendingChanges`, and one row per folder (`folders`, Outlook and Contacts), calendar (`calendars`), drive (`drives`), or library (`libraries`) with `hasBackup`, `isUpToDate`, and its pending counts. A row with `hasBackup: false` has no saved sync link: the next backup reads it in full.
 
 | Field              | On                                  | Meaning                                                                                                      |
 | ------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `pendingNew`, `pendingRemoved` | Each Outlook folder     | Messages added and removed since the last backup                                                             |
+| `pendingNew`, `pendingRemoved` | Each Outlook folder, contact folder, or calendar | Items the delta reports as added or changed, and as removed, since the last backup. This is what the next backup reads, which can exceed what it stores: an item created and deleted in between counts once |
 | `pendingChanges`   | Each drive or library               | Changed files. Counts files only, as backup does, and is exact                                               |
-| `pendingCapped`    | Each folder, and the mailbox result | The check stopped at 5 pages of 50 messages, so the pending counts are a lower bound                         |
+| `pendingCapped`    | Each folder or calendar, and the Outlook, Calendar, and Contacts results | The check stopped at 5 delta pages (of 50 messages for Outlook), so the pending counts are a lower bound |
+| `checkpointExpired` | Each calendar or contact folder    | Graph rejected the saved sync link as expired. The next backup re-reads the row in full, the counts are its current contents, and the row is not up to date |
 | `peekError`        | Each folder, drive, or library      | `<ErrorClass>: <message>` when the check failed for another reason. The row and the result are not up to date |
 | `failedItems`      | Each drive or library               | Files of that drive in the list of failed files                                                              |
 | `totalFailedItems` | OneDrive and SharePoint results     | Every failed file. Any makes `isUpToDate` false                                                              |
 | `unreadableKeys`   | Every status result                 | Damaged snapshot manifests. `lastSnapshotId` is then the newest readable snapshot                            |
-| `graphCost`        | Outlook                             | Microsoft Graph requests made                                                                                |
+| `graphCost`        | Outlook, Calendar, Contacts         | Microsoft Graph requests made                                                                                |
 
 A permission problem is never reported as pending changes:
 
@@ -1383,7 +1390,7 @@ A permission problem is never reported as pending changes:
 | Microsoft Graph answers `401`, or a `403` for a missing grant               | Rejects with `AuthError` (`ATLAS_AUTH_DENIED`)                        |
 | A drive or library refused with a `403` not attributed to a missing grant   | That row's `peekError` names `GraphAccessRefusedError`                |
 | A SharePoint site refused that way                                          | Rejects with `GraphAccessRefusedError` (`ATLAS_ACCESS_REFUSED`)       |
-| An unlicensed mailbox                                                       | `checkMailboxStatus` rejects with `MailboxNotLicensedError`           |
+| An unlicensed mailbox                                                       | `checkMailboxStatus` and the Calendar and Contacts `checkStatus` reject with `MailboxNotLicensedError` |
 
 ## Progress and cancellation
 
@@ -1799,7 +1806,7 @@ Rules for your implementation:
 
 ## Graph cost tracking
 
-`outlook.backup`, `outlook.restore`, `outlook.restoreMailbox`, `outlook.save`, `outlook.saveMailbox`, `outlook.checkMailboxStatus`, and `teams.backup` return `graphCost`, the Microsoft Graph requests they made, broken down by request pool.
+`outlook.backup`, `outlook.restore`, `outlook.restoreMailbox`, `outlook.save`, `outlook.saveMailbox`, `outlook.checkMailboxStatus`, `calendar.checkStatus`, `contacts.checkStatus`, and `teams.backup` return `graphCost`, the Microsoft Graph requests they made, broken down by request pool.
 
 ```ts
 const result = await atlas.outlook.backup('user@example.com');
