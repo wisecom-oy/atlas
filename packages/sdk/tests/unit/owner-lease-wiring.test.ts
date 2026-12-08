@@ -30,7 +30,7 @@ import { ContactsBackupService } from '@wisecom/atlas-contacts';
 import { OneDriveBackupService } from '@wisecom/atlas-onedrive';
 import { SharePointBackupService } from '@wisecom/atlas-sharepoint';
 import { create_container_from_config } from '@/container';
-import { normalize_config } from '@/instance-config';
+import { normalize_config } from '@/instance-lifecycle/instance-config';
 
 const config: AtlasInstanceConfig = {
   tenantId: randomUUID(),
