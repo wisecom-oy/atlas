@@ -7,7 +7,7 @@ import {
 import {
   stub_encrypted_object_store,
   type StubEncryptedObjectStore,
-} from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+} from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import { S3TeamsIndexRepository } from '@/adapters/s3-teams-index-repository.adapter';
 import { teams_channel_shard_key, TEAMS_KEYS } from '@/services/shared/storage-keys';
 

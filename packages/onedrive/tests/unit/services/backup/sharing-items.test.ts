@@ -5,7 +5,7 @@ import type {
   OneDriveDeltaItem,
   OneDriveManifestEntry,
 } from '@wisecom/atlas-types';
-import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
+import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/drive/stub-folder-color-reader';
 import { DriveSharingCapture } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
 import { DriveFolderColorCapture } from '@wisecom/atlas-drive/backup/metadata-capture/folder-color-capture';
 import { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/metadata-capture/item-metadata-capture';

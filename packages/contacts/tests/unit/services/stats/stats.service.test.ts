@@ -3,12 +3,12 @@ import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import type { ContactsSnapshotManifest } from '@wisecom/atlas-types';
 import { UnreadableObjectsError } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
 import {
   CONTACTS_MAILBOX,
   SOURCE_CONTACT_FOLDERS,
-} from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
 import { S3ContactsManifestRepository } from '@/adapters/s3-contacts-manifest-repository.adapter';
 import { ContactsStatsService } from '@/services/stats/stats.service';
 import { contacts_manifest_key, contacts_summary_key } from '@/services/shared/storage-keys';

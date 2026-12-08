@@ -13,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GRAPH_CLIENT_TOKEN, MissingGraphPermissionsError } from '@wisecom/atlas-m365-graph';
 import { NotFoundError } from '@wisecom/atlas-types';
 import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
-import { graph_error, stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  graph_error,
+  stub_graph_client,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { GraphMailboxConnector } from '@/adapters/graph-mailbox-connector.adapter';
 
 const OWNER = '00000000-0000-0000-0000-00000000abcd';

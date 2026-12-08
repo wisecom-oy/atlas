@@ -4,7 +4,7 @@ import { GraphUnavailableError, ThrottledError } from '@wisecom/atlas-types';
 import {
   recording_throttle_coordinator,
   type RecordingThrottleCoordinator,
-} from '@wisecom/atlas-types/testing/recording-throttle-coordinator';
+} from '@wisecom/atlas-types/testing/graph-traffic/recording-throttle-coordinator';
 import {
   is_retryable_error,
   is_throttle_response,

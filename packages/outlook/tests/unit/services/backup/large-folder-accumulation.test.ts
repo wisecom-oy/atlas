@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Manifest } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issue #626. The run accumulated each folder's results with `push(...outcome.removed_ids)`, which

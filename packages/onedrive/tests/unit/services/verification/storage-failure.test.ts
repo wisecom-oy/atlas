@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { describe, it, expect, vi } from 'vitest';
 import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
-import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import type { DriveManifestEntry, DriveSnapshotManifest } from '@wisecom/atlas-drive/drive-ports';
 import { verify_drive_snapshot } from '@wisecom/atlas-drive/verification/verify-snapshot';
 import {
   readable_indexes,
   readable_summaries,
-} from '@wisecom/atlas-types/testing/readable-listing';
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 const OWNER_ID = '00000000-0000-0000-0000-000000000001';
 const CONTENT = Buffer.from('file-content');

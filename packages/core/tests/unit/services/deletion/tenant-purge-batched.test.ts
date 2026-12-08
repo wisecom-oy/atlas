@@ -5,8 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import { ObjectLockRetainedError } from '@wisecom/atlas-types';
 import type { ObjectStorage } from '@wisecom/atlas-types';
-import { in_memory_paged_version_storage } from '@wisecom/atlas-types/testing/in-memory-paged-version-storage';
-import { in_memory_versioned_storage } from '@wisecom/atlas-types/testing/in-memory-versioned-storage';
+import { in_memory_paged_version_storage } from '@wisecom/atlas-types/testing/object-storage/in-memory-paged-version-storage';
+import { in_memory_versioned_storage } from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
 import { stub_held_owner_lease } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { DEK_KEY, sweep_tenant_bucket } from '@/services/deletion/shared/tenant-purge-sweep';
 import { erase_leased_owner_scopes } from '@/services/deletion/shared/leased-owner-deletion';

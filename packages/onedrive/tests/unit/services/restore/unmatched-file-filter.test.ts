@@ -3,7 +3,7 @@
  * matches no file now rejects before the drive listing, and a filter that partly matches restores
  * the matches and names the rest.
  */
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { OneDriveRestoreService } from '@/services/restore/restore.service';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 const CONTENT = Buffer.from('file-content');
 const CHECKSUM = createHash('sha256').update(CONTENT).digest('hex');

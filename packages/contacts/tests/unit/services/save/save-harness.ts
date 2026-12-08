@@ -4,12 +4,12 @@ import {
   memory_manifests,
   tenant_factory_for,
   type MemoryManifests,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
 import {
   contacts_snapshot,
   stored_contact,
-} from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { read_zip_entries } from '@wisecom/atlas-types/testing/zip-entry-reader';
 import { ContactsSaveService } from '@/services/save/save.service';
 

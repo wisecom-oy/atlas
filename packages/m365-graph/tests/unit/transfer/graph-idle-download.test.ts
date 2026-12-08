@@ -3,13 +3,13 @@ import { Client, HTTPMessageHandler } from '@microsoft/microsoft-graph-client';
 import {
   graph_error_response,
   queued_graph_fetch,
-} from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   controlled_response_body,
   streamed_graph_response,
   terminated_body_error,
   unanswered_fetch,
-} from '@wisecom/atlas-types/testing/controlled-response-body';
+} from '@wisecom/atlas-types/testing/graph-traffic/controlled-response-body';
 import {
   GRAPH_DOWNLOAD_IDLE_TIMEOUT_MS,
   get_graph_binary_with_idle_timeout,

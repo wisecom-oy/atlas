@@ -4,7 +4,7 @@ import {
   MailboxNotLicensedError,
   MissingGraphPermissionsError,
 } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import {
   is_missing_grant_refusal,
   rethrow_if_access_denied,

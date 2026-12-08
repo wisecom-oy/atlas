@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import type { ContactsSnapshotManifest, TenantContextFactory } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { S3ContactsManifestRepository } from '@/adapters/s3-contacts-manifest-repository.adapter';
 import { ContactsQuarantineService } from '@/services/quarantine/quarantine.service';
 import {

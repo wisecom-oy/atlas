@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import type {
   SharePointFileVersionIndexRepository,
   SharePointManifestEntry,
@@ -13,7 +13,7 @@ import {
   latest_readable,
   readable_indexes,
   readable_manifests,
-} from '@wisecom/atlas-types/testing/readable-listing';
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 const TENANT_ID = 'tenant-1';
 const SITE_ID = 'site-1';

@@ -1,4 +1,4 @@
-import { outlook_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { vi } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
@@ -13,10 +13,13 @@ import {
   type ObjectStorage,
   type Manifest,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/stub-tenant-create-decipher';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-decipher';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 /** An Outlook manifest of `user@test.com` with no entries. */

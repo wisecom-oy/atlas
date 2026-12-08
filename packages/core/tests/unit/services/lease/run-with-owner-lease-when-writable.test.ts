@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { OwnerBusyError, type ObjectStorage, type OwnerLeaseRequest } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { run_with_owner_lease_when_writable } from '@/services/lease/run-with-owner-lease';
 import { StorageOwnerLeases } from '@/services/lease/storage-owner-leases';
 import { owner_lease_key } from '@/services/lease/owner-lease-key';

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxDeltaCursor, Manifest, ManifestEntry, SyncResult } from '@wisecom/atlas-types';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
 

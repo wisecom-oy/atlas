@@ -7,11 +7,11 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { OneDriveStatusService } from '@/services/status/status.service';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import {
   LISTED_DRIVE_SNAPSHOT_ID,
   list_one_drive_snapshot,
-} from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 
 const TENANT_ID = 'tenant-1';
 const OWNER_ID = '00000000-0000-0000-0000-000000000001';

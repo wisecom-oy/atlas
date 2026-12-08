@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HeldOwnerLease } from '@wisecom/atlas-types';
 import { OwnerLeaseLostError } from '@wisecom/atlas-types';
-import { in_memory_versioned_storage } from '@wisecom/atlas-types/testing/in-memory-versioned-storage';
+import { in_memory_versioned_storage } from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
 import { EnvelopeKeyService } from '@/adapters/keystore/envelope-key-service.adapter';
 import { DEK_KEY, rewrite_wrapper } from '@/services/keys/dek-wrapper-rewrite';
 import { NEW_PASSPHRASE, OLD_PASSPHRASE, OTHER_PASSPHRASE } from './key-set-rig';

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import {
   describe_outlived_binding,
   explain_outlived_cursor,

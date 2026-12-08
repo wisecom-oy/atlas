@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { Manifest, TenantContext } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 const OWNER = 'user@test.com';

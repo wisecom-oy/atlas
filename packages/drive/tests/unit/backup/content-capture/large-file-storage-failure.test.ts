@@ -5,8 +5,8 @@ import {
   StorageUnavailableError,
   type TenantContext,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import type { DriveContentConnector, DriveDeltaItem } from '@/drive-ports';
 import { process_drive_backup_file } from '@/backup/content-capture/file-processor';
 import { LARGE_FILE_THRESHOLD } from '@/backup/content-capture/large-file-threshold';

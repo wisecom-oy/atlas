@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ContactFolderRecord, ContactManifestEntry } from '@wisecom/atlas-types';
-import { folder } from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { contacts_target } from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
+import { folder } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { contacts_target } from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
 
 import { folders_holding, map_source_folders } from '@/services/restore/restore-folder-mapper';
 

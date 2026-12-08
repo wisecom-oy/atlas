@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import { CHUNK_DOWNLOAD_THRESHOLD } from '@/backup/download/cdn-chunk-download';
 import { CdnHttpError, ChunkDownloadError } from '@/backup/download/cdn-chunk-errors';
 import { download_with_retry } from '@/backup/content-capture/download-retry';

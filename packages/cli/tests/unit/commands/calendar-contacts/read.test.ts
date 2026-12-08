@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotFoundError, UnreadableObjectsError } from '@wisecom/atlas-types';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import {
   MAILBOX,
   OWNER,

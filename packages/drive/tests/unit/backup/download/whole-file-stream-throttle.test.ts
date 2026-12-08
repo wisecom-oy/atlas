@@ -3,7 +3,7 @@ import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shar
 import {
   recording_throttle_coordinator,
   type RecordingThrottleCoordinator,
-} from '@wisecom/atlas-types/testing/recording-throttle-coordinator';
+} from '@wisecom/atlas-types/testing/graph-traffic/recording-throttle-coordinator';
 import { stream_whole_file_in_chunks } from '@/backup/download/whole-file-stream';
 
 /**

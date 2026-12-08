@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TenantContext } from '@wisecom/atlas-types';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import { download_with_retry } from '@/backup/content-capture/download-retry';
 import { process_drive_backup_file } from '@/backup/content-capture/file-processor';
 import { TransferTimeoutError } from '@/backup/download/transfer-timeout';

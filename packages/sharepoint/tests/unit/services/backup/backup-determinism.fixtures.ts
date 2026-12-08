@@ -10,9 +10,12 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { SharePointBackupService } from '@/services/backup/backup.service';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 export function make_file_item(
   id: string,

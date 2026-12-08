@@ -6,7 +6,7 @@ import type {
   StorageObjectLockPolicy,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 
 const chunk_mocks = vi.hoisted(() => ({ fetch_file_chunks: vi.fn() }));
 vi.mock('@/adapters/graph-sharepoint-chunk-downloader', () => ({

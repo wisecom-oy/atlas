@@ -12,11 +12,11 @@ import { ObjectLockRetainedError, UnreadableObjectsError } from '@wisecom/atlas-
 import {
   in_memory_versioned_storage,
   type InMemoryVersionedStorage,
-} from '@wisecom/atlas-types/testing/in-memory-versioned-storage';
+} from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
 import {
   in_memory_snapshot_store,
   type InMemorySnapshotStore,
-} from '@wisecom/atlas-types/testing/in-memory-snapshot-store';
+} from '@wisecom/atlas-types/testing/snapshot-manifests/in-memory-snapshot-store';
 import {
   stub_owner_leases,
   type StubOwnerLeases,

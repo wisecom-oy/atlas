@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeltaSyncResult, MailFolder, Manifest } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issue #690. A folder deleted while the backup lists folders is skipped instead of failing the

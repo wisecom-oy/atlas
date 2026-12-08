@@ -6,15 +6,15 @@
 import 'reflect-metadata';
 
 import { describe, expect, it } from 'vitest';
-import { calendar_event } from '@wisecom/atlas-types/testing/stub-calendar-ports';
-import { calendar_rig } from '@wisecom/atlas-types/testing/stub-calendar-rig';
+import { calendar_event } from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
+import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
 import {
   MAILBOX,
   SNAPSHOT,
   TENANT,
   save_snapshot,
   stored_event,
-} from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 import { CalendarCatalogService } from '@/services/catalog/catalog.service';

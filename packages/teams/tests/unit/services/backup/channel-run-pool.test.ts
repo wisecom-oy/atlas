@@ -4,7 +4,7 @@ import {
   type TeamsChannelShardRepository,
   type TeamsGraphResource,
 } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { graph_teams_call } from '@/adapters/graph-teams-request';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import {

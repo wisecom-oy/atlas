@@ -4,7 +4,7 @@ import type { FullSnapshotStatsInput } from '@wisecom/atlas-core/services/stats/
 import {
   CONTACTS_MAILBOX,
   contacts_snapshot,
-} from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
 import { aggregate_contacts_stats } from '@/services/stats/stats-aggregator';
 
 function contact(contact_id: string, folder_id: string, size: number, photo?: number) {

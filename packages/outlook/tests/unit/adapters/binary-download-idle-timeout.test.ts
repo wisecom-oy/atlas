@@ -4,13 +4,13 @@ import {
   binary_graph_response,
   queued_graph_fetch,
   type QueuedGraphFetch,
-} from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   controlled_response_body,
   streamed_graph_response,
   unanswered_fetch,
   type ControlledResponseBody,
-} from '@wisecom/atlas-types/testing/controlled-response-body';
+} from '@wisecom/atlas-types/testing/graph-traffic/controlled-response-body';
 import { fetch_message_mime } from '@/adapters/graph-message-mime-fetcher';
 import { fetch_attachment_content } from '@/adapters/graph-attachment-content-fetcher';
 

@@ -11,7 +11,7 @@ import { RateLimitedGraphConnector, with_graph_retry } from '@wisecom/atlas-m365
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
 import { EXCHANGE_MAILBOX_RATE_LIMITS } from '@/adapters/exchange-mailbox-rate-limits';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { sync_single_folder } from '@/services/backup/folder-sync-executor';
 import { MESSAGE_CAPTURE_CONCURRENCY } from '@/services/backup/message-page-capture';
 import {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DriveFolderColor, DrivePermission } from '@wisecom/atlas-types';
-import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
+import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/drive/stub-folder-color-reader';
 import type { DriveDeltaItem } from '@/drive-ports';
 import {
   process_folder_item,

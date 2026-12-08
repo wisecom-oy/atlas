@@ -6,7 +6,7 @@ import type {
   MailboxConnector,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { sync_single_folder } from '@/services/backup/folder-sync-executor';
 
 /**

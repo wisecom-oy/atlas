@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 
 import { describe, expect, it } from 'vitest';
-import { calendar_rig } from '@wisecom/atlas-types/testing/stub-calendar-rig';
+import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
 import {
   MAILBOX,
   SNAPSHOT,
@@ -9,7 +9,7 @@ import {
   save_snapshot,
   stored_event,
   stored_file,
-} from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 
 import { CalendarVerificationService } from '@/services/verification/verification.service';
 

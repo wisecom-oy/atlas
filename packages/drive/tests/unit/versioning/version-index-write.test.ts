@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RefusedWriteError, StoredObjectConflictError } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import {
   read_version_index_object,
   write_run_version_index,

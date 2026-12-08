@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SharePointDeltaItem, SharePointSiteConnector } from '@wisecom/atlas-types';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   MAX_FAILED_ITEM_ATTEMPTS,
   retryable_items,

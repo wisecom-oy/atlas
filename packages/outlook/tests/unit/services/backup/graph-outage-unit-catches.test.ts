@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GraphUnavailableError, ThrottledError } from '@wisecom/atlas-types';
 import type { MailboxConnector, ManifestEntry, TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import {
   capture_mime_payload,
   capture_page_extended_properties,

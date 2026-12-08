@@ -17,7 +17,7 @@ import {
   summary_key,
   type FixtureManifest,
 } from './snapshot-summary.fixtures';
-import type { InMemoryTenantContext } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import type { InMemoryTenantContext } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 
 /** Stores a manifest and records it in the summary, as a backup does. */
 async function back_up(harness: InMemoryTenantContext, manifest: FixtureManifest): Promise<void> {

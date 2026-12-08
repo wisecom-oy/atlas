@@ -3,9 +3,9 @@ import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repo
 import { InvalidManifestDateError } from '@/adapters/manifest.errors';
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { Manifest } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/stub-tenant-create-decipher';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-decipher';
 
 function make_mock_context(): TenantContext {
   return {

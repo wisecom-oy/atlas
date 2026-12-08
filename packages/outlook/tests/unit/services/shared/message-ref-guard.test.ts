@@ -13,7 +13,7 @@ import type {
   ManifestRepository,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { SaveService } from '@/services/save/save.service';
 import {
   refuse_blank_message_ref,

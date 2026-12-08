@@ -6,7 +6,7 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 
 import { fetch_calendar_delta } from '@/adapters/graph-calendar-delta';

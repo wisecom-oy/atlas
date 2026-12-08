@@ -6,12 +6,12 @@ import type {
   OneDriveDeltaCursor,
   OneDriveSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
 import {
   stub_drive_stores,
   stub_graph_drive,
   type StubDriveDelta,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 

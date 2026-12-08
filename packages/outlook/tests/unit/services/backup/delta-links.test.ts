@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Manifest, ManifestRepository } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 function legacy_manifest(overrides: Partial<Manifest> = {}): Manifest {
   return {

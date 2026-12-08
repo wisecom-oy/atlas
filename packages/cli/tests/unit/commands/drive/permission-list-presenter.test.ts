@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DrivePermission, DrivePermissionListing } from '@wisecom/atlas-types';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import { report_permission_listing } from '@/commands/drive/permission-list-presenter';
 
 let stdout: CapturedStdout;

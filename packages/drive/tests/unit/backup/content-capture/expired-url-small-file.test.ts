@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { TenantContext } from '@wisecom/atlas-types';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import { CHUNK_DOWNLOAD_THRESHOLD } from '@/backup/download/cdn-chunk-download';
 import { CdnHttpError, ChunkDownloadError } from '@/backup/download/cdn-chunk-errors';
 import { process_drive_backup_file } from '@/backup/content-capture/file-processor';

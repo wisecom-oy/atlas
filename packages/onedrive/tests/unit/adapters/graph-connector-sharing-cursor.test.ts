@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { stub_graph_client } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { GraphOneDriveConnector } from '@/adapters/graph-onedrive-connector.adapter';
 
 const DRIVE = 'drive-1';

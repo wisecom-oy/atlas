@@ -8,12 +8,12 @@ import type {
   OneDriveManifestEntry,
   OneDriveSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
 import {
   stub_drive_stores,
   stub_graph_drive,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import {
   NOT_FOUND_CONFIRMATION_READS,

@@ -2,7 +2,7 @@ import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-lease
 import { describe, expect, it, vi } from 'vitest';
 import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
 import { UnreadableObjectsError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
 import { list_drive_file_versions } from '@/catalog/catalog-queries';
 import { restore_drive_version } from '@/restore/version-restore';

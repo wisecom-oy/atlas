@@ -13,7 +13,7 @@ import {
   type OwnerExclusionResult,
   type OwnerLeaseRequest,
 } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { ExclusionOwnerLeases } from '@/services/lease/exclusion-owner-leases';
 import { InProcessOwnerExclusion } from '@/services/lease/in-process-owner-exclusion';
 import { run_with_owner_lease_when_writable } from '@/services/lease/run-with-owner-lease';

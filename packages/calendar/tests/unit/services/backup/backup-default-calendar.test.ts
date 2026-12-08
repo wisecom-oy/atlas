@@ -5,11 +5,11 @@ import {
   calendar,
   calendar_event,
   delta_of,
-} from '@wisecom/atlas-types/testing/stub-calendar-ports';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
 
 import { CalendarBackupService } from '@/services/backup/backup.service';
-import { calendar_rig } from '@wisecom/atlas-types/testing/stub-calendar-rig';
-import { MAILBOX } from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
+import { MAILBOX } from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 /** Backup service over in-memory stores. */

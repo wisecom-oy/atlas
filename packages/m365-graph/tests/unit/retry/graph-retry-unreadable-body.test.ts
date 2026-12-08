@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateOutcomeUnknownError } from '@wisecom/atlas-types';
 import { Client, HTTPMessageHandler } from '@microsoft/microsoft-graph-client';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
-import { queued_graph_fetch } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { queued_graph_fetch } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import { is_retryable_error, with_graph_retry } from '@/retry/graph-request-error-handler';
 import { is_unreadable_success_body } from '@/error-classification/graph-unreadable-body';
 

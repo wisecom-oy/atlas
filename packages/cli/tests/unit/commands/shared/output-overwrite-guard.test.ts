@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { logger } from '@wisecom/atlas-core';
-import { pipe_stdin } from '@wisecom/atlas-types/testing/piped-stdin';
+import { pipe_stdin } from '@wisecom/atlas-types/testing/process-io/piped-stdin';
 import { confirm_output_overwrite } from '@/commands/shared/output-overwrite-guard';
 import { PromptUnansweredError } from '@/ui/prompt-unanswered-error';
 

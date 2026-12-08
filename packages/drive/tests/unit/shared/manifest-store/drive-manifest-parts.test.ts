@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OneDriveManifestEntry, OneDriveSnapshotManifest } from '@wisecom/atlas-types';
 import { UnreadableObjectsError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { record_lock_policies } from '@wisecom/atlas-types/testing/lock-policy-recorder';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { record_lock_policies } from '@wisecom/atlas-types/testing/object-storage/lock-policy-recorder';
 import { attach_run_retention } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import {
   read_drive_manifest,

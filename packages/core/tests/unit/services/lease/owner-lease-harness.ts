@@ -2,7 +2,7 @@ import type { ObjectStorage, OwnerLeaseRequest, TenantContext } from '@wisecom/a
 import {
   in_memory_tenant_context,
   type InMemoryTenantContext,
-} from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+} from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { owner_lease_key } from '@/services/lease/owner-lease-key';
 import {
   OWNER_LEASE_RENEW_INTERVAL_MS,

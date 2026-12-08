@@ -5,7 +5,7 @@ import type {
   OneDriveManifestEntry,
   OneDriveSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { append_recrawl_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
 import { scan_all_drives } from '@/services/backup/backup-drive-processor';
 import { process_backup_file } from '@/services/backup/backup-file-processor';

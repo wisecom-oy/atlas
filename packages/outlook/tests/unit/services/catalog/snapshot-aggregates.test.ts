@@ -5,7 +5,7 @@ import type {
   ManifestEntry,
   OutlookSnapshotSummary,
 } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { aggregate_mailbox_stats } from '@wisecom/atlas-core/services/stats/stats-aggregator';
 import {
   build_outlook_aggregates,

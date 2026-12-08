@@ -11,7 +11,10 @@ import {
   type TeamsChannelPage,
   type TeamsStoredMessage,
 } from '@wisecom/atlas-types';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import { EXIT_CONTENT_UNREADABLE } from '@/command-unreadable-objects';
 import { register_teams_command } from '@/commands/teams/teams.command';
 

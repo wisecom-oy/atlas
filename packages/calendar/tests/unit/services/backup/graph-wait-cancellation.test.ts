@@ -7,8 +7,8 @@ import 'reflect-metadata';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
-import { calendar_rig } from '@wisecom/atlas-types/testing/stub-calendar-rig';
-import { MAILBOX } from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
+import { MAILBOX } from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 
 import { CalendarBackupService } from '@/services/backup/backup.service';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';

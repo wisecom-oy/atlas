@@ -43,7 +43,8 @@ const RAW_PUT_ALLOWLIST: Record<string, string> = {
   's3/src/adapters/conditional-writes/s3-conditional-write-probe.ts': 'conditional-write probe',
   // A port stub for tests: it stores plaintext manifests so a prune test can read, replace and
   // damage them through the bucket the prune deletes from. No product code imports it.
-  'types/src/testing/in-memory-snapshot-store.ts': 'test stub, plaintext manifests',
+  'types/src/testing/snapshot-manifests/in-memory-snapshot-store.ts':
+    'test stub, plaintext manifests',
 };
 
 /** Every `.ts` file under `packages/<name>/src`, as a path relative to `packages/`. */

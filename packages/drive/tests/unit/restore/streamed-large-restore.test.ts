@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LargeFileContent, StoredBlobRef, TenantContext } from '@wisecom/atlas-types';
 import { UnreadableContentError } from '@wisecom/atlas-types';
-import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import { LARGE_UPLOAD_CHUNK, upload_content_to_session } from '@/restore/upload-session';
 import { DAMAGED_OBJECT_REASON, read_restore_content } from '@/restore/restore-content-read';
 

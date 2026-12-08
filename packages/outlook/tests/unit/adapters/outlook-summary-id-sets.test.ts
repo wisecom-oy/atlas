@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Manifest, OutlookSnapshotSummary, TenantContext } from '@wisecom/atlas-types';
 import { OwnerLeaseLostError } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { outlook_id_set_key } from '@/services/catalog/snapshot-id-sets';
 import { count_objects_by_snapshot } from '@/services/catalog/snapshot-object-count';

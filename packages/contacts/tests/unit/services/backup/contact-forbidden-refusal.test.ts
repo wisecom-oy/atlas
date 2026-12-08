@@ -7,9 +7,9 @@ import {
   type FakeConnector,
   fake_connector,
   folder,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { CONTACTS_READ, graph_call } from '@/adapters/graph-contacts-requests';
 import { type FolderSyncDeps, sync_folder } from '@/services/backup/backup-folder-sync';

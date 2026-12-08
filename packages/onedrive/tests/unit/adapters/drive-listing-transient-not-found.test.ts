@@ -18,7 +18,7 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { GraphOneDriveConnector } from '@/adapters/graph-onedrive-connector.adapter';
 
 const OWNER = 'owner-1';

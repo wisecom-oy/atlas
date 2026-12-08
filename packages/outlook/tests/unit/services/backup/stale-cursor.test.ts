@@ -5,7 +5,7 @@ import type {
   Manifest,
 } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issues #703 and #704. A cursor that outlived its snapshot, through `delete -s` of the newest

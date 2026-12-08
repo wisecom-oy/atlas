@@ -1,6 +1,9 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { describe, expect, it } from 'vitest';
-import { graph_error, stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  graph_error,
+  stub_graph_client,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { GraphTeamsConnector } from '@/adapters/graph-teams-connector.adapter';
 
 const TEAM = '00000000-0000-0000-0000-000000000001';

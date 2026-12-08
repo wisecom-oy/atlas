@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import type { BackupProgressReporter, MailboxConnector } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { stub_graph_client } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import type { GraphPageResponse } from '@/adapters/graph-delta-message-mapper';
 import { run_mail_delta_pass } from '@/adapters/graph-mail-delta-sync';
 import { create_delta_handover } from '@/adapters/graph-delta-round-events';

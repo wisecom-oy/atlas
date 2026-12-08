@@ -4,7 +4,7 @@ import { UnreadableContentError, UnsupportedFormatVersionError } from '@wisecom/
 import {
   stub_encrypted_object_store,
   type StubEncryptedObjectStore,
-} from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+} from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import { S3TeamsChannelCursorRepository } from '@/adapters/s3-teams-channel-cursor-repository.adapter';
 import { teams_cursor_key } from '@/services/shared/storage-keys';
 

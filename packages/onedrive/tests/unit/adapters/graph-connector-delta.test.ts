@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { graph_error, stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  graph_error,
+  stub_graph_client,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { GraphOneDriveConnector } from '@/adapters/graph-onedrive-connector.adapter';
 

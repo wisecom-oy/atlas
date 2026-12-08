@@ -1,8 +1,8 @@
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import 'reflect-metadata';
 
-import { calendar_event } from '@wisecom/atlas-types/testing/stub-calendar-ports';
-import { calendar_rig } from '@wisecom/atlas-types/testing/stub-calendar-rig';
+import { calendar_event } from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
+import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
 import {
   MAILBOX,
   SNAPSHOT,
@@ -11,7 +11,7 @@ import {
   TENANT,
   save_snapshot,
   stored_event,
-} from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 import { describe, expect, it } from 'vitest';
 
 import { CalendarRestoreService } from '@/services/restore/restore.service';

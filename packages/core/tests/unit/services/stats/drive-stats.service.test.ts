@@ -10,7 +10,7 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { readable_summaries } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_summaries } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /** OneDrive and SharePoint statistics, which read the owners' snapshot summary indexes (#625). */
 describe('StatsService drive statistics', () => {

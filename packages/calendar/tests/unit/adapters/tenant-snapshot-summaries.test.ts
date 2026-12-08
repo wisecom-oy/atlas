@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarSnapshotManifest } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { S3CalendarManifestRepository } from '@/adapters/s3-calendar-manifest-repository.adapter';
 
 /** Issue #990: storage usage reads every mailbox's calendar snapshots from their summary indexes. */

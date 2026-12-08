@@ -7,7 +7,7 @@ import {
   type TenantContext,
   type TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { readable_summaries } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_summaries } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import {
   read_full_snapshot_stats,
   summarize_snapshot_history,

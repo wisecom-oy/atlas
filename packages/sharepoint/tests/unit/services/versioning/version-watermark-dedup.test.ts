@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, type Mock } from 'vitest';
 import type { SharePointDeltaCursor } from '@wisecom/atlas-types';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
 import {
   make_connector,
   make_cursors,

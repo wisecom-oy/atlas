@@ -8,15 +8,15 @@ import 'reflect-metadata';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
-import { calendar_event } from '@wisecom/atlas-types/testing/stub-calendar-ports';
-import { calendar_rig } from '@wisecom/atlas-types/testing/stub-calendar-rig';
+import { calendar_event } from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
+import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
 import {
   MAILBOX,
   SNAPSHOT,
   TENANT,
   save_snapshot,
   stored_event,
-} from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 
 import { CREATE_ONCE } from '@/adapters/graph-calendar-requests';
 import { CalendarRestoreService } from '@/services/restore/restore.service';

@@ -5,8 +5,8 @@ import { UnreadableObjectsError } from '@wisecom/atlas-types';
 import {
   memory_manifests,
   tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { describe, expect, it } from 'vitest';
 
 import { ContactsCatalogService } from '@/services/catalog/catalog.service';
