@@ -2,7 +2,7 @@ import { Box, Text } from 'ink';
 import type { Container } from 'inversify';
 import { read_listing, report_unreadable_keys } from '@/command-unreadable-objects';
 import type { AtlasConfig } from '@wisecom/atlas-core';
-import { ATLAS_CONFIG_TOKEN, html_to_text } from '@wisecom/atlas-core';
+import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
 import type { CatalogUseCase, MailboxSummary } from '@wisecom/atlas-types';
 import { CATALOG_USE_CASE_TOKEN, NotFoundError } from '@wisecom/atlas-types';
 import type { AttachmentEntry, OutlookSnapshotListing } from '@wisecom/atlas-types';
@@ -16,6 +16,12 @@ import { KeyValueList, type KeyValueItem } from '@/ui/components/key-value-list'
 import { render_static_view } from '@/ui/render';
 import { print_mime_message } from '@/commands/outlook/mime-message.view';
 import { resolve_stored_owner } from '@/commands/shared/owner-resolution';
+import {
+  format_item_body,
+  format_recipient,
+  format_recipients,
+  read_string,
+} from '@/commands/shared/graph-field-format';
 
 export interface OutlookListOptions {
   tenant?: string;
@@ -282,58 +288,18 @@ async function print_attachment_list(attachments: AttachmentEntry[]): Promise<vo
 async function print_formatted_message(msg: Record<string, unknown>): Promise<void> {
   const cc = format_recipients(msg['ccRecipients']);
   const items: KeyValueItem[] = [
-    { label: 'Subject', value: safe_string(msg['subject']) },
+    { label: 'Subject', value: read_string(msg['subject']) },
     { label: 'From', value: format_recipient(msg['from']) },
     { label: 'To', value: format_recipients(msg['toRecipients']) },
   ];
   if (cc) items.push({ label: 'Cc', value: cc });
-  items.push({ label: 'Date', value: safe_string(msg['receivedDateTime']) });
+  items.push({ label: 'Date', value: read_string(msg['receivedDateTime']) });
 
   await render_static_view(
     <Box flexDirection="column">
       <KeyValueList items={items} />
       <Text dimColor>{'-'.repeat(60)}</Text>
-      <Text>{extract_body_preview(msg['body'])}</Text>
+      <Text>{format_item_body(msg['body'])}</Text>
     </Box>,
   );
-}
-
-/** Extracts the body content, stripping HTML tags for readability. */
-function extract_body_preview(body: unknown): string {
-  if (!body || typeof body !== 'object') return '(no body)';
-
-  const obj = body as Record<string, unknown>;
-  const content = safe_string(obj['content']);
-
-  if (!content) return '(empty body)';
-
-  if (safe_string(obj['contentType']).toLowerCase() === 'html') {
-    return html_to_text(content);
-  }
-
-  return content;
-}
-
-/** Formats a Graph API { emailAddress: { name, address } } object. */
-function format_recipient(recipient: unknown): string {
-  if (!recipient || typeof recipient !== 'object') return '(unknown)';
-
-  const obj = recipient as Record<string, unknown>;
-  const email_address = obj['emailAddress'] as Record<string, unknown> | undefined;
-  if (!email_address) return '(unknown)';
-
-  const name = safe_string(email_address['name']);
-  const address = safe_string(email_address['address']);
-
-  return name && name !== address ? `${name} <${address}>` : address || '(unknown)';
-}
-
-/** Formats an array of Graph API recipient objects. */
-function format_recipients(recipients: unknown): string {
-  if (!Array.isArray(recipients) || recipients.length === 0) return '';
-  return recipients.map((r) => format_recipient(r)).join(', ');
-}
-
-function safe_string(value: unknown): string {
-  return typeof value === 'string' ? value : '';
 }
