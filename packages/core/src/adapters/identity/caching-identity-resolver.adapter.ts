@@ -15,7 +15,7 @@ import {
   IDENTITY_REGISTRY_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { logger } from '@wisecom/atlas-core/utils/logger';
+import { logger } from '@/utils/logger';
 import { ATLAS_CONFIG_TOKEN, type GraphConfig } from '@/utils/config';
 import {
   merge_active_identity,
