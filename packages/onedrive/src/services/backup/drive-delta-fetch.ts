@@ -1,5 +1,5 @@
 import type { OneDriveDeltaResult, OneDriveDrive } from '@wisecom/atlas-types';
-import { assert_delta_listing_complete } from '@wisecom/atlas-drive/backup/delta-listing-end';
+import { assert_delta_listing_complete } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 import { scoped_delta } from '@/services/backup/folder-scope';
 

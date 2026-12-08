@@ -3,7 +3,10 @@ import { is_run_fatal_error } from '@wisecom/atlas-core/services/shared/error-cl
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { DriveWorkload } from '@/drive-ports';
 import { DRIVE_WORKLOAD_LABEL } from '@/backup/drive-workload-label';
-import { type DenialBinding, missing_permissions_error } from '@/backup/enumeration-access-denial';
+import {
+  type DenialBinding,
+  missing_permissions_error,
+} from '@/backup/error-classification/enumeration-access-denial';
 
 /**
  * Refusals that apply to every write of a OneDrive or SharePoint restore, so they end it instead of

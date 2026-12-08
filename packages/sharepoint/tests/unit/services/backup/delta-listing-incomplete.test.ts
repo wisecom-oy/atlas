@@ -13,7 +13,7 @@ import {
   type StubDriveDelta,
 } from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-listing-end';
+import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 
 import { SharePointBackupService } from '@/services/backup/backup.service';
 

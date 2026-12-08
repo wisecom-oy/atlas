@@ -5,12 +5,12 @@ import type {
   SharePointSnapshotManifest,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { load_drive_chain_entries } from '@wisecom/atlas-drive/shared/manifest-chain';
-import { create_previous_entry_lookup } from '@wisecom/atlas-drive/backup/previous-entry-lookup';
+import { load_drive_chain_entries } from '@wisecom/atlas-drive/shared/snapshot-chain/manifest-chain';
+import { create_previous_entry_lookup } from '@wisecom/atlas-drive/backup/metadata-capture/previous-entry-lookup';
 import {
   create_item_metadata_capture,
   type DriveItemMetadataCapture,
-} from '@wisecom/atlas-drive/backup/item-metadata-capture';
+} from '@wisecom/atlas-drive/backup/metadata-capture/item-metadata-capture';
 import { sharepoint_manifest_lookup } from '@/services/shared/manifest-lookup';
 
 /**

@@ -8,9 +8,9 @@ import {
   retryable_items,
   type FailedItemRecord,
 } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
-import { is_transient_drive_failure } from '@wisecom/atlas-drive/backup/transient-download-failure';
-import { resolve_retry_read_not_found } from '@wisecom/atlas-drive/backup/retry-read-not-found';
-import { is_permission_read_failure } from '@wisecom/atlas-drive/backup/unread-permissions';
+import { is_transient_drive_failure } from '@wisecom/atlas-drive/backup/error-classification/transient-download-failure';
+import { resolve_retry_read_not_found } from '@wisecom/atlas-drive/backup/error-classification/retry-read-not-found';
+import { is_permission_read_failure } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import {
   process_item_guarded,
   type FileTrackingState,

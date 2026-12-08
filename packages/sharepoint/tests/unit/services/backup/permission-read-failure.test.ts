@@ -19,7 +19,7 @@ import {
   NOT_FOUND_CONFIRMATION_READS,
   NOT_FOUND_CONFIRMATION_WINDOW_MS,
 } from '@wisecom/atlas-core/services/shared/backup-item-tracking/not-found-streak';
-import { PERMISSION_READ_FAILURE_REASON } from '@wisecom/atlas-drive/backup/unread-permissions';
+import { PERMISSION_READ_FAILURE_REASON } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import { digest_permissions } from '@wisecom/atlas-drive/permissions/permission-digest';
 import { SharePointBackupService } from '@/services/backup/backup.service';
 

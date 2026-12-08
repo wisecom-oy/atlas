@@ -2,8 +2,8 @@ import { describe_failed_items } from '@wisecom/atlas-core/services/shared/backu
 import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { with_summary_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
-import { merge_damaged_manifest_keys } from '@wisecom/atlas-drive/backup/damaged-manifest-report';
-import { build_version_errors } from '@wisecom/atlas-drive/backup/version-failure-errors';
+import { merge_damaged_manifest_keys } from '@wisecom/atlas-drive/backup/run-outcome/damaged-manifest-report';
+import { build_version_errors } from '@wisecom/atlas-drive/backup/run-outcome/version-failure-errors';
 import type { SharePointBackupOptions, SharePointBackupResult } from '@wisecom/atlas-types';
 import { build_package_warnings, type SiteRunFigures } from '@/services/backup/backup-builders';
 import type { SharePointLibraryScanResult } from '@/services/backup/backup-library-scan';

@@ -5,7 +5,7 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
-import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
+import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/metadata-capture/item-metadata-capture';
 import type { DriveTrackingState, VersionStats } from '@/services/backup/delta-item-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
 

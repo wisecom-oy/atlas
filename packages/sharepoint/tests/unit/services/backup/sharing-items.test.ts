@@ -5,9 +5,9 @@ import type {
   SharePointSiteConnector,
 } from '@wisecom/atlas-types';
 import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
-import { DriveSharingCapture } from '@wisecom/atlas-drive/backup/sharing-capture';
-import { DriveFolderColorCapture } from '@wisecom/atlas-drive/backup/folder-color-capture';
-import { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
+import { DriveSharingCapture } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import { DriveFolderColorCapture } from '@wisecom/atlas-drive/backup/metadata-capture/folder-color-capture';
+import { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/metadata-capture/item-metadata-capture';
 import {
   process_delta_item,
   type FileTrackingState,

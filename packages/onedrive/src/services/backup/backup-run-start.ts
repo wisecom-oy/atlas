@@ -7,7 +7,7 @@ import { logger } from '@wisecom/atlas-core/utils/logger';
 import {
   select_resumable_cursor,
   type ResumableCursor,
-} from '@wisecom/atlas-drive/shared/cursor-snapshot-binding';
+} from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import type {
   BackupProgressReporter,
   LatestReadableManifest,

@@ -23,7 +23,7 @@ const RAW_PUT_ALLOWLIST: Record<string, string> = {
   // Content blobs: opaque bytes with no reader shape to check, verified by checksum on read.
   'calendar/src/services/shared/content-objects.ts': 'event and attachment content',
   'contacts/src/services/shared/content-objects.ts': 'contact and photo content',
-  'drive/src/backup/file-processor.ts': 'file content',
+  'drive/src/backup/content-capture/file-processor.ts': 'file content',
   'drive/src/versioning/version-content-store.ts': 'file version content',
   'outlook/src/services/backup/attachment-storage-sync.ts': 'attachment content',
   'outlook/src/services/backup/message-payload-store.ts': 'message body content',

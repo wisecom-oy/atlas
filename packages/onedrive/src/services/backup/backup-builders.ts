@@ -22,7 +22,10 @@ import type {
 } from '@wisecom/atlas-types';
 import type { DriveTrackingState } from '@/services/backup/delta-item-processor';
 import type { DriveBackupRun, DriveRunIdentity } from '@/services/backup/drive-backup-run';
-import { count_file_entries, records_file_content } from '@wisecom/atlas-drive/shared/entry-kind';
+import {
+  count_file_entries,
+  records_file_content,
+} from '@wisecom/atlas-drive/shared/manifest-entries/entry-kind';
 
 export { accumulate_version_stats } from '@wisecom/atlas-drive/versioning/version-stats';
 

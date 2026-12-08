@@ -15,7 +15,7 @@ import {
   SHAREPOINT_MANIFEST_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/cursor-snapshot-binding';
+import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import { SHAREPOINT_KEYS } from '@/services/shared/storage-keys';
 
 /** Binds the shared drive status peek to the SharePoint connector, cursor and manifest lookup. */

@@ -22,7 +22,10 @@ import type {
 } from '@wisecom/atlas-types';
 import type { PackageReport } from '@wisecom/atlas-core/services/shared/backup-item-tracking/package-item-reporter';
 import type { SiteBackupRun, SiteRunIdentity } from '@/services/backup/site-backup-run';
-import { count_file_entries, records_file_content } from '@wisecom/atlas-drive/shared/entry-kind';
+import {
+  count_file_entries,
+  records_file_content,
+} from '@wisecom/atlas-drive/shared/manifest-entries/entry-kind';
 
 export { accumulate_version_stats } from '@wisecom/atlas-drive/versioning/version-stats';
 

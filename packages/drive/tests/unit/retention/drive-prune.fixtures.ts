@@ -18,10 +18,10 @@ import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/sn
 import {
   fold_drive_snapshot_chain,
   select_drive_manifest_chain,
-} from '@/shared/snapshot-chain-fold';
+} from '@/shared/snapshot-chain/snapshot-chain-fold';
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
 import { drive_prune_target, type DrivePruneOwner } from '@/retention/drive-prune-target';
-import { records_file_content } from '@/shared/entry-kind';
+import { records_file_content } from '@/shared/manifest-entries/entry-kind';
 import { build_drive_storage_keys, type DriveStorageKeys } from '@/shared/storage-keys';
 
 export const OWNER = 'bbbbbbbb-0000-4000-8000-000000000002';

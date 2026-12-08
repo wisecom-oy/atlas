@@ -5,8 +5,8 @@ import {
   MultipartPartLimitError,
   PartLimitBreach,
 } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
-import { assert_transferred_size, size_checked_chunks } from '@/backup/download-integrity';
-import { LARGE_FILE_THRESHOLD } from '@/backup/large-file-threshold';
+import { assert_transferred_size, size_checked_chunks } from '@/backup/download/download-integrity';
+import { LARGE_FILE_THRESHOLD } from '@/backup/content-capture/large-file-threshold';
 import type { DriveContentConnector, DriveDeltaItem, DriveFileVersion } from '@/drive-ports';
 import type { VersionContentScope } from '@/versioning/version-capture-scope';
 

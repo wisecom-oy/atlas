@@ -26,14 +26,17 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import type { DriveManifestEntry, DriveWorkload } from '@/drive-ports';
-import { select_drive_entries, with_unmatched_file_filters } from '@/shared/entry-filter';
+import {
+  select_drive_entries,
+  with_unmatched_file_filters,
+} from '@/shared/manifest-entries/entry-filter';
 import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import {
   load_drive_chain_entries,
   restorable_entries,
   type DriveChainManifest,
   type DriveManifestLookup,
-} from '@/shared/manifest-chain';
+} from '@/shared/snapshot-chain/manifest-chain';
 import { should_stream_restore } from '@/restore/streaming-restore';
 import { save_streamed_entry } from '@/save/streamed-entry-save';
 

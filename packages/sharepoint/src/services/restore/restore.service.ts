@@ -26,7 +26,7 @@ import {
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
 import { sharepoint_manifest_lookup } from '@/services/shared/manifest-lookup';
-import { load_drive_chain_entries } from '@wisecom/atlas-drive/shared/manifest-chain';
+import { load_drive_chain_entries } from '@wisecom/atlas-drive/shared/snapshot-chain/manifest-chain';
 import { select_restore_entries } from '@wisecom/atlas-drive/restore/restore-selection';
 import { empty_restore_result, report_restore_outcome } from '@/services/restore/restore-result';
 import { resolve_restore_target, start_restore_run } from '@/services/restore/restore-run';

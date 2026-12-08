@@ -4,7 +4,7 @@ import type {
   SharePointSiteConnector,
   TenantContext,
 } from '@wisecom/atlas-types';
-import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
+import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/metadata-capture/item-metadata-capture';
 import type {
   FileTrackingState,
   VersionStatsState,

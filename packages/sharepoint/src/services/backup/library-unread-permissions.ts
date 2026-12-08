@@ -1,5 +1,5 @@
-import { record_permission_read_failure } from '@wisecom/atlas-drive/backup/unread-permissions';
-import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
+import { record_permission_read_failure } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
+import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/metadata-capture/item-metadata-capture';
 import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 import type { LibraryProcessingState } from '@/services/backup/library-item-processor';
 

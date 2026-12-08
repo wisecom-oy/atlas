@@ -16,18 +16,18 @@ import { process_backup_file } from '@/services/backup/backup-file-processor';
 import { is_download_refused } from '@wisecom/atlas-m365-graph';
 import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
-import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/transient-download-failure';
+import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/error-classification/transient-download-failure';
 import { classify_change_type } from '@/services/backup/change-classifier';
-import { process_folder_item } from '@wisecom/atlas-drive/backup/folder-item-processor';
+import { process_folder_item } from '@wisecom/atlas-drive/backup/metadata-capture/folder-item-processor';
 import {
   permission_digests,
   record_file_permission_digest,
   with_captured_permissions,
   type DriveSharingCapture,
   type PermissionObservation,
-} from '@wisecom/atlas-drive/backup/sharing-capture';
-import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/sharing-only-change';
-import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/unread-permissions';
+} from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-only-change';
+import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import {
   capture_owed_file_versions,
   forget_pending_versions,

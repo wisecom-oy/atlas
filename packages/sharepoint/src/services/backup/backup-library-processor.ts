@@ -20,9 +20,9 @@ import {
 import {
   completed_recrawl,
   type DriveRecrawl,
-} from '@wisecom/atlas-drive/backup/recrawl-tombstones';
-import { permission_digests } from '@wisecom/atlas-drive/backup/sharing-capture';
-import { assert_delta_listing_complete } from '@wisecom/atlas-drive/backup/delta-listing-end';
+} from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
+import { permission_digests } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import { assert_delta_listing_complete } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 
 export interface LibraryProcessingResult {
   entries: SharePointManifestEntry[];

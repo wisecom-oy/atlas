@@ -2,10 +2,10 @@ import type { OneDriveConnector, OneDriveDeltaItem, TenantContext } from '@wisec
 import {
   process_drive_backup_file,
   type FileProcessResult,
-} from '@wisecom/atlas-drive/backup/file-processor';
+} from '@wisecom/atlas-drive/backup/content-capture/file-processor';
 import { ONEDRIVE_LARGE_FILE_DEPS } from '@/services/backup/large-file-pipeline';
 
-export type { FileProcessResult } from '@wisecom/atlas-drive/backup/file-processor';
+export type { FileProcessResult } from '@wisecom/atlas-drive/backup/content-capture/file-processor';
 
 /** Downloads or deduplicates a single delta file item. */
 export async function process_backup_file(

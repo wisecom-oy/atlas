@@ -10,13 +10,13 @@ import {
 } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { is_download_refused } from '@wisecom/atlas-m365-graph';
-import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/transient-download-failure';
+import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/error-classification/transient-download-failure';
 import {
   record_file_permission_digest,
   with_captured_permissions,
   type PermissionObservation,
-} from '@wisecom/atlas-drive/backup/sharing-capture';
-import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/unread-permissions';
+} from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import { accumulate_version_stats, build_stored_entry } from '@/services/backup/backup-builders';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import type { LibraryProcessingState } from '@/services/backup/library-item-processor';

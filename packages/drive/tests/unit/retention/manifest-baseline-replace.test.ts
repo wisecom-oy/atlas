@@ -5,9 +5,9 @@ import {
   read_drive_manifest,
   save_drive_manifest,
   type DriveManifestLayout,
-} from '@/shared/drive-manifest-store';
-import { replace_drive_manifest } from '@/shared/manifest-baseline-replace';
-import type { ManifestSizing } from '@/shared/manifest-part-writer';
+} from '@/shared/manifest-store/drive-manifest-store';
+import { replace_drive_manifest } from '@/shared/manifest-store/manifest-baseline-replace';
+import type { ManifestSizing } from '@/shared/manifest-store/manifest-part-writer';
 import { build_drive_storage_keys } from '@/shared/storage-keys';
 
 const OWNER = 'owner-1';
