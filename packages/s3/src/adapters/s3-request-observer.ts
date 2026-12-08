@@ -42,37 +42,43 @@ export function observe_storage_requests(client: S3Client, observer: StorageRequ
   const timed_attempts = supports_attempt_timing();
 
   client.middlewareStack.add(
-    (next, context) => async (args) => {
-      const input = args.input as ObservedInput;
-      const timing: RequestTiming = { socket_wait_ms: 0, network_ms: 0, connection_reused: false };
-      const pending: PendingEvent = {
-        command: String(context['commandName'] ?? 'Unknown').replace(/Command$/, ''),
-        operation: active_log_scope()?.fields?.['operation'],
-        key: typeof input.Key === 'string' ? input.Key : input.Prefix,
-        start_time: Date.now(),
-        started: performance.now(),
-        request_bytes: request_body_bytes(input),
-      };
-      const result = await _request_timing
-        .run(timing, () => next(args))
-        .catch((err: unknown) => {
-          notify(observer, () =>
-            build_event(pending, err as ObservedResponse, timed_attempts && timing, err),
-          );
-          throw err;
-        });
-      notify(observer, () => build_event(pending, result.output, timed_attempts && timing));
-      return result;
-    },
+    (next, context) =>
+      async (args): ReturnType<typeof next> => {
+        const input = args.input as ObservedInput;
+        const timing: RequestTiming = {
+          socket_wait_ms: 0,
+          network_ms: 0,
+          connection_reused: false,
+        };
+        const pending: PendingEvent = {
+          command: String(context['commandName'] ?? 'Unknown').replace(/Command$/, ''),
+          operation: active_log_scope()?.fields?.['operation'],
+          key: typeof input.Key === 'string' ? input.Key : input.Prefix,
+          start_time: Date.now(),
+          started: performance.now(),
+          request_bytes: request_body_bytes(input),
+        };
+        const result = await _request_timing
+          .run(timing, () => next(args))
+          .catch((err: unknown) => {
+            notify(observer, () =>
+              build_event(pending, err as ObservedResponse, timed_attempts && timing, err),
+            );
+            throw err;
+          });
+        notify(observer, () => build_event(pending, result.output, timed_attempts && timing));
+        return result;
+      },
     { step: 'initialize', priority: 'high', name: 'atlasStorageRequestObserver' },
   );
 
   if (!timed_attempts) return;
   client.middlewareStack.add(
-    (next) => async (args) => {
-      const timing = _request_timing.getStore();
-      return timing ? time_attempt(timing, () => next(args)) : next(args);
-    },
+    (next) =>
+      async (args): ReturnType<typeof next> => {
+        const timing = _request_timing.getStore();
+        return timing ? time_attempt(timing, () => next(args)) : next(args);
+      },
     { step: 'deserialize', priority: 'low', name: 'atlasStorageAttemptTiming' },
   );
 }

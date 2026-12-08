@@ -119,7 +119,7 @@ export function memory_manifests(): MemoryManifests {
   });
   return {
     saved,
-    save: async (_ctx, manifest) => {
+    save: async (_ctx, manifest): Promise<void> => {
       saved.push(manifest);
     },
     find_by_snapshot: async (_ctx, _mailbox, snapshot_id) =>
@@ -147,7 +147,7 @@ export function memory_cursors(): MemoryCursors {
   return {
     saved,
     load: async () => saved.at(-1),
-    save: async (_ctx, cursor) => {
+    save: async (_ctx, cursor): Promise<void> => {
       saved.push(cursor);
     },
   };
@@ -160,7 +160,7 @@ export interface RecordingReporter extends BackupProgressReporter {
 
 export function recording_reporter(): RecordingReporter {
   const calls: string[] = [];
-  const record = (name: string) => () => {
+  const record = (name: string) => (): void => {
     calls.push(name);
   };
   return {
@@ -187,7 +187,7 @@ export function tenant_factory_for(
   return {
     create: async () => ctx,
     create_readonly: async () => ctx,
-    create_storage_only: async () => {
+    create_storage_only: async (): Promise<TenantStorageContext> => {
       if (storage_only === undefined) {
         throw new Error('create_storage_only not expected in this test');
       }

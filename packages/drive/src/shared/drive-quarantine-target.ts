@@ -48,7 +48,7 @@ export function drive_quarantine_target(
       kind_of(storage_key) === 'manifest'
         ? reads.read_manifest(ctx, storage_key)
         : reads.read_index_object(ctx, storage_key),
-    after_move: async (ctx, storage_key, lease) => {
+    after_move: async (ctx, storage_key, lease): Promise<void> => {
       if (kind_of(storage_key) !== 'manifest') return;
       const [owner = '', name = ''] = segments_under(storage_key, keys.manifest_prefix, 2) ?? [];
       await forget_summary(ctx, owner, strip_json(name), lease);

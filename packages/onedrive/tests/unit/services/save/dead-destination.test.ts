@@ -18,6 +18,7 @@ import type {
 } from '@wisecom/atlas-types';
 import { OneDriveSaveService } from '@/services/save/save.service';
 import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
 
 /**
  * Issue #344: a consumer that disconnects mid-export takes the destination with it, and every
@@ -26,10 +27,7 @@ import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listin
  */
 
 vi.mock('@wisecom/atlas-core/services/shared/file-save-zip-writer', async (import_original) => {
-  const actual =
-    await import_original<
-      typeof import('@wisecom/atlas-core/services/shared/file-save-zip-writer')
-    >();
+  const actual = await import_original<typeof FileSaveZipWriterModule>();
   const archive = {
     append: vi.fn(),
     finalize: vi.fn().mockResolvedValue(undefined),

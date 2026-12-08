@@ -29,7 +29,7 @@ function open_chunk_source(stream: NodeJS.ReadableStream): ChunkSource {
     const reader = (stream as unknown as ReadableStream<Uint8Array>).getReader();
     return {
       chunks: read_web_chunks(reader),
-      release: () => {
+      release: (): void => {
         reader.cancel().catch(() => undefined);
       },
     };

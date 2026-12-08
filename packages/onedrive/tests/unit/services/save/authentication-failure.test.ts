@@ -16,6 +16,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
 
 /**
  * Issue #341: a file whose decryption failed was mapped to `undefined` and counted as a skip, so a
@@ -24,10 +25,7 @@ import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listin
  */
 
 vi.mock('@wisecom/atlas-core/services/shared/file-save-zip-writer', async (import_original) => {
-  const actual =
-    await import_original<
-      typeof import('@wisecom/atlas-core/services/shared/file-save-zip-writer')
-    >();
+  const actual = await import_original<typeof FileSaveZipWriterModule>();
   const archive = {
     append: vi.fn(),
     finalize: vi.fn().mockResolvedValue(undefined),

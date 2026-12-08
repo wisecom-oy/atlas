@@ -175,12 +175,13 @@ async function map_with_concurrency<T, R>(
 /** Injects a Content-MD5 header computed over the serialized request body. */
 function add_content_md5(command: DeleteObjectsCommand): void {
   command.middlewareStack.add(
-    (next) => async (args) => {
-      const request = (args as { request: { body: string; headers: Record<string, string> } })
-        .request;
-      request.headers['content-md5'] = createHash('md5').update(request.body).digest('base64');
-      return next(args);
-    },
+    (next) =>
+      async (args): ReturnType<typeof next> => {
+        const request = (args as { request: { body: string; headers: Record<string, string> } })
+          .request;
+        request.headers['content-md5'] = createHash('md5').update(request.body).digest('base64');
+        return next(args);
+      },
     { step: 'build', name: 'atlasContentMd5' },
   );
 }

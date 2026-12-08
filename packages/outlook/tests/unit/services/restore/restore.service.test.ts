@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RestoreService } from '@/services/restore/restore.service';
+import type { RestoreService } from '@/services/restore/restore.service';
 import type { MailboxConnector } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
 import type { TenantContext } from '@wisecom/atlas-types';

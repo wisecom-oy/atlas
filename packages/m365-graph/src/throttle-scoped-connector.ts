@@ -32,7 +32,7 @@ export function scope_connector_throttling<T extends object>(
   options: ThrottleScopeOptions = {},
 ): T {
   return new Proxy(inner, {
-    get(target, property) {
+    get(target, property): unknown {
       // Read against the target, not the proxy, so getters and private fields see their own object.
       const value: unknown = Reflect.get(target, property);
       if (typeof value !== 'function') return value;

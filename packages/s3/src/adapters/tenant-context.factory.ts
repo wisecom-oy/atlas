@@ -1,3 +1,4 @@
+import type { Hmac } from 'node:crypto';
 import { inject, injectable, optional } from 'inversify';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { S3_CLIENT_TOKEN } from '@/adapters/s3-client.factory';
@@ -192,7 +193,7 @@ export function build_context(
     create_cipher: (scope_key: string) => key_service.create_encrypt_cipher(dek, scope_key),
     create_decipher: (iv: Buffer, auth_tag: Buffer, scope_key: string, header?: Buffer) =>
       key_service.create_decrypt_decipher(dek, iv, auth_tag, scope_key, header),
-    create_content_hmac: () => {
+    create_content_hmac: (): Hmac => {
       if (!naming_key) throw new Error('Cannot name content: the tenant context was destroyed');
       return key_service.create_content_hmac(naming_key);
     },

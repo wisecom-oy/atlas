@@ -87,10 +87,13 @@ export interface OutlookStubChainReads {
  */
 export function outlook_stub_chain_reads(): OutlookStubChainReads {
   return {
-    list_snapshot_summaries(ctx, owner_id) {
+    list_snapshot_summaries(
+      ctx,
+      owner_id,
+    ): ReturnType<OutlookStubChainReads['list_snapshot_summaries']> {
       return summaries_from_owner_listing(this, ctx, owner_id);
     },
-    read_manifest_at(ctx, key) {
+    read_manifest_at(ctx, key): ReturnType<OutlookStubChainReads['read_manifest_at']> {
       return manifest_from_owner_listing(this, ctx, key);
     },
   };

@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type {
   AtlasInstanceConfig,
   OperationCost,
-  GraphServiceLimits,
   ObjectLockRequest,
   OutlookBackupOptions,
   OutlookBackupResult,

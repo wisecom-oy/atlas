@@ -134,7 +134,7 @@ function link_pool_signal(
   controller: AbortController,
 ): () => void {
   if (parent === undefined) return () => undefined;
-  const forward = () => controller.abort(parent.reason);
+  const forward = (): void => controller.abort(parent.reason);
   if (parent.aborted) forward();
   parent.addEventListener('abort', forward, { once: true });
   return () => parent.removeEventListener('abort', forward);

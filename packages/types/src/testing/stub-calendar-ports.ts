@@ -168,7 +168,7 @@ export function fake_calendar_connector(): FakeCalendarConnector {
   const hook = <A extends unknown[]>(
     fn: ((...args: A) => Error | undefined) | undefined,
     ...args: A
-  ) => {
+  ): void => {
     const error = fn?.(...args);
     if (error !== undefined) throw error;
   };
@@ -257,7 +257,7 @@ export function memory_calendar_manifests(
   });
   return {
     saved,
-    save: async (_ctx, manifest) => {
+    save: async (_ctx, manifest): Promise<void> => {
       saved.push(manifest);
     },
     find_by_snapshot: async (_ctx, _mailbox, snapshot_id) =>
@@ -285,7 +285,7 @@ export function memory_calendar_cursors(initial?: CalendarDeltaCursor): MemoryCa
   return {
     saved,
     load: async () => saved.at(-1),
-    save: async (_ctx, cursor) => {
+    save: async (_ctx, cursor): Promise<void> => {
       saved.push(cursor);
     },
   };

@@ -1,4 +1,4 @@
-import { AtlasError, ConfigError, StorageError } from '@wisecom/atlas-types';
+import { ConfigError, StorageError } from '@wisecom/atlas-types';
 
 /**
  * These are storage-configuration failures, so they carry `ATLAS_CONFIG_INVALID` or

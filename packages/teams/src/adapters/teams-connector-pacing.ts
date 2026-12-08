@@ -22,7 +22,7 @@ const MESSAGE_METHOD = /message|repl|hosted/i;
  */
 export function pace_teams_connector<T extends object>(inner: T, pacer: TeamsRequestPacer): T {
   return new Proxy(inner, {
-    get(target, property) {
+    get(target, property): unknown {
       // Read against the target, not the proxy, so getters and private fields see their own object.
       const value: unknown = Reflect.get(target, property);
       if (typeof value !== 'function') return value;
@@ -53,11 +53,11 @@ function pacing_for_call(
     channel_id: channel_id_of_call(args),
   };
   return {
-    async before_attempt(signal) {
+    async before_attempt(signal): Promise<void> {
       await pacer.acquire(request, signal);
       stats?.record_attempt(request_class);
     },
-    on_throttled() {
+    on_throttled(): void {
       stats?.record_throttled(request_class);
     },
   };

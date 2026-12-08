@@ -42,7 +42,10 @@ export function drive_chain_reads(workload: 'onedrive' | 'sharepoint'): DriveCha
   const key_of = (owner_id: string, manifest: ChainManifest): string =>
     `${workload}/manifests/${owner_id}/${manifest.snapshot_id}.json`;
   return {
-    async list_snapshot_summaries(ctx, owner_id) {
+    async list_snapshot_summaries(
+      ctx,
+      owner_id,
+    ): ReturnType<DriveChainReads['list_snapshot_summaries']> {
       const listing = await listing_of(this)(ctx, owner_id);
       return {
         summaries: listing.manifests.map((manifest) => ({
@@ -55,7 +58,7 @@ export function drive_chain_reads(workload: 'onedrive' | 'sharepoint'): DriveCha
         unreadable_keys: listing.unreadable_keys,
       };
     },
-    async read_manifest_at(ctx, key) {
+    async read_manifest_at(ctx, key): ReturnType<DriveChainReads['read_manifest_at']> {
       const owner_id = key.split('/')[2] ?? '';
       const listing = await listing_of(this)(ctx, owner_id);
       return listing.manifests.find((manifest) => key_of(owner_id, manifest) === key) as never;

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/naming-convention */
 import { PassThrough } from 'node:stream';
 import { describe, it, expect, vi } from 'vitest';
 import type { Container } from 'inversify';

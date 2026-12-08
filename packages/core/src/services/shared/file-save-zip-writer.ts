@@ -122,7 +122,7 @@ export function create_file_archive(
     archive,
     promise,
     drain: () => wait_for_drain(output),
-    publish: async () => {
+    publish: async (): Promise<void> => {
       if (staging_path !== undefined) await rename(staging_path, target as string);
     },
     abort: () => abort_archive(archive, output, staging_path),

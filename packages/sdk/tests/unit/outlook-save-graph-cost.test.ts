@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/naming-convention */
 import { describe, it, expect, vi } from 'vitest';
 import type { Container } from 'inversify';
 import { get_active_counter } from '@wisecom/atlas-core/services/shared/graph-request-context';

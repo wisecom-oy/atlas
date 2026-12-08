@@ -1,6 +1,5 @@
-import type { MailboxPurpose, MessageAttachment } from '@wisecom/atlas-types';
+import type { MailboxPurpose } from '@wisecom/atlas-types';
 import type { TenantMailbox } from '@wisecom/atlas-types';
-import { logger } from '@wisecom/atlas-core/utils/logger';
 
 export interface GraphAssignedPlan {
   service?: string;
