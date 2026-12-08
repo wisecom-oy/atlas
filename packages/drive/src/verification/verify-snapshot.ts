@@ -117,7 +117,9 @@ export async function verify_drive_snapshot<TManifest extends DriveChainManifest
 
       if (entry_claims_blob(entry)) {
         total_checked++;
-        if (await is_blob_corrupt(ctx, entry)) failed_file_ids.push(entry.file_id);
+        if (await is_blob_failed(ctx, entry, options.fast === true)) {
+          failed_file_ids.push(entry.file_id);
+        }
       }
       processed++;
       emit_operation_progress(options, {
@@ -171,14 +173,32 @@ function entry_claims_blob(entry: DriveManifestEntry): boolean {
 }
 
 /**
+ * True when the entry records no checksum or its blob fails the check. Fast mode only asks storage
+ * whether the blob exists; full mode reads, decrypts and hashes it. A missing checksum fails in
+ * both modes because it is a manifest defect that needs no read to detect (issue #341).
+ */
+async function is_blob_failed(
+  ctx: TenantContext,
+  entry: DriveManifestEntry,
+  fast: boolean,
+): Promise<boolean> {
+  const storage_key = entry.storage_key;
+  const expected = entry.checksum;
+  if (!storage_key || !expected) return true;
+  if (fast) return !(await ctx.storage.exists(storage_key));
+  return is_blob_corrupt(ctx, storage_key, expected);
+}
+
+/**
  * True when the blob is absent, fails its AES-GCM tag, or mismatches its checksum. Any other
  * failure propagates: a 403 or a 503 says nothing about the backup, and counting it as damage
  * sent operators to investigate intact data (issue #439).
  */
-async function is_blob_corrupt(ctx: TenantContext, entry: DriveManifestEntry): Promise<boolean> {
-  const storage_key = entry.storage_key;
-  const expected = entry.checksum;
-  if (!storage_key || !expected) return true;
+async function is_blob_corrupt(
+  ctx: TenantContext,
+  storage_key: string,
+  expected: string,
+): Promise<boolean> {
   try {
     const actual = await stream_sha256_from_storage(ctx, storage_key);
     return is_checksum_mismatch(actual, expected);

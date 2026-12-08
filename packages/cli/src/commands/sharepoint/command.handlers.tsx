@@ -54,6 +54,7 @@ export interface SharePointBackupOptions extends SharePointTenantOptions {
 export interface SharePointVerifyOptions extends SharePointTenantOptions {
   site: string;
   snapshot: string;
+  fast?: boolean;
 }
 
 export interface SharePointRestoreCommandOptions extends SharePointTenantOptions {
@@ -288,7 +289,9 @@ export async function execute_sharepoint_verify(
   const verifier = container.get<SharePointVerificationUseCase>(
     SHAREPOINT_VERIFICATION_USE_CASE_TOKEN,
   );
-  const result = await verifier.verify_sharepoint_snapshot(tenant_id, site_id, options.snapshot);
+  const result = await verifier.verify_sharepoint_snapshot(tenant_id, site_id, options.snapshot, {
+    fast: options.fast === true,
+  });
 
   await render_static_view(<Banner title={banner_title('sharepoint', 'Verify')} />);
   report_unreadable_keys(result.unreadable_keys);
