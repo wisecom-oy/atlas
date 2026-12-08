@@ -7,7 +7,7 @@ import { apply_run_retention } from '@wisecom/atlas-core/services/shared/run-obj
 import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/manifest-object-lock';
 import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/cancellable-run';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
-import { cursor_describes_head } from '@wisecom/atlas-core/services/shared/delta-cursor-binding';
+import { resumable_container_links } from '@wisecom/atlas-core/services/shared/full-snapshot-status-peek';
 import { inject, injectable } from 'inversify';
 import type {
   CalendarBackupOptions,
@@ -22,6 +22,7 @@ import type {
   CalendarSnapshotManifest,
   GraphCalendar,
   HeldOwnerLease,
+  LatestReadableManifest,
   ManifestObjectLockPolicy,
   OwnerLeasePort,
   TenantContext,
@@ -133,7 +134,6 @@ export class CalendarBackupService implements CalendarBackupUseCase {
       options.force_full === true ? undefined : await this._cursors.load(ctx, mailbox_id);
     const latest = await this._manifests.find_latest_readable(ctx, mailbox_id);
     const previous = latest.manifest;
-    const head_unreadable = latest.unreadable_keys.length > 0;
     const listed = await this._connector.list_calendars(tenant_id, mailbox_id);
     const calendars = listed.filter(is_backed_up_calendar);
     const skipped = listed.filter((calendar) => !is_backed_up_calendar(calendar));
@@ -148,7 +148,7 @@ export class CalendarBackupService implements CalendarBackupUseCase {
           options.should_interrupt?.() === true || options.abort_signal?.aborted === true,
       },
       calendars,
-      loop_state(previous, cursor, options.force_full === true || head_unreadable),
+      loop_state(latest, cursor),
       options,
       reporter,
     );
@@ -277,26 +277,27 @@ interface PersistInput {
 }
 
 /**
- * Decides which previous state a run may build on. Links are only trusted while the cursor still
- * describes the previous manifest, since the links describe the state that manifest captured. A
- * cursor bound to a snapshot that was since deleted would skip the changes only that snapshot
- * recorded (issue #704). A damaged newer
- * manifest counts as untrusted too: the cursor's links describe the state it captured, which is
- * unreadable, so building on an older manifest with those links would drop every change between
- * the two. The run reads every folder in full instead and writes a fresh snapshot (issue #631).
+ * Decides which previous state a run may build on, by the link-trust rule status shares:
+ * `resumable_container_links`. Links are only trusted while the cursor still describes the
+ * previous manifest, since the links describe the state that manifest captured. A cursor bound to
+ * a snapshot that was since deleted would skip the changes only that snapshot recorded (issue
+ * #704). A damaged newer manifest counts as untrusted too: building on an older manifest with
+ * those links would drop every change between the two, so the run reads every container in full
+ * and writes a fresh snapshot (issue #631). A full run loads no cursor, so it resumes no link.
  */
 function loop_state(
-  previous: CalendarSnapshotManifest | undefined,
+  latest: LatestReadableManifest<CalendarSnapshotManifest>,
   cursor: CalendarDeltaCursor | undefined,
-  read_in_full: boolean,
 ): CalendarLoopState {
-  const trusted =
-    !read_in_full && cursor_describes_head(cursor?.snapshot_id, previous?.snapshot_id);
-  const links = trusted ? (cursor?.delta_link_by_calendar ?? {}) : {};
+  const links = resumable_container_links(
+    cursor?.delta_link_by_calendar,
+    cursor?.snapshot_id,
+    latest,
+  );
   return {
-    previous_entries: previous?.entries ?? [],
+    previous_entries: latest.manifest?.entries ?? [],
     read_links: links,
-    kept_links: trusted ? links : {},
+    kept_links: links,
   };
 }
 
