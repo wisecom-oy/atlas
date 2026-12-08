@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
 import { MissingGraphPermissionsError, type OneDriveDeltaItem } from '@wisecom/atlas-types';
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { CdnHttpError } from '@wisecom/atlas-drive/backup/cdn-chunk-errors';
-import { CHUNK_DOWNLOAD_THRESHOLD } from '@wisecom/atlas-drive/backup/cdn-chunk-download';
+import { CdnHttpError } from '@wisecom/atlas-drive/backup/download/cdn-chunk-errors';
+import { CHUNK_DOWNLOAD_THRESHOLD } from '@wisecom/atlas-drive/backup/download/cdn-chunk-download';
 import { ONEDRIVE_DOWNLOAD_EXECUTOR } from '@/adapters/graph-onedrive-download-executor';
 
 /**

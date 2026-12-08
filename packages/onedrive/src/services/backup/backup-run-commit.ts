@@ -1,5 +1,5 @@
-import { classify_empty_run } from '@wisecom/atlas-drive/backup/empty-run-classifier';
-import { resolve_saved_cursor_binding } from '@wisecom/atlas-drive/shared/cursor-snapshot-binding';
+import { classify_empty_run } from '@wisecom/atlas-drive/backup/run-outcome/empty-run-classifier';
+import { resolve_saved_cursor_binding } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import type {
   HeldOwnerLease,
   OneDriveBackupOptions,

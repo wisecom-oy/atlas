@@ -2,7 +2,7 @@ import type {
   SharePointManifestRepository,
   SharePointSnapshotManifest,
 } from '@wisecom/atlas-types';
-import type { DriveManifestLookup } from '@wisecom/atlas-drive/shared/manifest-chain';
+import type { DriveManifestLookup } from '@wisecom/atlas-drive/shared/snapshot-chain/manifest-chain';
 
 /** Presents the SharePoint manifest repository as the lookup pair the shared chain loader takes. */
 export function sharepoint_manifest_lookup(

@@ -1,5 +1,5 @@
 import type { SharePointSiteConnector, TenantContext } from '@wisecom/atlas-types';
-import { create_item_metadata_capture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
+import { create_item_metadata_capture } from '@wisecom/atlas-drive/backup/metadata-capture/item-metadata-capture';
 import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 
 /**

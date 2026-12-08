@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ObjectLockRetainedError, UnreadableObjectsError } from '@wisecom/atlas-types';
-import { describe_outlived_binding } from '@/shared/cursor-snapshot-binding';
+import { describe_outlived_binding } from '@/shared/delta-cursor/cursor-snapshot-binding';
 import {
   BLOBS,
   OWNER,

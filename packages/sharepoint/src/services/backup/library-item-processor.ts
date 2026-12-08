@@ -14,16 +14,16 @@ import {
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { build_deleted_entry } from '@/services/backup/backup-builders';
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
-import { is_storage_failure } from '@wisecom/atlas-drive/backup/storage-failure';
+import { is_storage_failure } from '@wisecom/atlas-drive/backup/error-classification/storage-failure';
 import { classify_change_type } from '@/services/backup/change-classifier';
-import { process_folder_item } from '@wisecom/atlas-drive/backup/folder-item-processor';
+import { process_folder_item } from '@wisecom/atlas-drive/backup/metadata-capture/folder-item-processor';
 import {
   type DriveSharingCapture,
   permission_digests,
   record_file_permission_digest,
   type PermissionObservation,
-} from '@wisecom/atlas-drive/backup/sharing-capture';
-import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/sharing-only-change';
+} from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-only-change';
 import { forget_pending_versions } from '@/services/versioning/version-sync';
 import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 import {

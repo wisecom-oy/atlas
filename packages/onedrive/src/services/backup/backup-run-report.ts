@@ -3,8 +3,8 @@ import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/object
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { with_summary_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
-import { merge_damaged_manifest_keys } from '@wisecom/atlas-drive/backup/damaged-manifest-report';
-import { build_version_errors } from '@wisecom/atlas-drive/backup/version-failure-errors';
+import { merge_damaged_manifest_keys } from '@wisecom/atlas-drive/backup/run-outcome/damaged-manifest-report';
+import { build_version_errors } from '@wisecom/atlas-drive/backup/run-outcome/version-failure-errors';
 import type { OneDriveBackupOptions, OneDriveBackupResult } from '@wisecom/atlas-types';
 import type { DriveRunFigures } from '@/services/backup/backup-builders';
 import type { DriveScanAccumulators } from '@/services/backup/backup-drive-processor';

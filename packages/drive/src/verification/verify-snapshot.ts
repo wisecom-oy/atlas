@@ -16,13 +16,13 @@ import type {
 } from '@wisecom/atlas-types';
 import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import type { DriveFileVersionIndexView, DriveManifestEntry, DriveWorkload } from '@/drive-ports';
-import { is_file_entry, records_file_content } from '@/shared/entry-kind';
+import { is_file_entry, records_file_content } from '@/shared/manifest-entries/entry-kind';
 import {
   load_drive_chain_entries,
   type DriveChainEntryRow,
   type DriveChainManifest,
   type DriveManifestLookup,
-} from '@/shared/manifest-chain';
+} from '@/shared/snapshot-chain/manifest-chain';
 
 /** Both providers declare this shape; the shared flow builds it once. */
 export interface DriveVerificationResult {

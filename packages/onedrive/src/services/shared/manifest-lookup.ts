@@ -1,5 +1,5 @@
 import type { OneDriveManifestRepository, OneDriveSnapshotManifest } from '@wisecom/atlas-types';
-import type { DriveManifestLookup } from '@wisecom/atlas-drive/shared/manifest-chain';
+import type { DriveManifestLookup } from '@wisecom/atlas-drive/shared/snapshot-chain/manifest-chain';
 
 /** Presents the OneDrive manifest repository as the lookup pair the shared chain loader takes. */
 export function onedrive_manifest_lookup(

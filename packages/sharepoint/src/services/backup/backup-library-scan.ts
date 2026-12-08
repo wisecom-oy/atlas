@@ -11,7 +11,7 @@ import type {
 import { process_single_library } from '@/services/backup/backup-library-processor';
 import type { VersionStatsState } from '@/services/backup/library-item-processor';
 import type { SiteBackupRun } from '@/services/backup/site-backup-run';
-import type { DriveRecrawl } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
+import type { DriveRecrawl } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 
 export interface SharePointLibraryScanResult {

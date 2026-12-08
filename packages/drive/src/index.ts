@@ -21,9 +21,12 @@
  * - `graph-*-restore.adapter.ts` builds its Graph drive path for `graph-drive-restore`.
  */
 export * from '@/drive-ports';
-export { download_with_retry, type DownloadRetryOptions } from '@/backup/download-retry';
-export { classify_drive_change } from '@/backup/change-classifier';
-export { resolve_backed_up_kind } from '@/backup/backed-up-item-kind';
+export {
+  download_with_retry,
+  type DownloadRetryOptions,
+} from '@/backup/content-capture/download-retry';
+export { classify_drive_change } from '@/backup/delta-scan/change-classifier';
+export { resolve_backed_up_kind } from '@/backup/delta-scan/backed-up-item-kind';
 export {
   peek_drive_statuses,
   summarize_drive_statuses,
@@ -31,42 +34,48 @@ export {
   type DriveStatusSummary,
   type DriveStatusTarget,
 } from '@/status/drive-status-peek';
-export { classify_empty_run, type EmptyRunEvidence } from '@/backup/empty-run-classifier';
-export { process_drive_backup_file, type FileProcessResult } from '@/backup/file-processor';
+export {
+  classify_empty_run,
+  type EmptyRunEvidence,
+} from '@/backup/run-outcome/empty-run-classifier';
+export {
+  process_drive_backup_file,
+  type FileProcessResult,
+} from '@/backup/content-capture/file-processor';
 export {
   process_large_drive_file,
   cleanup_stale_drive_staging,
   type DriveDownloadUrlResolver,
   type DriveLargeFileDeps,
   type LargeFileResult,
-} from '@/backup/large-file-pipeline';
+} from '@/backup/content-capture/large-file-pipeline';
 export { format_bytes } from '@/shared/format-bytes';
-export { LARGE_FILE_THRESHOLD } from '@/backup/large-file-threshold';
+export { LARGE_FILE_THRESHOLD } from '@/backup/content-capture/large-file-threshold';
 export {
   assert_range_chunk,
   assert_transferred_size,
   DownloadIntegrityError,
-} from '@/backup/download-integrity';
+} from '@/backup/download/download-integrity';
 export {
   create_cdn_chunk_downloader,
   CHUNK_DOWNLOAD_THRESHOLD,
   type CdnChunkDownloader,
-} from '@/backup/cdn-chunk-download';
-export { CHUNK_SIZE_BYTES, compute_chunk_timeout_ms } from '@/backup/cdn-chunk-request';
-export { CdnHttpError, ChunkDownloadError } from '@/backup/cdn-chunk-errors';
+} from '@/backup/download/cdn-chunk-download';
+export { CHUNK_SIZE_BYTES, compute_chunk_timeout_ms } from '@/backup/download/cdn-chunk-request';
+export { CdnHttpError, ChunkDownloadError } from '@/backup/download/cdn-chunk-errors';
 export {
   stream_whole_file_in_chunks,
   type WholeFileStreamOptions,
-} from '@/backup/whole-file-stream';
+} from '@/backup/download/whole-file-stream';
 export { should_stream_restore, verify_streaming_checksum } from '@/restore/streaming-restore';
-export { filter_drive_entries } from '@/shared/entry-filter';
-export { join_drive_path } from '@/shared/logical-path';
+export { filter_drive_entries } from '@/shared/manifest-entries/entry-filter';
+export { join_drive_path } from '@/shared/manifest-entries/logical-path';
 export {
   load_drive_chain_entries,
   restorable_entries,
   type DriveChainEntryRow,
   type DriveManifestLookup,
-} from '@/shared/manifest-chain';
+} from '@/shared/snapshot-chain/manifest-chain';
 export {
   build_drive_storage_keys,
   type DriveStorageKeys,

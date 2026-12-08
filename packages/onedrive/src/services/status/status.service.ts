@@ -1,6 +1,6 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { peek_drive_statuses, summarize_drive_statuses } from '@wisecom/atlas-drive';
-import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/cursor-snapshot-binding';
+import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import { inject, injectable } from 'inversify';
 import type {
   TenantContextFactory,

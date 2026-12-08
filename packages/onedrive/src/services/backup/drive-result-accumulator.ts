@@ -1,6 +1,6 @@
 import type { OneDriveDrive } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import type { DriveRecrawl } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
+import type { DriveRecrawl } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
 import type {
   DriveScanAccumulators,
   SingleDriveResult,

@@ -25,8 +25,8 @@ import type {
   OneDriveDrive,
   OneDriveFileVersion,
 } from '@wisecom/atlas-types';
-import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/cdn-chunk-request';
-import { stream_to_buffer } from '@wisecom/atlas-drive/backup/stream-drain';
+import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/download/cdn-chunk-request';
+import { stream_to_buffer } from '@wisecom/atlas-drive/backup/download/stream-drain';
 import {
   graph_onedrive_create_folder,
   graph_onedrive_upload_large_file,

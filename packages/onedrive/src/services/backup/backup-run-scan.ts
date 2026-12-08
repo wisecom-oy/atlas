@@ -1,5 +1,5 @@
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
-import { append_recrawl_tombstones } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
+import { append_recrawl_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
 import type { OneDriveDrive, OneDriveManifestRepository } from '@wisecom/atlas-types';
 import {
   scan_all_drives,

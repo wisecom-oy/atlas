@@ -1,4 +1,4 @@
-import { create_drive_download_executor } from '@wisecom/atlas-drive/backup/drive-download-executor';
+import { create_drive_download_executor } from '@wisecom/atlas-drive/backup/download/drive-download-executor';
 import { ONEDRIVE_CHUNK_DOWNLOADER } from '@/adapters/graph-onedrive-chunk-downloader';
 
 /** The shared drive download executor, bound to OneDrive. */

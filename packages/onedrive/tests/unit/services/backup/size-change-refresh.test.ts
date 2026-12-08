@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { OneDriveConnector, OneDriveDeltaItem, TenantContext } from '@wisecom/atlas-types';
 import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { assert_transferred_size } from '@wisecom/atlas-drive/backup/download-integrity';
+import { assert_transferred_size } from '@wisecom/atlas-drive/backup/download/download-integrity';
 import {
   process_delta_item,
   type DriveTrackingState,

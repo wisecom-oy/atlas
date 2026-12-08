@@ -7,8 +7,8 @@ import {
   retryable_items,
   type FailedItemLedger,
 } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
-import { is_transient_drive_failure } from '@wisecom/atlas-drive/backup/transient-download-failure';
-import { resolve_retry_read_not_found } from '@wisecom/atlas-drive/backup/retry-read-not-found';
+import { is_transient_drive_failure } from '@wisecom/atlas-drive/backup/error-classification/transient-download-failure';
+import { resolve_retry_read_not_found } from '@wisecom/atlas-drive/backup/error-classification/retry-read-not-found';
 import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 
 /** The run values a retry pass reads: the connector, whose items, and whether to stop. */

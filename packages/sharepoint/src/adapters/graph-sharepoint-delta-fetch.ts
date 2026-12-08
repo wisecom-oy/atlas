@@ -7,7 +7,7 @@ import {
   DRIVE_DELTA_SELECT_FIELDS,
 } from '@wisecom/atlas-drive/graph/graph-drive-item';
 import { plan_delta_start } from '@wisecom/atlas-drive/graph/saved-delta-link';
-import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-listing-end';
+import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 import {
   has_item_id,
   map_delta_item,

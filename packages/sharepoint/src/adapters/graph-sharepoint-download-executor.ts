@@ -1,4 +1,4 @@
-import { create_drive_download_executor } from '@wisecom/atlas-drive/backup/drive-download-executor';
+import { create_drive_download_executor } from '@wisecom/atlas-drive/backup/download/drive-download-executor';
 import { SHAREPOINT_CHUNK_DOWNLOADER } from '@/adapters/graph-sharepoint-chunk-downloader';
 import { can_read_root_site } from '@/adapters/graph-root-site-check';
 

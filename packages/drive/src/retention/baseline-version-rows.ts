@@ -3,7 +3,7 @@ import type {
   DriveFileVersionIndexView,
   DriveFileVersionRecord,
 } from '@/drive-ports';
-import { records_file_content } from '@/shared/entry-kind';
+import { records_file_content } from '@/shared/manifest-entries/entry-kind';
 import type { FoldableDriveEntry } from '@/retention/drive-baseline-fold';
 
 /** The fields of a manifest entry that its version index row repeats. */

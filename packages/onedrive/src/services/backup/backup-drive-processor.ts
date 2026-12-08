@@ -35,7 +35,7 @@ import {
 import {
   completed_recrawl,
   type DriveRecrawl,
-} from '@wisecom/atlas-drive/backup/recrawl-tombstones';
+} from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
 import {
   accumulate_drive_result,
   create_scan_accumulators,

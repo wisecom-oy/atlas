@@ -16,7 +16,7 @@ import { read_zip_entries } from '@wisecom/atlas-types/testing/zip-entry-reader'
 import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
 import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
 import type { DriveManifestEntry } from '@/drive-ports';
-import type { DriveChainManifest } from '@/shared/manifest-chain';
+import type { DriveChainManifest } from '@/shared/snapshot-chain/manifest-chain';
 import { save_drive_snapshot, type DriveSaveDeps } from '@/save/save-snapshot';
 import { readable_summaries } from '@wisecom/atlas-types/testing/readable-listing';
 

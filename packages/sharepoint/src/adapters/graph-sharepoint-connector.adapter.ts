@@ -44,8 +44,8 @@ import {
   as_buffer_iterable,
   open_version_content_stream,
 } from '@/adapters/graph-sharepoint-stream-utils';
-import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/cdn-chunk-request';
-import { stream_to_buffer } from '@wisecom/atlas-drive/backup/stream-drain';
+import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/download/cdn-chunk-request';
+import { stream_to_buffer } from '@wisecom/atlas-drive/backup/download/stream-drain';
 
 interface GraphDriveRecord {
   id?: string;

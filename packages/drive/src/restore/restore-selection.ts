@@ -3,9 +3,9 @@ import {
   restorable_entries,
   restorable_item_metadata_entries,
   type DriveChainEntryRow,
-} from '@/shared/manifest-chain';
-import { select_drive_entries } from '@/shared/entry-filter';
-import { is_file_entry } from '@/shared/entry-kind';
+} from '@/shared/snapshot-chain/manifest-chain';
+import { select_drive_entries } from '@/shared/manifest-entries/entry-filter';
+import { is_file_entry } from '@/shared/manifest-entries/entry-kind';
 
 /** What a restore writes, split by kind, and the filter values that matched nothing. */
 export interface DriveRestoreSelection {
