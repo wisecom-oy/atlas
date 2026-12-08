@@ -30,7 +30,10 @@ export interface SiteBackupRun extends SiteRunIdentity {
   readonly options: SharePointBackupOptions;
   readonly tracking: FileTrackingState;
   readonly previous_cursor: SharePointDeltaCursor | undefined;
-  /** Advanced per library as the scan finishes it; saved by the caller only after the manifest. */
+  /**
+   * Advanced per library as the scan finishes it. The caller saves it after the snapshot manifest
+   * and version index, or after the version index alone when the run wrote no snapshot.
+   */
   readonly delta_link_by_drive: Record<string, string>;
   readonly versions: RunVersionCollector;
   readonly version_stats: VersionStatsState;

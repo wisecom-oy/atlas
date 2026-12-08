@@ -295,13 +295,13 @@ export class SharePointBackupService implements SharePointBackupUseCase {
     scan: SharePointLibraryScanResult,
     cursor: SharePointDeltaCursor,
     figures: SiteRunFigures,
-    stamp: Pick<SiteSnapshotDetails, 'created_at' | 'object_lock'>,
+    snapshot_details: Pick<SiteSnapshotDetails, 'created_at' | 'object_lock'>,
   ): Promise<SharePointBackupResult> {
     const snapshot = build_snapshot_manifest(run, scan.entries, {
-      created_at: stamp.created_at,
+      created_at: snapshot_details.created_at,
       site_url: run.options.site_url,
       site_display_name: run.options.site_display_name,
-      object_lock: stamp.object_lock,
+      object_lock: snapshot_details.object_lock,
     });
     await persist_snapshot_backup(
       run,

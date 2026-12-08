@@ -30,7 +30,10 @@ export interface DriveBackupRun extends DriveRunIdentity {
   readonly connector: OneDriveConnector;
   readonly ctx: TenantContext;
   readonly tracking_state: DriveTrackingState;
-  /** Advanced per drive as the scan finishes it; saved by the caller only after the manifest. */
+  /**
+   * Advanced per drive as the scan finishes it. The caller saves it after the snapshot manifest and
+   * version index, or after the version index alone when the run wrote no snapshot.
+   */
   readonly delta_link_by_drive: Record<string, string>;
   readonly previous_cursor: DriveResumeCursor;
   /** Ignores the saved delta links and enumerates every drive in full. */
