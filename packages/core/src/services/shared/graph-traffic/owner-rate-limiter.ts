@@ -8,7 +8,7 @@
  */
 
 import { SlidingWindowLimiter } from '@/services/shared/graph-traffic/sliding-window-limiter';
-import { ConcurrencySemaphore } from '@/services/shared/graph-traffic/concurrency-semaphore';
+import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
 
 /** Granularity at which the request window slides; a pacing detail, not a service limit. */
 const WINDOW_SLIDE_MS = 1_000;

@@ -11,7 +11,7 @@ import type {
 import { TENANT_CONTEXT_FACTORY_TOKEN, MANIFEST_REPOSITORY_TOKEN } from '@wisecom/atlas-types';
 import { merge_snapshot_entries } from '@/services/shared/snapshot-manifests/manifest-entry-merger';
 import { load_snapshot_chain } from '@/services/shared/snapshot-manifests/manifest-chain';
-import { ConcurrencySemaphore } from '@/services/shared/graph-traffic/concurrency-semaphore';
+import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
 import { is_absent_object_error } from '@/services/shared/error-classification/absent-object';
 import {
   begin_operation_progress,

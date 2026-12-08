@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ConcurrencySemaphore } from '@/services/shared/graph-traffic/concurrency-semaphore';
+import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
 
 const INTERRUPTED = new Error('Run interrupted by Ctrl+C');
 

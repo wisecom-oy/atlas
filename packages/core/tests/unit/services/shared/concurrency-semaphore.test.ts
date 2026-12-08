@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ConcurrencySemaphore } from '@/services/shared/graph-traffic/concurrency-semaphore';
+import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
 
 describe('ConcurrencySemaphore', () => {
   it('allows immediate acquisition when slots are free', async () => {

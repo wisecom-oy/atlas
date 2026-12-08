@@ -7,7 +7,7 @@ import type {
 import { NotFoundError } from '@wisecom/atlas-types';
 import { is_absent_object_error } from '@/services/shared/error-classification/absent-object';
 import { compute_content_digests } from '@/services/shared/stored-objects/content-digests';
-import { ConcurrencySemaphore } from '@/services/shared/graph-traffic/concurrency-semaphore';
+import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';
 import {
   begin_operation_progress,

@@ -7,7 +7,7 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { UnreadableContentError } from '@wisecom/atlas-types';
-import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/graph-traffic/concurrency-semaphore';
+import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/concurrency-semaphore';
 import { load_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/encrypted-state-reader';
 import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
 import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
