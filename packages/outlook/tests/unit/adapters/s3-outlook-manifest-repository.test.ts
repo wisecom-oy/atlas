@@ -81,7 +81,7 @@ describe('S3OutlookManifestRepository', () => {
     ctx = make_mock_context();
   });
 
-  // `save` is covered in s3-manifest-repository-save.test.ts, over the shared in-memory context.
+  // `save` is covered in s3-outlook-manifest-repository-save.test.ts, over the shared in-memory context.
 
   describe('find_by_snapshot', () => {
     it('loads an indexed snapshot without listing owner prefixes', async () => {
