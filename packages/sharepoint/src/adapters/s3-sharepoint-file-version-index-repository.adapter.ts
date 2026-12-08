@@ -1,5 +1,4 @@
 import { injectable } from 'inversify';
-import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   SharePointFileVersionIndex,
   SharePointFileVersionIndexRepository,
@@ -12,10 +11,10 @@ import {
   sharepoint_run_index_key,
   validate_key_segment,
 } from '@/services/shared/storage-keys';
-import { later_watermark } from '@wisecom/atlas-drive/versioning/version-watermark';
 import {
   read_merged_version_indexes,
   read_version_index_object_if_present,
+  rebuild_version_watermarks,
   write_run_version_index,
   type MergedVersionIndexes,
 } from '@wisecom/atlas-drive/versioning/version-index-store';
@@ -40,37 +39,12 @@ interface RunIndexPayload {
  */
 @injectable()
 export class S3SharePointFileVersionIndexRepository implements SharePointFileVersionIndexRepository {
-  /**
-   * Rebuilds each file's dedup watermark from the site's index objects.
-   *
-   * Only rows written by version sync carry `version_id`; the rows copied from
-   * manifest entries describe the file's current state, and letting those set
-   * the watermark would skip historical versions that were never captured.
-   * Only called to seed a cursor written before watermarks existed. An
-   * unreadable index object is logged and left out: its versions are then
-   * downloaded again rather than skipped, which costs time but loses nothing.
-   */
+  /** Rebuilds each file's dedup watermark; only called to seed a cursor written before them. */
   async load_version_watermarks(
     ctx: TenantContext,
     site_id: string,
   ): Promise<Record<string, SharePointVersionWatermark>> {
-    const merged = await this.read_indexes(ctx, site_id);
-    for (const key of merged.unreadable_keys) {
-      logger.warn(`Version index ${key} could not be read; its versions will be captured again`);
-    }
-    const watermarks: Record<string, SharePointVersionWatermark> = {};
-    for (const [file_id, versions] of merged.versions_by_file) {
-      for (const version of versions) {
-        if (!version.version_id) continue;
-        const next = later_watermark(
-          watermarks[file_id],
-          version.last_modified_at,
-          version.version_id,
-        );
-        if (next !== undefined && typeof next !== 'string') watermarks[file_id] = next;
-      }
-    }
-    return watermarks;
+    return rebuild_version_watermarks(await this.read_indexes(ctx, site_id));
   }
 
   /** Writes the run's captured rows as a single create-only index object; no-op when empty. */

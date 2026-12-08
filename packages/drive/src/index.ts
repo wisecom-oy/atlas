@@ -9,6 +9,16 @@
  * a chunk fetcher to the shared code below. Those exist precisely to
  * hold the provider's values, so deduplicating them would mean giving up the separate ports, and
  * a near-zero diff there is the intended result rather than duplication left behind.
+ *
+ * Binders measured in #1041, each a near-zero diff for that reason:
+ * - `prune.service.ts` maps its port's methods (`list_readable_by_owner` or `_by_site`) onto
+ *   `drive_prune_target` and injects its provider's repository tokens.
+ * - `large-file-pipeline.ts` names its key layout and chunk downloader for `process_large_drive_file`.
+ * - `s3-*-manifest-repository.adapter.ts` implements its port's method names over the shared
+ *   manifest store, with its own summary fields (`owner_email` or `site_url`).
+ * - `s3-*-file-version-index-repository.adapter.ts` keeps its port's method names and the stored
+ *   payload's `owner_id` or `site_id` field; the watermark rebuild is shared.
+ * - `graph-*-restore.adapter.ts` builds its Graph drive path for `graph-drive-restore`.
  */
 export * from '@/drive-ports';
 export { download_with_retry, type DownloadRetryOptions } from '@/backup/download-retry';

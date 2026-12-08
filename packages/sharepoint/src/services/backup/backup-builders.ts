@@ -1,6 +1,9 @@
-// Deliberately not shared with the OneDrive copy (#306): 68 differing lines of 432. The
-// manifests they build differ in their identity fields and in what each provider records per
-// entry, so the shared version would be generic over almost every line.
+// Deliberately not shared with the OneDrive copy (#306, re-measured in #1041): 575 lines
+// combined, about 90 differing once the different function order is set aside. 62 of those are in
+// `build_snapshot_manifest` and `build_success_result`, whose identity fields and result shape
+// belong to each provider, and the entry builders differ in the same fields.
+// `persist_snapshot_backup` is identical, but it writes through this provider's repository ports
+// and row builder, so sharing it would take every one of them as a parameter.
 import type {
   HeldOwnerLease,
   ManifestObjectLockPolicy,
@@ -20,8 +23,10 @@ import type {
 } from '@wisecom/atlas-types';
 import type { PackageReport } from '@wisecom/atlas-core/services/shared/package-item-reporter';
 import type { SharePointLibraryScanResult } from '@/services/backup/backup-library-scan';
-import type { RunVersionCollector, VersionSyncResult } from '@/services/versioning/version-sync';
+import type { RunVersionCollector } from '@/services/versioning/version-sync';
 import { count_file_entries, records_file_content } from '@wisecom/atlas-drive/shared/entry-kind';
+
+export { accumulate_version_stats } from '@wisecom/atlas-drive/versioning/version-stats';
 
 /**
  * Flattens per-library package reports into backup summary warnings.
@@ -231,22 +236,6 @@ export function build_empty_result(
       healthy,
     },
   };
-}
-
-export function accumulate_version_stats(
-  result: VersionSyncResult,
-  current: {
-    total_versions_stored: number;
-    total_versions_unavailable: number;
-    total_versions_failed: number;
-  },
-  set: (stored: number, unavailable: number, failed: number) => void,
-): void {
-  set(
-    current.total_versions_stored + result.new_versions_stored,
-    current.total_versions_unavailable + result.versions_unavailable,
-    current.total_versions_failed + result.versions_failed,
-  );
 }
 
 /**
