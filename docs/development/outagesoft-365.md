@@ -241,7 +241,7 @@ them through a profile file, an `--outage`, or a replay of a run that had them:
 
 A `code` override that Atlas reads as a missing grant is refused: `accessDenied`,
 `ErrorAccessDenied`, `Authorization_RequestDenied`, and Teams' `Forbidden`, compared
-without case (`packages/m365-graph/src/graph-permission-errors.ts`). Those test the
+without case (`packages/m365-graph/src/error-classification/graph-permission-errors.ts`). Those test the
 missing-permission exit `4`, not a refused request.
 
 ## Fault catalog
@@ -256,7 +256,7 @@ Graph's wire shape, including the `innerError` block with `date`, `request-id`, 
 `client-request-id`, because client code branches on the code, the inner code, the
 status, and whether Retry-After is present.
 
-Atlas's retry policy (`packages/m365-graph/src/graph-request-error-handler.ts`)
+Atlas's retry policy (`packages/m365-graph/src/retry/graph-request-error-handler.ts`)
 decides what most of these test. It retries 408, 429, 500, 502, 503, 504, 509, and
 network errors such as `ECONNRESET`, `ETIMEDOUT`, and undici's `terminated`, up to 12
 times. Without Retry-After it backs off exponentially from 1 s with jitter, capped
