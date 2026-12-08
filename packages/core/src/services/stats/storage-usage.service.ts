@@ -59,6 +59,7 @@ const WORKLOAD_ORDER: readonly StorageUsageWorkload[] = [
 
 @injectable()
 export class StorageUsageService implements StorageUsageUseCase {
+  // eslint-disable-next-line max-params -- DI constructor: one injected port per parameter
   constructor(
     @inject(STORAGE_INVENTORY_FACTORY_TOKEN)
     private readonly _open_inventory: StorageInventoryFactory,

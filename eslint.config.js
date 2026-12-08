@@ -69,6 +69,8 @@ const structural_convention_rules = {
     'warn',
     { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
   ],
+  // Run-scoped values travel in a context object, not as a run of positional IDs (#1042).
+  'max-params': ['error', 6],
 };
 
 export default tseslint.config(

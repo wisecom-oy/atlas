@@ -114,6 +114,7 @@ Atlas enforces conventions via ESLint and Prettier. The linter config in `eslint
 | `UPPER_CASE` enum members                            | `@typescript-eslint/naming-convention` |
 | Max 300 effective lines per file                     | `max-lines` ESLint rule                |
 | Max 80 effective lines per function (warning)        | `max-lines-per-function` ESLint rule   |
+| Max 6 parameters per function                        | `max-params` ESLint rule               |
 | Single quotes, trailing commas, 100-char print width | Prettier                               |
 | `@/` path aliases, no relative imports (barrels too) | `no-restricted-imports` ESLint rule    |
 | Type-aware: promises, unsafe `any`, assertions       | `typescript-eslint` type-checked       |
