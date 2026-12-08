@@ -6,9 +6,9 @@
  * internals were the SDK's vocabulary and any internal rename was a consumer's breaking change
  * (issue #45). Everything below is camelCase, converted at the boundary.
  */
-export { createAtlasInstance } from './atlas-instance.adapter';
-export { create_tenant as createTenant } from './target-tenant';
-export { getGraphCost, getStorageUsageToken, GRAPH_SERVICE_LIMITS } from './public-values';
+export { createAtlasInstance } from '@/atlas-instance.adapter';
+export { create_tenant as createTenant } from '@/target-tenant';
+export { getGraphCost, getStorageUsageToken, GRAPH_SERVICE_LIMITS } from '@/public-values';
 export {
   MIN_PASSPHRASE_BYTES,
   passphraseByteLength,
@@ -185,7 +185,7 @@ export type {
   StorageUsage,
   StorageUsageTotals,
   StorageOwnerUsage,
-} from './public-types';
+} from '@/public-types';
 export type { SdkQuarantineResult as QuarantineResult } from '@wisecom/atlas-types';
 export type {
   StorageUsageOptions,

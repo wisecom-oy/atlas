@@ -1,5 +1,5 @@
 import { styleText } from 'node:util';
-import { active_log_scope } from './log-context';
+import { active_log_scope } from '@/utils/log-context';
 
 type StyleFormat = Parameters<typeof styleText>[0];
 

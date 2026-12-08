@@ -39,7 +39,7 @@ const type_aware_rules = {
  */
 const structural_convention_rules = {
   'no-restricted-imports': [
-    'warn',
+    'error',
     {
       patterns: [
         {

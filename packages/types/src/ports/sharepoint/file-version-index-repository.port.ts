@@ -1,8 +1,8 @@
 import type {
   SharePointFileVersionIndex,
   SharePointVersionWatermark,
-} from '../../domain/sharepoint/manifest';
-import type { TenantContext } from '../tenant/context.port';
+} from '@/domain/sharepoint/manifest';
+import type { TenantContext } from '@/ports/tenant/context.port';
 import type { ReadableVersionIndexListing } from '@/ports/storage/readable-listing.port';
 
 /**

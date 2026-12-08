@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
@@ -5,9 +6,23 @@ import { defineConfig } from 'vitest/config';
 const root_dir = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  // Match the CLI's importer-scoped resolver: each workspace package owns its `@/`.
+  plugins: [
+    {
+      name: 'atlas-vitest-workspace-at-alias',
+      enforce: 'pre',
+      resolveId(id, importer) {
+        if (!id.startsWith('@/') || !importer) return null;
+        const from_file = importer.replace(/^file:\/\//, '');
+        const package_name = from_file.match(/\/packages\/([^/]+)\/(?:src|tests)\//)?.[1];
+        if (!package_name) return null;
+        const base = resolve(root_dir, '..', package_name, 'src', id.slice(2));
+        return [base, `${base}.ts`, `${base}.tsx`, `${base}.js`].find(existsSync) ?? null;
+      },
+    },
+  ],
   resolve: {
     alias: {
-      '@': resolve(root_dir, 'src'),
       // Directory alias, so any helper under types/testing resolves without a
       // per-file entry going stale (issue #155).
       '@wisecom/atlas-types/testing': resolve(root_dir, '../types/src/testing'),

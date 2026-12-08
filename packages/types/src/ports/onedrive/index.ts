@@ -17,7 +17,7 @@ export type {
   OneDriveSdkDeletionResult,
   OneDriveSdkStatusResult,
   OneDriveSdkStats,
-} from './api.port';
+} from '@/ports/onedrive/api.port';
 export type {
   OneDriveConnector,
   OneDriveDrive,
@@ -25,10 +25,10 @@ export type {
   OneDriveDeltaItemKind,
   OneDriveDeltaResult,
   OneDriveFileVersion,
-} from './connector.port';
-export type { OneDriveManifestRepository } from './manifest-repository.port';
-export type { OneDriveDeltaCursorRepository } from './delta-cursor-repository.port';
-export type { OneDriveFileVersionIndexRepository } from './file-version-index-repository.port';
+} from '@/ports/onedrive/connector.port';
+export type { OneDriveManifestRepository } from '@/ports/onedrive/manifest-repository.port';
+export type { OneDriveDeltaCursorRepository } from '@/ports/onedrive/delta-cursor-repository.port';
+export type { OneDriveFileVersionIndexRepository } from '@/ports/onedrive/file-version-index-repository.port';
 export type {
   OneDriveBackupUseCase,
   OneDriveBackupResult,
@@ -37,17 +37,17 @@ export type {
   OneDriveCatalogUseCase,
   OneDriveVerificationUseCase,
   OneDriveVerificationResult,
-} from './use-case.port';
-export type { OneDriveDeletionUseCase } from './deletion.port';
+} from '@/ports/onedrive/use-case.port';
+export type { OneDriveDeletionUseCase } from '@/ports/onedrive/deletion.port';
 export type {
   OneDriveStatusUseCase,
   OneDriveStatusResult,
   OneDriveDriveStatus,
-} from './status.port';
+} from '@/ports/onedrive/status.port';
 export type {
   OneDriveRestoreUseCase,
   OneDriveRestoreResult,
   OneDriveRestoreOptions,
   OneDriveRestoreConflictBehavior,
-} from './restore.port';
-export type { OneDriveVersionRestoreUseCase } from './use-case.port';
+} from '@/ports/onedrive/restore.port';
+export type { OneDriveVersionRestoreUseCase } from '@/ports/onedrive/use-case.port';

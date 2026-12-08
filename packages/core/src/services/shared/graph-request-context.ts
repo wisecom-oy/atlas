@@ -11,7 +11,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { GraphRequestCounter } from './graph-request-counter';
+import { GraphRequestCounter } from '@/services/shared/graph-request-counter';
 import type {
   GraphOperation,
   GraphServicePool,

@@ -12,4 +12,4 @@ export type {
   ManifestObjectLockPolicy,
   ManifestObjectLockRequestedPolicy,
   ManifestObjectLockEffectivePolicy,
-} from './manifest';
+} from '@/domain/outlook/manifest';

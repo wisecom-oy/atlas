@@ -22,7 +22,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.json && tsc-alias --project tsconfig.json -f",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "lint": "eslint --max-warnings 177 src/ tests/",
+    "lint": "eslint --max-warnings 2 src/ tests/",
     "format:check": "prettier --check \"src/**/*.ts\""
   }
 }

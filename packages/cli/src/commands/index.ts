@@ -1,9 +1,9 @@
-export { register_outlook_command } from './outlook/outlook.command';
-export { register_onedrive_command } from './onedrive/onedrive.command';
-export { register_calendar_command } from './calendar/calendar.command';
-export { register_contacts_command } from './contacts/contacts.command';
-export { register_sharepoint_command } from './sharepoint/sharepoint.command';
+export { register_outlook_command } from '@/commands/outlook/outlook.command';
+export { register_onedrive_command } from '@/commands/onedrive/onedrive.command';
+export { register_calendar_command } from '@/commands/calendar/calendar.command';
+export { register_contacts_command } from '@/commands/contacts/contacts.command';
+export { register_sharepoint_command } from '@/commands/sharepoint/sharepoint.command';
 export { register_teams_command } from '@/commands/teams/teams.command';
-export { register_stats_command } from './stats/stats.command';
-export { register_storage_check_command } from './tenant/storage-check.command';
-export { register_list_users_command } from './tenant/list-users.command';
+export { register_stats_command } from '@/commands/stats/stats.command';
+export { register_storage_check_command } from '@/commands/tenant/storage-check.command';
+export { register_list_users_command } from '@/commands/tenant/list-users.command';

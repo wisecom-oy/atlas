@@ -1,4 +1,4 @@
-import type { HeldOwnerLease, OwnerLeasePort, OwnerLeaseRequest } from '@/ports/lease';
+import type { HeldOwnerLease, OwnerLeasePort, OwnerLeaseRequest } from '@/ports/lease/index';
 
 /** An owner-lease port that grants every request in memory and records what a service did. */
 export interface StubOwnerLeases {

@@ -3,8 +3,11 @@ export type {
   ContactFolderDelta,
   GraphContactFolder,
   GraphContactPayload,
-} from './connector.port';
-export type { ContactsManifestRepository, ContactsDeltaCursorRepository } from './repository.port';
+} from '@/ports/contacts/connector.port';
+export type {
+  ContactsManifestRepository,
+  ContactsDeltaCursorRepository,
+} from '@/ports/contacts/repository.port';
 export type {
   ContactsBackupOptions,
   ContactsBackupSummary,
@@ -16,7 +19,7 @@ export type {
   ContactsCatalogUseCase,
   ContactsVerificationUseCase,
   ContactsDeletionUseCase,
-} from './use-case.port';
+} from '@/ports/contacts/use-case.port';
 export type {
   ContactsApi,
   ContactsSdkBackupOptions,
@@ -32,6 +35,10 @@ export type {
   ContactsSdkStoredPhoto,
   ContactsSdkSaveOptions,
   ContactsSdkSaveResult,
-} from './api.port';
-export type { ContactsStoredContact, ContactsStoredPhoto } from './stored-item.port';
-export type { ContactsSaveUseCase, ContactsSaveOptions, ContactsSaveResult } from './save.port';
+} from '@/ports/contacts/api.port';
+export type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
+export type {
+  ContactsSaveUseCase,
+  ContactsSaveOptions,
+  ContactsSaveResult,
+} from '@/ports/contacts/save.port';

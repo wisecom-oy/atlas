@@ -6,4 +6,4 @@ export type {
   SharePointFileVersionIndex,
   SharePointDeltaCursor,
   SharePointVersionWatermark,
-} from './manifest';
+} from '@/domain/sharepoint/manifest';

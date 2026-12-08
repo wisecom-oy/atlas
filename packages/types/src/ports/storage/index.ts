@@ -11,11 +11,11 @@ export type {
   StorageObjectVersion,
   StorageDeleteTarget,
   StorageDeleteOutcome,
-} from './object-storage.port';
-export type { ManifestRepository } from './manifest-repository.port';
+} from '@/ports/storage/object-storage.port';
+export type { ManifestRepository } from '@/ports/storage/manifest-repository.port';
 export type * from '@/ports/storage/readable-listing.port';
 export type * from '@/ports/storage/quarantine.port';
-export type { StorageDisposer } from './storage-disposer.port';
-export type * from './storage-request-observer.port';
-export type * from './storage-inventory.port';
-export type * from './bucket-name-resolver.port';
+export type { StorageDisposer } from '@/ports/storage/storage-disposer.port';
+export type * from '@/ports/storage/storage-request-observer.port';
+export type * from '@/ports/storage/storage-inventory.port';
+export type * from '@/ports/storage/bucket-name-resolver.port';

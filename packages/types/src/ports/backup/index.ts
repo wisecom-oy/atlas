@@ -1,4 +1,4 @@
-export type { MailboxDeltaCursorRepository } from './delta-cursor-repository.port';
+export type { MailboxDeltaCursorRepository } from '@/ports/backup/delta-cursor-repository.port';
 export type {
   BackupUseCase,
   SyncOptions,
@@ -11,11 +11,11 @@ export type {
   ObjectLockPolicy,
   ObjectLockMode,
   ObjectLockRequest,
-} from './use-case.port';
+} from '@/ports/backup/use-case.port';
 export type {
   TenantBackupOptions,
   MailboxBackupOutcome,
   TenantBackupResult,
   TenantBackupOrchestrator,
-} from './orchestrator.port';
-export type { TenantProgressReporter } from './tenant-progress.port';
+} from '@/ports/backup/orchestrator.port';
+export type { TenantProgressReporter } from '@/ports/backup/tenant-progress.port';

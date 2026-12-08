@@ -1,1 +1,1 @@
-export type { KeyService } from './key-service.port';
+export type { KeyService } from '@/ports/crypto/key-service.port';

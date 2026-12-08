@@ -1,4 +1,4 @@
-import { AtlasError } from './atlas-errors';
+import { AtlasError } from '@/errors/atlas-errors';
 
 /** The owner a lease error is about, and what is known of the operation that holds it. */
 export interface OwnerLeaseHolder {

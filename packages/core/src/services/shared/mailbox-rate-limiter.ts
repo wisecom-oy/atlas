@@ -6,8 +6,8 @@
  * `acquire`, because that wait counts against the call's retry budget and these do not (issue #884).
  */
 
-import { SlidingWindowLimiter } from './sliding-window-limiter';
-import { ConcurrencySemaphore } from './concurrency-semaphore';
+import { SlidingWindowLimiter } from '@/services/shared/sliding-window-limiter';
+import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
 import { GRAPH_SERVICE_LIMITS } from '@wisecom/atlas-types';
 
 const EXCHANGE_WINDOW_MS = GRAPH_SERVICE_LIMITS.outlook.window_duration_ms;

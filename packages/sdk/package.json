@@ -41,7 +41,7 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
-    "lint": "eslint --max-warnings 10 src/ tests/",
+    "lint": "eslint --max-warnings 6 src/ tests/",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
   },
   "dependencies": {

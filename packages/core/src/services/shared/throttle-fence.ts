@@ -15,7 +15,7 @@
  */
 
 // Relative, like its siblings: m365-graph's tests load this file from source, where core's `@/` alias does not resolve.
-import { cooldown_release_jitter_bound_ms } from './cooldown-release-jitter';
+import { cooldown_release_jitter_bound_ms } from '@/services/shared/cooldown-release-jitter';
 
 export class ThrottleFence {
   /** Resolves the fence with the bound of the release delay each parked caller draws, in ms. */

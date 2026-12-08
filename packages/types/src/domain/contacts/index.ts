@@ -4,4 +4,4 @@ export type {
   ContactPhotoNotFound,
   ContactsSnapshotManifest,
   ContactsDeltaCursor,
-} from './manifest';
+} from '@/domain/contacts/manifest';

@@ -115,16 +115,15 @@ Atlas enforces conventions via ESLint and Prettier. The linter config in `eslint
 | Max 300 effective lines per file                     | `max-lines` ESLint rule                |
 | Max 80 effective lines per function (warning)        | `max-lines-per-function` ESLint rule   |
 | Single quotes, trailing commas, 100-char print width | Prettier                               |
-| `@/` path aliases, no relative imports (warning)     | `no-restricted-imports` ESLint rule    |
+| `@/` path aliases, no relative imports (barrels too) | `no-restricted-imports` ESLint rule    |
 | Type-aware: promises, unsafe `any`, assertions       | `typescript-eslint` type-checked       |
 | No spread into `push` or `unshift`                   | `no-restricted-syntax` ESLint rule     |
 | JSDoc on all exported functions                      | Convention                             |
 
-Two rules are staged as warnings because the codebase still has existing hits:
-274 relative imports and 25 oversized functions. They move to errors once those
-are cleared. Until then each package's `lint` script passes `--max-warnings`
-with the count that package has left, so `pnpm run lint` and CI fail when a
-package's warnings, of these two rules or any other, rise above its cap. A PR
+The 80-line function limit is staged as a warning because 25 functions still
+exceed it. It moves to an error once those are split. Until then each package's
+`lint` script passes `--max-warnings` with the count that package has left, so
+`pnpm run lint` and CI fail when a package's warnings rise above its cap. A PR
 that removes warnings lowers the cap in the same package's `package.json`, so
 the room it frees is not reused.
 

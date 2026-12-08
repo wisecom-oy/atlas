@@ -9,4 +9,4 @@ export type {
   StorageLifecycleMissingAction,
   StorageLifecycleUpdate,
   WriterExclusionMode,
-} from './use-case.port';
+} from '@/ports/storage-check/use-case.port';

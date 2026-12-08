@@ -1,2 +1,5 @@
-export type { TransferProgressReporter, TransferProgressUpdate } from './transfer-progress.port';
-export type * from './throttle-coordinator.port';
+export type {
+  TransferProgressReporter,
+  TransferProgressUpdate,
+} from '@/ports/shared/transfer-progress.port';
+export type * from '@/ports/shared/throttle-coordinator.port';

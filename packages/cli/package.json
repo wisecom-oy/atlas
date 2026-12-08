@@ -41,7 +41,7 @@
     "link-cli": "node scripts/postinstall.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
-    "lint": "eslint --max-warnings 9 src/ tests/",
+    "lint": "eslint --max-warnings 0 src/ tests/",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\""
   },
   "dependencies": {

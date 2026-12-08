@@ -1,6 +1,6 @@
-import type { OneDriveSnapshotManifest } from '../../domain/onedrive/manifest';
+import type { OneDriveSnapshotManifest } from '@/domain/onedrive/manifest';
 import type { OneDriveSnapshotSummary } from '@/domain/shared/snapshot-summary';
-import type { TenantContext } from '../tenant/context.port';
+import type { TenantContext } from '@/ports/tenant/context.port';
 import type { HeldOwnerLease } from '@/ports/lease/owner-lease.port';
 import type {
   LatestReadableManifest,
