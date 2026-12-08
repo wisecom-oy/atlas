@@ -6,13 +6,15 @@ import { register_onedrive_command } from '@/commands/onedrive/onedrive.command'
 import { register_teams_command } from '@/commands/teams/teams.command';
 import { execute_onedrive_verify } from '@/commands/onedrive/command.handlers';
 import { execute_teams_verify } from '@/commands/teams/data-ops.handlers';
+import type * as OnedriveCommandHandlersModule from '@/commands/onedrive/command.handlers';
+import type * as TeamsDataOpsHandlersModule from '@/commands/teams/data-ops.handlers';
 
 vi.mock('@/commands/onedrive/command.handlers', async (original) => ({
-  ...(await original<typeof import('@/commands/onedrive/command.handlers')>()),
+  ...(await original<typeof OnedriveCommandHandlersModule>()),
   execute_onedrive_verify: vi.fn(async () => {}),
 }));
 vi.mock('@/commands/teams/data-ops.handlers', async (original) => ({
-  ...(await original<typeof import('@/commands/teams/data-ops.handlers')>()),
+  ...(await original<typeof TeamsDataOpsHandlersModule>()),
   execute_teams_verify: vi.fn(async () => {}),
 }));
 

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/naming-convention */
 import { describe, it, expect, vi } from 'vitest';
 import type { Container } from 'inversify';
 import { create_outlook_api } from '@/outlook-api.factory';

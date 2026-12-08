@@ -37,7 +37,6 @@ describe('create_file_archive', () => {
   it('writes nothing to the output path before it is published (issue #307)', async () => {
     const output_path = join(dir, 'out.zip');
     const file_archive = create_file_archive(output_path);
-    const { archive } = file_archive;
 
     await add_file_to_archive(file_archive, '/', 'report.txt', Buffer.from('hello'));
 
@@ -52,7 +51,7 @@ describe('create_file_archive', () => {
   it('leaves no temporary file behind when the run aborts', async () => {
     const output_path = join(dir, 'partial.zip');
     const file_archive = create_file_archive(output_path);
-    const { archive, abort } = file_archive;
+    const { abort } = file_archive;
     await add_file_to_archive(file_archive, '/', 'report.txt', Buffer.from('hello'));
 
     await abort();
@@ -66,7 +65,7 @@ describe('create_file_archive', () => {
     writeFileSync(output_path, 'someone else data');
 
     const file_archive = create_file_archive(output_path);
-    const { archive, abort } = file_archive;
+    const { abort } = file_archive;
     await add_file_to_archive(file_archive, '/', 'report.txt', Buffer.from('hello'));
     await abort();
 

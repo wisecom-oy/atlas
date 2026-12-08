@@ -24,9 +24,6 @@ import {
   build_manifest,
   count_folders_to_finish,
   create_pending_snapshot,
-  mark_snapshot_completed,
-  resolve_saved_delta_links,
-  resolve_sync_mode,
   select_recordable_removals,
   withhold_links_of_unrecorded_removals,
 } from '@/services/backup/snapshot-manifest-builder';
@@ -42,7 +39,6 @@ import {
   MAILBOX_DELTA_CURSOR_REPOSITORY_TOKEN,
   OWNER_LEASE_TOKEN,
 } from '@wisecom/atlas-types';
-import { logger } from '@wisecom/atlas-core/utils/logger';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 
 const always_false = (): boolean => false;

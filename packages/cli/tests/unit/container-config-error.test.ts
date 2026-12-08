@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError } from '@wisecom/atlas-types';
 import { compose_container } from '@/container';
 import { handle_fatal_error } from '@/fatal-error';
+import type * as AtlasCoreModule from '@wisecom/atlas-core';
 
 const load_config = vi.hoisted(() => vi.fn());
 
 vi.mock('@wisecom/atlas-core', async (import_original) => ({
-  ...(await import_original<typeof import('@wisecom/atlas-core')>()),
+  ...(await import_original<typeof AtlasCoreModule>()),
   load_config,
 }));
 

@@ -80,7 +80,7 @@ function string_or_undefined(value: unknown): string | undefined {
 
 function empty_stream(): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
-    start: (controller) => {
+    start: (controller): void => {
       controller.close();
     },
   });

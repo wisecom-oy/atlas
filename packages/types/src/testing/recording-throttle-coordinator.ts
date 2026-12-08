@@ -16,10 +16,10 @@ export function recording_throttle_coordinator(): RecordingThrottleCoordinator {
   return {
     waits,
     raises,
-    wait: async (pool) => {
+    wait: async (pool): Promise<void> => {
       waits.push(pool);
     },
-    raise: (pool, retry_after_ms) => {
+    raise: (pool, retry_after_ms): void => {
       raises.push([pool, retry_after_ms]);
     },
   };

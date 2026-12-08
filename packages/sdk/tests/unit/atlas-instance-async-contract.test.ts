@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/naming-convention */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createAtlasInstance } from '@/atlas-instance.adapter';
 import type { AtlasInstance, AtlasInstanceConfig } from '@wisecom/atlas-types';

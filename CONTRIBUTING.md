@@ -121,9 +121,12 @@ Atlas enforces conventions via ESLint and Prettier. The linter config in `eslint
 | JSDoc on all exported functions                      | Convention                             |
 
 Two rules are staged as warnings because the codebase still has existing hits:
-190 relative imports and 19 oversized functions. They move to errors once those
-are cleared, so a new violation shows up in the lint output of the PR that
-introduces it rather than being silently accepted.
+274 relative imports and 25 oversized functions. They move to errors once those
+are cleared. Until then each package's `lint` script passes `--max-warnings`
+with the count that package has left, so `pnpm run lint` and CI fail when a
+package's warnings, of these two rules or any other, rise above its cap. A PR
+that removes warnings lowers the cap in the same package's `package.json`, so
+the room it frees is not reused.
 
 `target.push(...items)` passes every element as a separate call argument, and V8
 throws `RangeError: Maximum call stack size exceeded` once an array passes

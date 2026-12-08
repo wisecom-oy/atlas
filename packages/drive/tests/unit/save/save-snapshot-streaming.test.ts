@@ -18,10 +18,7 @@ import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-e
 import type { DriveManifestEntry } from '@/drive-ports';
 import type { DriveChainManifest } from '@/shared/manifest-chain';
 import { save_drive_snapshot, type DriveSaveDeps } from '@/save/save-snapshot';
-import {
-  readable_indexes,
-  readable_summaries,
-} from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_summaries } from '@wisecom/atlas-types/testing/readable-listing';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },

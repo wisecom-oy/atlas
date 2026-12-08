@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/naming-convention */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createAtlasInstance } from '@/atlas-instance.adapter';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';

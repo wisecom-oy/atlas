@@ -312,7 +312,7 @@ export class RateLimitedGraphConnector implements MailboxConnector {
 function further_request_pacing(limiter: MailboxRateLimiter): RequestPacing {
   let first_request_paid = true;
   return {
-    before_attempt: async (signal) => {
+    before_attempt: async (signal): Promise<void> => {
       if (first_request_paid) {
         first_request_paid = false;
         return;

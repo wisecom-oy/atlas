@@ -124,26 +124,26 @@ export function build_drive_storage_keys(
     meta_prefix,
     manifest_parts_prefix,
     validate_key_segment,
-    data_key(owner_id, content_name) {
+    data_key(owner_id, content_name): string {
       const owner = owning_segment(owner_id);
       validate_key_segment(content_name);
       return `${data_prefix}/${owner}/${content_name}`;
     },
-    data_prefix_for(owner_id) {
+    data_prefix_for(owner_id): string {
       return `${data_prefix}/${owning_segment(owner_id)}/`;
     },
-    manifest_key(owner_id, snapshot_id) {
+    manifest_key(owner_id, snapshot_id): string {
       const owner = owning_segment(owner_id);
       validate_key_segment(snapshot_id);
       return `${manifest_prefix}/${owner}/${snapshot_id}.json`;
     },
-    manifest_prefix_for(owner_id) {
+    manifest_prefix_for(owner_id): string {
       return `${manifest_prefix}/${owning_segment(owner_id)}/`;
     },
-    manifest_root_prefix() {
+    manifest_root_prefix(): string {
       return `${manifest_prefix}/`;
     },
-    manifest_part_key(owner_id, snapshot_id, part_index) {
+    manifest_part_key(owner_id, snapshot_id, part_index): string {
       const prefix = snapshot_parts_prefix(owner_id, snapshot_id);
       if (!Number.isSafeInteger(part_index) || part_index < 0) {
         throw new Error(`Invalid manifest part index: ${String(part_index)}`);
@@ -151,41 +151,41 @@ export function build_drive_storage_keys(
       return `${prefix}${String(part_index).padStart(5, '0')}.json`;
     },
     manifest_snapshot_parts_prefix: snapshot_parts_prefix,
-    manifest_parts_prefix_for(owner_id) {
+    manifest_parts_prefix_for(owner_id): string {
       return `${manifest_parts_prefix}/${owning_segment(owner_id)}/`;
     },
-    run_index_key(owner_id, snapshot_id) {
+    run_index_key(owner_id, snapshot_id): string {
       const owner = owning_segment(owner_id);
       validate_key_segment(snapshot_id);
       return `${index_prefix}/${owner}/runs/${snapshot_id}.json`;
     },
-    index_prefix_for(owner_id) {
+    index_prefix_for(owner_id): string {
       return `${index_prefix}/${owning_segment(owner_id)}/`;
     },
-    index_root_prefix() {
+    index_root_prefix(): string {
       return `${index_prefix}/`;
     },
-    staging_key(owner_id, item_id) {
+    staging_key(owner_id, item_id): string {
       const owner = owning_segment(owner_id);
       validate_key_segment(item_id);
       const suffix = randomBytes(4).toString('hex');
       return `${staging_prefix}/${owner}/${item_id}-${suffix}`;
     },
-    staging_prefix_for(owner_id) {
+    staging_prefix_for(owner_id): string {
       return `${staging_prefix}/${owning_segment(owner_id)}/`;
     },
-    delta_cursor_key(owner_id) {
+    delta_cursor_key(owner_id): string {
       return `${meta_prefix}/${owning_segment(owner_id)}/delta.json`;
     },
-    delta_cursor_head_key(owner_id) {
+    delta_cursor_head_key(owner_id): string {
       return `${cursor_parts_prefix(owner_id)}head.json`;
     },
-    delta_cursor_part_key(owner_id, part_name) {
+    delta_cursor_part_key(owner_id, part_name): string {
       validate_key_segment(part_name);
       return `${cursor_parts_prefix(owner_id)}parts/${part_name}.json`;
     },
     delta_cursor_parts_prefix: cursor_parts_prefix,
-    snapshot_summary_key(owner_id) {
+    snapshot_summary_key(owner_id): string {
       return `${meta_prefix}/${owning_segment(owner_id)}/snapshots.json`;
     },
   };
