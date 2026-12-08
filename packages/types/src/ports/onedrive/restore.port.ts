@@ -11,6 +11,10 @@ export type OneDriveRestoreConflictBehavior = 'replace' | 'rename' | 'fail';
 export interface OneDriveRestoreOptions
   extends OperationControlOptions, DriveSharingRestoreOptions {
   readonly snapshot_id: string;
+  /**
+   * Owner whose drive to restore into, as an Entra object ID. The SDK and the CLI also take an
+   * email and resolve it in the tenant the restore writes to. Defaults to the source owner.
+   */
   readonly target_owner_id?: string;
   readonly file_filter?: string[];
   readonly conflict_behavior?: OneDriveRestoreConflictBehavior;

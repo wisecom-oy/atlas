@@ -11,7 +11,11 @@ export type SharePointRestoreConflictBehavior = 'replace' | 'rename' | 'fail';
 export interface SharePointRestoreOptions
   extends OperationControlOptions, DriveSharingRestoreOptions {
   readonly snapshot_id: string;
-  /** Optional target site ID to restore to (defaults to original site). */
+  /**
+   * Site to restore into, as a site ID. The SDK and the CLI also take a site URL or
+   * `hostname:/sites/<name>` and resolve it in the tenant the restore writes to. Defaults to the
+   * source site.
+   */
   readonly target_site_id?: string;
   /** Only restore specific files (by file ID or full path). */
   readonly file_filter?: string[];

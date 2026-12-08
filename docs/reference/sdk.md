@@ -757,7 +757,7 @@ await atlas.onedrive.restore('owner-id', { snapshotId, inPlace: true });
 | `renameTo`                      | `string`                            | New name for the restored file. Only when the restore resolves to exactly one file                 |
 | `conflictBehavior`              | `'replace' \| 'rename' \| 'fail'`   | What to do when a file exists at the target. Default `'rename'`                                    |
 | `restorePermissions`            | `boolean`                           | Reapply captured grants and recreate sharing links. Default `false`. See [Sharing](#sharing)       |
-| `targetOwnerId` / `targetSiteId`| `string`                            | Restore into another owner or site. Required with `targetTenant`                                   |
+| `targetOwnerId` / `targetSiteId`| `string`                            | Restore into another owner or site. Required with `targetTenant`. See [Restore target](#restore-target) |
 | `targetTenant`                  | `AtlasTenant`                       | See [Cross-tenant restore](#cross-tenant-restore)                                                  |
 | `onProgress`, `signal`          |                                     | See [Progress and cancellation](#progress-and-cancellation)                                        |
 
@@ -768,6 +768,27 @@ The result has `snapshotId`, `filesRestored`, `foldersCreated`, `filesSkipped`, 
 - `restore` and `save` require an options object with `snapshotId`. TypeScript enforces it. A JavaScript caller that omits it gets a `TypeError` naming the method. `verify` takes its options optionally.
 - When some `fileFilter` values match, the run goes ahead and lists each unmatched value in `unmatchedFileFilters`. When none match, the call rejects with `NotFoundError`.
 - **A refusal for the whole drive or site rejects.** An `AuthError`, or a `403 accessDenied` on a folder create or upload, rejects the call, and no further file is sent. The `403` arrives as `MissingGraphPermissionsError` whose `permissions` name `Files.ReadWrite.All` (OneDrive) or `Sites.ReadWrite.All` (SharePoint). Files restored before it stay in the target. Any other failure, including a `403` with another code, fails only its file and lands in `errors`. Before 7.2.2 the call resolved with one entry in `errors` for each remaining file.
+
+### Restore target
+
+```ts
+await atlas.onedrive.restore('owner-id', { snapshotId, targetOwnerId: 'jane.doe@example.com' });
+await atlas.sharepoint.restore('https://contoso.sharepoint.com/sites/Finance', {
+  snapshotId: 'sp-snap-123',
+  targetSiteId: 'https://contoso.sharepoint.com/sites/Finance-Restore',
+});
+```
+
+The target takes the same forms as the CLI's `--target-owner` and `--target-site`.
+
+| Option          | Accepts                                                      | Lookup                                       |
+| --------------- | ------------------------------------------------------------ | -------------------------------------------- |
+| `targetOwnerId` | An email or an Entra object ID                               | An email is resolved, an ID is used as given |
+| `targetSiteId`  | A site URL, `hostname:/sites/<name>`, or a composite site ID | Always looked up, because the site is live   |
+
+- The lookup runs in the tenant the restore writes to, which is the destination tenant when `targetTenant` is set.
+- When the lookup finds no such target, the call rejects with `NotFoundError` naming it, before any file is written. Any other lookup failure, such as a `403` or an outage, rejects with that error.
+- The resolved site ID drops its hostname, as the source site's does, so `contoso.sharepoint.com,<siteGuid>,<webGuid>` names the same site as `<siteGuid>,<webGuid>`.
 
 ### Sharing
 
