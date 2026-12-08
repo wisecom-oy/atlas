@@ -333,10 +333,10 @@ Options shared by every long-running method are documented once:
 | `listMailboxes()`                     | `atlas outlook list`       | List backed-up mailboxes                                                                            |
 | `listSnapshots(mailboxId)`            | _(none)_                   | List a mailbox's snapshot manifests, entries included. Decrypts every manifest                      |
 | `listSnapshotSummaries(mailboxId)`    | `atlas outlook list -m`    | List a mailbox's snapshots without entries. See [Snapshot summaries](#snapshot-summaries)           |
-| `getSnapshotDetail(snapshotId)`       | _(none)_                   | Read one snapshot manifest with its folders and entries, or `undefined`                             |
+| `getSnapshotDetail(snapshotId)`       | `atlas outlook list -s`    | Read one snapshot manifest with its folders and entries, or `undefined`                             |
 | `readMessage(snapshotId, messageRef)` | `atlas outlook read`       | Read one stored message, or `undefined`                                                             |
 | `checkMailboxStatus(mailboxId)`       | `atlas outlook status`     | Count pending changes without moving the sync checkpoint. See [Status results](#status-results)     |
-| `listAvailableMailboxes(options?)`    | _(discovery)_              | List the tenant's mailboxes through Microsoft Graph                                                 |
+| `listAvailableMailboxes(options?)`    | `atlas outlook mailboxes`  | List the tenant's mailboxes through Microsoft Graph                                                 |
 | `getMailboxStats(mailboxId)`          | `atlas stats -m`           | Mailbox-level statistics                                                                            |
 | `deleteSnapshot(snapshotId)`          | `atlas outlook delete -s`  | Delete the mailbox's newest snapshot                                                                |
 | `deleteMailboxData(mailboxId)`        | `atlas outlook delete -m`  | Delete all data of a mailbox                                                                        |
@@ -362,9 +362,10 @@ for (const folder of result.summary.excludedFolders) {
 | `folderFilter`            | `string[]`    | Back up only these folders, by name, path, or Graph well-known name such as `inbox` or `sentitems`                            |
 | `excludeJunk`             | `boolean`     | Skip Junk Email and its subfolders. Junk is captured by default                                                               |
 | `includeRecoverableItems` | `boolean`     | Also capture the Recoverable Items folders. Off by default. See [Recoverable Items](#recoverable-items)                        |
-| `pageSize`                | `number`      | Messages per incremental page requested from Microsoft Graph, 1 to 100. The CLI passes 10                                     |
+| `pageSize`                | `number`      | Messages per incremental page requested from Microsoft Graph, a whole number from 1 to 100. Any other value rejects with `ConfigError` before any Graph call. The CLI's `--page-size` clamps instead and passes 10 |
 | `ownerEmail`, `ownerDisplayName` | `string` | Owner labels recorded in the snapshot. Default: the values looked up for an email argument                                  |
 | `objectLockRequest`       | `ObjectLockRequest` | Retention for the backup data this run writes. See [Object Lock](#object-lock)                                         |
+| `objectLockPolicy`        | `ObjectLockPolicy`  | Outlook only. An absolute retention `{ mode, retainUntil }` instead of `objectLockRequest`. See [Object Lock](#object-lock) |
 | `hardStopSignal`          | `AbortSignal` | Faster stop than `signal`. See [Outlook escalation](#outlook-escalation)                                                      |
 | `onProgress`, `signal`    |               | See [Progress and cancellation](#progress-and-cancellation)                                                                   |
 
@@ -945,7 +946,7 @@ await atlas.teams.pruneSnapshots(teamId, { before: cutoff, dryRun: true });
 
 | Option   | Type               | Description                                                                                                  |
 | -------- | ------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `before` | `Date` or `string` | Cut-off, required. Snapshots created strictly before it are removed; one created at exactly it is kept        |
+| `before` | `Date` or `string` | Cut-off, required. A `Date`, an ISO 8601 date or date-time such as `2026-08-01`, or an age such as `90d`, `12w`, or `36h` counted back from now, as the CLI's `--before` takes. A date without a time is midnight UTC, and a date-time without an offset is the host's local time. Snapshots created strictly before it are removed; one created at exactly it is kept |
 | `dryRun` | `boolean`          | Report what a run would remove and change nothing. Object Lock is predicted from each snapshot's recorded retention, see [How a dry run predicts Object Lock](/operations/retention#how-a-dry-run-predicts-object-lock) |
 | `signal` | `AbortSignal`      | Stops the run between steps and during the content sweep. A repeated call continues where it stopped         |
 
@@ -962,7 +963,7 @@ await atlas.teams.pruneSnapshots(teamId, { before: cutoff, dryRun: true });
 | `interrupted`                                                   | `true` when `signal` stopped the run                                                              |
 
 - The newest snapshot is always kept, even when it is older than the cut-off.
-- An invalid `before` rejects with a `TypeError` before anything is read.
+- An invalid `before` rejects with a `TypeError` before anything is read, including a date string in another format such as `Dec 1 2026`.
 - The call takes the [owner lease](#one-operation-per-owner) and rejects with `OwnerBusyError` (`ATLAS_OWNER_BUSY`) while another operation holds the owner. A dry run takes it too.
 - A manifest of the owner that cannot be read rejects with `UnreadableObjectsError` before anything is written.
 - Content keys are per owner, so deduplicated content shared by a removed and a kept snapshot stays. The reference scan reads the owner's own manifests and indexes, never the whole tenant.
@@ -1550,6 +1551,8 @@ await atlas.onedrive.backup('owner-id', {
 | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `mode`          | `GOVERNANCE` (privileged users can shorten retention) or `COMPLIANCE` (nobody can, including root). Default `GOVERNANCE` |
 | `retentionDays` | Converted to an absolute `retainUntil` timestamp in UTC when the run starts                                              |
+
+Outlook `backup` also takes `objectLockPolicy: { mode, retainUntil }`, where `retainUntil` is an ISO 8601 timestamp. It sets the retain-until date directly, so several runs can lock to one shared expiry. When both are given, `objectLockPolicy` is applied and `objectLockRequest` is only recorded. OneDrive, SharePoint, Contacts, Calendar, and Teams do not accept it.
 
 - The policy is stamped on each backup object the call writes and applies to that call only. It is not a bucket setting: the bucket's default retention is never set or changed, so the request does not affect other calls, other owners, or other workloads, and concurrent calls with different policies each lock exactly what they wrote.
 - Run state is written without the lock, because every run replaces it: delta cursors, Teams read checkpoints, snapshot summary indexes, Outlook `latest.json` and snapshot pointers, owner leases, and the staging uploads of large drive files. See [What Object Lock covers](/operations/immutability#what-object-lock-covers).
