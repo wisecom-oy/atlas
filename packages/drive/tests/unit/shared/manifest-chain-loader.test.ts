@@ -10,7 +10,7 @@ import {
 
 /**
  * The drive chain loader is shared so the drive restore, save and verify paths read a chain the
- * same way. The refusal cases are covered in `manifest-chain-unreadable.test.ts`.
+ * same way. The damaged-manifest refusal cases are covered in `manifest-chain-unreadable.test.ts`.
  */
 const CTX = {} as TenantContext;
 
