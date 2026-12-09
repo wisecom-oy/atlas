@@ -14,7 +14,7 @@ import { StatsService } from '@wisecom/atlas-core/services/stats/stats.service';
 import {
   aggregate_bucket_stats,
   aggregate_mailbox_stats,
-} from '@wisecom/atlas-core/services/stats/stats-aggregator';
+} from '../services/stats/manifest-stats-oracle';
 import { outlook_summary_key } from '@/adapters/outlook-snapshot-summary-layout';
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 

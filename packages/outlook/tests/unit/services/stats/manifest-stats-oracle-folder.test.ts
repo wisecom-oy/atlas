@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { aggregate_folder_stats } from '@/services/stats/stats-aggregator';
-import { make_entry } from './stats-aggregator.fixtures';
+import { aggregate_folder_stats } from './manifest-stats-oracle';
+import { make_entry } from './manifest-stats-oracle.fixtures';
 
 describe('aggregate_folder_stats', () => {
   it('returns empty array for no entries', () => {

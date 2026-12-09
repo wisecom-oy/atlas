@@ -15,7 +15,7 @@ import {
   build_sorted_breakdown,
   build_sorted_folders,
   to_month_key,
-} from '@/services/stats/stats-aggregator';
+} from '@/services/stats/stats-breakdown';
 
 interface Totals {
   messages: number;
@@ -45,8 +45,8 @@ export function sum_entry_bytes(summaries: readonly OutlookSnapshotSummary[]): n
 }
 
 /**
- * Bucket-wide statistics from every snapshot's summary row, equal to `aggregate_bucket_stats` over
- * the same manifests (#726).
+ * Bucket-wide statistics from every snapshot's summary row, equal to the outlook tests'
+ * manifest stats oracle over the same manifests (#726).
  */
 export function aggregate_bucket_stats_from_summaries(
   tenant_id: string,
@@ -73,8 +73,8 @@ export function aggregate_bucket_stats_from_summaries(
 }
 
 /**
- * One mailbox's statistics from its summary rows, equal to `aggregate_mailbox_stats` over the same
- * manifests (#726).
+ * One mailbox's statistics from its summary rows, equal to the outlook tests' manifest
+ * stats oracle over the same manifests (#726).
  */
 export function aggregate_mailbox_stats_from_summaries(
   owner_id: string,
