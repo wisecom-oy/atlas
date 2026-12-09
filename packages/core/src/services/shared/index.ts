@@ -13,10 +13,6 @@ export type {
   ResolvedSaveTarget,
   SaveTargetOptions,
 } from '@/services/shared/save-archive/save-archive-target';
-export {
-  filter_manifests_by_date,
-  merge_snapshot_entries,
-} from '@/services/shared/snapshot-manifests/manifest-entry-merger';
 export { stream_decrypt_from_storage } from '@/services/shared/object-streaming/stream-decrypt';
 export type { StreamDecryptResult } from '@/services/shared/object-streaming/stream-decrypt';
 export {

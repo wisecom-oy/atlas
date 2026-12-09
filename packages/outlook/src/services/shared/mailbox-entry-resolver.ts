@@ -5,7 +5,10 @@ import type {
   ManifestRepository,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { filter_manifests_by_date, merge_snapshot_entries } from '@wisecom/atlas-core';
+import {
+  filter_manifests_by_date,
+  merge_snapshot_entries,
+} from '@/services/shared/manifest-entry-merger';
 import { filter_entries_by_folder_name } from '@/services/restore/folder-restore-planner';
 import { apply_recoverable_items_policy } from '@/services/restore/recoverable-items-filter';
 import { backfill_missing_folder_ids } from '@/services/restore/restore-execution-orchestrator';

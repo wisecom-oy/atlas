@@ -5,5 +5,4 @@ export {
   DekRewrapRollbackError,
   DekWrapperMissingError,
 } from '@/services/keys/dek-rewrap.errors';
-export { VerificationService } from '@/services/verification/verification.service';
 export { StatsService } from '@/services/stats/stats.service';

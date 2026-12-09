@@ -4,7 +4,6 @@ import {
   DEK_REWRAP_USE_CASE_TOKEN,
   OLD_WRAPPER_PURGE_USE_CASE_TOKEN,
   TENANT_SET_REWRAP_USE_CASE_TOKEN,
-  VERIFICATION_USE_CASE_TOKEN,
   STATS_USE_CASE_TOKEN,
   STORAGE_USAGE_USE_CASE_TOKEN,
   OWNER_LEASE_TOKEN,
@@ -15,7 +14,6 @@ import { DeletionService } from '@/services/deletion/deletion.service';
 import { DekRewrapService } from '@/services/keys/dek-rewrap.service';
 import { StorageOwnerLeases } from '@/services/lease/storage-owner-leases';
 import { ExclusionOwnerLeases } from '@/services/lease/exclusion-owner-leases';
-import { VerificationService } from '@/services/verification/verification.service';
 import { StatsService } from '@/services/stats/stats.service';
 import { StorageUsageService } from '@/services/stats/storage-usage.service';
 import { TenantSetRewrapService } from '@/services/keys/tenant-set-rewrap.service';
@@ -39,8 +37,6 @@ export function bind_core_services(container: Container, owner_exclusion?: Owner
   container.bind(TENANT_SET_REWRAP_USE_CASE_TOKEN).toService(TenantSetRewrapService);
   container.bind(OldWrapperPurgeService).toSelf();
   container.bind(OLD_WRAPPER_PURGE_USE_CASE_TOKEN).toService(OldWrapperPurgeService);
-  container.bind(VerificationService).toSelf();
-  container.bind(VERIFICATION_USE_CASE_TOKEN).toService(VerificationService);
   container.bind(StatsService).toSelf();
   container.bind(STATS_USE_CASE_TOKEN).toService(StatsService);
   container.bind(StorageUsageService).toSelf();

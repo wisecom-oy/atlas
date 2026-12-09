@@ -6,11 +6,8 @@ import type {
   ManifestRepository,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { merge_snapshot_entries } from '@wisecom/atlas-core';
-import {
-  load_snapshot_chain,
-  resolve_message_ref,
-} from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-chain';
+import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+import { load_snapshot_chain, resolve_message_ref } from '@/services/shared/manifest-chain';
 import { filter_entries_by_folder_name } from '@/services/restore/folder-restore-planner';
 import { apply_recoverable_items_policy } from '@/services/restore/recoverable-items-filter';
 import { list_selectable_folders } from '@/services/shared/recorded-folder-catalog';

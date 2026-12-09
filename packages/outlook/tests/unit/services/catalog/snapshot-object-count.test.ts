@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
-import { merge_snapshot_entries } from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-entry-merger';
+import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { count_objects_after_run } from '@/services/catalog/chain-counts';
 import {

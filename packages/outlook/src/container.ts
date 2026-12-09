@@ -15,6 +15,7 @@ import {
   TENANT_CONTEXT_FACTORY_TOKEN,
   TENANT_ORCHESTRATOR_TOKEN,
   THROTTLE_COORDINATOR_TOKEN,
+  VERIFICATION_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import type { SnapshotPruneUseCase, ThrottleCoordinator } from '@wisecom/atlas-types';
 import { GraphMailboxConnector } from '@/adapters/graph-mailbox-connector.adapter';
@@ -34,10 +35,12 @@ import { DefaultTenantBackupOrchestrator } from '@/services/backup/tenant-backup
 import { OutlookQuarantineService } from '@/services/quarantine/quarantine.service';
 import { OutlookSnapshotPruneService } from '@/services/retention/prune.service';
 import { CatalogService } from '@/services/catalog/catalog.service';
+import { VerificationService } from '@/services/verification/verification.service';
 
 /**
- * Registers Outlook Graph adapters, S3 repositories and the backup, restore, save, status, catalog
- * and prune use cases on the container. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first.
+ * Registers Outlook Graph adapters, S3 repositories and the backup, restore, save, status, catalog,
+ * verification and prune use cases on the container. Requires TENANT_CONTEXT_FACTORY_TOKEN to be
+ * bound first.
  */
 export function bind_outlook(container: Container): void {
   if (!container.isBound(TENANT_CONTEXT_FACTORY_TOKEN)) {
@@ -101,6 +104,8 @@ export function bind_outlook(container: Container): void {
   container.bind(STATUS_USE_CASE_TOKEN).toService(MailboxStatusService);
   container.bind(CatalogService).toSelf();
   container.bind(CATALOG_USE_CASE_TOKEN).toService(CatalogService);
+  container.bind(VerificationService).toSelf();
+  container.bind(VERIFICATION_USE_CASE_TOKEN).toService(VerificationService);
   container.bind(DefaultTenantBackupOrchestrator).toSelf();
   container.bind(TENANT_ORCHESTRATOR_TOKEN).toService(DefaultTenantBackupOrchestrator);
   container.bind(OUTLOOK_QUARANTINE_USE_CASE_TOKEN).to(OutlookQuarantineService).inSingletonScope();

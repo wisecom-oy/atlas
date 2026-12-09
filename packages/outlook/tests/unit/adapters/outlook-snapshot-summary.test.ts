@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Manifest } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
-import { load_snapshot_chain } from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-chain';
+import { load_snapshot_chain } from '@/services/shared/manifest-chain';
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 const OWNER = '00000000-0000-0000-0000-00000000abcd';
