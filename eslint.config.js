@@ -290,7 +290,7 @@ export default tseslint.config(
     // Developer tooling outside the workspace packages. Not type-aware, since the scripts are plain
     // ESM; the complexity and size limits match packages/, because graph-tap's redactor decides
     // what tenant data reaches a public issue and deserves the same review bar (#1048).
-    files: ['tools/**/*.{mjs,js,ts}'],
+    files: ['tools/**/*.{mjs,cjs,js,ts}'],
     plugins: { sonarjs },
     rules: {
       ...sonarjs_code_smell_rules,
@@ -299,15 +299,22 @@ export default tseslint.config(
     },
   },
   {
-    // Nothing type-checks the plain ESM scripts, so a call to a name that no longer exists would
-    // only surface at run time (#1120). The TypeScript under tools/perf is left to its own
-    // `tsc --noEmit` typecheck, as typescript-eslint advises against no-undef on TypeScript.
-    files: ['tools/**/*.{mjs,js}'],
+    // Nothing type-checks the plain scripts, so a call to a name that no longer exists would only
+    // surface at run time (#1120). ESM scripts get Node's built-in globals without the CommonJS
+    // wrapper names (`__dirname`, `require`), which are undefined in ESM. The TypeScript under
+    // tools/perf is left to its own `tsc --noEmit`, as typescript-eslint advises.
+    files: ['tools/**/*.{mjs,cjs,js}'],
     languageOptions: {
-      globals: globals.node,
+      globals: globals.nodeBuiltin,
     },
     rules: {
       'no-undef': 'error',
+    },
+  },
+  {
+    files: ['tools/**/*.cjs'],
+    languageOptions: {
+      globals: globals.node,
     },
   },
   prettierConfig,

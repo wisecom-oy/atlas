@@ -144,10 +144,12 @@ information. The complexity and size limits are errors there, including the
 decides what tenant data reaches a capture that may be pasted into a public
 issue, so it is held to the same review bar as the packages.
 
-Nothing type-checks the `.mjs` and `.js` scripts, so `no-undef` is an error for
-them, with Node globals declared. A call to a function that was renamed or
-removed fails lint instead of failing at run time. The TypeScript under
-`tools/perf` is left to its own `tsc --noEmit` typecheck.
+Nothing type-checks the `.mjs`, `.cjs` and `.js` scripts, so `no-undef` is an
+error for them, with Node's built-in globals declared. ESM scripts do not get
+the CommonJS names `__dirname`, `__filename` and `require`, which are undefined
+there. A call to a name that is no longer defined or imported fails lint instead
+of failing at run time. The TypeScript under `tools/perf` is left to its own
+`tsc --noEmit` typecheck.
 
 **SDK exception:** Files under `src/sdk.ts`, `src/ports/atlas/`, and `src/adapters/sdk/` use standard ES6 `camelCase` naming to provide a familiar interface for external consumers. This is configured as an ESLint override.
 
