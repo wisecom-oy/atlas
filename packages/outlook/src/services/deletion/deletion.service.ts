@@ -1,4 +1,4 @@
-import { normalize_owner_id } from '@/services/shared/identifier-normalization';
+import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { inject, injectable } from 'inversify';
 import type { HeldOwnerLease, OwnerLeasePort, TenantContextFactory } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
@@ -13,14 +13,14 @@ import {
   delete_scopes,
   has_survivors,
   merge_deletion_results,
-} from '@/services/deletion/shared/prefix-deleter';
+} from '@wisecom/atlas-core/services/deletion/shared/prefix-deleter';
 import {
   erase_leased_owner_scopes,
   run_owner_erasure,
-} from '@/services/deletion/shared/leased-owner-deletion';
-import { logger } from '@/utils/logger';
-import { quarantined_copies_of } from '@/services/quarantine/stored-object-quarantine';
-import { assert_snapshot_is_newest } from '@/services/deletion/snapshot-order-guard';
+} from '@wisecom/atlas-core/services/deletion/shared/leased-owner-deletion';
+import { logger } from '@wisecom/atlas-core/utils/logger';
+import { quarantined_copies_of } from '@wisecom/atlas-core/services/quarantine/stored-object-quarantine';
+import { assert_snapshot_is_newest } from '@wisecom/atlas-core/services/deletion/snapshot-order-guard';
 
 const OUTLOOK_MANIFEST_POINTER_PREFIX = '_meta/outlook-manifests';
 
