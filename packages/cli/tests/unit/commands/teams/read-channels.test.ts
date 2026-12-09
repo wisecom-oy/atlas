@@ -6,8 +6,8 @@ import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
 import {
   NotFoundError,
   TEAMS_CATALOG_USE_CASE_TOKEN,
+  UnreadableObjectsError,
   type TeamsSnapshotIndex,
-  type TeamsSnapshotListing,
 } from '@wisecom/atlas-types';
 import {
   capture_stdout,
@@ -15,15 +15,19 @@ import {
 } from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import { EXIT_CONTENT_UNREADABLE } from '@/command-unreadable-objects';
 import { register_teams_command } from '@/commands/teams/teams.command';
+import { handle_fatal_error } from '@/fatal-error';
 
-/** Issue #1054: `atlas teams read` without `--channel` lists the snapshot's channel IDs. */
+/**
+ * Issue #1054: `atlas teams read` without `--channel` lists the snapshot's channel IDs. Issue
+ * #1098: it reads that snapshot's index alone, never the team's whole listing.
+ */
 
 const TENANT = 'tenant-1';
 const TEAM = 'team-1';
 const SNAPSHOT = 'teams-snap-2-abc';
 const GENERAL = '19:general-1@thread.tacv2';
 const PRIVATE = '19:private-1@thread.tacv2';
-const UNREADABLE_KEY = 'teams/manifests/team-1/teams-snap-9-zzz.json';
+const SNAPSHOT_KEY = `teams/manifests/${TEAM}/${SNAPSHOT}.json`;
 
 function snapshot_index(snapshot_id: string): TeamsSnapshotIndex {
   const channel = { shard_key: 'k', shard_checksum: 'c', message_count: 4, size_bytes: 100 };
@@ -51,29 +55,19 @@ function snapshot_index(snapshot_id: string): TeamsSnapshotIndex {
   } as TeamsSnapshotIndex;
 }
 
-function listing(overrides: Partial<TeamsSnapshotListing> = {}): TeamsSnapshotListing {
-  return {
-    indexes: [snapshot_index('teams-snap-1-abc'), snapshot_index(SNAPSHOT)],
-    unreadable_keys: [],
-    unsupported_keys: [],
-    ...overrides,
-  };
-}
-
+let get_teams_snapshot: Mock;
 let list_teams_snapshots: Mock;
 let read_channel_page: Mock;
 let stdout: CapturedStdout;
 let log_lines: string[];
 let error_lines: string[];
-/** stdout and stderr lines in the order they were written. */
-let all_lines: string[];
 
 function run(...argv: string[]): Promise<Command> {
   const container = new Container();
   container.bind(ATLAS_CONFIG_TOKEN).toConstantValue({ tenant_id: TENANT });
   container
     .bind(TEAMS_CATALOG_USE_CASE_TOKEN)
-    .toConstantValue({ list_teams_snapshots, read_channel_page });
+    .toConstantValue({ get_teams_snapshot, list_teams_snapshots, read_channel_page });
   const program = new Command().exitOverride().configureOutput({ writeErr: () => {} });
   register_teams_command(program, () => container);
   return program.parseAsync(['teams', 'read', '--team', TEAM, '-s', SNAPSHOT, ...argv], {
@@ -82,18 +76,16 @@ function run(...argv: string[]): Promise<Command> {
 }
 
 beforeEach(() => {
-  list_teams_snapshots = vi.fn().mockResolvedValue(listing());
+  get_teams_snapshot = vi.fn().mockResolvedValue(snapshot_index(SNAPSHOT));
+  list_teams_snapshots = vi.fn().mockRejectedValue(new Error('the listing is never read'));
   read_channel_page = vi.fn();
   log_lines = [];
   error_lines = [];
-  all_lines = [];
   vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
     log_lines.push(args.join(' '));
-    all_lines.push(args.join(' '));
   });
   const capture_error = (...args: unknown[]): void => {
     error_lines.push(args.join(' '));
-    all_lines.push(args.join(' '));
   };
   vi.spyOn(console, 'warn').mockImplementation(capture_error);
   vi.spyOn(console, 'error').mockImplementation(capture_error);
@@ -107,10 +99,11 @@ afterEach(() => {
 });
 
 describe('atlas teams read without --channel', () => {
-  it('lists the channels of that snapshot from the stored indexes, reading no channel', async () => {
+  it('lists the channels of that snapshot from its index alone, reading no channel', async () => {
     await run();
 
-    expect(list_teams_snapshots).toHaveBeenCalledWith(TENANT, TEAM);
+    expect(get_teams_snapshot).toHaveBeenCalledWith(TENANT, TEAM, SNAPSHOT);
+    expect(list_teams_snapshots).not.toHaveBeenCalled();
     expect(read_channel_page).not.toHaveBeenCalled();
     expect(log_lines).toContain(GENERAL);
     expect(log_lines).toContain(PRIVATE);
@@ -167,35 +160,32 @@ describe('atlas teams read without --channel', () => {
     expect(error_lines.join('\n')).toContain('--cursor and --limit apply only with --channel');
   });
 
-  it('refuses a snapshot the team does not have with NotFoundError', async () => {
-    list_teams_snapshots.mockResolvedValue(
-      listing({ indexes: [snapshot_index('teams-snap-1-abc')] }),
+  it('exits 7 for a snapshot the team does not have, never reading its other indexes', async () => {
+    get_teams_snapshot.mockRejectedValue(
+      new NotFoundError(`Teams snapshot ${SNAPSHOT} not found for team ${TEAM}`),
     );
 
-    await expect(run()).rejects.toBeInstanceOf(NotFoundError);
+    const err = await run().catch((reason: unknown) => reason);
+    handle_fatal_error(err);
+
+    expect(err).toBeInstanceOf(NotFoundError);
+    // No exported constant: the CLI keeps its exit codes in fatal-error's private category table.
+    expect(error_lines.join('\n')).toContain('Atlas code: ATLAS_NOT_FOUND');
+    expect(process.exitCode).toBe(7);
+    expect(list_teams_snapshots).not.toHaveBeenCalled();
   });
 
-  it('names unreadable indexes and exits 9 when the snapshot may be one of them', async () => {
-    list_teams_snapshots.mockResolvedValue(
-      listing({ indexes: [], unreadable_keys: [UNREADABLE_KEY] }),
+  it('exits 9 naming the key when the requested index is damaged', async () => {
+    get_teams_snapshot.mockRejectedValue(
+      new UnreadableObjectsError('The Teams snapshot index could not be read', [SNAPSHOT_KEY]),
     );
 
-    await run();
+    const err = await run().catch((reason: unknown) => reason);
+    handle_fatal_error(err);
 
-    expect(error_lines.join('\n')).toContain(UNREADABLE_KEY);
+    expect(err).toBeInstanceOf(UnreadableObjectsError);
     expect(process.exitCode).toBe(EXIT_CONTENT_UNREADABLE);
-  });
-
-  it('lists a snapshot it found, then names another unreadable index and exits 9', async () => {
-    list_teams_snapshots.mockResolvedValue(listing({ unreadable_keys: [UNREADABLE_KEY] }));
-
-    await run();
-
-    const listed = all_lines.indexOf(PRIVATE);
-    const reported = all_lines.findIndex((line) => line.includes(UNREADABLE_KEY));
-    expect(listed).toBeGreaterThanOrEqual(0);
-    expect(all_lines).toContain(GENERAL);
-    expect(reported).toBeGreaterThan(listed);
-    expect(process.exitCode).toBe(EXIT_CONTENT_UNREADABLE);
+    expect(error_lines.join('\n')).toContain(`atlas teams quarantine --key ${SNAPSHOT_KEY}`);
+    expect(log_lines).not.toContain(GENERAL);
   });
 });

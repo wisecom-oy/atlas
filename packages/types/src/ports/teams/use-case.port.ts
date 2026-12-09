@@ -159,6 +159,20 @@ export interface TeamsCatalogUseCase {
   /** Lists all backed-up snapshots for a team. */
   list_teams_snapshots(tenant_id: string, team_id: string): Promise<TeamsSnapshotListing>;
 
+  /**
+   * Reads one snapshot's index, and no other, the same index `list_teams_snapshots` returns for
+   * that ID. Reads storage only.
+   *
+   * @throws NotFoundError when the team has no snapshot with this ID.
+   * @throws UnreadableObjectsError naming the key when the index is damaged.
+   * @throws UnsupportedFormatVersionError when a newer Atlas format wrote the index.
+   */
+  get_teams_snapshot(
+    tenant_id: string,
+    team_id: string,
+    snapshot_id: string,
+  ): Promise<TeamsSnapshotIndex>;
+
   /** Lists every thread recorded in one snapshot, across channels. */
   list_snapshot_threads(
     tenant_id: string,

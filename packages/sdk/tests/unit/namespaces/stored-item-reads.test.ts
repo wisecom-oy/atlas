@@ -70,6 +70,34 @@ describe('stored item reads', () => {
     expect(result).toEqual({ attachmentId: 'a1', isInline: false, content });
   });
 
+  it('teams.getSnapshot reads one index, not the listing, and camelizes it (#1098)', async () => {
+    const created_at = new Date('2026-05-01T08:00:00Z');
+    const get_teams_snapshot = vi.fn().mockResolvedValue({
+      team_id: TEAM,
+      snapshot_id: 's1',
+      created_at,
+      incomplete_channel_ids: ['c2'],
+      channels: [{ channel_id: 'c1', thread_count: 3 }],
+    });
+    const list_teams_snapshots = vi.fn();
+    const api = create_teams_api(
+      TENANT_ID,
+      container_with(TEAMS_CATALOG_USE_CASE_TOKEN, { get_teams_snapshot, list_teams_snapshots }),
+    );
+
+    const snapshot = await api.getSnapshot(TEAM, 's1');
+
+    expect(get_teams_snapshot).toHaveBeenCalledWith(TENANT_ID, TEAM, 's1');
+    expect(list_teams_snapshots).not.toHaveBeenCalled();
+    expect(snapshot).toEqual({
+      teamId: TEAM,
+      snapshotId: 's1',
+      createdAt: created_at,
+      incompleteChannelIds: ['c2'],
+      channels: [{ channelId: 'c1', threadCount: 3 }],
+    });
+  });
+
   it('teams.readChannel passes the page options and camelizes a partial page on damage', async () => {
     const message = { id: 'm1', '@odata.etag': 'x', some_vendor_field: 1 };
     const page = {

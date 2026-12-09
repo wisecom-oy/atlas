@@ -4,10 +4,8 @@ import type {
   TeamsCatalogUseCase,
   TeamsChannelIndexEntry,
   TeamsSnapshotIndex,
-  TeamsSnapshotListing,
 } from '@wisecom/atlas-types';
-import { NotFoundError, TEAMS_CATALOG_USE_CASE_TOKEN } from '@wisecom/atlas-types';
-import { report_unreadable_keys, report_unsupported_keys } from '@/command-unreadable-objects';
+import { TEAMS_CATALOG_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { print_json, run_with_json_logging } from '@/commands/shared/json-output';
 import {
   print_snapshot_entry_lines,
@@ -28,7 +26,9 @@ export interface TeamsSnapshotChannelsOptions extends TeamsTenantOptions {
 
 /**
  * Lists the channels one Teams snapshot holds, each with the ID `teams read --channel` takes.
- * Reads the team's snapshot indexes from storage through `list_teams_snapshots`; no Graph call.
+ * Reads that snapshot's index alone from storage through `get_teams_snapshot`; no Graph call. A
+ * snapshot the team does not have exits 7, and a damaged index exits 9 naming its key, whatever
+ * state the team's other indexes are in.
  */
 export async function execute_teams_snapshot_channels(
   container: Container,
@@ -37,43 +37,15 @@ export async function execute_teams_snapshot_channels(
   const tenant_id = resolve_tenant_id(container, options);
   const catalog = container.get<TeamsCatalogUseCase>(TEAMS_CATALOG_USE_CASE_TOKEN);
   const json = options.json === true;
-  const listing = await run_with_json_logging(json, () =>
-    catalog.list_teams_snapshots(tenant_id, options.team),
+  const index = await run_with_json_logging(json, () =>
+    catalog.get_teams_snapshot(tenant_id, options.team, options.snapshot),
   );
-  const index = listing.indexes.find((candidate) => candidate.snapshot_id === options.snapshot);
-  if (index === undefined) {
-    report_missing_snapshot(listing, options);
-    return;
-  }
 
   if (json) {
     print_json(snapshot_channels_record(index, options.names === true));
   } else {
     await print_snapshot_channels(index, options);
   }
-  report_unreadable_keys(listing.unreadable_keys);
-  report_unsupported_keys(listing.unsupported_keys);
-}
-
-/**
- * Names the indexes that could not be read, since the snapshot may be one of them (exit 9), or
- * refuses a snapshot the team does not have with `NotFoundError` (exit 7).
- */
-function report_missing_snapshot(
-  listing: TeamsSnapshotListing,
-  options: TeamsSnapshotChannelsOptions,
-): void {
-  if (listing.unreadable_keys.length === 0 && listing.unsupported_keys.length === 0) {
-    throw new NotFoundError(
-      `Teams snapshot ${options.snapshot} not found for team ${options.team}`,
-    );
-  }
-  logger.error(
-    `Snapshot ${options.snapshot} is not among the readable indexes of team ${options.team}; ` +
-      'it may be one of the indexes named below',
-  );
-  report_unreadable_keys(listing.unreadable_keys);
-  report_unsupported_keys(listing.unsupported_keys);
 }
 
 /** One channel as `--json` prints it. */

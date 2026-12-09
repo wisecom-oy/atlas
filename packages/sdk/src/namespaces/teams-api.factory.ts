@@ -117,7 +117,10 @@ function build_teams_save_api(scope: TeamsApiScope): Pick<TeamsApi, 'save'> {
 /** Builds the TeamsApi catalog methods, which list teams and read stored snapshots. */
 function build_teams_catalog_api(
   scope: TeamsApiScope,
-): Pick<TeamsApi, 'listTeams' | 'listSnapshots' | 'readChannel' | 'readHostedContent'> {
+): Pick<
+  TeamsApi,
+  'listTeams' | 'listSnapshots' | 'getSnapshot' | 'readChannel' | 'readHostedContent'
+> {
   const { tenant_id, catalog } = scope;
   return {
     async listTeams() {
@@ -125,6 +128,9 @@ function build_teams_catalog_api(
     },
     async listSnapshots(team_id) {
       return camelize(await catalog.list_teams_snapshots(tenant_id, team_id));
+    },
+    async getSnapshot(team_id, snapshot_id) {
+      return camelize(await catalog.get_teams_snapshot(tenant_id, team_id, snapshot_id));
     },
     async readChannel(team_id, snapshot_id, channel_id, options) {
       return camelize(
