@@ -3,7 +3,8 @@
 // the owning segment is `owner_id`, the manifest labels are `owner_email` and `owner_display_name`,
 // the scanned count is `drives_scanned`, entries carry no placement after `drive_id`, and the
 // cursor records `folder_scope` for a run limited to one folder. SharePoint has the same file with
-// its own values, plus `build_package_warnings`.
+// its own values. The OneNote package warnings are shared too, in
+// `run-outcome/package-item-reporter`.
 import type {
   NoSnapshotReason,
   OneDriveBackupResult,

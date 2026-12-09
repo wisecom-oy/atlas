@@ -2,8 +2,8 @@
 // and `run-outcome/backup-result` (#306, #1070). What stays per provider is values, not behaviour:
 // the owning segment is `site_id`, the manifest labels are `site_url` and `site_display_name`, the
 // scanned count is `libraries_scanned`, and entries record `library_name` after `drive_id`. The
-// cursor has no folder scope. `build_package_warnings` is SharePoint's alone: only document
-// libraries report OneNote notebooks. OneDrive has the same file with its own values.
+// cursor has no folder scope. OneDrive has the same file with its own values. The OneNote package
+// warnings are shared too, in `run-outcome/package-item-reporter`.
 import type {
   NoSnapshotReason,
   SharePointBackupResult,
@@ -41,7 +41,6 @@ import {
   build_drive_snapshot_manifest,
   type DriveSnapshotStamp,
 } from '@wisecom/atlas-drive/backup/snapshot-build/snapshot-manifest';
-import type { PackageReport } from '@wisecom/atlas-drive/backup/run-outcome/package-item-reporter';
 import type { SiteBackupRun, SiteRunIdentity } from '@/services/backup/site-backup-run';
 
 export { accumulate_version_stats } from '@wisecom/atlas-drive/versioning/version-stats';
@@ -94,23 +93,6 @@ export function unscanned_run_figures(
   verdict: Pick<SiteRunFigures, 'errors' | 'warnings' | 'interrupted' | 'healthy'>,
 ): SiteRunFigures {
   return { libraries_scanned: 0, ...unscanned_drive_run_counts(verdict) };
-}
-
-/**
- * Flattens per-library package reports into backup summary warnings.
- *
- * Emits one informational line for the run plus every per-notebook
- * incompleteness warning, so a notebook that lost section files is visible
- * even though its files are stored as ordinary items.
- */
-export function build_package_warnings(reports: readonly PackageReport[]): string[] {
-  const detected = reports.reduce((n, r) => n + r.notebooks_detected, 0);
-  if (detected === 0) return [];
-  const sections = reports.reduce((n, r) => n + r.section_files_backed_up, 0);
-  return [
-    `OneNote notebooks detected: ${detected} (${sections} section file(s) backed up as ordinary files).`,
-    ...reports.flatMap((r) => r.warnings),
-  ];
 }
 
 /** Builds the entry that records a deleted item in the library it was in. */

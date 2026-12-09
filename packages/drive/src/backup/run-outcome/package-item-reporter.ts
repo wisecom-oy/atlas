@@ -75,6 +75,29 @@ export function summarize_package_items(
   return { notebooks_detected: roots.length, section_files_backed_up, warnings };
 }
 
+/** Sums per-drive or per-library package reports into the run's totals, warnings in report order. */
+export function sum_package_reports(reports: readonly PackageReport[]): PackageReport {
+  return {
+    notebooks_detected: reports.reduce((n, r) => n + r.notebooks_detected, 0),
+    section_files_backed_up: reports.reduce((n, r) => n + r.section_files_backed_up, 0),
+    warnings: reports.flatMap((r) => r.warnings),
+  };
+}
+
+/**
+ * Renders a run's summed package accounting as backup warnings: one informational line when the
+ * run saw a notebook, then every per-notebook incompleteness warning, so a notebook that lost
+ * section files is visible even though its files are stored as ordinary items.
+ */
+export function build_package_warnings(totals: PackageReport): string[] {
+  if (totals.notebooks_detected === 0) return [];
+  return [
+    `OneNote notebooks detected: ${totals.notebooks_detected} ` +
+      `(${totals.section_files_backed_up} section file(s) backed up as ordinary files).`,
+    ...totals.warnings,
+  ];
+}
+
 /** Joins a parent path and name into a normalized `/a/b` path. */
 function join_path(parent_path: string, name: string): string {
   return parent_path === '/' ? `/${name}` : `${parent_path}/${name}`;

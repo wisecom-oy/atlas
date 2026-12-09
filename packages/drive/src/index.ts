@@ -20,8 +20,9 @@
  *   payload's `owner_id` or `site_id` field; the watermark rebuild is shared.
  * - `graph-*-restore.adapter.ts` builds its Graph drive path for `graph-drive-restore`.
  * - `backup-builders.ts` binds its owning segment, manifest labels, scanned-count name and entry
- *   placement to `backup/snapshot-build` and `backup/run-outcome/backup-result` (#1070). OneDrive
- *   adds `folder_scope` to its cursor and SharePoint keeps `build_package_warnings`.
+ *   placement to `backup/snapshot-build` and `backup/run-outcome/backup-result` (#1070). Only
+ *   OneDrive adds `folder_scope` to its cursor. Both render their OneNote package warnings through
+ *   `build_package_warnings` in `backup/run-outcome/package-item-reporter`.
  */
 export * from '@/drive-ports';
 export {

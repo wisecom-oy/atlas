@@ -3,9 +3,13 @@ import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/object
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { with_summary_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import { merge_damaged_manifest_keys } from '@wisecom/atlas-drive/backup/run-outcome/damaged-manifest-report';
+import {
+  build_package_warnings,
+  sum_package_reports,
+} from '@wisecom/atlas-drive/backup/run-outcome/package-item-reporter';
 import { build_version_errors } from '@wisecom/atlas-drive/backup/run-outcome/version-failure-errors';
 import type { SharePointBackupOptions, SharePointBackupResult } from '@wisecom/atlas-types';
-import { build_package_warnings, type SiteRunFigures } from '@/services/backup/backup-builders';
+import type { SiteRunFigures } from '@/services/backup/backup-builders';
 import type { SharePointLibraryScanResult } from '@/services/backup/backup-library-scan';
 import type { SiteBackupResume } from '@/services/backup/backup-run-start';
 import type { SiteBackupScan } from '@/services/backup/backup-run-scan';
@@ -17,7 +21,7 @@ export function summarize_run_figures(
 ): SiteRunFigures {
   const warnings = [
     ...(outlived_warning === undefined ? [] : [outlived_warning]),
-    ...build_package_warnings(scan.package_reports),
+    ...build_package_warnings(sum_package_reports(scan.package_reports)),
     ...describe_failed_items(scan.failed_items),
   ];
   // Version downloads that failed for an unexpected reason leave history out
