@@ -144,6 +144,11 @@ information. The complexity and size limits are errors there, including the
 decides what tenant data reaches a capture that may be pasted into a public
 issue, so it is held to the same review bar as the packages.
 
+Nothing type-checks the `.mjs` and `.js` scripts, so `no-undef` is an error for
+them, with Node globals declared. A call to a function that was renamed or
+removed fails lint instead of failing at run time. The TypeScript under
+`tools/perf` is left to its own `tsc --noEmit` typecheck.
+
 **SDK exception:** Files under `src/sdk.ts`, `src/ports/atlas/`, and `src/adapters/sdk/` use standard ES6 `camelCase` naming to provide a familiar interface for external consumers. This is configured as an ESLint override.
 
 ### The 300-line rule

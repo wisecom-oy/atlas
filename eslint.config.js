@@ -2,6 +2,7 @@ import tseslint from 'typescript-eslint';
 import checkFile from 'eslint-plugin-check-file';
 import sonarjs from 'eslint-plugin-sonarjs';
 import prettierConfig from 'eslint-config-prettier';
+import globals from 'globals';
 
 const sonarjs_code_smell_rules = {
   'sonarjs/cognitive-complexity': ['error', 15],
@@ -295,6 +296,18 @@ export default tseslint.config(
       ...sonarjs_code_smell_rules,
       'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
       ...function_length_rule,
+    },
+  },
+  {
+    // Nothing type-checks the plain ESM scripts, so a call to a name that no longer exists would
+    // only surface at run time (#1120). The TypeScript under tools/perf is left to its own
+    // `tsc --noEmit` typecheck, as typescript-eslint advises against no-undef on TypeScript.
+    files: ['tools/**/*.{mjs,js}'],
+    languageOptions: {
+      globals: globals.node,
+    },
+    rules: {
+      'no-undef': 'error',
     },
   },
   prettierConfig,
