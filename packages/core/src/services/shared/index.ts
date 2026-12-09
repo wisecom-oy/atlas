@@ -15,10 +15,6 @@ export type {
 } from '@/services/shared/save-archive/save-archive-target';
 export { stream_decrypt_from_storage } from '@/services/shared/object-streaming/stream-decrypt';
 export type { StreamDecryptResult } from '@/services/shared/object-streaming/stream-decrypt';
-export {
-  assert_restored_content_matches,
-  RestoredContentMismatchError,
-} from '@/services/shared/stored-objects/restored-content-verifier';
 export { is_absent_object_error } from '@/services/shared/error-classification/absent-object';
 export {
   safe_abort_multipart,
