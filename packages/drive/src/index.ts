@@ -3,7 +3,7 @@
  *
  * The modules that still exist twice in the provider packages fall into two groups (#306). The
  * ones with real differences carry a comment saying so and what the difference is:
- * `backup.service.ts`, `restore.service.ts`, `backup-builders.ts` and `restore-folder-path.ts`.
+ * `backup.service.ts`, `restore.service.ts` and `restore-folder-path.ts`.
  * Everything else that still pairs up by name is a binder: a class that satisfies a per-provider
  * port, a descriptor that names the manifest lookup, or a module that supplies the key layout and
  * a chunk fetcher to the shared code below. Those exist precisely to
@@ -19,6 +19,9 @@
  * - `s3-*-file-version-index-repository.adapter.ts` keeps its port's method names and the stored
  *   payload's `owner_id` or `site_id` field; the watermark rebuild is shared.
  * - `graph-*-restore.adapter.ts` builds its Graph drive path for `graph-drive-restore`.
+ * - `backup-builders.ts` binds its owning segment, manifest labels, scanned-count name and entry
+ *   placement to `backup/snapshot-build` and `backup/run-outcome/backup-result` (#1070). OneDrive
+ *   adds `folder_scope` to its cursor and SharePoint keeps `build_package_warnings`.
  */
 export * from '@/drive-ports';
 export {
