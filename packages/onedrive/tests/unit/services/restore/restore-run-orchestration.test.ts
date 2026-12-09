@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import type {
   DrivePermission,
   OneDriveConnector,
@@ -11,8 +13,6 @@ import type {
   OneDriveRestoreOptions,
   OneDriveSnapshotManifest,
   OperationProgressEvent,
-  TenantContext,
-  TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { OneDriveRestoreService } from '@/services/restore/restore.service';
 
@@ -62,16 +62,10 @@ function make_service(entries: OneDriveManifestEntry[]) {
     total_size_bytes: entries.length * CONTENT.length,
     entries,
   } as OneDriveSnapshotManifest;
-  const ctx = {
-    tenant_id: 'tenant-1',
-    storage: { get: vi.fn().mockResolvedValue(CONTENT) },
-    decrypt: vi.fn((data: Buffer) => data),
-    destroy: vi.fn(),
-  } as unknown as TenantContext;
-  const factory = {
-    create: vi.fn().mockResolvedValue(ctx),
-    create_readonly: vi.fn().mockResolvedValue(ctx),
-  } as unknown as TenantContextFactory;
+  const store = in_memory_tenant_context('tenant-1');
+  for (const { storage_key } of entries) {
+    if (storage_key) store.set_raw(storage_key, store.ctx.encrypt(CONTENT, storage_key));
+  }
   let folder_seq = 0;
   const connector = {
     list_drives: vi.fn().mockResolvedValue([{ drive_id: 'drive-1', drive_name: 'Documents' }]),
@@ -87,7 +81,7 @@ function make_service(entries: OneDriveManifestEntry[]) {
     ...drive_chain_reads('onedrive'),
   } as unknown as OneDriveManifestRepository;
   const service = new OneDriveRestoreService(
-    factory,
+    tenant_factory_for(store.ctx),
     connector as unknown as OneDriveConnector,
     manifests,
     stub_owner_leases().leases,
@@ -120,6 +114,8 @@ describe('OneDrive restore run orchestration (issue #1088)', () => {
     const { restore, connector } = make_service([file('file-1'), file('file-2'), SHARED_FOLDER]);
     // A stop seen once, after the first file: the folder pass would not see it again, so only
     // the files-left-over guard keeps the folder's grant from landing before the second file.
+    // `OperationControlOptions.should_interrupt` need not latch, and an SDK caller may pass one
+    // that does not, so this guard is what protects that case.
     let stop_pending = false;
 
     const result = await restore({
