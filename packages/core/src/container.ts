@@ -3,6 +3,7 @@ import {
   DELETION_USE_CASE_TOKEN,
   DEK_REWRAP_USE_CASE_TOKEN,
   OLD_WRAPPER_PURGE_USE_CASE_TOKEN,
+  TENANT_PURGE_USE_CASE_TOKEN,
   TENANT_SET_REWRAP_USE_CASE_TOKEN,
   STATS_USE_CASE_TOKEN,
   STORAGE_USAGE_USE_CASE_TOKEN,
@@ -11,6 +12,7 @@ import {
   type OwnerLeasePort,
 } from '@wisecom/atlas-types';
 import { DeletionService } from '@/services/deletion/deletion.service';
+import { TenantPurgeService } from '@/services/deletion/tenant-purge.service';
 import { DekRewrapService } from '@/services/keys/dek-rewrap.service';
 import { StorageOwnerLeases } from '@/services/lease/storage-owner-leases';
 import { ExclusionOwnerLeases } from '@/services/lease/exclusion-owner-leases';
@@ -31,6 +33,8 @@ export function bind_core_services(container: Container, owner_exclusion?: Owner
   container.bind<OwnerLeasePort>(OWNER_LEASE_TOKEN).toConstantValue(leases);
   container.bind(DeletionService).toSelf();
   container.bind(DELETION_USE_CASE_TOKEN).toService(DeletionService);
+  container.bind(TenantPurgeService).toSelf();
+  container.bind(TENANT_PURGE_USE_CASE_TOKEN).toService(TenantPurgeService);
   container.bind(DekRewrapService).toSelf();
   container.bind(DEK_REWRAP_USE_CASE_TOKEN).toService(DekRewrapService);
   container.bind(TenantSetRewrapService).toSelf();

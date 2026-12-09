@@ -22,6 +22,7 @@ import {
   TEAMS_BACKUP_USE_CASE_TOKEN,
   TEAMS_DELETION_USE_CASE_TOKEN,
   TEAMS_QUARANTINE_USE_CASE_TOKEN,
+  TENANT_PURGE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import type { AtlasInstanceConfig } from '@wisecom/atlas-types';
 import { StorageOwnerLeases } from '@wisecom/atlas-core/services/lease/storage-owner-leases';
@@ -62,6 +63,7 @@ const LEASE_TAKERS: readonly (readonly [string, symbol | (new (...args: never[])
   ['calendar quarantine', CALENDAR_QUARANTINE_USE_CASE_TOKEN],
   ['Teams quarantine', TEAMS_QUARANTINE_USE_CASE_TOKEN],
   ['Outlook prune', OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN],
+  ['tenant purge', TENANT_PURGE_USE_CASE_TOKEN],
 ];
 
 describe('owner lease wiring in the SDK container (issue #623)', () => {

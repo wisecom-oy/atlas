@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ObjectLockRetainedError } from '@wisecom/atlas-types';
-import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
-import type { DeletionService } from '@/services/deletion/deletion.service';
+import type { TenantContextFactory, TenantStorageContext } from '@wisecom/atlas-types';
+import type { TenantPurgeService } from '@/services/deletion/tenant-purge.service';
 import { MANIFEST_ROOTS } from '@/services/deletion/shared/manifest-roots';
-import { deletion_service_rig } from './deletion.service.fixtures';
+import { tenant_purge_rig } from './tenant-purge.fixtures';
 
 /** Makes the mocked bucket hold `keys`, listed by prefix and removed by a successful delete. */
-function bucket_holding(context: TenantContext, keys: readonly string[]): void {
+function bucket_holding(context: TenantStorageContext, keys: readonly string[]): void {
   const held = new Set(keys);
   const delete_fn = vi.mocked(context.storage.delete);
   const refuse = delete_fn.getMockImplementation();
@@ -19,13 +19,13 @@ function bucket_holding(context: TenantContext, keys: readonly string[]): void {
   });
 }
 
-describe('DeletionService.purge_tenant', () => {
-  let mock_context: TenantContext;
+describe('TenantPurgeService.purge_tenant', () => {
+  let mock_context: TenantStorageContext;
   let mock_factory: TenantContextFactory;
-  let service: DeletionService;
+  let service: TenantPurgeService;
 
   beforeEach(() => {
-    ({ service, mock_context, mock_factory } = deletion_service_rig());
+    ({ service, mock_context, mock_factory } = tenant_purge_rig());
   });
 
   it('sweeps every workload in the bucket, not a list of known prefixes', async () => {

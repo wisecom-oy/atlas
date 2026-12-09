@@ -27,8 +27,8 @@ const mocks: Record<string, Record<string, ReturnType<typeof vi.fn>>> = {
   DeletionUseCase: {
     delete_mailbox_data: resolved({}),
     delete_snapshot: resolved({}),
-    purge_tenant: resolved({}),
   },
+  TenantPurgeUseCase: { purge_tenant: resolved({}) },
   StorageCheckUseCase: { check_storage: resolved({}) },
   SaveUseCase: { save_snapshot: resolved({}), save_mailbox: resolved({}) },
   StatsUseCase: {

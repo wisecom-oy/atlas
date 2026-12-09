@@ -2,8 +2,8 @@ import type { Command } from 'commander';
 import type { Container } from 'inversify';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
-import type { DeletionUseCase } from '@wisecom/atlas-types';
-import { DELETION_USE_CASE_TOKEN } from '@wisecom/atlas-types';
+import type { TenantPurgeUseCase } from '@wisecom/atlas-types';
+import { TENANT_PURGE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { print_delete_result, render_delete_banner } from '@/commands/shared/deletion-presenter';
 import { with_tenant, with_yes } from '@/commands/shared/shared-options';
 import { ask_exact_match } from '@/ui/components/confirm-prompt';
@@ -57,8 +57,8 @@ export async function execute_tenant_delete(
     return;
   }
 
-  const deletion = container.get<DeletionUseCase>(DELETION_USE_CASE_TOKEN);
-  print_delete_result(await deletion.purge_tenant(tenant_id));
+  const purge = container.get<TenantPurgeUseCase>(TENANT_PURGE_USE_CASE_TOKEN);
+  print_delete_result(await purge.purge_tenant(tenant_id));
 }
 
 /**

@@ -95,7 +95,7 @@ function build_outlook_catalog_api(
 function build_outlook_deletion_api(
   scope: OutlookApiScope,
 ): Pick<OutlookApi, 'deleteMailboxData' | 'deleteSnapshot' | 'pruneSnapshots' | 'purgeTenantData'> {
-  const { tenant_id, deletion, prune, resolve_object_id } = scope;
+  const { tenant_id, deletion, tenant_purge, prune, resolve_object_id } = scope;
   return {
     async deleteMailboxData(mailbox) {
       const mailbox_id = await resolve_object_id(mailbox);
@@ -110,7 +110,7 @@ function build_outlook_deletion_api(
       return camelize(await prune.prune_snapshots(tenant_id, mailbox_id, adapted));
     },
     async purgeTenantData() {
-      return camelize(await deletion.purge_tenant(tenant_id));
+      return camelize(await tenant_purge.purge_tenant(tenant_id));
     },
   };
 }
