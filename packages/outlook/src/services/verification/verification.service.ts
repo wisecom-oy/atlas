@@ -9,15 +9,15 @@ import type {
   VerificationUseCase,
 } from '@wisecom/atlas-types';
 import { TENANT_CONTEXT_FACTORY_TOKEN, MANIFEST_REPOSITORY_TOKEN } from '@wisecom/atlas-types';
-import { merge_snapshot_entries } from '@/services/shared/snapshot-manifests/manifest-entry-merger';
-import { load_snapshot_chain } from '@/services/shared/snapshot-manifests/manifest-chain';
-import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
-import { is_absent_object_error } from '@/services/shared/error-classification/absent-object';
+import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+import { load_snapshot_chain } from '@/services/shared/manifest-chain';
+import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/concurrency-semaphore';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@/services/shared/run-lifecycle/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 
 // S3 handles this easily; Graph limits don't apply -- verify never touches Graph.
 // ponytail: fixed constant, make configurable only if a backend ever chokes.

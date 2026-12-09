@@ -19,9 +19,9 @@ import {
   load_snapshot_chain,
   message_index_of,
   resolve_message_ref,
-} from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-chain';
+} from '@/services/shared/manifest-chain';
 import { return_or_raise_partial } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
-import { merge_snapshot_entries } from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-entry-merger';
+import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
 import { build_mailbox_summaries } from '@/services/catalog/mailbox-summary-builder';
 import { count_objects_by_snapshot } from '@/services/catalog/snapshot-object-count';
 

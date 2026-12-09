@@ -5,7 +5,7 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { NotFoundError, UnreadableObjectsError } from '@wisecom/atlas-types';
-import { read_chain_manifests } from '@/services/shared/snapshot-manifests/chain-manifest-reads';
+import { read_chain_manifests } from '@wisecom/atlas-core/services/shared/snapshot-manifests/chain-manifest-reads';
 
 /**
  * Loads a snapshot's manifest plus every older manifest of the same mailbox, target first, then

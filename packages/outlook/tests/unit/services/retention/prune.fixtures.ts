@@ -22,8 +22,8 @@ import {
   type StubOwnerLeases,
 } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { OutlookSnapshotPruneService } from '@/services/retention/prune.service';
-import { load_snapshot_chain } from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-chain';
-import { merge_snapshot_entries } from '@wisecom/atlas-core/services/shared/snapshot-manifests/manifest-entry-merger';
+import { load_snapshot_chain } from '@/services/shared/manifest-chain';
+import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
 
 export const OWNER = 'aaaaaaaa-0000-4000-8000-000000000001';
 export const TENANT = 'tenant-test';
