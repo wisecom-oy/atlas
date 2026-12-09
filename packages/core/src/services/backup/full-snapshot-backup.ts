@@ -106,8 +106,12 @@ async function run_backup<
   const should_interrupt = (): boolean =>
     options.should_interrupt?.() === true || options.abort_signal?.aborted === true;
   const loop = await sync_full_snapshot_containers(
-    target.names,
-    target.build_loop_steps({ ctx, tenant_id, mailbox_id, should_interrupt }),
+    {
+      names: target.names,
+      entries: target.entry_changes,
+      steps: target.build_loop_steps({ ctx, tenant_id, mailbox_id, should_interrupt }),
+      should_interrupt,
+    },
     read,
     loop_state<M, E, K>(store.links_of, store.snapshot_id_of, latest, cursor),
     options,

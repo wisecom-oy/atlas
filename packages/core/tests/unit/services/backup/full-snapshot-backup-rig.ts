@@ -111,21 +111,15 @@ export function recording_reporter(): {
   return { reporter, calls };
 }
 
-/** Loop steps over a scripted sync: each box returns what `results` holds for it. */
+/** A loop step over a scripted sync: each box returns what `results` holds for it. */
 export function scripted_steps(
   results: Record<string, ContainerSyncResult<Item> | Error>,
-  interrupted: () => boolean = () => false,
 ): ContainerLoopSteps<Box, Item> & { readonly sync: ReturnType<typeof vi.fn> } {
   const sync = vi.fn((container: Box) => {
     const result = results[container.id] ?? synced([]);
     return result instanceof Error ? Promise.reject(result) : Promise.resolve(result);
   });
-  return {
-    should_interrupt: interrupted,
-    sync,
-    id_of: ITEM_RULES.id_of,
-    container_of: ITEM_RULES.container_of,
-  };
+  return { sync };
 }
 
 /** The store the fake target writes to, with everything it saved. */

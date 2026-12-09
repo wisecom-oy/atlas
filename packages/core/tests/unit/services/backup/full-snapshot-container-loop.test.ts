@@ -10,6 +10,7 @@ import {
   box,
   item,
   ITEM_NAMES,
+  ITEM_RULES,
   recording_reporter,
   scripted_steps,
   synced,
@@ -23,6 +24,7 @@ async function run_loop(
   steps: ContainerLoopSteps<Box, Item>,
   boxes: readonly Box[],
   state: ContainerLoopState<Item> = NO_STATE,
+  should_interrupt: () => boolean = () => false,
 ): Promise<{
   readonly outcome: Awaited<ReturnType<typeof sync_full_snapshot_containers<Box, Item>>>;
   readonly calls: string[];
@@ -31,8 +33,7 @@ async function run_loop(
   const { reporter, calls } = recording_reporter();
   const events: OperationProgressEvent[] = [];
   const outcome = await sync_full_snapshot_containers(
-    ITEM_NAMES,
-    steps,
+    { names: ITEM_NAMES, entries: ITEM_RULES, steps, should_interrupt },
     boxes,
     state,
     { on_progress: (event) => events.push(event) },
@@ -115,13 +116,18 @@ describe('sync_full_snapshot_containers', () => {
 
   it('reports progress for a container whose sync was cut short by cancellation', async () => {
     let cancelled = false;
-    const steps = scripted_steps({}, () => cancelled);
+    const steps = scripted_steps({});
     steps.sync.mockImplementationOnce(() => {
       cancelled = true;
       return Promise.reject(new Error('aborted'));
     });
 
-    const { outcome, events } = await run_loop(steps, [box('a'), box('b')]);
+    const { outcome, events } = await run_loop(
+      steps,
+      [box('a'), box('b')],
+      NO_STATE,
+      () => cancelled,
+    );
 
     expect(outcome).toMatchObject({ interrupted: true, errors: [] });
     expect(steps.sync).toHaveBeenCalledOnce();

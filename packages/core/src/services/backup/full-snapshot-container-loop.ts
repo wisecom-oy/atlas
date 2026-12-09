@@ -3,6 +3,7 @@ import { is_full_snapshot_run_fatal } from '@/services/shared/full-snapshot/full
 import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 import { emit_operation_progress } from '@/services/shared/run-lifecycle/operation-progress';
 import { append_all } from '@/utils/append-all';
+import type { EntryAccessors } from '@/services/backup/full-snapshot-entry-changes';
 
 /** A listed calendar or contact folder, as the shared backup names and keys it. */
 export interface BackupContainer {
@@ -34,17 +35,22 @@ export interface ContainerLoopNames {
   readonly item_noun: string;
 }
 
-/** The per-container steps of one run. */
+/** The per-container step a workload supplies for one run. */
 export interface ContainerLoopSteps<G, E> {
-  readonly should_interrupt: () => boolean;
   /** Delta-syncs one container on top of `base`, its entries from the previous snapshot. */
   readonly sync: (
     container: G,
     base: readonly E[],
     read_link: string | undefined,
   ) => Promise<ContainerSyncResult<E>>;
-  readonly id_of: (entry: E) => string;
-  readonly container_of: (entry: E) => string;
+}
+
+/** One run's loop: its names, how entries are keyed, the workload's sync, and interruption. */
+export interface ContainerLoop<G, E> {
+  readonly names: ContainerLoopNames;
+  readonly entries: EntryAccessors<E>;
+  readonly steps: ContainerLoopSteps<G, E>;
+  readonly should_interrupt: () => boolean;
 }
 
 /** Inputs describing the previous, consistent state of the mailbox. */
@@ -93,6 +99,7 @@ interface LoopRecorder {
 /** The run-scoped values every container's sync shares. */
 interface LoopRun<G, E> extends LoopRecorder {
   readonly steps: ContainerLoopSteps<G, E>;
+  readonly should_interrupt: () => boolean;
 }
 
 /** How one container's turn ended. */
@@ -101,13 +108,13 @@ interface ContainerTurn<E> {
   readonly interrupted: boolean;
 }
 
-function previous_state_for<G extends BackupContainer, E>(
-  steps: ContainerLoopSteps<G, E>,
-  container: G,
+function previous_state_for<E>(
+  entries_of: EntryAccessors<E>,
+  container: BackupContainer,
   state: ContainerLoopState<E>,
 ): ContainerState<E> {
   const entries = state.previous_entries.filter(
-    (entry) => steps.container_of(entry) === container.id,
+    (entry) => entries_of.container_of(entry) === container.id,
   );
   return { entries, delta_link: state.kept_links[container.id], fresh: false };
 }
@@ -165,7 +172,7 @@ async function sync_one_container<G extends BackupContainer, E>(
   } catch (err) {
     if (is_full_snapshot_run_fatal(err)) throw err;
     // A Graph call cut short by cancellation is the run stopping, not the container failing.
-    if (steps.should_interrupt()) return { state: previous, interrupted: true };
+    if (run.should_interrupt()) return { state: previous, interrupted: true };
     const message = err instanceof Error ? err.message : String(err);
     totals.errors.push(`${names.container_label} ${container.display_name} failed: ${message}`);
     reporter.mark_error(index, message);
@@ -180,8 +187,7 @@ async function sync_one_container<G extends BackupContainer, E>(
  * licence and storage-full failures end the run, since no other container can succeed either.
  */
 export async function sync_full_snapshot_containers<G extends BackupContainer, E>(
-  names: ContainerLoopNames,
-  steps: ContainerLoopSteps<G, E>,
+  loop: ContainerLoop<G, E>,
   containers: readonly G[],
   state: ContainerLoopState<E>,
   control: OperationControlOptions,
@@ -189,11 +195,12 @@ export async function sync_full_snapshot_containers<G extends BackupContainer, E
 ): Promise<ContainerLoopOutcome<E>> {
   const states: ContainerState<E>[] = [];
   const totals: RunTotals = { errors: [], warnings: [], objects_stored: 0, attachments_skipped: 0 };
-  const run: LoopRun<G, E> = { names, steps, reporter, totals };
+  const { names, entries: entries_of, steps, should_interrupt } = loop;
+  const run: LoopRun<G, E> = { names, steps, should_interrupt, reporter, totals };
   let interrupted = false;
   for (const [index, container] of containers.entries()) {
-    const previous = previous_state_for(steps, container, state);
-    if (interrupted || steps.should_interrupt()) {
+    const previous = previous_state_for(entries_of, container, state);
+    if (interrupted || should_interrupt()) {
       interrupted = true;
       states.push(previous);
       continue;
@@ -212,7 +219,7 @@ export async function sync_full_snapshot_containers<G extends BackupContainer, E
   }
   if (interrupted) reporter.mark_all_pending_interrupted();
   return {
-    entries: merge_container_entries(steps.id_of, states),
+    entries: merge_container_entries(entries_of.id_of, states),
     delta_link_by_container: collect_links(containers, states),
     ...totals,
     interrupted,

@@ -1,9 +1,13 @@
 import { randomBytes } from 'node:crypto';
 
-/** How a workload compares two manifest entries of the same item. */
-export interface EntryChangeRules<E> {
+/** How a workload keys a manifest entry: the item it records and the container it lives in. */
+export interface EntryAccessors<E> {
   readonly id_of: (entry: E) => string;
   readonly container_of: (entry: E) => string;
+}
+
+/** How a workload compares two manifest entries of the same item. */
+export interface EntryChangeRules<E> extends EntryAccessors<E> {
   readonly storage_key_of: (entry: E) => string;
   /** Whether both entries point at the same side objects: attachments, a photo. */
   readonly same_side_objects: (prior: E, entry: E) => boolean;

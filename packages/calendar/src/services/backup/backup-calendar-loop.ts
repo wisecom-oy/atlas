@@ -17,10 +17,5 @@ export const CALENDAR_LOOP_NAMES: ContainerLoopNames = {
 export function calendar_loop_steps(
   deps: CalendarSyncDeps,
 ): ContainerLoopSteps<GraphCalendar, CalendarEventEntry> {
-  return {
-    should_interrupt: deps.should_interrupt,
-    sync: (calendar, base, read_link) => sync_calendar(deps, calendar, base, read_link),
-    id_of: (entry) => entry.event_id,
-    container_of: (entry) => entry.calendar_id,
-  };
+  return { sync: (calendar, base, read_link) => sync_calendar(deps, calendar, base, read_link) };
 }

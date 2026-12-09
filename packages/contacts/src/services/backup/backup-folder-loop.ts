@@ -12,6 +12,7 @@ import type {
 } from '@wisecom/atlas-types';
 
 import { type FolderSyncDeps, sync_folder } from '@/services/backup/backup-folder-sync';
+import { CONTACT_CHANGE_RULES } from '@/services/backup/backup-snapshot';
 
 /** How the shared container loop names contact folders. */
 export const FOLDER_LOOP_NAMES: ContainerLoopNames = {
@@ -36,12 +37,7 @@ export type FolderLoopState = ContainerLoopState<ContactManifestEntry>;
 export function folder_loop_steps(
   deps: FolderSyncDeps,
 ): ContainerLoopSteps<GraphContactFolder, ContactManifestEntry> {
-  return {
-    should_interrupt: deps.should_interrupt,
-    sync: (folder, base, read_link) => sync_folder(deps, folder, base, read_link),
-    id_of: (entry) => entry.contact_id,
-    container_of: (entry) => entry.folder_id,
-  };
+  return { sync: (folder, base, read_link) => sync_folder(deps, folder, base, read_link) };
 }
 
 /**
@@ -57,8 +53,12 @@ export async function sync_all_folders(
   reporter: BackupProgressReporter,
 ): Promise<FolderLoopOutcome> {
   const outcome = await sync_full_snapshot_containers(
-    FOLDER_LOOP_NAMES,
-    folder_loop_steps(deps),
+    {
+      names: FOLDER_LOOP_NAMES,
+      entries: CONTACT_CHANGE_RULES,
+      steps: folder_loop_steps(deps),
+      should_interrupt: deps.should_interrupt,
+    },
     folders,
     state,
     control,
