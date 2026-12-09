@@ -14,8 +14,8 @@ import type {
 import {
   build_sorted_breakdown,
   build_sorted_folders,
-  to_month_key,
-} from '@wisecom/atlas-core/services/stats/stats-breakdown';
+} from '@wisecom/atlas-core/services/stats/outlook-summary-aggregator';
+import { to_month_key } from '@wisecom/atlas-core/services/stats/month-key';
 
 interface EntryAccumulator {
   readonly message_size: number;

@@ -1,4 +1,5 @@
 import type { DriveStats, DriveOwnerSummary, DriveMonthlyBreakdown } from '@wisecom/atlas-types';
+import { to_month_key } from '@/services/stats/month-key';
 
 /** Common shape of OneDrive and SharePoint snapshot manifests for aggregation. */
 export interface DriveManifestSummary {
@@ -21,13 +22,6 @@ interface MonthAccumulator {
   snapshots: number;
   files: number;
   size: number;
-}
-
-/** Formats a Date as a "YYYY-MM" string for monthly grouping. */
-function to_month_key(date: Date): string {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  return `${year}-${month}`;
 }
 
 /** Aggregates drive statistics across all owners/sites in a single pass. */
