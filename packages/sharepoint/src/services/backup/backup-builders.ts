@@ -20,7 +20,7 @@ import type {
   SharePointManifestRepository,
   SharePointSnapshotManifest,
 } from '@wisecom/atlas-types';
-import type { PackageReport } from '@wisecom/atlas-core/services/shared/backup-item-tracking/package-item-reporter';
+import type { PackageReport } from '@wisecom/atlas-drive/backup/run-outcome/package-item-reporter';
 import type { SiteBackupRun, SiteRunIdentity } from '@/services/backup/site-backup-run';
 import {
   count_file_entries,

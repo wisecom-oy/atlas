@@ -3,7 +3,7 @@ import {
   assert_renameable,
   resolve_restore_root,
   restore_parent_path,
-} from '@/services/shared/restore-target/restore-destination';
+} from '@/restore/restore-destination';
 
 describe('resolve_restore_root', () => {
   it('generates a timestamped root when nothing is chosen', () => {

@@ -16,7 +16,7 @@ import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 import {
   summarize_package_items,
   type PackageReport,
-} from '@wisecom/atlas-core/services/shared/backup-item-tracking/package-item-reporter';
+} from '@wisecom/atlas-drive/backup/run-outcome/package-item-reporter';
 import {
   completed_recrawl,
   type DriveRecrawl,
