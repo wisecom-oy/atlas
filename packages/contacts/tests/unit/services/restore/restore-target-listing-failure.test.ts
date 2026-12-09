@@ -44,10 +44,10 @@ function target_failing_default_listing(failure: () => Error): {
   const target = contacts_target();
   const listed: string[] = [];
   const list = target.connector.list_folder_contacts.bind(target.connector);
-  target.connector.list_folder_contacts = async (tenant, mailbox, folder_id) => {
+  target.connector.list_folder_contacts = async (mailbox, folder_id) => {
     listed.push(folder_id);
     if (folder_id === 'f-default') throw failure();
-    return list(tenant, mailbox, folder_id);
+    return list(mailbox, folder_id);
   };
   return { target, listed };
 }

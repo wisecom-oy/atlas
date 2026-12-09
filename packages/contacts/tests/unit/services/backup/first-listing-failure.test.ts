@@ -74,7 +74,7 @@ describe('Contacts backup and a "not found" answer (issue #864)', () => {
     const h = harness();
     const read_delta = h.fake.connector.fetch_contact_delta.bind(h.fake.connector);
     vi.spyOn(h.fake.connector, 'fetch_contact_delta').mockImplementation((...args) =>
-      args[2] === 'f-sub'
+      args[1] === 'f-sub'
         ? Promise.reject(graph_error(404, 'ErrorItemNotFound'))
         : read_delta(...args),
     );

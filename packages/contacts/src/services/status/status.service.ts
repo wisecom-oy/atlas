@@ -1,3 +1,4 @@
+import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import {
   type DeltaContainerPeek,
@@ -50,12 +51,13 @@ export class ContactsStatusService implements ContactsStatusUseCase {
     mailbox_id: string,
   ): Promise<ContactsStatusResult> {
     const owner_id = normalize_owner_id(mailbox_id);
+    const mailbox = full_snapshot_owner_ref({ tenant_id, mailbox_id: owner_id });
     const ctx = await this._tenant_factory.create_readonly(tenant_id);
     try {
       const cursor = await this._cursors.load(ctx, owner_id);
       // A damaged head manifest is named in the result instead of failing the mailbox (#631).
       const latest = await this._manifests.find_latest_readable(ctx, owner_id);
-      const folders = await this._connector.list_contact_folders(tenant_id, owner_id);
+      const folders = await this._connector.list_contact_folders(mailbox);
       const peeks = await peek_delta_containers({
         containers: folders.map((folder) => ({ id: folder.id, name: folder_label(folder) })),
         delta_link_by_id: resumable_container_links(
@@ -64,7 +66,7 @@ export class ContactsStatusService implements ContactsStatusUseCase {
           latest,
         ),
         fetch_delta: (folder_id, delta_link, limit) =>
-          this._connector.fetch_contact_delta(tenant_id, owner_id, folder_id, delta_link, limit),
+          this._connector.fetch_contact_delta(mailbox, folder_id, delta_link, limit),
         item_label: 'contact folder',
       });
       const previous = latest.manifest;

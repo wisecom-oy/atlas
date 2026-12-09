@@ -6,7 +6,12 @@ import type {
   ContactsSnapshotManifest,
 } from '@/domain/contacts/manifest';
 import type { ContactsConnector, GraphContactPayload } from '@/ports/contacts/connector.port';
-import { fake_connector, folder } from '@/testing/contacts/stub-contacts-ports';
+import {
+  type ContactsMailboxCall,
+  fake_connector,
+  folder,
+  recording_mailboxes,
+} from '@/testing/contacts/stub-contacts-ports';
 
 export const CONTACTS_MAILBOX = '00000000-0000-0000-0000-00000000abcd';
 export const CONTACTS_SNAPSHOT = 'ct-snap-1-abc';
@@ -84,7 +89,18 @@ export interface ContactsTarget {
   readonly created: CreatedContact[];
   readonly photos: { contact_id: string; bytes: Uint8Array }[];
   readonly created_folders: { parent: string; name: string }[];
+  /**
+   * Every connector call in order, with the mailbox it named. A replacement method is recorded only
+   * if it delegates to the original or is wrapped with `recording_mailboxes`.
+   */
+  readonly mailboxes: ContactsMailboxCall[];
 }
+
+/** The connector methods a target mailbox answers itself; the rest come from `fake_connector`. */
+type TargetMethods = Pick<
+  ContactsConnector,
+  'list_folder_contacts' | 'create_contact_folder' | 'create_contact' | 'upload_contact_photo'
+>;
 
 /**
  * A target mailbox that starts with only its default folder (`f-default`) holding the given
@@ -97,25 +113,25 @@ export function contacts_target(existing_default: GraphContactPayload[] = []): C
   const created: CreatedContact[] = [];
   const photos: { contact_id: string; bytes: Uint8Array }[] = [];
   const created_folders: { parent: string; name: string }[] = [];
-  const connector: ContactsConnector = {
-    ...fake.connector,
-    list_folder_contacts: async (_tenant, _mailbox, folder_id) => [...(contacts[folder_id] ?? [])],
-    create_contact_folder: async (_tenant, _mailbox, parent_id, name) => {
+  const target_methods = recording_mailboxes<TargetMethods>(fake.mailboxes, {
+    list_folder_contacts: async (_mailbox, folder_id) => [...(contacts[folder_id] ?? [])],
+    create_contact_folder: async (_mailbox, parent_id, name) => {
       created_folders.push({ parent: parent_id, name });
       const parent_path = fake.script.folders.find((f) => f.id === parent_id)?.path ?? [];
       const made = folder(`f-new-${created_folders.length}`, name, [...parent_path, name]);
       fake.script.folders.push(made);
       return folder(made.id, name);
     },
-    create_contact: async (_tenant, _mailbox, folder_id, payload) => {
+    create_contact: async (_mailbox, folder_id, payload) => {
       created.push({ folder_id, payload });
       const id = `new-${created.length}`;
       (contacts[folder_id] ??= []).push({ ...payload, id });
       return id;
     },
-    upload_contact_photo: async (_tenant, _mailbox, _folder, contact_id, bytes) => {
+    upload_contact_photo: async (_mailbox, _folder, contact_id, bytes) => {
       photos.push({ contact_id, bytes });
     },
-  };
-  return { connector, contacts, created, photos, created_folders };
+  });
+  const connector: ContactsConnector = { ...fake.connector, ...target_methods };
+  return { connector, contacts, created, photos, created_folders, mailboxes: fake.mailboxes };
 }

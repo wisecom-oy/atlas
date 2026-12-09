@@ -67,12 +67,12 @@ describe('calendar reads name the owner mailbox (issue #1083)', () => {
     expect(mailboxes).toEqual(mailboxes.map(() => OWNER));
   });
 
-  it('sends every status peek read to the checked mailbox', async () => {
+  it('sends every status peek read to the checked mailbox, normalised', async () => {
     const rig = harness();
     await rig.service.backup.backup_calendar(TENANT, MAILBOX);
     rig.calls.mailboxes.length = 0;
 
-    await rig.service.status.check_calendar_status(TENANT, MAILBOX);
+    await rig.service.status.check_calendar_status(TENANT, MAILBOX.toUpperCase());
 
     const { mailboxes, methods } = mailbox_calls(rig);
     expect([...methods].sort()).toEqual(['fetch_event_delta', 'list_calendars']);

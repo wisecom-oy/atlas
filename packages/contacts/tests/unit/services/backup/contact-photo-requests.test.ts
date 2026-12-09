@@ -28,7 +28,7 @@ function deps_with(fake: FakeConnector): FolderSyncDeps {
 /** Records every photo request and answers with bytes for the contacts in `with_photo`. */
 function record_photo_requests(fake: FakeConnector, with_photo: ReadonlySet<string>): string[] {
   const requested: string[] = [];
-  fake.connector.fetch_contact_photo = async (_tenant, _mailbox, _folder, contact_id) => {
+  fake.connector.fetch_contact_photo = async (_mailbox, _folder, contact_id) => {
     requested.push(contact_id);
     return with_photo.has(contact_id) ? new Uint8Array([0xff, 0xd8, 0xff]) : undefined;
   };

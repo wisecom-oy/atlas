@@ -29,7 +29,7 @@ function folder_with_refused_photo(code: string): FakeConnector {
   const fake = fake_connector();
   const upserted = [contact('c1'), contact('c2'), contact('c3')];
   fake.script.deltas['f1'] = { upserted, removed_ids: [], delta_link: 'l2', reset: false };
-  fake.connector.fetch_contact_photo = (_tenant, _mailbox, _folder, contact_id) =>
+  fake.connector.fetch_contact_photo = (_mailbox, _folder, contact_id) =>
     contact_id === 'c2'
       ? graph_call(CONTACTS_READ, () => Promise.reject(graph_error(403, code, 'Refused')))
       : Promise.resolve(undefined);

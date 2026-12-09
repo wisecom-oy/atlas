@@ -1,4 +1,5 @@
 import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
+import type { MailboxRef } from '@/ports/shared/mailbox-ref.port';
 import type { ReadableSnapshotSummaries } from '@/ports/storage/readable-listing.port';
 import type { ContactsSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { ContactsDeltaCursor, ContactsSnapshotManifest } from '@/domain/contacts/manifest';
@@ -35,10 +36,44 @@ export interface DeltaCall {
   readonly limit?: DeltaPageLimit;
 }
 
+/** One connector call and the mailbox it was addressed to. */
+export interface ContactsMailboxCall {
+  readonly method: keyof ContactsConnector;
+  readonly mailbox: MailboxRef;
+}
+
 export interface FakeConnector {
   readonly connector: ContactsConnector;
   readonly script: ConnectorScript;
   readonly delta_calls: DeltaCall[];
+  /**
+   * Every connector call in order, with the mailbox it named. A replacement method is recorded only
+   * if it delegates to the original or is wrapped with `recording_mailboxes`.
+   */
+  readonly mailboxes: ContactsMailboxCall[];
+}
+
+/** A connector method as the recording wrapper sees it: the mailbox first, anything after. */
+type MailboxMethod = (mailbox: MailboxRef, ...rest: unknown[]) => unknown;
+
+/**
+ * Wraps every method of `inner` so its call records the mailbox it named in `log` before it runs.
+ * `inner` may hold only some connector methods, so a stub can wrap the methods it overrides.
+ */
+export function recording_mailboxes<C extends Partial<ContactsConnector>>(
+  log: ContactsMailboxCall[],
+  inner: C,
+): C {
+  const recorded: Record<string, MailboxMethod> = {};
+  const methods = Object.entries(inner) as [keyof ContactsConnector, MailboxMethod][];
+  for (const [method, fn] of methods) {
+    recorded[method] = (mailbox, ...rest): unknown => {
+      log.push({ method, mailbox });
+      return fn(mailbox, ...rest);
+    };
+  }
+  // Safe: `recorded` holds a wrapper for every method `inner` has, each with the same signature.
+  return recorded as unknown as C;
 }
 
 /** A contact payload with an id, display name and one example.com address. */
@@ -66,19 +101,20 @@ export function fake_connector(): FakeConnector {
     attachment_ids_by_folder: {},
   };
   const delta_calls: DeltaCall[] = [];
-  const connector: ContactsConnector = {
+  const mailboxes: ContactsMailboxCall[] = [];
+  const connector = recording_mailboxes<ContactsConnector>(mailboxes, {
     list_contact_folders: async () => script.folders,
-    fetch_contact_delta: async (_tenant, _mailbox, folder_id, delta_link, limit) => {
+    fetch_contact_delta: async (_mailbox, folder_id, delta_link, limit) => {
       delta_calls.push({ folder_id, delta_link, ...(limit === undefined ? {} : { limit }) });
       if (script.failing_delta_folders.has(folder_id)) throw new Error('delta unavailable');
       const delta = script.deltas[folder_id];
       if (delta === undefined) throw new Error(`no delta scripted for ${folder_id}`);
       return delta;
     },
-    list_contact_ids_with_attachments: async (_tenant, _mailbox, folder_id) =>
+    list_contact_ids_with_attachments: async (_mailbox, folder_id) =>
       script.attachment_ids_by_folder[folder_id] ??
       new Set((script.deltas[folder_id]?.upserted ?? []).map((item) => item.id)),
-    fetch_contact_photo: async (_tenant, _mailbox, _folder, contact_id) => {
+    fetch_contact_photo: async (_mailbox, _folder, contact_id) => {
       if (script.failing_photo_contacts.has(contact_id)) throw new Error('photo unavailable');
       return undefined;
     },
@@ -92,8 +128,8 @@ export function fake_connector(): FakeConnector {
     upload_contact_photo: async () => {
       throw new Error('upload_contact_photo not scripted');
     },
-  };
-  return { connector, script, delta_calls };
+  });
+  return { connector, script, delta_calls, mailboxes };
 }
 
 /** Manifest repository that keeps every saved manifest in memory; latest is the last one saved. */
