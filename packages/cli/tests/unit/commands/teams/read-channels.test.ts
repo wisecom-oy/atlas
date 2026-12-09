@@ -28,7 +28,6 @@ const SNAPSHOT = 'teams-snap-2-abc';
 const GENERAL = '19:general-1@thread.tacv2';
 const PRIVATE = '19:private-1@thread.tacv2';
 const SNAPSHOT_KEY = `teams/manifests/${TEAM}/${SNAPSHOT}.json`;
-const EXIT_NOT_FOUND = 7;
 
 function snapshot_index(snapshot_id: string): TeamsSnapshotIndex {
   const channel = { shard_key: 'k', shard_checksum: 'c', message_count: 4, size_bytes: 100 };
@@ -170,7 +169,9 @@ describe('atlas teams read without --channel', () => {
     handle_fatal_error(err);
 
     expect(err).toBeInstanceOf(NotFoundError);
-    expect(process.exitCode).toBe(EXIT_NOT_FOUND);
+    // No exported constant: the CLI keeps its exit codes in fatal-error's private category table.
+    expect(error_lines.join('\n')).toContain('Atlas code: ATLAS_NOT_FOUND');
+    expect(process.exitCode).toBe(7);
     expect(list_teams_snapshots).not.toHaveBeenCalled();
   });
 
