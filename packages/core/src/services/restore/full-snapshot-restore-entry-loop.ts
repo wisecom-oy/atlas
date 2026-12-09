@@ -1,0 +1,116 @@
+import type { OperationControlOptions } from '@wisecom/atlas-types';
+import type {
+  FullSnapshotRestoreEntrySteps,
+  FullSnapshotRestoreNames,
+  RestoreEntryOutcome,
+} from '@/services/restore/full-snapshot-restore-target';
+import { is_full_snapshot_run_fatal } from '@/services/shared/full-snapshot/full-snapshot-run-fatal';
+import { is_active_run_cancelled } from '@/services/shared/graph-traffic/graph-request-context';
+import {
+  list_target_once,
+  type TargetListings,
+} from '@/services/shared/restore-target/target-listing-once';
+import { emit_operation_progress } from '@/services/shared/run-lifecycle/operation-progress';
+import { append_all } from '@/utils/append-all';
+
+/** What the entry loop did: entries processed, restored and skipped, and the errors it recorded. */
+export interface RestoreLoopOutcome {
+  readonly processed: number;
+  readonly restored: number;
+  readonly skipped: number;
+  readonly errors: string[];
+  readonly interrupted: boolean;
+}
+
+/** Run-wide lookups shared by every entry. */
+interface RestoreLoopScope<E, X, O extends RestoreEntryOutcome> {
+  readonly names: FullSnapshotRestoreNames;
+  readonly steps: FullSnapshotRestoreEntrySteps<E, X, O>;
+  readonly target_by_source: ReadonlyMap<string, string>;
+  /** What each target container holds, or why it could not be listed, loaded once per container. */
+  readonly listings: TargetListings<X>;
+}
+
+/**
+ * Restores one entry into the target container its source container was mapped to. What that
+ * container holds is listed once and reused for every entry that targets it; a listing that failed
+ * is not repeated, so every entry of that container fails with it (issue #886).
+ */
+async function restore_mapped_entry<E, X, O extends RestoreEntryOutcome>(
+  scope: RestoreLoopScope<E, X, O>,
+  entry: E,
+): Promise<O> {
+  const { container, items } = scope.names;
+  const container_id = scope.target_by_source.get(scope.steps.container_of(entry));
+  if (container_id === undefined) {
+    throw new Error(`source ${container} was not mapped to a target ${container}`);
+  }
+  const existing = await list_target_once(
+    scope.listings,
+    container_id,
+    `the ${items} in the target ${container}`,
+    () => scope.steps.list_existing(container_id),
+  );
+  return scope.steps.restore_entry(entry, container_id, existing);
+}
+
+function is_interrupt_requested(control: OperationControlOptions): boolean {
+  return control.should_interrupt?.() === true || control.abort_signal?.aborted === true;
+}
+
+/** The error line for an entry whose restore failed. */
+function failure_line(described_entry: string, err: unknown): string {
+  const reason = err instanceof Error ? err.message : String(err);
+  return `${described_entry} failed to restore: ${reason}`;
+}
+
+/**
+ * Restores the given manifest entries in order. A failed entry is recorded and the run continues;
+ * auth, licence and storage-full failures end the run. Interruption is checked before each entry.
+ */
+export async function restore_full_snapshot_entries<E, X, O extends RestoreEntryOutcome>(
+  names: FullSnapshotRestoreNames,
+  steps: FullSnapshotRestoreEntrySteps<E, X, O>,
+  entries: readonly E[],
+  target_by_source: ReadonlyMap<string, string>,
+  control: OperationControlOptions,
+): Promise<RestoreLoopOutcome> {
+  const scope: RestoreLoopScope<E, X, O> = { names, steps, target_by_source, listings: new Map() };
+  const errors: string[] = [];
+  let processed = 0;
+  let restored = 0;
+  let skipped = 0;
+  let interrupted = false;
+
+  for (const entry of entries) {
+    if (is_interrupt_requested(control)) {
+      interrupted = true;
+      break;
+    }
+    processed += 1;
+    try {
+      const outcome = await restore_mapped_entry(scope, entry);
+      if (outcome.status === 'skipped') skipped += 1;
+      else restored += 1;
+      append_all(errors, steps.partial_error_lines(entry, outcome));
+    } catch (err) {
+      if (is_full_snapshot_run_fatal(err)) throw err;
+      // A write cut short by cancellation is the run stopping. A write that landed anyway is
+      // found by its source tag on the next restore (issue #673).
+      if (is_active_run_cancelled()) {
+        interrupted = true;
+        break;
+      }
+      errors.push(failure_line(steps.describe_entry(entry), err));
+    }
+    emit_operation_progress(control, {
+      operation: 'restore',
+      workload: names.workload,
+      phase: 'processing',
+      processed,
+      total: entries.length,
+    });
+  }
+
+  return { processed, restored, skipped, errors, interrupted };
+}
