@@ -105,7 +105,7 @@ export class DeletionService implements DeletionUseCase {
    * `SnapshotNotNewestError`, since newer snapshots fold in the changes it recorded (issue #704).
    * The cursor goes because it points past the deleted run; without it the next backup resumes
    * from the remaining head manifest's own links. Use `delete_mailbox_data` to remove all objects
-   * for a mailbox, or the tenant purge for everything.
+   * for a mailbox, or `TenantPurgeUseCase.purge_tenant` for everything.
    *
    * The mailbox is only known once the manifest is read, so the lease is taken after that read.
    * The order check runs under it: a backup cannot add a newer snapshot in between (issue #623).

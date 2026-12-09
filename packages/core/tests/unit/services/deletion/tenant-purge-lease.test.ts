@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TenantContextFactory } from '@wisecom/atlas-types';
 import { OwnerBusyError } from '@wisecom/atlas-types';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { TenantPurgeService } from '@/services/deletion/tenant-purge.service';
 import { TENANT_LEASE_KEY } from '@/services/lease/owner-lease-key';
 import {
@@ -30,12 +30,7 @@ function purge_rig(wrap_storage: Parameters<typeof lease_harness>[0] = () => ({}
     list_versions: async () => [],
     ...wrap_storage(inner),
   }));
-  const factory = {
-    create_storage_only: async () => h.ctx,
-    create_readonly: async () => h.ctx,
-    create: async () => h.ctx,
-  } as unknown as TenantContextFactory;
-  const service = new TenantPurgeService(factory, h.leases);
+  const service = new TenantPurgeService(tenant_factory_for(h.ctx, h.ctx), h.leases);
   h.bucket.set_raw(DATA, Buffer.from('ciphertext'));
   h.bucket.set_raw(DEK, Buffer.from('wrapped-dek'));
   return { h, service };
