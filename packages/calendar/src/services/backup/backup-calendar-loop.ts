@@ -6,15 +6,11 @@ import type { CalendarEventEntry, GraphCalendar } from '@wisecom/atlas-types';
 
 import { type CalendarSyncDeps, sync_calendar } from '@/services/backup/backup-calendar-sync';
 
-/**
- * How the shared container loop names calendars. A calendar whose sync threw while the run was
- * being cancelled still reports its progress event, as it did before the loop was shared.
- */
+/** How the shared container loop names calendars. */
 export const CALENDAR_LOOP_NAMES: ContainerLoopNames = {
   workload: 'calendar',
   container_label: 'Calendar',
   item_noun: 'event',
-  progress_after_cancelled_sync: true,
 };
 
 /** The per-calendar steps of one run: a delta sync of each calendar on top of its previous events. */

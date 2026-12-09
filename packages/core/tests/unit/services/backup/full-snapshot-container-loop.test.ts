@@ -3,7 +3,6 @@ import type { OperationProgressEvent } from '@wisecom/atlas-types';
 import { AuthError } from '@wisecom/atlas-types';
 import {
   sync_full_snapshot_containers,
-  type ContainerLoopNames,
   type ContainerLoopState,
   type ContainerLoopSteps,
 } from '@/services/backup/full-snapshot-container-loop';
@@ -24,7 +23,6 @@ async function run_loop(
   steps: ContainerLoopSteps<Box, Item>,
   boxes: readonly Box[],
   state: ContainerLoopState<Item> = NO_STATE,
-  names: ContainerLoopNames = ITEM_NAMES,
 ): Promise<{
   readonly outcome: Awaited<ReturnType<typeof sync_full_snapshot_containers<Box, Item>>>;
   readonly calls: string[];
@@ -33,7 +31,7 @@ async function run_loop(
   const { reporter, calls } = recording_reporter();
   const events: OperationProgressEvent[] = [];
   const outcome = await sync_full_snapshot_containers(
-    names,
+    ITEM_NAMES,
     steps,
     boxes,
     state,
@@ -115,27 +113,18 @@ describe('sync_full_snapshot_containers', () => {
     expect(events.map((event) => event.processed)).toEqual([1]);
   });
 
-  it('reports a container cut short by cancellation only when the workload asks to', async () => {
+  it('reports progress for a container whose sync was cut short by cancellation', async () => {
     let cancelled = false;
-    const failing = (): ContainerLoopSteps<Box, Item> => {
-      cancelled = false;
-      const steps = scripted_steps({}, () => cancelled);
-      steps.sync.mockImplementationOnce(() => {
-        cancelled = true;
-        return Promise.reject(new Error('aborted'));
-      });
-      return steps;
-    };
-
-    const quiet = await run_loop(failing(), [box('a'), box('b')]);
-    const reported = await run_loop(failing(), [box('a'), box('b')], NO_STATE, {
-      ...ITEM_NAMES,
-      progress_after_cancelled_sync: true,
+    const steps = scripted_steps({}, () => cancelled);
+    steps.sync.mockImplementationOnce(() => {
+      cancelled = true;
+      return Promise.reject(new Error('aborted'));
     });
 
-    expect(quiet.outcome).toMatchObject({ interrupted: true, errors: [] });
-    expect(quiet.events).toEqual([]);
-    expect(reported.outcome).toMatchObject({ interrupted: true, errors: [] });
-    expect(reported.events.map((event) => event.processed)).toEqual([1]);
+    const { outcome, events } = await run_loop(steps, [box('a'), box('b')]);
+
+    expect(outcome).toMatchObject({ interrupted: true, errors: [] });
+    expect(steps.sync).toHaveBeenCalledOnce();
+    expect(events.map((event) => event.processed)).toEqual([1]);
   });
 });

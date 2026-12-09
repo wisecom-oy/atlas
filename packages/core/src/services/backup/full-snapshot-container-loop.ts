@@ -26,11 +26,6 @@ export interface ContainerLoopNames {
   readonly container_label: string;
   /** How a progress row counts failed items: `event`, `contact`. */
   readonly item_noun: string;
-  /**
-   * Whether a container whose sync threw while the run was being cancelled still reports its
-   * `processing` progress event. Calendar does and Contacts does not; omitted, it does not.
-   */
-  readonly progress_after_cancelled_sync?: boolean | undefined;
 }
 
 /** The per-container steps of one run. */
@@ -94,11 +89,10 @@ interface LoopRun<G, E> extends LoopRecorder {
   readonly steps: ContainerLoopSteps<G, E>;
 }
 
-/** How one container's turn ended, and whether it reports a progress event. */
+/** How one container's turn ended. */
 interface ContainerTurn<E> {
   readonly state: ContainerState<E>;
   readonly interrupted: boolean;
-  readonly report_progress: boolean;
 }
 
 function previous_state_for<G extends { readonly id: string }, E>(
@@ -159,32 +153,26 @@ async function sync_one_container<
   try {
     const result = await steps.sync(container, previous.entries, read_link);
     totals.objects_stored += result.objects_stored;
-    if (!result.complete) return { state: previous, interrupted: true, report_progress: true };
+    if (!result.complete) return { state: previous, interrupted: true };
     record_complete_sync(run, index, result);
     return {
       state: { entries: result.entries, delta_link: result.delta_link, fresh: true },
       interrupted: false,
-      report_progress: true,
     };
   } catch (err) {
     if (is_full_snapshot_run_fatal(err)) throw err;
     // A Graph call cut short by cancellation is the run stopping, not the container failing.
-    if (steps.should_interrupt()) {
-      return {
-        state: previous,
-        interrupted: true,
-        report_progress: names.progress_after_cancelled_sync === true,
-      };
-    }
+    if (steps.should_interrupt()) return { state: previous, interrupted: true };
     const message = err instanceof Error ? err.message : String(err);
     totals.errors.push(`${names.container_label} ${container.display_name} failed: ${message}`);
     reporter.mark_error(index, message);
-    return { state: previous, interrupted: false, report_progress: true };
+    return { state: previous, interrupted: false };
   }
 }
 
 /**
- * Syncs every listed container in order. Containers that are interrupted or fail keep their
+ * Syncs every listed container in order and reports one progress event for each container it
+ * started, also one cut short by cancellation. Containers that are interrupted or fail keep their
  * previous entries and delta link, so the next run retries them from a consistent point. Auth,
  * licence and storage-full failures end the run, since no other container can succeed either.
  */
@@ -214,7 +202,6 @@ export async function sync_full_snapshot_containers<
     const turn = await sync_one_container(run, container, index, previous, link);
     states.push(turn.state);
     interrupted = turn.interrupted;
-    if (!turn.report_progress) continue;
     emit_operation_progress(control, {
       operation: 'backup',
       workload: names.workload,
