@@ -440,6 +440,7 @@ A snapshot index is unreadable when it cannot be decrypted or parsed, when its t
 
 | Command                                            | What it does with an unreadable index                                                                                            |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `read`, index of the requested snapshot            | Names its key with the `atlas teams quarantine` command, exits `9`. Other indexes of the team are not read                       |
 | `status`, `list-snapshots`                         | Skips it, names its key with the `atlas teams quarantine` command, exits `9` (`ATLAS_CONTENT_UNREADABLE`)                        |
 | `backup`, index newer than the latest readable one | Same, and warns that its baseline is an older snapshot. A channel failure in the same run keeps exit `2`; the key is still named |
 | `backup`, team fails after reading indexes         | Names the key. The failure's own exit code applies                                                                               |
@@ -579,7 +580,7 @@ if (run.snapshot) {
 const page = await atlas.teams.readChannel(teamId, '<snapshot-id>', '<channel-id>', { limit: 20 });
 ```
 
-`readChannel` returns threads as `save` writes them in `messages.json`, a page at a time, and `readHostedContent` returns one captured image or file. Both read storage only. `atlas teams read` makes the same read from a shell. See [Reading stored items](/reference/sdk#reading-stored-items).
+`getSnapshot` returns one snapshot's index, with the channel IDs `readChannel` takes, and reads no other index of the team. `readChannel` returns threads as `save` writes them in `messages.json`, a page at a time, and `readHostedContent` returns one captured image or file. All three read storage only. `atlas teams read` makes the same read from a shell. See [Reading stored items](/reference/sdk#reading-stored-items).
 
 `backup` accepts `concurrency`, the number of channels backed up at once (1 to 16, default 4). The result's `summary` reports:
 
