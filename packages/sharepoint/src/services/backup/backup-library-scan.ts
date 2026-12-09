@@ -1,7 +1,7 @@
 import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
-import type { PackageReport } from '@wisecom/atlas-core/services/shared/backup-item-tracking/package-item-reporter';
+import type { PackageReport } from '@wisecom/atlas-drive/backup/run-outcome/package-item-reporter';
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import type {
   SharePointDocumentLibrary,

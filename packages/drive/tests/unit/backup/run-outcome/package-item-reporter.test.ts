@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   summarize_package_items,
   type PackageAwareDeltaItem,
-} from '@/services/shared/backup-item-tracking/package-item-reporter';
+} from '@/backup/run-outcome/package-item-reporter';
 
 function notebook(name: string, parent_path = '/Docs'): PackageAwareDeltaItem {
   return {

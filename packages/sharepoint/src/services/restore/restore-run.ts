@@ -2,7 +2,7 @@ import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run
 import {
   assert_renameable,
   resolve_restore_root,
-} from '@wisecom/atlas-core/services/shared/restore-target/restore-destination';
+} from '@wisecom/atlas-drive/restore/restore-destination';
 import type { ItemSharingRestoreDeps } from '@wisecom/atlas-drive/restore/item-sharing-restore';
 import type { DriveRestoreSelection } from '@wisecom/atlas-drive/restore/restore-selection';
 import { SharingRestoreTally } from '@wisecom/atlas-drive/restore/sharing-restore-tally';

@@ -8,7 +8,7 @@
  * from live data and reversible by deleting one folder, which is what Outlook restores have always
  * done. The timestamp format matches `create_restore_root` so the two workloads read alike.
  */
-import { trim_slashes } from '@/services/shared/trim-slashes';
+import { trim_slashes } from '@wisecom/atlas-core/services/shared/trim-slashes';
 
 /** Caller's choice of restore destination; both fields absent means the generated root. */
 export interface RestoreDestinationOptions {

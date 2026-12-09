@@ -2,7 +2,7 @@ import type { OneDriveDeltaItem } from '@wisecom/atlas-types';
 import {
   summarize_package_items,
   type PackageReport,
-} from '@wisecom/atlas-core/services/shared/backup-item-tracking/package-item-reporter';
+} from '@wisecom/atlas-drive/backup/run-outcome/package-item-reporter';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 
 /** Package accounting summed across every drive in one run. */
