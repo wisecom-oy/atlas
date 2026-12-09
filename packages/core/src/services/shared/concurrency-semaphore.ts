@@ -1,20 +1,17 @@
 /**
- * Promise-based semaphore for limiting concurrent in-flight operations.
- *
- * Outlook service limit: 4 concurrent requests per app per mailbox.
+ * Promise-based semaphore for limiting concurrent in-flight operations. The caller sets the
+ * capacity, so the semaphore carries no workload's service limits.
  *
  * Needs no timer to hold the process open: a caller waits only while every slot is taken, and each
  * holder's request, retry timer, or cooldown keeps Node alive until it calls `release()`.
  */
-
-const DEFAULT_CONCURRENCY = 4;
 
 export class ConcurrencySemaphore {
   private _available: number;
   private readonly _capacity: number;
   private readonly _queue: (() => void)[] = [];
 
-  constructor(capacity = DEFAULT_CONCURRENCY) {
+  constructor(capacity: number) {
     if (capacity < 1) throw new Error('ConcurrencySemaphore: capacity must be >= 1');
     this._capacity = capacity;
     this._available = capacity;
