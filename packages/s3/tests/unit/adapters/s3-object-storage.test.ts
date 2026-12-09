@@ -7,8 +7,8 @@ import { remember_conditional_writes_enforced } from './conditional-writes/condi
 import {
   ObjectLockUnsupportedError,
   ObjectLockVersioningDisabledError,
-  PreconditionFailedError,
 } from '@/adapters/object-lock/object-lock.errors';
+import { PreconditionFailedError } from '@/adapters/conditional-writes/conditional-write.errors';
 
 function make_mock_s3(): { send: ReturnType<typeof vi.fn> } {
   return { send: vi.fn() };

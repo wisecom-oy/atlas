@@ -1,7 +1,7 @@
 import { GetObjectCommand, HeadObjectCommand, type S3Client } from '@aws-sdk/client-s3';
 import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import type { KeyedWriteSerializer } from '@/adapters/conditional-writes/keyed-write-serializer';
-import { PreconditionFailedError } from '@/adapters/object-lock/object-lock.errors';
+import { PreconditionFailedError } from '@/adapters/conditional-writes/conditional-write.errors';
 import { send_put_object, type S3PutRequest } from '@/adapters/object-mutations/s3-object-put';
 
 /** What the refusal of a condition Atlas checked itself says, by what it found. */

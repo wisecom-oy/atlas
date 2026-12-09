@@ -8,10 +8,8 @@ import {
   in_memory_tenant_context,
   type InMemoryTenantContext,
 } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
-import {
-  memory_manifests,
-  tenant_factory_for,
-} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { memory_manifests } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 
 import { ContactsVerificationService } from '@/services/verification/verification.service';
 

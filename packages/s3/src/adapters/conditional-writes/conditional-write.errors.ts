@@ -1,4 +1,4 @@
-import { ConfigError } from '@wisecom/atlas-types';
+import { ConfigError, StorageError } from '@wisecom/atlas-types';
 import type { ConditionalWriteViolation } from '@wisecom/atlas-types';
 
 const CONDITIONAL_WRITES_DOCS =
@@ -26,5 +26,18 @@ export class ConditionalWritesNotEnforcedError extends ConfigError {
     );
     this.bucket = bucket;
     this.violations = violations;
+  }
+}
+
+/**
+ * Thrown when a conditional put fails (ETag mismatch or create-only key already exists). `detail`
+ * replaces the default explanation, for a condition Atlas checked itself (issue #974).
+ */
+export class PreconditionFailedError extends StorageError {
+  constructor(key: string, detail?: string) {
+    super(
+      `Conditional write failed for key ${key}: ` +
+        (detail ?? 'precondition not met (412 Precondition Failed)'),
+    );
   }
 }

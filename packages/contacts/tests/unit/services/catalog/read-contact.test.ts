@@ -2,10 +2,8 @@ import 'reflect-metadata';
 
 import { describe, expect, it } from 'vitest';
 import { NotFoundError, UnreadableObjectsError, type TenantContext } from '@wisecom/atlas-types';
-import {
-  memory_manifests,
-  tenant_factory_for,
-} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { memory_manifests } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   CONTACTS_MAILBOX,
   CONTACTS_SNAPSHOT,

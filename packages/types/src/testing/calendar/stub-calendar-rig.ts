@@ -9,7 +9,7 @@ import type {
   MemoryCalendarCursors,
   MemoryCalendarManifests,
 } from '@/testing/calendar/stub-calendar-repositories';
-import { tenant_factory_for } from '@/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@/testing/tenant-context/stub-tenant-context-factory';
 import { stub_tenant_context } from '@/testing/tenant-context/stub-tenant-context';
 
 /** In-memory stores a calendar service runs against. `objects` is the bucket behind the storage. */

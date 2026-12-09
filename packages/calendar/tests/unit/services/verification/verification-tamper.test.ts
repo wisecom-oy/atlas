@@ -15,7 +15,7 @@ import {
   stored_event,
   stored_file,
 } from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 
 import { CalendarVerificationService } from '@/services/verification/verification.service';
 

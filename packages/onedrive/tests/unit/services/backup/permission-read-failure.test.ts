@@ -8,7 +8,7 @@ import type {
   OneDriveManifestEntry,
   OneDriveSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,

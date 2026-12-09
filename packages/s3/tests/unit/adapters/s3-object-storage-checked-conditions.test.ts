@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { BucketCache } from '@/adapters/bucket-management/bucket-cache';
 import { ConditionalWritePolicy } from '@/adapters/conditional-writes/conditional-write-policy';
-import { PreconditionFailedError } from '@/adapters/object-lock/object-lock.errors';
+import { PreconditionFailedError } from '@/adapters/conditional-writes/conditional-write.errors';
 import { S3ObjectStorage } from '@/adapters/s3-object-storage.adapter';
 import {
   IGNORING,

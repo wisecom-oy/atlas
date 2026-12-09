@@ -14,9 +14,11 @@ export {
   ObjectLockVersioningDisabledError,
   ObjectLockUnsupportedError,
   ObjectLockModeRejectedError,
-  PreconditionFailedError,
 } from '@/adapters/object-lock/object-lock.errors';
-export { ConditionalWritesNotEnforcedError } from '@/adapters/conditional-writes/conditional-write.errors';
+export {
+  ConditionalWritesNotEnforcedError,
+  PreconditionFailedError,
+} from '@/adapters/conditional-writes/conditional-write.errors';
 export { DefaultTenantContextFactory } from '@/adapters/tenant-context/tenant-context.factory';
 export { S3IdentityRegistryRepository } from '@/adapters/s3-identity-registry-repository.adapter';
 export { BucketCache } from '@/adapters/bucket-management/bucket-cache';

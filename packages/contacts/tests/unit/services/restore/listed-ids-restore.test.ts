@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 import {
   contact,
   memory_manifests,
-  tenant_factory_for,
 } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   CONTACTS_MAILBOX,
   CONTACTS_SNAPSHOT,

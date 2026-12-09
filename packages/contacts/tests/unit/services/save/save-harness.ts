@@ -2,9 +2,9 @@ import { PassThrough } from 'node:stream';
 import type { ContactManifestEntry } from '@wisecom/atlas-types';
 import {
   memory_manifests,
-  tenant_factory_for,
   type MemoryManifests,
 } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   contacts_snapshot,
   stored_contact,
