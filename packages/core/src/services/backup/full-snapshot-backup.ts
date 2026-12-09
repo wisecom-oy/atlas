@@ -8,7 +8,6 @@ import type {
 import { run_with_owner_lease } from '@/services/lease/run-with-owner-lease';
 import { commit_full_snapshot } from '@/services/backup/full-snapshot-backup-commit';
 import type {
-  BackupContainer,
   FullSnapshotBackupOptions,
   FullSnapshotBackupPorts,
   FullSnapshotBackupResult,
@@ -17,6 +16,7 @@ import type {
 } from '@/services/backup/full-snapshot-backup-target';
 import {
   sync_full_snapshot_containers,
+  type BackupContainer,
   type ContainerLoopState,
 } from '@/services/backup/full-snapshot-container-loop';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';

@@ -5,13 +5,15 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import type {
-  BackupContainer,
   FullSnapshotBackupOptions,
   FullSnapshotBackupResult,
   FullSnapshotBackupTarget,
   FullSnapshotManifestShape,
 } from '@/services/backup/full-snapshot-backup-target';
-import type { ContainerLoopOutcome } from '@/services/backup/full-snapshot-container-loop';
+import type {
+  BackupContainer,
+  ContainerLoopOutcome,
+} from '@/services/backup/full-snapshot-container-loop';
 import {
   compare_full_snapshot_entries,
   full_snapshot_containers_differ,

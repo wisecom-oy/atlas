@@ -4,6 +4,12 @@ import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot/full-
 import { emit_operation_progress } from '@/services/shared/run-lifecycle/operation-progress';
 import { append_all } from '@/utils/append-all';
 
+/** A listed calendar or contact folder, as the shared backup names and keys it. */
+export interface BackupContainer {
+  readonly id: string;
+  readonly display_name: string;
+}
+
 /** How one container's delta sync ended: its final entries and link, or cut short. */
 export type ContainerSyncResult<E> =
   | {
@@ -95,7 +101,7 @@ interface ContainerTurn<E> {
   readonly interrupted: boolean;
 }
 
-function previous_state_for<G extends { readonly id: string }, E>(
+function previous_state_for<G extends BackupContainer, E>(
   steps: ContainerLoopSteps<G, E>,
   container: G,
   state: ContainerLoopState<E>,
@@ -138,10 +144,7 @@ function record_complete_sync<E>(
  * Syncs one container and records its outcome. A container that fails or is interrupted keeps its
  * previous state. Auth, licence and storage-full failures end the run.
  */
-async function sync_one_container<
-  G extends { readonly id: string; readonly display_name: string },
-  E,
->(
+async function sync_one_container<G extends BackupContainer, E>(
   run: LoopRun<G, E>,
   container: G,
   index: number,
@@ -176,10 +179,7 @@ async function sync_one_container<
  * previous entries and delta link, so the next run retries them from a consistent point. Auth,
  * licence and storage-full failures end the run, since no other container can succeed either.
  */
-export async function sync_full_snapshot_containers<
-  G extends { readonly id: string; readonly display_name: string },
-  E,
->(
+export async function sync_full_snapshot_containers<G extends BackupContainer, E>(
   names: ContainerLoopNames,
   steps: ContainerLoopSteps<G, E>,
   containers: readonly G[],
@@ -234,7 +234,7 @@ function merge_container_entries<E>(
 }
 
 function collect_links(
-  containers: readonly { readonly id: string }[],
+  containers: readonly BackupContainer[],
   states: readonly ContainerState<unknown>[],
 ): Record<string, string> {
   const links: Record<string, string> = {};

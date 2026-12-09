@@ -11,6 +11,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import type {
+  BackupContainer,
   ContainerLoopNames,
   ContainerLoopSteps,
 } from '@/services/backup/full-snapshot-container-loop';
@@ -20,12 +21,6 @@ import type { EntryChangeRules } from '@/services/backup/full-snapshot-entry-cha
 export interface FullSnapshotManifestShape<E> {
   readonly snapshot_id: string;
   readonly entries: readonly E[];
-}
-
-/** A listed calendar or contact folder, as the shared backup names and keys it. */
-export interface BackupContainer {
-  readonly id: string;
-  readonly display_name: string;
 }
 
 /** The ports every full-snapshot backup runs on: tenant contexts and the mailbox lease. */
