@@ -40,8 +40,8 @@ export function hash_object_id(object_id: string): string {
 /**
  * Builds the per-snapshot figures a summary row keeps, from the manifest in memory at save time.
  * Every total is accumulated the way the manifest stats oracle in the outlook tests accumulates it,
- * so sums over rows match sums over manifests (#726). The hashed ID sets ride along only until the summary write moves them
- * into the snapshot's ID-set object (#921).
+ * so sums over rows match sums over manifests (#726). The hashed ID sets ride along only until the
+ * summary write moves them into the snapshot's ID-set object (#921).
  */
 export function build_outlook_aggregates(manifest: Manifest): OutlookSnapshotAggregates {
   const folders = new Map<string, FolderAccumulator>();
