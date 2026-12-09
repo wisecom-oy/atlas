@@ -2,10 +2,10 @@ import type { OneDriveConnector, OneDriveDeltaItem, TenantContext } from '@wisec
 import {
   process_drive_backup_file,
   type FileProcessResult,
-} from '@wisecom/atlas-drive/backup/file-processor';
+} from '@wisecom/atlas-drive/backup/content-capture/file-processor';
 import { ONEDRIVE_LARGE_FILE_DEPS } from '@/services/backup/large-file-pipeline';
 
-export type { FileProcessResult } from '@wisecom/atlas-drive/backup/file-processor';
+export type { FileProcessResult } from '@wisecom/atlas-drive/backup/content-capture/file-processor';
 
 /** Downloads or deduplicates a single delta file item. */
 export async function process_backup_file(
@@ -15,14 +15,12 @@ export async function process_backup_file(
   ctx: TenantContext,
   abort_signal?: AbortSignal,
 ): Promise<FileProcessResult | undefined> {
-  return process_drive_backup_file(
-    ONEDRIVE_LARGE_FILE_DEPS,
-    connector,
-    item,
-    owner_id,
-    ctx,
-    (current) =>
-      connector.fetch_item_by_id(ctx.tenant_id, owner_id, current.drive_id, current.item_id),
+  return process_drive_backup_file(ONEDRIVE_LARGE_FILE_DEPS, connector, item, owner_id, ctx, {
+    refetch_item: (current) =>
+      connector.fetch_item_by_id(
+        { tenant_id: ctx.tenant_id, owner_id, drive_id: current.drive_id },
+        current.item_id,
+      ),
     abort_signal,
-  );
+  });
 }

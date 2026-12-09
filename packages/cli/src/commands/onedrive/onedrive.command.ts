@@ -191,7 +191,11 @@ function register_onedrive_verify(group: Command, get_container: ContainerFactor
   const command = group
     .command('verify')
     .description('Verify integrity of a OneDrive snapshot')
-    .requiredOption(OWNER_FLAG, OWNER_DESCRIPTION);
+    .requiredOption(OWNER_FLAG, OWNER_DESCRIPTION)
+    .option(
+      '--fast',
+      'existence-only checks (no download/decrypt); catches missing objects cheaply',
+    );
   with_required_snapshot(command, 'snapshot identifier');
   with_tenant(command).action((options: OneDriveVerifyOptions) =>
     execute_onedrive_verify(get_container(), options),

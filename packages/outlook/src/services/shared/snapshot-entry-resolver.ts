@@ -6,11 +6,8 @@ import type {
   ManifestRepository,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { merge_snapshot_entries } from '@wisecom/atlas-core';
-import {
-  load_snapshot_chain,
-  resolve_message_ref,
-} from '@wisecom/atlas-core/services/shared/manifest-chain';
+import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+import { load_snapshot_chain, resolve_message_ref } from '@/services/shared/manifest-chain';
 import { filter_entries_by_folder_name } from '@/services/restore/folder-restore-planner';
 import { apply_recoverable_items_policy } from '@/services/restore/recoverable-items-filter';
 import { list_selectable_folders } from '@/services/shared/recorded-folder-catalog';
@@ -21,6 +18,12 @@ export interface SnapshotEntryFilter {
   readonly message_ref?: string;
   readonly folder_name?: string;
   readonly include_recoverable_items?: boolean;
+}
+
+/** The snapshot a restore or save reads, and the tenant it belongs to. */
+export interface SourceSnapshot {
+  readonly tenant_id: string;
+  readonly snapshot_id: string;
 }
 
 /** The mailbox a snapshot belongs to and the entries selected from its chain. */
@@ -39,10 +42,10 @@ export async function resolve_snapshot_entries(
   ctx: TenantContext,
   manifests: ManifestRepository,
   connector: MailboxConnector,
-  tenant_id: string,
-  snapshot_id: string,
+  snapshot: SourceSnapshot,
   filter: SnapshotEntryFilter,
 ): Promise<ResolvedSnapshotEntries> {
+  const { tenant_id, snapshot_id } = snapshot;
   const chain = await load_snapshot_chain(manifests, ctx, snapshot_id);
   const target = chain[0]!;
   const merged = merge_snapshot_entries(chain);

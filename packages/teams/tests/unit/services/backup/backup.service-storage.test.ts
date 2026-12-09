@@ -118,7 +118,10 @@ describe('TeamsBackupService over the real storage adapters', () => {
     delta_roots = [];
     const result = await env.service.backup_team(TENANT, TEAM);
 
-    expect(get_channel_message).toHaveBeenCalledWith(TENANT, TEAM, CHANNEL_ID, 'm1');
+    expect(get_channel_message).toHaveBeenCalledWith(
+      { tenant_id: TENANT, team_id: TEAM, channel_id: CHANNEL_ID },
+      'm1',
+    );
     expect((await stored_cursor(env))?.failed_roots?.m1?.attempts).toBe(2);
     const thread = (await latest_shard(env)).threads.m1;
     expect(thread).toBeDefined();

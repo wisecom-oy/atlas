@@ -45,9 +45,12 @@ describe('GraphMailboxConnector - folder deleted while folders are listed (issue
     });
     const excluded: ExcludedFolder[] = [];
 
-    const folders = await connector.list_mail_folders('tenant-1', 'user-1', {
-      on_excluded: (folder) => excluded.push(folder),
-    });
+    const folders = await connector.list_mail_folders(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      {
+        on_excluded: (folder) => excluded.push(folder),
+      },
+    );
 
     expect(folders.map((f) => f.folder_path)).toEqual(['Inbox']);
     expect(excluded).toEqual([{ folder_path: 'Example Folder', reason: 'deleted-during-listing' }]);
@@ -58,7 +61,9 @@ describe('GraphMailboxConnector - folder deleted while folders are listed (issue
       throw NOT_FOUND;
     });
 
-    await expect(connector.list_mail_folders('tenant-1', 'user-1')).rejects.toMatchObject({
+    await expect(
+      connector.list_mail_folders({ tenant_id: 'tenant-1', mailbox_id: 'user-1' }),
+    ).rejects.toMatchObject({
       statusCode: 404,
     });
   });

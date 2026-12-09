@@ -6,12 +6,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { create_graph_client } from '@wisecom/atlas-m365-graph';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   graph_json_response,
   held_graph_fetch,
   type HeldGraphFetch,
-} from '@wisecom/atlas-types/testing/held-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/held-graph-fetch';
 import { fetch_message_extended_properties } from '@/adapters/graph-message-extended-property-fetcher';
 
 const TIMEOUT_MS = 60_000;

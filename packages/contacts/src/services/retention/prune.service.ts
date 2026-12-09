@@ -14,14 +14,12 @@ import {
   OWNER_LEASE_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { run_owner_deletion } from '@wisecom/atlas-core/services/deletion/shared/leased-owner-deletion';
+import type { PrunableSnapshot } from '@wisecom/atlas-core/services/retention/complete-snapshot-prune-target';
 import {
-  complete_snapshot_prune_target,
-  type PrunableSnapshot,
-} from '@wisecom/atlas-core/services/retention/complete-snapshot-prune-target';
+  full_snapshot_prune_target,
+  prune_full_snapshot_mailbox,
+} from '@wisecom/atlas-core/services/retention/full-snapshot-prune-target';
 import type { SnapshotPruneTarget } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
-import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/snapshot-prune-run';
-import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import {
   contacts_data_prefix,
   contacts_manifest_prefix,
@@ -50,12 +48,13 @@ export class ContactsSnapshotPruneService implements SnapshotPruneUseCase {
     mailbox_id: string,
     options: SnapshotPruneOptions,
   ): Promise<SnapshotPruneResult> {
-    const mailbox = normalize_owner_id(mailbox_id);
-    return run_owner_deletion(
+    return prune_full_snapshot_mailbox(
       { tenant_factory: this._tenant_factory, leases: this._leases },
+      'contacts',
       tenant_id,
-      { workload: 'contacts', owner_id: mailbox },
-      (ctx, lease) => prune_owner_snapshots(this.prune_target(ctx, mailbox), lease, options),
+      mailbox_id,
+      options,
+      (ctx, mailbox) => this.prune_target(ctx, mailbox),
     );
   }
 
@@ -63,27 +62,13 @@ export class ContactsSnapshotPruneService implements SnapshotPruneUseCase {
     ctx: TenantContext,
     mailbox: string,
   ): SnapshotPruneTarget<PrunableSnapshot<ContactsSnapshotManifest>> {
-    return complete_snapshot_prune_target({
+    return full_snapshot_prune_target({
       label: 'Contacts',
       ctx,
+      mailbox_id: mailbox,
+      manifests: this._manifests,
       manifest_prefix: contacts_manifest_prefix(mailbox),
       content_prefixes: [contacts_data_prefix(mailbox), contacts_photo_prefix(mailbox)],
-      list_summaries: () => this._manifests.list_snapshot_summaries(ctx, mailbox),
-      read_manifest: async (key) => {
-        const manifest = await this._manifests.read_manifest_at(ctx, key);
-        return manifest === undefined
-          ? undefined
-          : {
-              snapshot_id: manifest.snapshot_id,
-              created_at: new Date(manifest.created_at),
-              stored: manifest,
-            };
-      },
-      forget_rows: async (snapshot_ids, lease) => {
-        for (const snapshot_id of snapshot_ids) {
-          await this._manifests.forget_snapshot_summary(ctx, mailbox, snapshot_id, lease);
-        }
-      },
       references_of: (manifest) =>
         manifest.entries.flatMap((entry) => [entry.storage_key, entry.photo_storage_key]),
     });

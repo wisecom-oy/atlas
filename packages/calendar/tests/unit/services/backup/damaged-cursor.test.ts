@@ -2,14 +2,14 @@ import 'reflect-metadata';
 
 import { describe, expect, it } from 'vitest';
 import { UnreadableStateError } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import {
   calendar_event,
   delta_of,
   fake_calendar_connector,
-  memory_calendar_manifests,
-} from '@wisecom/atlas-types/testing/stub-calendar-ports';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
+import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/calendar/stub-calendar-repositories';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { S3CalendarDeltaCursorRepository } from '@/adapters/s3-calendar-delta-cursor-repository.adapter';
 import { CalendarBackupService } from '@/services/backup/backup.service';

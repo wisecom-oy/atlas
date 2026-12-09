@@ -1,7 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { render } from 'ink-testing-library';
-import { pipe_stdin } from '@wisecom/atlas-types/testing/piped-stdin';
+import { pipe_stdin } from '@wisecom/atlas-types/testing/process-io/piped-stdin';
 import { ConfirmPrompt, ask_confirmation, ask_exact_match } from '@/ui/components/confirm-prompt';
 import { PromptUnansweredError } from '@/ui/prompt-unanswered-error';
 

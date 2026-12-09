@@ -16,6 +16,7 @@ import {
 } from '@/services/backup/channel-root-applier';
 import { flush_channel_run, type ChannelRun } from '@/services/backup/channel-run-state';
 import { graph_status_of } from '@/services/shared/graph-error-status';
+import { channel_ref_of } from '@/services/backup/team-ref-builder';
 
 /** Roots applied per page or retry batch. Graph returns 50 roots per page, one page per step. */
 const ROOTS_PER_STEP = 50;
@@ -94,9 +95,7 @@ async function fetch_delta_page(
     const url = page_url(run);
     try {
       const page = await scope.connector.fetch_message_delta_page(
-        scope.tenant_id,
-        scope.team_id,
-        channel.id,
+        channel_ref_of(scope, channel.id),
         url,
       );
       return { page, url };
@@ -180,9 +179,7 @@ async function fetch_list_page(
     const url = page_url(run);
     try {
       const page = await scope.connector.list_channel_messages_page(
-        scope.tenant_id,
-        scope.team_id,
-        channel.id,
+        channel_ref_of(scope, channel.id),
         url,
       );
       return { page, url };

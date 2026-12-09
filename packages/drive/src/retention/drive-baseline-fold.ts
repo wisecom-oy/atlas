@@ -3,7 +3,7 @@ import type {
   BaselineFold,
   PrunableManifest,
 } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
-import { count_file_entries } from '@/shared/entry-kind';
+import { count_file_entries } from '@/shared/manifest-entries/entry-kind';
 
 /** What the fold reads from a drive manifest entry of either provider. */
 export interface FoldableDriveEntry {

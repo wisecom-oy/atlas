@@ -1,5 +1,6 @@
 import type { TeamsGraphResource, TeamsMessageRef, TeamsThread } from '@wisecom/atlas-types';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
+import { channel_ref_of } from '@/services/backup/team-ref-builder';
 import {
   mark_message_removed,
   type MessageStoreOutcome,
@@ -28,7 +29,7 @@ export async function store_thread(
   root: TeamsGraphResource,
   replies: TeamsGraphResource[],
 ): Promise<ThreadStoreResult> {
-  const root_locator = { team_id: scope.team_id, channel_id, root_id: root.id };
+  const root_locator = { ...channel_ref_of(scope, channel_id), root_id: root.id };
   const root_outcome = await store_message(
     scope,
     root_locator,

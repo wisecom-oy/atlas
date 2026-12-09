@@ -6,8 +6,8 @@ import type {
   SharePointFileVersionIndexRepository,
   SharePointManifestRepository,
 } from '@wisecom/atlas-types';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import {
   make_connector,
   make_cursors,
@@ -121,7 +121,7 @@ describe('SharePoint backup — persistently failing items', () => {
     const cursors = make_cursors(make_previous_cursor({ poison: make_failed_record('poison', 1) }));
     const connector = make_connector({
       fetch_delta: make_delta([make_file_item('fresh')], 'https://next'),
-      fetch_item_by_id: vi.fn((_t: string, _s: string, _d: string, item_id: string) => {
+      fetch_item_by_id: vi.fn((_drive: unknown, item_id: string) => {
         call_order.push(`fetch:${item_id}`);
         return Promise.resolve(make_file_item(item_id));
       }),
@@ -135,9 +135,7 @@ describe('SharePoint backup — persistently failing items', () => {
     const result = await service.backup_site('tenant-1', 'site-1');
 
     expect(connector.fetch_item_by_id).toHaveBeenCalledWith(
-      'tenant-1',
-      'site-1',
-      'drive-1',
+      { tenant_id: 'tenant-1', owner_id: 'site-1', drive_id: 'drive-1' },
       'poison',
     );
     expect(call_order).toEqual(['fetch:poison', 'download:poison', 'download:fresh']);

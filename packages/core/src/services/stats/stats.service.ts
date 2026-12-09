@@ -19,21 +19,13 @@ import {
 import {
   aggregate_bucket_stats_from_summaries,
   aggregate_mailbox_stats_from_summaries,
-} from '@/services/stats/stats-summary-aggregator';
+} from '@/services/stats/outlook-summary-aggregator';
 import { require_every_summary } from '@/services/stats/require-every-summary';
 import {
   aggregate_drive_stats,
   type DriveManifestSummary,
 } from '@/services/stats/drive-stats-aggregator';
-import { performance } from 'node:perf_hooks';
-
-/** Runs `fn` and returns its result with `aggregation_us` injected. */
-function timed<T>(fn: () => T): T & { aggregation_us: number } {
-  const start = performance.now();
-  const result = fn();
-  const elapsed_us = Math.round((performance.now() - start) * 1000);
-  return { ...result, aggregation_us: elapsed_us };
-}
+import { with_aggregation_time } from '@/services/stats/aggregation-timer';
 
 /** Maps a OneDrive snapshot summary to the service-agnostic aggregation shape. */
 function to_onedrive_summary(manifest: OneDriveSnapshotSummary): DriveManifestSummary {
@@ -74,7 +66,9 @@ export class StatsService implements StatsUseCase {
     try {
       const listing = await this._manifests.list_all_snapshot_summaries(ctx);
       const summaries = require_every_summary(listing, 'Outlook');
-      return timed(() => aggregate_bucket_stats_from_summaries(tenant_id, summaries));
+      return with_aggregation_time(() =>
+        aggregate_bucket_stats_from_summaries(tenant_id, summaries),
+      );
     } finally {
       ctx.destroy();
     }
@@ -87,7 +81,9 @@ export class StatsService implements StatsUseCase {
     try {
       const listing = await this._manifests.list_snapshot_summaries(ctx, owner_id);
       const summaries = require_every_summary(listing, 'Outlook');
-      return timed(() => aggregate_mailbox_stats_from_summaries(owner_id, summaries));
+      return with_aggregation_time(() =>
+        aggregate_mailbox_stats_from_summaries(owner_id, summaries),
+      );
     } finally {
       ctx.destroy();
     }
@@ -101,7 +97,7 @@ export class StatsService implements StatsUseCase {
         ? await this._od_manifests.list_snapshot_summaries(ctx, owner_id)
         : await this._od_manifests.list_all_snapshot_summaries(ctx);
       const summaries = require_every_summary(listing, 'OneDrive').map(to_onedrive_summary);
-      return timed(() => aggregate_drive_stats(tenant_id, 'onedrive', summaries));
+      return with_aggregation_time(() => aggregate_drive_stats(tenant_id, 'onedrive', summaries));
     } finally {
       ctx.destroy();
     }
@@ -115,7 +111,7 @@ export class StatsService implements StatsUseCase {
         ? await this._sp_manifests.list_snapshot_summaries(ctx, site_id)
         : await this._sp_manifests.list_all_snapshot_summaries(ctx);
       const summaries = require_every_summary(listing, 'SharePoint').map(to_sharepoint_summary);
-      return timed(() => aggregate_drive_stats(tenant_id, 'sharepoint', summaries));
+      return with_aggregation_time(() => aggregate_drive_stats(tenant_id, 'sharepoint', summaries));
     } finally {
       ctx.destroy();
     }

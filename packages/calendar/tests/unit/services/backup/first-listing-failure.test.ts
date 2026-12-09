@@ -11,14 +11,14 @@ import 'reflect-metadata';
 
 import { describe, expect, it, vi } from 'vitest';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import {
   calendar,
   calendar_event,
   delta_of,
-} from '@wisecom/atlas-types/testing/stub-calendar-ports';
-import { calendar_rig } from '@wisecom/atlas-types/testing/stub-calendar-rig';
-import { MAILBOX } from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
+import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
+import { MAILBOX } from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 import { CalendarBackupService } from '@/services/backup/backup.service';
@@ -64,7 +64,7 @@ describe('Calendar backup and a "not found" answer (issue #864)', () => {
     const h = harness();
     const read_delta = h.connector.fetch_event_delta.bind(h.connector);
     vi.spyOn(h.connector, 'fetch_event_delta').mockImplementation((...args) =>
-      args[2] === 'cal-work'
+      args[1] === 'cal-work'
         ? Promise.reject(graph_error(404, 'ErrorItemNotFound'))
         : read_delta(...args),
     );

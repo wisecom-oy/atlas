@@ -19,7 +19,10 @@ import {
   type OwnerLeaseRuntime,
 } from '@/services/lease/owner-lease-timing';
 import { logger } from '@/utils/logger';
-import { find_storage_full_error, throw_if_storage_full } from '@/services/shared/storage-full';
+import {
+  find_storage_full_error,
+  throw_if_storage_full,
+} from '@/services/shared/error-classification/storage-full';
 
 /**
  * A lease this run holds, read back on a timer and rewritten once a renewal is due, until it is

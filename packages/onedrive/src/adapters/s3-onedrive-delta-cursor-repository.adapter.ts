@@ -8,7 +8,7 @@ import {
   load_drive_cursor,
   save_drive_cursor,
   type DriveCursorLayout,
-} from '@wisecom/atlas-drive/shared/drive-cursor-store';
+} from '@wisecom/atlas-drive/shared/delta-cursor/drive-cursor-store';
 import { ONEDRIVE_KEYS } from '@/services/shared/storage-keys';
 
 const LAYOUT: DriveCursorLayout = {

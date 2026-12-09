@@ -5,19 +5,19 @@ import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   add_file_to_archive,
   ArchiveDestinationError,
   create_file_archive,
   finalize_file_archive,
-} from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
-import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/archive-stream-entry';
+} from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
+import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/save-archive/archive-stream-entry';
 import {
   resolve_save_target,
   settle_empty_save_target,
   settle_failed_save_target,
-} from '@wisecom/atlas-core/services/shared/save-archive-target';
+} from '@wisecom/atlas-core/services/shared/save-archive/save-archive-target';
 import { mark_downloaded_from_internet } from '@wisecom/atlas-core/utils/zone-identifier';
 import type {
   FileSaveOptions,
@@ -26,14 +26,17 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import type { DriveManifestEntry, DriveWorkload } from '@/drive-ports';
-import { select_drive_entries, with_unmatched_file_filters } from '@/shared/entry-filter';
-import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/unreadable-object-report';
+import {
+  select_drive_entries,
+  with_unmatched_file_filters,
+} from '@/shared/manifest-entries/entry-filter';
+import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import {
   load_drive_chain_entries,
   restorable_entries,
   type DriveChainManifest,
   type DriveManifestLookup,
-} from '@/shared/manifest-chain';
+} from '@/shared/snapshot-chain/manifest-chain';
 import { should_stream_restore } from '@/restore/streaming-restore';
 import { save_streamed_entry } from '@/save/streamed-entry-save';
 
@@ -133,11 +136,8 @@ async function write_drive_snapshot_to_archive(
     const integrity_failures: string[] = [];
     const { files_saved, files_skipped, errors } = await save_entries_to_archive(
       workload,
-      ctx,
-      file_archive,
+      { ctx, file_archive, skip_integrity, integrity_failures },
       entries,
-      skip_integrity,
-      integrity_failures,
       options,
     );
 
@@ -200,16 +200,25 @@ async function write_drive_snapshot_to_archive(
   }
 }
 
+/**
+ * The archive one save writes into, and how it reads entries for it. `integrity_failures` is the
+ * caller's own array, filled in place.
+ */
+interface ArchiveEntryWriter {
+  readonly ctx: TenantContext;
+  readonly file_archive: Parameters<typeof add_file_to_archive>[0];
+  readonly skip_integrity: boolean;
+  readonly integrity_failures: string[];
+}
+
 /** Saves sequential entries until cancellation, reporting partial counts. */
 async function save_entries_to_archive(
   workload: DriveWorkload,
-  ctx: TenantContext,
-  file_archive: Parameters<typeof add_file_to_archive>[0],
+  writer: ArchiveEntryWriter,
   entries: DriveManifestEntry[],
-  skip_integrity: boolean,
-  integrity_failures: string[],
   options: FileSaveOptions,
 ): Promise<{ files_saved: number; files_skipped: number; errors: string[] }> {
+  const { ctx, file_archive, skip_integrity, integrity_failures } = writer;
   let files_saved = 0;
   let files_skipped = 0;
   const errors: string[] = [];

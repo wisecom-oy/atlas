@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RestoreService } from '@/services/restore/restore.service';
+import type { RestoreService } from '@/services/restore/restore.service';
 import type { MailboxConnector } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
 import type { TenantContext } from '@wisecom/atlas-types';
@@ -174,7 +174,10 @@ describe('RestoreService', () => {
       target_mailbox: 'USER@Test.COM',
     });
 
-    expect(mock_connector.list_mail_folders).toHaveBeenCalledWith('test-tenant', 'user@test.com');
+    expect(mock_connector.list_mail_folders).toHaveBeenCalledWith({
+      tenant_id: 'test-tenant',
+      mailbox_id: 'user@test.com',
+    });
   });
 
   describe('restore_mailbox', () => {
@@ -274,10 +277,12 @@ describe('RestoreService', () => {
         target_mailbox: 'OTHER@TEST.COM',
       });
 
-      expect(mock_connector.list_mail_folders).toHaveBeenCalledWith('test-tenant', 'user@test.com');
+      expect(mock_connector.list_mail_folders).toHaveBeenCalledWith({
+        tenant_id: 'test-tenant',
+        mailbox_id: 'user@test.com',
+      });
       expect(mock_restore.create_mail_folder).toHaveBeenCalledWith(
-        'test-tenant',
-        'other@test.com',
+        { tenant_id: 'test-tenant', mailbox_id: 'other@test.com' },
         expect.any(String),
       );
     });

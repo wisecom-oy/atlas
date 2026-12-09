@@ -18,6 +18,9 @@ import {
 } from '@/commands/onedrive/data-ops.handlers';
 import { execute_calendar_verify } from '@/commands/calendar/command.handlers';
 import { execute_contacts_list } from '@/commands/contacts/data-ops.handlers';
+import { execute_calendar_list } from '@/commands/calendar/data-ops.handlers';
+import { execute_calendar_read } from '@/commands/calendar/catalog.handlers';
+import { execute_contacts_read } from '@/commands/contacts/catalog.handlers';
 
 vi.mock('@/ui/render', () => ({ render_static_view: vi.fn(async () => {}) }));
 
@@ -63,6 +66,17 @@ const STORED_BACKUP_READS: [string, Handler][] = [
   ['onedrive list-snapshots', (c) => execute_onedrive_list_snapshots(c, { owner: ADDRESS })],
   ['calendar verify', (c) => execute_calendar_verify(c, { mailbox: ADDRESS, snapshot: 's1' })],
   ['contacts list', (c) => execute_contacts_list(c, { mailbox: ADDRESS })],
+  // Issue #1054: listing a snapshot's entries and reading one item only read storage.
+  ['calendar list -s', (c) => execute_calendar_list(c, { mailbox: ADDRESS, snapshot: 's1' })],
+  ['contacts list -s', (c) => execute_contacts_list(c, { mailbox: ADDRESS, snapshot: 's1' })],
+  [
+    'calendar read',
+    (c) => execute_calendar_read(c, { mailbox: ADDRESS, snapshot: 's1', event: 'e1' }),
+  ],
+  [
+    'contacts read',
+    (c) => execute_contacts_read(c, { mailbox: ADDRESS, snapshot: 's1', contact: 'c1' }),
+  ],
 ];
 
 const LIVE_DATA_COMMANDS: [string, Handler][] = [

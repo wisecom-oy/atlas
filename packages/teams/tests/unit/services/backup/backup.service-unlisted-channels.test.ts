@@ -3,7 +3,7 @@ import type { TeamsChannelIndexEntry, TeamsSnapshotIndex } from '@wisecom/atlas-
 import { backup_channel } from '@/services/backup/channel-backup-processor';
 import { channel_output, make_ports, TEAM_ID, TENANT_ID } from './backup-service-harness';
 
-vi.mock('@wisecom/atlas-core/services/shared/run-object-lock', () => ({
+vi.mock('@wisecom/atlas-core/services/shared/object-lock/run-object-lock', () => ({
   apply_run_retention: vi.fn(async (ctx: unknown) => ({ ctx })),
 }));
 vi.mock('@/services/backup/channel-backup-processor', () => ({ backup_channel: vi.fn() }));
@@ -63,11 +63,11 @@ describe('TeamsBackupService.backup_team with a channel listing that ends early'
 
     const result = await ports.service.backup_team(TENANT_ID, TEAM_ID, {});
 
-    expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith(
-      TENANT_ID,
-      TEAM_ID,
-      'channel-2',
-    );
+    expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith({
+      tenant_id: TENANT_ID,
+      team_id: TEAM_ID,
+      channel_id: 'channel-2',
+    });
     expect(saved_index(ports).channels).toContainEqual(index_entry('channel-2'));
     expect(saved_index(ports).incomplete_channel_ids).toEqual(['channel-2']);
     expect(result.summary.errors).toEqual([
@@ -92,11 +92,11 @@ describe('TeamsBackupService.backup_team with a channel listing that ends early'
 
       await ports.service.backup_team(TENANT_ID, TEAM_ID, {});
 
-      expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith(
-        TENANT_ID,
-        TEAM_ID,
-        incomplete,
-      );
+      expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith({
+        tenant_id: TENANT_ID,
+        team_id: TEAM_ID,
+        channel_id: incomplete,
+      });
       expect(saved_index(ports).incomplete_channel_ids).toEqual(present ? [incomplete] : undefined);
     },
   );

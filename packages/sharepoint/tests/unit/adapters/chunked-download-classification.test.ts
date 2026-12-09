@@ -1,6 +1,6 @@
 import { DownloadRefusedError, MissingGraphPermissionsError } from '@wisecom/atlas-m365-graph';
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 

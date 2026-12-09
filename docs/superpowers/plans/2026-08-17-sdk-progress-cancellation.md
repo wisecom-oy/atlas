@@ -20,11 +20,11 @@
 - Modify: `packages/types/src/ports/atlas/onedrive-api.port.ts`
 - Modify: `packages/types/src/ports/atlas/sharepoint-api.port.ts`
 - Modify: operation option/result ports under `packages/types/src/ports/{backup,restore,save,verification,onedrive,sharepoint}/`
-- Create: `packages/sdk/src/operation-options.ts`
-- Modify: `packages/sdk/src/outlook-api.factory.ts`
-- Modify: `packages/sdk/src/onedrive-api.factory.ts`
-- Modify: `packages/sdk/src/sharepoint-api.factory.ts`
-- Create: `packages/sdk/tests/unit/progress-and-cancellation.test.ts`
+- Create: `packages/sdk/src/operation-inputs/operation-options.ts`
+- Modify: `packages/sdk/src/namespaces/outlook/outlook-api.factory.ts`
+- Modify: `packages/sdk/src/namespaces/onedrive/onedrive-api.factory.ts`
+- Modify: `packages/sdk/src/namespaces/sharepoint/sharepoint-api.factory.ts`
+- Create: `packages/sdk/tests/unit/operation-inputs/progress-and-cancellation.test.ts`
 
 - [ ] **Step 1: Write failing SDK contract tests**
 
@@ -45,7 +45,7 @@ Also add compile-time assignments proving all affected results require `interrup
 
 - [ ] **Step 2: Run the SDK test and verify failure**
 
-Run: `pnpm --filter @wisecom/atlas-sdk exec vitest run tests/unit/progress-and-cancellation.test.ts`
+Run: `pnpm --filter @wisecom/atlas-sdk exec vitest run tests/unit/operation-inputs/progress-and-cancellation.test.ts`
 
 Expected: FAIL because `onProgress`, `signal`, and the adapter do not exist.
 
@@ -109,7 +109,7 @@ Run:
 
 ```bash
 pnpm --filter @wisecom/atlas-types build
-pnpm --filter @wisecom/atlas-sdk exec vitest run tests/unit/progress-and-cancellation.test.ts
+pnpm --filter @wisecom/atlas-sdk exec vitest run tests/unit/operation-inputs/progress-and-cancellation.test.ts
 pnpm --filter @wisecom/atlas-sdk typecheck
 ```
 
@@ -126,7 +126,7 @@ git commit -m "feat(sdk): add progress and cancellation contracts"
 
 **Files:**
 
-- Create: `packages/core/src/services/shared/operation-progress.ts`
+- Create: `packages/core/src/services/shared/run-lifecycle/operation-progress.ts`
 - Modify: `packages/core/src/services/verification/verification.service.ts`
 - Modify: `packages/outlook/src/services/backup/mailbox-sync.service.ts`
 - Modify: `packages/outlook/src/services/restore/restore.service.ts`

@@ -8,9 +8,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types';
 import { RateLimitedGraphConnector, with_graph_retry } from '@wisecom/atlas-m365-graph';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
+import { EXCHANGE_MAILBOX_RATE_LIMITS } from '@/adapters/exchange-mailbox-rate-limits';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { sync_single_folder } from '@/services/backup/folder-sync-executor';
 import { MESSAGE_CAPTURE_CONCURRENCY } from '@/services/backup/message-page-capture';
 import {
@@ -57,16 +58,15 @@ beforeEach(() => {
   peak_in_flight = 0;
   throttle = new InProcessThrottleCoordinator();
   const inner: Partial<MailboxConnector> = {
-    fetch_mime: (_tenant, _owner, message_id) =>
-      with_graph_retry(() => send_value_request(message_id)),
-    fetch_delta: async (_tenant, _owner, _folder, _link, on_page) => {
+    fetch_mime: (_mailbox, message_id) => with_graph_retry(() => send_value_request(message_id)),
+    fetch_delta: async (_mailbox, _folder, _link, on_page) => {
       await on_page?.(1, PAGE.length, PAGE);
       return streamed_round();
     },
   };
   limited = new RateLimitedGraphConnector(
     inner as MailboxConnector,
-    new DefaultMailboxRateLimiterFactory(),
+    new DefaultOwnerRateLimiterFactory(EXCHANGE_MAILBOX_RATE_LIMITS),
     throttle,
   );
 });

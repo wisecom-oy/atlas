@@ -1,5 +1,5 @@
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
-import { join_drive_path } from '@/shared/logical-path';
+import { join_drive_path } from '@/shared/manifest-entries/logical-path';
 
 /** Maps a CLI file reference (Graph item id or rooted path) to a file id, if known. */
 export function resolve_file_id(

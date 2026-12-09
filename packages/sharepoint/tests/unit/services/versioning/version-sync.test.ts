@@ -5,8 +5,8 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { sync_file_versions } from '@/services/versioning/version-sync';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 
 function make_item(overrides: Partial<SharePointDeltaItem> = {}): SharePointDeltaItem {
   return {
@@ -58,6 +58,8 @@ describe('sync_file_versions', () => {
   const item = make_item();
   const site_id = 'site-abc';
   const snapshot_id = 'snap-001';
+  /** The capture scope over the connector and context the current test set up. */
+  const scope = () => ({ connector, ctx, owner_id: site_id, snapshot_id });
 
   beforeEach(() => {
     ctx = make_ctx();
@@ -65,7 +67,7 @@ describe('sync_file_versions', () => {
 
   it('returns empty result when no versions exist', async () => {
     connector = make_connector({ list_file_versions: vi.fn().mockResolvedValue([]) });
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
     expect(result).toEqual({
       new_versions_stored: 0,
       versions_deduplicated: 0,
@@ -85,7 +87,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockImplementation(stub_drive_version_download('content')),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
 
     expect(result.new_versions_stored).toBe(2);
     expect(result.versions_deduplicated).toBe(0);
@@ -112,7 +114,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockImplementation(stub_drive_version_download('content')),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {
+    const result = await sync_file_versions(scope(), item, {
       watermark: {
         last_modified_at: '2024-01-01T00:00:00Z',
         version_ids: ['v2.0'],
@@ -137,7 +139,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockImplementation(stub_drive_version_download('content')),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {
+    const result = await sync_file_versions(scope(), item, {
       watermark: {
         last_modified_at: '2024-01-01T00:00:00Z',
         version_ids: ['v2.0'],
@@ -167,7 +169,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockImplementation(stub_drive_version_download('content')),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {
+    const result = await sync_file_versions(scope(), item, {
       watermark: '2024-01-01T00:00:00Z',
     });
 
@@ -186,7 +188,7 @@ describe('sync_file_versions', () => {
     });
     (ctx.storage.exists as ReturnType<typeof vi.fn>).mockResolvedValue(true);
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
 
     expect(result.versions_deduplicated).toBe(1);
     expect(result.new_versions_stored).toBe(0);
@@ -203,7 +205,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockRejectedValue(error_404),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
 
     expect(result.versions_unavailable).toBe(0);
     expect(result.versions_failed).toBe(1);
@@ -223,7 +225,7 @@ describe('sync_file_versions', () => {
           .mockRejectedValue(Object.assign(new Error('Gone'), { statusCode: status })),
       });
 
-      const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+      const result = await sync_file_versions(scope(), item, {});
 
       expect(result.versions_unavailable).toBe(1);
       expect(result.versions_failed).toBe(0);
@@ -239,7 +241,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockRejectedValue(error_403),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
 
     expect(result.versions_failed).toBe(1);
     expect(result.versions_unavailable).toBe(0);
@@ -252,7 +254,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockRejectedValue(new Error('Internal Server Error')),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
 
     expect(result.versions_failed).toBe(1);
     expect(result.versions_unavailable).toBe(0);
@@ -279,7 +281,7 @@ describe('sync_file_versions', () => {
         .mockRejectedValueOnce(error_500),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
 
     expect(result.new_versions_stored).toBe(1);
     expect(result.versions_unavailable).toBe(1);
@@ -304,7 +306,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockImplementation(stub_drive_version_download('content')),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
 
     expect(result.records.map((r) => r.version_id)).toEqual(['v2.0', 'v3.0', 'v4.0']);
     expect(result.next_watermark).toEqual({
@@ -326,7 +328,7 @@ describe('sync_file_versions', () => {
         .mockImplementationOnce(stub_drive_version_download('v3-content')),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {});
+    const result = await sync_file_versions(scope(), item, {});
 
     // v3 is captured, but the mark must not jump the failed v2 or its retry is lost.
     expect(result.records.map((r) => r.version_id)).toEqual(['v3.0']);
@@ -340,7 +342,7 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockImplementation(stub_drive_version_download('content')),
     });
 
-    const result = await sync_file_versions(connector, item, site_id, snapshot_id, ctx, {
+    const result = await sync_file_versions(scope(), item, {
       watermark: '2030-01-01T00:00:00Z',
     });
 

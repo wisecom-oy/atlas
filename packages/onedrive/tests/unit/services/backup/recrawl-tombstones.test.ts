@@ -13,10 +13,10 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 const OWNER_ID = 'owner-1';
@@ -99,7 +99,7 @@ function run_backup(deltas: Record<string, DriveDelta>, options: RunOptions = {}
   const downloaded: string[] = [];
   const connector = {
     list_drives: async () => Object.keys(deltas).map((id) => ({ drive_id: id, drive_name: id })),
-    fetch_delta: async (_tenant: string, _owner: string, drive_id: string) => ({
+    fetch_delta: async ({ drive_id }: { drive_id: string }) => ({
       drive_id,
       delta_link: `next-${drive_id}`,
       items: deltas[drive_id]!.items,

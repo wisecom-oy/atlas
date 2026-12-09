@@ -11,17 +11,17 @@ import 'reflect-metadata';
 
 import { describe, expect, it, vi } from 'vitest';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import {
   contact,
   fake_connector,
   folder,
   memory_cursors,
   memory_manifests,
-  tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { ContactsBackupService } from '@/services/backup/backup.service';
 
@@ -74,7 +74,7 @@ describe('Contacts backup and a "not found" answer (issue #864)', () => {
     const h = harness();
     const read_delta = h.fake.connector.fetch_contact_delta.bind(h.fake.connector);
     vi.spyOn(h.fake.connector, 'fetch_contact_delta').mockImplementation((...args) =>
-      args[2] === 'f-sub'
+      args[1] === 'f-sub'
         ? Promise.reject(graph_error(404, 'ErrorItemNotFound'))
         : read_delta(...args),
     );

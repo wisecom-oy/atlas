@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
-import { stream_verified_plaintext } from '@wisecom/atlas-core/services/shared/stream-decrypt';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
+import { stream_verified_plaintext } from '@wisecom/atlas-core/services/shared/object-streaming/stream-decrypt';
 import { is_gcm_auth_failure } from '@wisecom/atlas-core/utils/gcm-auth';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {

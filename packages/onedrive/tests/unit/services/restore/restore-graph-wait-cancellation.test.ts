@@ -4,7 +4,7 @@
  * call cut short by the signal is the run stopping, not a skipped file.
  */
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
@@ -18,7 +18,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { OneDriveRestoreService } from '@/services/restore/restore.service';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn(), success: vi.fn() },

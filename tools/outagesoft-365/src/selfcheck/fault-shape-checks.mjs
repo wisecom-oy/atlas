@@ -30,8 +30,8 @@ const PROFILE = {
   },
 };
 
-/** Runs the fault-shape scenario, registers its wire-shape checks, and returns what it produced. */
-export async function run_fault_shape_checks({ work, fake, check }) {
+/** Runs the fault-shape child through the real `run` path and reads what it produced. */
+async function run_fault_shape_scenario(work, fake) {
   const script = write_script(work, 'fault-shapes-child.mjs', FAULT_SHAPES_CHILD);
   const profile = write_profile(work, 'selfcheck-profile.json', PROFILE);
   const obs_file = join(work, 'fault-shapes.json');
@@ -43,9 +43,20 @@ export async function run_fault_shape_checks({ work, fake, check }) {
   );
   const obs = read_observations(obs_file);
   const files = read_run(run_dir);
-  const { run, entries, relay_errors } = files;
-  const seen_paths = fake.seen.map((s) => s.path);
+  return { script, run_dir, result, obs, files };
+}
 
+/** Re-routing, the exit code and the relay token, as the child and the upstream saw them. */
+async function run_routing_checks({
+  check,
+  result,
+  obs,
+  fake,
+  entries,
+  run,
+  relay_errors,
+  seen_paths,
+}) {
   await check("the child's exit code is preserved", () =>
     assert.equal(result.code, CHILD_EXIT_CODE, result.stderr),
   );
@@ -83,6 +94,10 @@ export async function run_fault_shape_checks({ work, fake, check }) {
     assert.equal(run.rejected_requests, 1);
     assert.equal(relay_errors.length, 1);
   });
+}
+
+/** The status and body of the synthetic Graph and IIS errors. */
+async function run_synthetic_error_checks({ check, obs, entries }) {
   await check('429 carries Retry-After and the service-specific code', () => {
     assert.equal(obs.throttle_outlook.status, 429);
     assert.match(String(obs.throttle_outlook.retry_after), /^\d+$/);
@@ -100,6 +115,10 @@ export async function run_fault_shape_checks({ work, fake, check }) {
     assert.equal(obs.html_503.retry_after, null);
     assert.ok(obs.html_503.body.includes('The application request queue is full'));
   });
+}
+
+/** Resets, held connections and truncated bodies as the client experiences them. */
+async function run_transport_fault_checks({ check, obs, entries, seen_paths }) {
   await check('connection_reset is a client transport error and is not forwarded', () => {
     assert.ok(obs.reset.threw, 'fetch resolved despite the reset');
     assert.match(String(obs.reset.threw.cause), /ECONNRESET|UND_ERR_SOCKET/);
@@ -130,6 +149,10 @@ export async function run_fault_shape_checks({ work, fake, check }) {
       ),
     );
   });
+}
+
+/** Faults that alter a response body the client still receives. */
+async function run_content_fault_checks({ check, obs }) {
   await check('malformed_json fails JSON parsing, not the transport', () => {
     assert.equal(obs.malformed.status, 200);
     assert.equal(obs.malformed.parse_error, 'SyntaxError');
@@ -150,6 +173,10 @@ export async function run_fault_shape_checks({ work, fake, check }) {
     const throttled = obs.batch.inner.filter((r) => r.status === 429);
     assert.ok(throttled.length >= 1 && throttled.every((r) => /^\d+$/.test(r.retry_after)));
   });
+}
+
+/** Reordered, lost and slowed responses. */
+async function run_delivery_fault_checks({ check, obs, fake, entries }) {
   await check('out_of_order lets a later response overtake an earlier one', () => {
     assert.deepEqual(obs.out_of_order.order, ['b', 'a']);
   });
@@ -174,5 +201,18 @@ export async function run_fault_shape_checks({ work, fake, check }) {
     assert.equal(entry.delivered.outcome, 'complete');
     assert.equal(entry.delivered.bytes, obs.slow_body.bytes);
   });
+}
+
+/** Runs the fault-shape scenario, registers its wire-shape checks, and returns what it produced. */
+export async function run_fault_shape_checks({ work, fake, check }) {
+  const { script, run_dir, result, obs, files } = await run_fault_shape_scenario(work, fake);
+  const { run, entries, relay_errors } = files;
+  const seen_paths = fake.seen.map((s) => s.path);
+  const context = { check, result, obs, fake, entries, run, relay_errors, seen_paths };
+  await run_routing_checks(context);
+  await run_synthetic_error_checks(context);
+  await run_transport_fault_checks(context);
+  await run_content_fault_checks(context);
+  await run_delivery_fault_checks(context);
   return { ...files, obs, script, run_dir, stderr: result.stderr };
 }

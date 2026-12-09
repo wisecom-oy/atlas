@@ -23,10 +23,10 @@ describe('GraphTeamsConnector.list_channels', () => {
       items: [{ displayName: 'no id' }, { id: '' }, { id: 'channel-1', displayName: 'General' }],
     });
 
-    const channels = await new GraphTeamsConnector({} as Client).list_channels(
-      'tenant-1',
-      '00000000-0000-0000-0000-000000000001',
-    );
+    const channels = await new GraphTeamsConnector({} as Client).list_channels({
+      tenant_id: 'tenant-1',
+      team_id: '00000000-0000-0000-0000-000000000001',
+    });
 
     expect(channels).toEqual([{ id: 'channel-1', displayName: 'General' }]);
     expect(warn).toHaveBeenCalledWith('Skipped 2 channel(s) that Graph returned without an id');
@@ -37,10 +37,10 @@ describe('GraphTeamsConnector.list_channels', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     read.mockResolvedValueOnce({ items: [{ id: 'channel-1' }, { id: 'channel-2' }] });
 
-    const channels = await new GraphTeamsConnector({} as Client).list_channels(
-      'tenant-1',
-      '00000000-0000-0000-0000-000000000001',
-    );
+    const channels = await new GraphTeamsConnector({} as Client).list_channels({
+      tenant_id: 'tenant-1',
+      team_id: '00000000-0000-0000-0000-000000000001',
+    });
 
     expect(channels.map((channel) => channel.id)).toEqual(['channel-1', 'channel-2']);
     expect(warn).not.toHaveBeenCalled();
@@ -94,11 +94,11 @@ describe('GraphTeamsConnector.channel_exists', () => {
   it('reads the channel by id and reports it present when Graph answers', async () => {
     const { client, urls } = client_answering(async () => ({ id: 'channel-1' }));
 
-    const exists = await new GraphTeamsConnector(client).channel_exists(
-      'tenant-1',
-      'team-1',
-      'channel-1',
-    );
+    const exists = await new GraphTeamsConnector(client).channel_exists({
+      tenant_id: 'tenant-1',
+      team_id: 'team-1',
+      channel_id: 'channel-1',
+    });
 
     expect(exists).toBe(true);
     expect(urls).toEqual(['/teams/team-1/channels/channel-1?$select=id']);
@@ -110,7 +110,11 @@ describe('GraphTeamsConnector.channel_exists', () => {
     });
 
     await expect(
-      new GraphTeamsConnector(client).channel_exists('tenant-1', 'team-1', 'channel-1'),
+      new GraphTeamsConnector(client).channel_exists({
+        tenant_id: 'tenant-1',
+        team_id: 'team-1',
+        channel_id: 'channel-1',
+      }),
     ).resolves.toBe(false);
   });
 
@@ -120,7 +124,11 @@ describe('GraphTeamsConnector.channel_exists', () => {
     });
 
     await expect(
-      new GraphTeamsConnector(client).channel_exists('tenant-1', 'team-1', 'channel-1'),
+      new GraphTeamsConnector(client).channel_exists({
+        tenant_id: 'tenant-1',
+        team_id: 'team-1',
+        channel_id: 'channel-1',
+      }),
     ).rejects.toThrow('Bad request');
   });
 });
@@ -141,11 +149,11 @@ describe('GraphTeamsConnector.list_channel_shared_teams', () => {
       ],
     });
 
-    const teams = await new GraphTeamsConnector(client).list_channel_shared_teams(
-      'tenant-1',
-      '00000000-0000-0000-0000-000000000001',
-      'channel-1',
-    );
+    const teams = await new GraphTeamsConnector(client).list_channel_shared_teams({
+      tenant_id: 'tenant-1',
+      team_id: '00000000-0000-0000-0000-000000000001',
+      channel_id: 'channel-1',
+    });
 
     expect(read).toHaveBeenCalledWith(
       client,

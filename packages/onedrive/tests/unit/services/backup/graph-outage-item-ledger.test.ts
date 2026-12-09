@@ -7,16 +7,16 @@ import {
   type OneDriveDeltaCursor,
   type OneDriveSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
 import {
   ATTEMPTS_PER_RETRY_CHAIN,
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
@@ -45,9 +45,8 @@ function harness() {
   );
   const connector = {
     list_drives: async () => [{ drive_id: drive.drive_id, drive_name: 'OneDrive' }],
-    fetch_delta: async (_tenant: string, _owner: string, _drive: string, link?: string) =>
-      drive.delta(link),
-    fetch_item_by_id: async (_t: string, _o: string, _d: string, item_id: string) =>
+    fetch_delta: async (_drive: unknown, link?: string) => drive.delta(link),
+    fetch_item_by_id: async (_drive: unknown, item_id: string) =>
       fault.fetch ? fault.fetch() : drive.delta().items.find((item) => item.item_id === item_id),
     download_file_content: async (item: { item_id: string; etag?: string }) =>
       fault.download ? fault.download() : Buffer.from(`${item.item_id}:${item.etag}`),

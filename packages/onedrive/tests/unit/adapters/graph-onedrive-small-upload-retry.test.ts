@@ -5,7 +5,10 @@
  */
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { graph_error, stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  graph_error,
+  stub_graph_client,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { graph_onedrive_upload_small_file } from '@/adapters/graph-onedrive-restore.adapter';
 
 const OWNER = 'user@example.com';
@@ -23,12 +26,9 @@ function committing_drive(respond: (written: number) => unknown) {
 function upload(client: Client, conflict_behavior: string): Promise<unknown> {
   return graph_onedrive_upload_small_file(
     client,
-    OWNER,
-    'drive-1',
-    'root',
-    'report.txt',
+    { owner_id: OWNER, drive_id: 'drive-1', parent_id: 'root', file_name: 'report.txt' },
     Buffer.from('hello'),
-    conflict_behavior,
+    { conflict_behavior },
   ).catch((e: unknown) => e);
 }
 

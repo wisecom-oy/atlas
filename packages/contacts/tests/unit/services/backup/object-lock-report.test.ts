@@ -2,13 +2,13 @@ import 'reflect-metadata';
 
 import { describe, expect, it } from 'vitest';
 import type { ContactsBackupOptions } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import {
   contact,
   fake_connector,
   memory_cursors,
-  tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { S3ContactsManifestRepository } from '@/adapters/s3-contacts-manifest-repository.adapter';
 import { CONTACTS_SUMMARY_LAYOUT } from '@/adapters/contacts-snapshot-summary-layout';

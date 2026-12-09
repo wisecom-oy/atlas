@@ -1,6 +1,6 @@
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { ExtendedProperty, ManifestEntry } from '@wisecom/atlas-types';
-import { assert_restored_content_matches } from '@wisecom/atlas-core/services/shared/restored-content-verifier';
+import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
 import { parse_mime_message } from '@/services/shared/mime-message-parser';
 import { to_graph_follow_up_flag } from '@/services/restore/follow-up-flag-payload';
 import type {

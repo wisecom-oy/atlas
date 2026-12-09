@@ -1,8 +1,8 @@
 import type {
   OneDriveFileVersionIndex,
   OneDriveVersionWatermark,
-} from '../../domain/onedrive/manifest';
-import type { TenantContext } from '../tenant/context.port';
+} from '@/domain/onedrive/manifest';
+import type { TenantContext } from '@/ports/tenant/context.port';
 import type { ReadableVersionIndexListing } from '@/ports/storage/readable-listing.port';
 
 /**

@@ -58,6 +58,12 @@ export interface TeamsApi {
   listTeams(): Promise<TeamsSdkTeam[]>;
   /** Lists a team's snapshots; `unreadableKeys` names manifests that could not be read. */
   listSnapshots(teamId: string): Promise<TeamsSdkSnapshotListing>;
+  /**
+   * Returns one snapshot's index, the same object `listSnapshots` returns for that ID, reading
+   * only that index. Reads storage only and makes no Graph request. Rejects with `NotFoundError`
+   * for an ID the team has no snapshot for and `UnreadableObjectsError` for a damaged index.
+   */
+  getSnapshot(teamId: string, snapshotId: string): Promise<TeamsSdkSnapshotIndex>;
   /** Reports the last backup run recorded for each team in the tenant. */
   status(): Promise<TeamsSdkTeamStatus[]>;
   /** Deletes all backed-up data for a team, or only `snapshotId` when it is given. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendar_event } from '@wisecom/atlas-types/testing/stub-calendar-ports';
+import { calendar_event } from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
 
 import {
   body_inline_references,

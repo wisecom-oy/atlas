@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { stub_graph_client, type GraphCall } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  stub_graph_client,
+  type GraphCall,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { fetch_drive_folder_colors, parse_folder_color } from '@/graph/graph-folder-color-fetch';
 

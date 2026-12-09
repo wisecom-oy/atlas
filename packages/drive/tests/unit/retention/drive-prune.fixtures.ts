@@ -11,17 +11,17 @@ import { ObjectLockRetainedError, UnreadableObjectsError } from '@wisecom/atlas-
 import {
   in_memory_versioned_storage,
   type InMemoryVersionedStorage,
-} from '@wisecom/atlas-types/testing/in-memory-versioned-storage';
-import { in_memory_snapshot_store } from '@wisecom/atlas-types/testing/in-memory-snapshot-store';
+} from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
+import { in_memory_snapshot_store } from '@wisecom/atlas-types/testing/snapshot-manifests/in-memory-snapshot-store';
 import { stub_held_owner_lease } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/snapshot-prune-run';
 import {
   fold_drive_snapshot_chain,
   select_drive_manifest_chain,
-} from '@wisecom/atlas-core/services/shared/drive-snapshot-chain';
+} from '@/shared/snapshot-chain/snapshot-chain-fold';
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
 import { drive_prune_target, type DrivePruneOwner } from '@/retention/drive-prune-target';
-import { records_file_content } from '@/shared/entry-kind';
+import { records_file_content } from '@/shared/manifest-entries/entry-kind';
 import { build_drive_storage_keys, type DriveStorageKeys } from '@/shared/storage-keys';
 
 export const OWNER = 'bbbbbbbb-0000-4000-8000-000000000002';

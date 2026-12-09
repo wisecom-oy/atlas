@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { TenantContext } from '@wisecom/atlas-types';
 import { OwnerBusyError, StorageError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
 import { owner_lease_key } from '@/services/lease/owner-lease-key';
-import { ObjectLockingStorage } from '@/services/shared/run-object-lock';
+import { ObjectLockingStorage } from '@/services/shared/object-lock/run-object-lock';
 import {
   lease_harness,
   MINUTE_MS,

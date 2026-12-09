@@ -101,18 +101,25 @@ export function classify_service(hostname, path) {
 const DELTA_SEGMENT = /^(microsoft\.graph\.)?delta(\(.*\))?$/;
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Classifies a request into its kind, given its service, method and path. */
-export function classify_kind(service, method, path) {
-  const verb = String(method).toUpperCase();
-  const segments = graph_segments(path);
-  const last = segments[segments.length - 1] ?? '';
-  if (service === 'identity')
-    return segments.includes('token') ? 'token' : READ_METHODS.has(verb) ? 'read' : 'write';
-  if (service === 'transfer') {
-    if (verb === 'GET') return 'download';
-    if (verb === 'PUT') return 'upload';
-    return READ_METHODS.has(verb) ? 'read' : 'write';
-  }
+/** Read for GET, HEAD and OPTIONS; write for every other method. */
+function read_or_write(verb) {
+  return READ_METHODS.has(verb) ? 'read' : 'write';
+}
+
+/** Kind of an Entra ID request: a token request, or a plain read or write. */
+function classify_identity_kind(verb, segments) {
+  return segments.includes('token') ? 'token' : read_or_write(verb);
+}
+
+/** Kind of a pre-authenticated transfer request: GET downloads, PUT uploads. */
+function classify_transfer_kind(verb) {
+  if (verb === 'GET') return 'download';
+  if (verb === 'PUT') return 'upload';
+  return read_or_write(verb);
+}
+
+/** Kind of a Graph request, from the last path segment, then the method. */
+function classify_graph_kind(verb, last) {
   if (last === '$batch') return 'batch';
   if (DELTA_SEGMENT.test(last)) return 'delta';
   if (last.endsWith('createuploadsession')) return 'upload';
@@ -120,5 +127,14 @@ export function classify_kind(service, method, path) {
     if (verb === 'GET') return 'download';
     if (verb === 'PUT') return 'upload';
   }
-  return READ_METHODS.has(verb) ? 'read' : 'write';
+  return read_or_write(verb);
+}
+
+/** Classifies a request into its kind, given its service, method and path. */
+export function classify_kind(service, method, path) {
+  const verb = String(method).toUpperCase();
+  const segments = graph_segments(path);
+  if (service === 'identity') return classify_identity_kind(verb, segments);
+  if (service === 'transfer') return classify_transfer_kind(verb);
+  return classify_graph_kind(verb, segments[segments.length - 1] ?? '');
 }

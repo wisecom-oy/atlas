@@ -1,15 +1,14 @@
-import type { NotFoundStreak, TenantContext } from '@wisecom/atlas-types';
+import type { NotFoundStreak } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { describe_graph_error, is_content_gone_error } from '@wisecom/atlas-m365-graph';
-import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import type {
-  DriveContentConnector,
   DriveDeltaItem,
   DriveFileVersion,
   DriveFileVersionRecord,
   DriveVersionWatermark,
 } from '@/drive-ports';
-import type { DriveStorageKeys } from '@/shared/storage-keys';
+import type { VersionCaptureScope } from '@/versioning/version-capture-scope';
 import {
   store_version_content,
   VersionDownloadError,
@@ -81,29 +80,14 @@ function empty_outcome(): VersionSyncOutcome {
  * index object, persisted at finalize time.
  */
 export async function sync_file_versions(
-  keys: DriveStorageKeys,
-  connector: DriveContentConnector,
+  scope: VersionCaptureScope,
   item: DriveDeltaItem,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
   history: VersionHistoryState,
-  abort_signal?: AbortSignal,
 ): Promise<VersionSyncOutcome> {
-  const versions = await connector.list_file_versions(item.drive_id, item.item_id);
+  const versions = await scope.connector.list_file_versions(item.drive_id, item.item_id);
   if (versions.length === 0) return empty_outcome();
 
-  const outcome = await capture_new_versions(
-    keys,
-    connector,
-    item,
-    owner_id,
-    snapshot_id,
-    ctx,
-    versions,
-    history,
-    abort_signal,
-  );
+  const outcome = await capture_new_versions(scope, item, versions, history);
   if (outcome.new_versions_stored > 0) {
     logger.info(
       `Stored ${outcome.new_versions_stored} historical version(s) for ${item.file_name}`,
@@ -114,18 +98,13 @@ export async function sync_file_versions(
 
 /** Walks the file's versions oldest first, capturing everything past the watermark. */
 async function capture_new_versions(
-  keys: DriveStorageKeys,
-  connector: DriveContentConnector,
+  scope: VersionCaptureScope,
   item: DriveDeltaItem,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
   versions: readonly DriveFileVersion[],
   history: VersionHistoryState,
-  abort_signal?: AbortSignal,
 ): Promise<VersionSyncOutcome> {
   const { watermark } = history;
-  const relisting = create_version_relisting(connector, item, abort_signal);
+  const relisting = create_version_relisting(scope.connector, item, scope.abort_signal);
   const not_found: Record<string, NotFoundStreak> = {};
   const totals: VersionSyncResult = {
     new_versions_stored: 0,
@@ -142,16 +121,7 @@ async function capture_new_versions(
       continue;
     }
 
-    const attempt = await capture_version(
-      keys,
-      connector,
-      item,
-      owner_id,
-      snapshot_id,
-      ctx,
-      version,
-      abort_signal,
-    );
+    const attempt = await capture_version(scope, item, version);
     const captured = await settle_not_found(attempt, relisting, item, version, history, not_found);
     // Not `||=`: that short-circuits once blocked and would stop tallying the remaining versions
     // entirely.
@@ -233,30 +203,17 @@ type VersionAttempt = VersionCapture | { kind: 'not_found' };
  * (issue #925), so it is counted unavailable and the watermark moves past it.
  */
 async function capture_version(
-  keys: DriveStorageKeys,
-  connector: DriveContentConnector,
+  scope: VersionCaptureScope,
   item: DriveDeltaItem,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
   version: DriveFileVersion,
-  abort_signal?: AbortSignal,
 ): Promise<VersionAttempt> {
   let stored: StoredVersionContent;
   try {
-    stored = await store_version_content(
-      keys,
-      connector,
-      item,
-      owner_id,
-      ctx,
-      version,
-      abort_signal,
-    );
+    stored = await store_version_content(scope, item, version);
   } catch (err) {
     // A cancelled run is not a version that failed to download: recording it as failed would block
     // the watermark and re-fetch it next run for no reason (issue #344).
-    if (abort_signal?.aborted === true) throw err;
+    if (scope.abort_signal?.aborted === true) throw err;
     if (is_listed_size_part_limit_refusal(err)) {
       logger.warn(`Version ${version.version_id} of ${item.file_name} not stored: ${err.message}`);
       return { kind: 'gone' };
@@ -273,7 +230,7 @@ async function capture_version(
     kind: 'stored',
     deduplicated: stored.deduplicated,
     record: {
-      snapshot_id,
+      snapshot_id: scope.snapshot_id,
       backup_at: new Date().toISOString(),
       drive_id: item.drive_id,
       file_name: item.file_name,

@@ -18,22 +18,23 @@ export type {
   SharePointSdkStatusResult,
   SharePointSdkSite,
   SharePointSdkStats,
-} from './api.port';
-export type { SharePointVersionRestoreUseCase } from './use-case.port';
+} from '@/ports/sharepoint/api.port';
+export type { SharePointVersionRestoreUseCase } from '@/ports/sharepoint/use-case.port';
 export type {
   SharePointSiteConnector,
   SharePointSite,
   SharePointSiteKind,
+  SharePointSiteLookup,
   SharePointSubsiteTree,
   SharePointDocumentLibrary,
   SharePointDeltaItem,
   SharePointDeltaItemKind,
   SharePointDeltaResult,
   SharePointFileVersion,
-} from './connector.port';
-export type { SharePointManifestRepository } from './manifest-repository.port';
-export type { SharePointDeltaCursorRepository } from './delta-cursor-repository.port';
-export type { SharePointFileVersionIndexRepository } from './file-version-index-repository.port';
+} from '@/ports/sharepoint/connector.port';
+export type { SharePointManifestRepository } from '@/ports/sharepoint/manifest-repository.port';
+export type { SharePointDeltaCursorRepository } from '@/ports/sharepoint/delta-cursor-repository.port';
+export type { SharePointFileVersionIndexRepository } from '@/ports/sharepoint/file-version-index-repository.port';
 export type {
   SharePointBackupUseCase,
   SharePointSiteTreeBackupUseCase,
@@ -43,16 +44,16 @@ export type {
   SharePointCatalogUseCase,
   SharePointVerificationUseCase,
   SharePointVerificationResult,
-} from './use-case.port';
+} from '@/ports/sharepoint/use-case.port';
 export type {
   SharePointRestoreUseCase,
   SharePointRestoreResult,
   SharePointRestoreOptions,
   SharePointRestoreConflictBehavior,
-} from './restore.port';
-export type { SharePointDeletionUseCase } from './deletion.port';
+} from '@/ports/sharepoint/restore.port';
+export type { SharePointDeletionUseCase } from '@/ports/sharepoint/deletion.port';
 export type {
   SharePointStatusUseCase,
   SharePointStatusResult,
   SharePointLibraryStatus,
-} from './status.port';
+} from '@/ports/sharepoint/status.port';

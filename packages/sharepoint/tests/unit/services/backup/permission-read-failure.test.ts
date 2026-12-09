@@ -8,18 +8,18 @@ import type {
   SharePointManifestEntry,
   SharePointSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import {
   NOT_FOUND_CONFIRMATION_READS,
   NOT_FOUND_CONFIRMATION_WINDOW_MS,
-} from '@wisecom/atlas-core/services/shared/not-found-streak';
-import { PERMISSION_READ_FAILURE_REASON } from '@wisecom/atlas-drive/backup/unread-permissions';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/not-found-streak';
+import { PERMISSION_READ_FAILURE_REASON } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import { digest_permissions } from '@wisecom/atlas-drive/permissions/permission-digest';
 import { SharePointBackupService } from '@/services/backup/backup.service';
 
@@ -48,9 +48,8 @@ function harness() {
   });
   const connector = {
     list_document_libraries: async () => [{ drive_id: drive.drive_id, drive_name: 'Documents' }],
-    fetch_delta: async (_tenant: string, _owner: string, _drive: string, link?: string) =>
-      drive.delta(link),
-    fetch_item_by_id: async (_t: string, _o: string, _d: string, item_id: string) =>
+    fetch_delta: async (_drive: unknown, link?: string) => drive.delta(link),
+    fetch_item_by_id: async (_drive: unknown, item_id: string) =>
       fault.reread_not_found
         ? undefined
         : drive.delta().items.find((item) => item.item_id === item_id),

@@ -1,4 +1,4 @@
-import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
@@ -77,7 +77,7 @@ function make_manifest(folders: MailFolder[] | undefined, created_at = new Date(
 
 /** The folder map the save handed to the archive writer. */
 function saved_folder_map(): Record<string, string> {
-  return Object.fromEntries(vi.mocked(save_entries_to_archive).mock.lastCall?.[5] ?? []);
+  return Object.fromEntries(vi.mocked(save_entries_to_archive).mock.lastCall?.[0].folder_map ?? []);
 }
 
 describe('SaveService when Graph does not serve the source mailbox (issue #713)', () => {
@@ -123,7 +123,7 @@ describe('SaveService when Graph does not serve the source mailbox (issue #713)'
       output_path: 'out.zip',
     });
 
-    const groups = vi.mocked(save_entries_to_archive).mock.lastCall?.[4];
+    const groups = vi.mocked(save_entries_to_archive).mock.lastCall?.[1];
     expect([...(groups?.keys() ?? [])].sort()).toEqual(['f1', 'f2']);
     expect(mock_connector.list_mail_folders).not.toHaveBeenCalled();
   });

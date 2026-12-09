@@ -1,4 +1,4 @@
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import type {
   TeamsGraphResource,
   TeamsHostedContent,
@@ -67,7 +67,7 @@ async function list_by_id(
   scope: BackupRunScope,
   locator: TeamsMessageLocator,
 ): Promise<Map<string, TeamsGraphResource>> {
-  const items = await scope.connector.list_hosted_contents(scope.tenant_id, locator);
+  const items = await scope.connector.list_hosted_contents(locator);
   return new Map(items.map((item) => [item.id, item]));
 }
 
@@ -93,7 +93,7 @@ async function store_hosted_content(
 ): Promise<TeamsHostedRef | undefined> {
   let downloaded: TeamsHostedContent;
   try {
-    downloaded = await scope.connector.download_hosted_content(scope.tenant_id, locator, id);
+    downloaded = await scope.connector.download_hosted_content(locator, id);
   } catch (err) {
     const status = graph_status_of(err);
     if (status === 404 || status === 403) {

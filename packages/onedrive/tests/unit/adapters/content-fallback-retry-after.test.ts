@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client, HTTPMessageHandler } from '@microsoft/microsoft-graph-client';
 import type { OneDriveDeltaItem } from '@wisecom/atlas-types';
-import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   binary_graph_response,
   queued_graph_fetch,
   throttled_graph_response,
-} from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   recording_throttle_coordinator,
   type RecordingThrottleCoordinator,
-} from '@wisecom/atlas-types/testing/recording-throttle-coordinator';
+} from '@wisecom/atlas-types/testing/graph-traffic/recording-throttle-coordinator';
 import { ONEDRIVE_DOWNLOAD_EXECUTOR } from '@/adapters/graph-onedrive-download-executor';
 
 /**

@@ -7,11 +7,11 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { SharePointStatusService } from '@/services/status/status.service';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import {
   LISTED_DRIVE_SNAPSHOT_ID,
   list_one_drive_snapshot,
-} from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 
 const TENANT_ID = 'tenant-1';
 const SITE_ID =
@@ -241,7 +241,10 @@ describe('SharePointStatusService', () => {
     // The cursor and manifest prefixes are case-sensitive in S3 (issue #38).
     expect(result.site_id).toBe(SITE_ID);
     expect(mocks.cursors.load).toHaveBeenCalledWith(expect.anything(), SITE_ID);
-    expect(mocks.connector.list_document_libraries).toHaveBeenCalledWith(TENANT_ID, SITE_ID);
+    expect(mocks.connector.list_document_libraries).toHaveBeenCalledWith({
+      tenant_id: TENANT_ID,
+      owner_id: SITE_ID,
+    });
   });
 
   it('reports a site with no libraries as having nothing pending', async () => {

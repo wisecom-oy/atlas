@@ -3,13 +3,9 @@
  * Fast and deterministic; they run before the end-to-end scenarios.
  */
 import assert from 'node:assert/strict';
-import { parse_run_args } from '../cli/cli-args.mjs';
-import { parse_duration } from '../shared/duration.mjs';
 import { FAULTS } from '../faults/fault-catalog.mjs';
 import { plan_fault } from '../planning/fault-planner.mjs';
 import { classify_kind, classify_service, is_m365_host } from '../request/m365-hosts.mjs';
-import { parse_outage_spec } from '../planning/outage-schedule.mjs';
-import { validate_profile } from '../planning/profile-file.mjs';
 import { decode_relay_path, encode_relay_path } from '../request/relay-route.mjs';
 import { is_idempotent, request_cursor, base_identity } from '../request/request-identity.mjs';
 import { listing_identity } from '../request/listing-identity.mjs';
@@ -18,6 +14,7 @@ import { request_rng } from '../planning/seeded-random.mjs';
 import { build_error_response } from '../faults/graph-error-responses.mjs';
 import { redact_request_url } from '../relay/journal.mjs';
 import { DEFAULT_HOSTS } from '../../../graph-tap/redact.mjs';
+import { run_argument_checks } from './argument-checks.mjs';
 
 const BASE_PLAN = {
   rates: {},
@@ -27,27 +24,9 @@ const BASE_PLAN = {
   max_hold_ms: 120000,
   replay: false,
 };
-const RUN = (...args) => parse_run_args([...args, '--', 'node', 'x.mjs']);
 
-/** Registers the pure-module checks. */
-export async function run_unit_checks(check) {
-  await check('invalid input is rejected with the bad value named', () => {
-    assert.throws(() => RUN('--profile', 'stormy'), /stormy/);
-    assert.throws(() => RUN('--faults', 'throttle_429,throtle_500'), /throtle_500/);
-    assert.throws(() => RUN('--max-hold', '120'), /'120'/);
-    assert.throws(() => RUN('--services', 'exchange'), /exchange/);
-    assert.throws(() => RUN('--outage', 'outlook:30s:2m:slow_body'), /slow_body/);
-    assert.throws(() => RUN('--intensity', '-1'), /-1/);
-    assert.throws(() => RUN('--replay', 'x', '--seed', '1'), /--seed/);
-    assert.throws(() => parse_run_args(['--profile', 'flaky']), /no command/);
-    assert.throws(
-      () => validate_profile({ id: 'x', severity: 1, rates: { throttle_429: 2 } }),
-      /throttle_429/,
-    );
-    assert.throws(() => validate_profile({ id: 'x', severity: 1, rates: { nope: 0.1 } }), /nope/);
-    assert.equal(parse_duration('1.5s'), 1500);
-    assert.equal(parse_outage_spec('outlook:30s:2m:no_response').duration_ms, 120000);
-  });
+/** Relay path encoding, the host allowlist, and service and kind classification. */
+async function run_routing_and_classification_checks(check) {
   await check('relay path encoding round-trips and refuses smuggled origins', () => {
     const path = encode_relay_path('tok', 'https://graph.microsoft.com', '/v1.0/me?$top=1');
     assert.deepEqual(decode_relay_path(path), {
@@ -113,6 +92,10 @@ export async function run_unit_checks(check) {
     assert.equal(classify_kind('transfer', 'PUT', '/x'), 'upload');
     assert.equal(classify_kind('identity', 'POST', '/t/oauth2/v2.0/token'), 'token');
   });
+}
+
+/** Request and listing identity, and URL redaction in the journal. */
+async function run_request_identity_checks(check) {
   await check('request identity drops volatile parameters and sorts the rest', () => {
     const a = base_identity(
       'GET',
@@ -182,6 +165,10 @@ export async function run_unit_checks(check) {
     );
     assert.ok(!url.includes('user@example.com') && !url.includes('SECRET'), url);
   });
+}
+
+/** The planner's determinism, where faults land, and rate scaling. */
+async function run_fault_planning_checks(check) {
   await check('the planner keys decisions by seed, identity and occurrence', () => {
     const plan = { ...BASE_PLAN, rates: { throttle_429: 0.5 } };
     const request = { service: 'outlook', kind: 'read', method: 'GET' };
@@ -241,6 +228,10 @@ export async function run_unit_checks(check) {
     );
     assert.ok(Math.abs(clamped.throttle_429 + clamped.server_500 - 0.95) < 1e-6);
   });
+}
+
+/** The wire shape of every synthetic fault. */
+async function run_wire_shape_checks(check) {
   await check('every synthetic fault has a wire shape, and Graph errors carry innerError', () => {
     for (const fault of FAULTS.filter(
       (f) => !f.forwards && !['connection_reset', 'no_response'].includes(f.id),
@@ -261,4 +252,13 @@ export async function run_unit_checks(check) {
       assert.ok(JSON.parse(response.body).error.innerError['client-request-id'], fault.id);
     }
   });
+}
+
+/** Registers the pure-module checks. */
+export async function run_unit_checks(check) {
+  await run_argument_checks(check);
+  await run_routing_and_classification_checks(check);
+  await run_request_identity_checks(check);
+  await run_fault_planning_checks(check);
+  await run_wire_shape_checks(check);
 }

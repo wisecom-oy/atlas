@@ -3,17 +3,18 @@ import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 import {
   describe_failed_items,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import {
   max_streamed_object_bytes,
   plan_multipart_part_size,
-} from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+} from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import {
   process_delta_item,
   type FileTrackingState,
   type LibraryProcessingState,
 } from '@/services/backup/library-item-processor';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 // Issue #925, SharePoint twin of the OneDrive test: a file too large for the multipart part limit
 // is recorded as permanently skipped with a reason naming the limit, and is not retried.
@@ -65,15 +66,13 @@ function thrown_by(call: () => unknown): unknown {
 async function process_failing_with(library: LibraryProcessingState, error: unknown) {
   vi.mocked(process_backup_file).mockRejectedValueOnce(error);
   await process_delta_item(
-    {} as never,
+    make_site_backup_run({
+      connector: {} as never,
+      tracking: empty_tracking(),
+      versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+    }),
     ITEM,
-    'site-1',
-    'snap-1',
-    {} as never,
-    empty_tracking(),
     library,
-    { watermarks: {}, pending: {}, rows: new Map() } as never,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
   );
 }
 

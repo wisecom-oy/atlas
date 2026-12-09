@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type {
   AtlasInstanceConfig,
   OperationCost,
-  GraphServiceLimits,
   ObjectLockRequest,
   OutlookBackupOptions,
   OutlookBackupResult,
@@ -14,6 +13,10 @@ import type {
   OutlookSnapshotManifest,
   OutlookMailboxSummary,
   OutlookMailboxStatus,
+  CalendarSdkStatusResult,
+  CalendarSdkStats,
+  ContactsSdkStatusResult,
+  ContactsSdkStats,
   OneDriveSdkBackupOptions,
   OneDriveSdkBackupResult,
   OneDriveSdkRestoreOptions,
@@ -82,6 +85,11 @@ const onedrive_results_are_camel: NoSnakeKeys<
   OneDriveSdkBackupResult | OneDriveSdkSnapshotManifest | OneDriveSdkStatusResult
 > = true;
 
+const mailbox_status_results_are_camel: NoSnakeKeys<
+  CalendarSdkStatusResult | ContactsSdkStatusResult
+> = true;
+const mailbox_stats_results_are_camel: NoSnakeKeys<CalendarSdkStats | ContactsSdkStats> = true;
+
 const sharepoint_options_are_camel: NoSnakeKeys<
   SharePointSdkBackupOptions | SharePointSdkRestoreOptions
 > = true;
@@ -101,9 +109,11 @@ describe('public surface', () => {
       onedrive_results_are_camel,
       sharepoint_options_are_camel,
       sharepoint_results_are_camel,
+      mailbox_status_results_are_camel,
+      mailbox_stats_results_are_camel,
       cost_is_camel,
       object_lock_request_is_camel,
-    ]).toEqual(Array.from({ length: 10 }, () => true));
+    ]).toEqual(Array.from({ length: 12 }, () => true));
   });
 
   it('keeps the keys of maps Atlas did not choose', () => {

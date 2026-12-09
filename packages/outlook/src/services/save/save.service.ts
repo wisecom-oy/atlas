@@ -1,16 +1,11 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { inject, injectable } from 'inversify';
-import type { TenantContextFactory, TenantContext } from '@wisecom/atlas-types';
+import type { TenantContextFactory } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
 import type { MailboxConnector } from '@wisecom/atlas-types';
 import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
-import type {
-  SaveUseCase,
-  SaveResult,
-  SaveOptions,
-  TransferProgressReporter,
-} from '@wisecom/atlas-types';
+import type { SaveUseCase, SaveResult, SaveOptions } from '@wisecom/atlas-types';
 import {
   group_entries_by_folder,
   count_unique_folders,
@@ -34,14 +29,15 @@ import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   resolve_save_target,
   settle_empty_save_target,
   settle_failed_save_target,
-} from '@wisecom/atlas-core/services/shared/save-archive-target';
+} from '@wisecom/atlas-core/services/shared/save-archive/save-archive-target';
 import { save_entries_to_archive } from '@/services/save/save-entry-processor';
 import type { ArchiveTarget } from '@/services/save/save-zip-writer';
+import type { MailboxSaveRun, MailboxSaveScope } from '@/services/save/mailbox-save-run';
 
 @injectable()
 export class SaveService implements SaveUseCase {
@@ -82,8 +78,7 @@ export class SaveService implements SaveUseCase {
           ctx,
           this._manifests,
           this._connector,
-          tenant_id,
-          snapshot_id,
+          { tenant_id, snapshot_id },
           options,
         );
         if (entries.length === 0) {
@@ -92,15 +87,9 @@ export class SaveService implements SaveUseCase {
         }
 
         return await this.save_batch(
-          ctx,
-          tenant_id,
-          owner_id,
-          snapshot_id,
+          { ctx, tenant_id, owner_id, snapshot_id, options, target, output_path },
           entries,
           manifests,
-          options,
-          target,
-          output_path,
         );
       } finally {
         ctx.destroy();
@@ -146,8 +135,7 @@ export class SaveService implements SaveUseCase {
           ctx,
           this._manifests,
           this._connector,
-          tenant_id,
-          owner_id,
+          { tenant_id, owner_id },
           options,
         );
         if (manifests.length === 0) {
@@ -164,15 +152,9 @@ export class SaveService implements SaveUseCase {
         );
 
         return await this.save_batch(
-          ctx,
-          tenant_id,
-          owner_id,
-          'mailbox',
+          { ctx, tenant_id, owner_id, snapshot_id: 'mailbox', options, target, output_path },
           filtered,
           folder_manifests,
-          options,
-          target,
-          output_path,
         );
       } finally {
         ctx.destroy();
@@ -184,20 +166,15 @@ export class SaveService implements SaveUseCase {
   }
 
   private async save_batch(
-    ctx: TenantContext,
-    tenant_id: string,
-    owner_id: string,
-    snapshot_id: string,
+    save: MailboxSaveScope,
     entries: ManifestEntry[],
     manifests: readonly Manifest[],
-    options: SaveOptions,
-    target: ArchiveTarget,
-    output_path: string,
   ): Promise<SaveResult> {
+    const { ctx, options, output_path } = save;
     // Backfilled first, so the folder map knows every folder it must name.
     await backfill_missing_folder_ids(ctx, entries);
     const folder_map = await resolve_folder_paths(
-      { connector: this._connector, tenant_id, owner_id, manifests },
+      { connector: this._connector, tenant_id: save.tenant_id, owner_id: save.owner_id, manifests },
       entries,
     );
 
@@ -221,45 +198,31 @@ export class SaveService implements SaveUseCase {
       options.create_progress?.(folder_summaries) ?? new NoopTransferProgressReporter();
 
     return this.execute_save_loop(
-      ctx,
-      snapshot_id,
-      target,
-      output_path,
-      skip_integrity,
+      {
+        ctx,
+        snapshot_id: save.snapshot_id,
+        target: save.target,
+        output_path,
+        skip_integrity,
+        folder_map,
+        dashboard,
+        control: options,
+      },
       groups,
-      folder_map,
-      dashboard,
-      options,
     );
   }
 
   private async execute_save_loop(
-    ctx: TenantContext,
-    snapshot_id: string,
-    target: ArchiveTarget,
-    output_path: string,
-    skip_integrity: boolean,
+    run: MailboxSaveRun,
     groups: Map<string, ManifestEntry[]>,
-    folder_map: Map<string, string>,
-    dashboard: TransferProgressReporter,
-    options: SaveOptions,
   ): Promise<SaveResult> {
+    const { dashboard, control: options } = run;
     // Interruption arrives only through the options. A SIGINT listener of its own suppressed
     // Node's default exit, so a second Ctrl+C did nothing (issue #682).
     const is_interrupted = (): boolean =>
       options.should_interrupt?.() === true || options.abort_signal?.aborted === true;
 
-    const result = await save_entries_to_archive(
-      ctx,
-      target,
-      output_path,
-      skip_integrity,
-      groups,
-      folder_map,
-      dashboard,
-      is_interrupted,
-      options,
-    );
+    const result = await save_entries_to_archive(run, groups, is_interrupted);
 
     const { processed, ...save_result } = result;
     const interrupted = result.interrupted || is_interrupted();
@@ -273,7 +236,7 @@ export class SaveService implements SaveUseCase {
       total: [...groups.values()].reduce((sum, entries) => sum + entries.length, 0),
     });
 
-    return { ...save_result, snapshot_id, interrupted };
+    return { ...save_result, snapshot_id: run.snapshot_id, interrupted };
   }
 
   private async finish_empty_result(

@@ -48,7 +48,11 @@ describe('backup_channel members and tabs', () => {
 
     const output = await backup_channel(make_scope(connector), CHANNEL, start());
 
-    expect(connector.list_channel_members).toHaveBeenCalledWith('tenant-1', TEAM_ID, 'channel-1');
+    expect(connector.list_channel_members).toHaveBeenCalledWith({
+      tenant_id: 'tenant-1',
+      team_id: TEAM_ID,
+      channel_id: 'channel-1',
+    });
     expect(output.shard.members).toEqual([{ id: 'user-1' }]);
     expect(output.shard.members_from_team).toBeUndefined();
   });
@@ -174,11 +178,11 @@ describe('backup_channel shared teams', () => {
 
     const output = await backup_channel(make_scope(connector), SHARED_CHANNEL, start());
 
-    expect(connector.list_channel_shared_teams).toHaveBeenCalledWith(
-      'tenant-1',
-      TEAM_ID,
-      'channel-1',
-    );
+    expect(connector.list_channel_shared_teams).toHaveBeenCalledWith({
+      tenant_id: 'tenant-1',
+      team_id: TEAM_ID,
+      channel_id: 'channel-1',
+    });
     expect(output.shard.shared_with_teams).toEqual([{ id: 'other-team' }]);
   });
 

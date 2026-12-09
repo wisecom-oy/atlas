@@ -12,7 +12,10 @@ import {
 import type {
   DriveAccessGrantRequest,
   DriveFolderColor,
-  DriveFileSystemInfo,
+  DriveUploadOptions,
+  DriveOwnerRef,
+  DriveRef,
+  DriveUploadTarget,
   DriveLinkRequest,
   DrivePermission,
   DriveSharingConnector,
@@ -24,8 +27,8 @@ import type {
   OneDriveDrive,
   OneDriveFileVersion,
 } from '@wisecom/atlas-types';
-import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/cdn-chunk-request';
-import { stream_to_buffer } from '@wisecom/atlas-drive/backup/stream-drain';
+import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/download/cdn-chunk-request';
+import { stream_to_buffer } from '@wisecom/atlas-drive/backup/download/stream-drain';
 import {
   graph_onedrive_create_folder,
   graph_onedrive_upload_large_file,
@@ -54,7 +57,8 @@ export class GraphOneDriveConnector implements OneDriveConnector {
    * Lists all OneDrive drives for a user (falls back to default drive). A 403 is classified as a
    * missing grant or a refused owner; Graph's "no OneDrive" answer becomes `NotFoundError`.
    */
-  async list_drives(_tenant_id: string, owner_id: string): Promise<OneDriveDrive[]> {
+  async list_drives(owner: DriveOwnerRef): Promise<OneDriveDrive[]> {
+    const { owner_id } = owner;
     try {
       return await list_owner_drives(this._client, owner_id);
     } catch (err) {
@@ -68,12 +72,8 @@ export class GraphOneDriveConnector implements OneDriveConnector {
   }
 
   /** Fetches delta changes since the last sync, with automatic reset handling. */
-  async fetch_delta(
-    _tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    prev_delta_link?: string,
-  ): Promise<OneDriveDeltaResult> {
+  async fetch_delta(ref: DriveRef, prev_delta_link?: string): Promise<OneDriveDeltaResult> {
+    const { owner_id, drive_id } = ref;
     const drive = { label: `drive ${drive_id} of owner ${owner_id}`, owner_id, drive_id };
     try {
       return await execute_onedrive_delta(this._client, owner_id, drive_id, prev_delta_link, false);
@@ -91,13 +91,8 @@ export class GraphOneDriveConnector implements OneDriveConnector {
   }
 
   /** Reads one item by id to retry a past failure; undefined once Graph reports it gone. */
-  async fetch_item_by_id(
-    _tenant_id: string,
-    _owner_id: string,
-    drive_id: string,
-    item_id: string,
-  ): Promise<OneDriveDeltaItem | undefined> {
-    return graph_onedrive_fetch_item_by_id(this._client, drive_id, item_id);
+  async fetch_item_by_id(drive: DriveRef, item_id: string): Promise<OneDriveDeltaItem | undefined> {
+    return graph_onedrive_fetch_item_by_id(this._client, drive.drive_id, item_id);
   }
 
   /** Downloads full file content with URL refresh and Graph content fallback. */
@@ -154,58 +149,25 @@ export class GraphOneDriveConnector implements OneDriveConnector {
     return stream as unknown as NodeJS.ReadableStream;
   }
 
-  async create_folder(
-    _tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    folder_name: string,
-  ): Promise<string> {
+  async create_folder(drive: DriveRef, parent_id: string, folder_name: string): Promise<string> {
+    const { owner_id, drive_id } = drive;
     return graph_onedrive_create_folder(this._client, owner_id, drive_id, parent_id, folder_name);
   }
 
   async upload_small_file(
-    _tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: Buffer,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined> {
-    return graph_onedrive_upload_small_file(
-      this._client,
-      owner_id,
-      drive_id,
-      parent_id,
-      file_name,
-      content,
-      conflict_behavior,
-      file_system_info,
-    );
+    return graph_onedrive_upload_small_file(this._client, target, content, options);
   }
 
   async upload_large_file(
-    _tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: LargeFileContent,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined> {
-    return graph_onedrive_upload_large_file(
-      this._client,
-      owner_id,
-      drive_id,
-      parent_id,
-      file_name,
-      content,
-      conflict_behavior,
-      file_system_info,
-    );
+    return graph_onedrive_upload_large_file(this._client, target, content, options);
   }
 
   /** Reads non-inherited permissions for many items, 20 per `$batch` request. */

@@ -1,7 +1,7 @@
 import { type Container } from 'inversify';
 import type { GraphConfig } from '@wisecom/atlas-core/utils/config';
 import { GRAPH_IDENTITY_RESOLVER_TOKEN } from '@wisecom/atlas-core';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { THROTTLE_COORDINATOR_TOKEN } from '@wisecom/atlas-types';
 import type { ThrottleCoordinator } from '@wisecom/atlas-types';
 import {
@@ -9,10 +9,10 @@ import {
   create_graph_client,
   GRAPH_AUTH_PROVIDER_TOKEN,
   GRAPH_CLIENT_TOKEN,
-} from '@/graph-client.factory';
-import { GraphUserIdentityResolver } from '@/graph-user-identity-resolver.adapter';
-import { scope_connector_throttling } from '@/throttle-scoped-connector';
-import { FailOpenThrottleCoordinator } from '@/fail-open-throttle-coordinator';
+} from '@/client/graph-client.factory';
+import { GraphUserIdentityResolver } from '@/user-identity/graph-user-identity-resolver.adapter';
+import { scope_connector_throttling } from '@/throttling/throttle-scoped-connector';
+import { FailOpenThrottleCoordinator } from '@/throttling/fail-open-throttle-coordinator';
 
 /**
  * Binds a Graph client, its shared authentication provider, and the throttle coordinator every

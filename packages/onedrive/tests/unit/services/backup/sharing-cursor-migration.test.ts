@@ -4,13 +4,13 @@ import type {
   OneDriveDeltaItem,
   OneDriveManifestEntry,
   OneDriveSnapshotManifest,
-  TenantContext,
 } from '@wisecom/atlas-types';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import { append_recrawl_tombstones } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { append_recrawl_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
 import { scan_all_drives } from '@/services/backup/backup-drive-processor';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import type { DriveTrackingState } from '@/services/backup/delta-item-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 vi.mock('@/services/backup/backup-file-processor', () => ({ process_backup_file: vi.fn() }));
 
@@ -66,19 +66,15 @@ async function scan_pre_sharing_cursor() {
     })),
   } as unknown as OneDriveConnector;
   return scan_all_drives(
-    connector,
+    make_drive_backup_run({
+      connector,
+      snapshot_id: 'od-snap-test',
+      tracking_state: tracking(),
+      delta_link_by_drive: {},
+      previous_cursor: { delta_link_by_drive: { d1: 'old-link-without-sharing' } },
+      versions: { watermarks: {}, pending: {}, rows: new Map() },
+    }),
     [{ drive_id: 'd1', drive_name: 'Documents' }],
-    'tenant-1',
-    'owner-1',
-    'od-snap-test',
-    {} as TenantContext,
-    tracking(),
-    {},
-    { delta_link_by_drive: { d1: 'old-link-without-sharing' } },
-    false,
-    { watermarks: {}, pending: {}, rows: new Map() },
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    () => {},
   );
 }
 

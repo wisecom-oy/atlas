@@ -3,9 +3,9 @@ import {
   is_retry_exhausted,
   MAX_FAILED_ITEM_ATTEMPTS,
   record_item_failure,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import type { FailedItemLedger } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { apply_root_changes, type ChannelRootRead } from './channel-root-applier-harness';
 import { store_thread } from '@/services/backup/thread-store';
 import {
@@ -98,9 +98,7 @@ describe('a 400 on a root is a retryable failure (issue #896)', () => {
     );
 
     expect(connector.get_channel_message).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       'm1',
     );
     expect(second.failed_roots).toEqual({});

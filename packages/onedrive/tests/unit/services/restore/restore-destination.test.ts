@@ -6,7 +6,7 @@
  * uploads land, not on whether the restore reported success.
  */
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type {
@@ -18,7 +18,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { OneDriveRestoreService } from '@/services/restore/restore.service';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 const CONTENT = Buffer.from('file-content');
 const CHECKSUM = createHash('sha256').update(CONTENT).digest('hex');
@@ -88,7 +88,7 @@ function make_service(entries: OneDriveManifestEntry[]): {
 
 /** Folder names created, in order, so a restore's shape can be read directly. */
 function created_folders(connector: OneDriveConnector): string[] {
-  return vi.mocked(connector.create_folder).mock.calls.map((call) => String(call[4]));
+  return vi.mocked(connector.create_folder).mock.calls.map((call) => String(call[2]));
 }
 
 describe('OneDrive restore destination (issue #217)', () => {
@@ -101,7 +101,7 @@ describe('OneDrive restore destination (issue #217)', () => {
     expect(root).toMatch(/^Restore-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}$/);
     expect(nested).toEqual(['Projects', '2026']);
     // The upload must target the deepest folder created under the root, not the drive root.
-    expect(vi.mocked(connector.upload_small_file).mock.calls[0]![3]).toBe('folder-3');
+    expect(vi.mocked(connector.upload_small_file).mock.calls[0]![0].parent_id).toBe('folder-3');
   });
 
   it('creates the root once for a whole restore, not once per file', async () => {
@@ -147,7 +147,9 @@ describe('OneDrive restore destination (issue #217)', () => {
       rename_to: 'Report-copy.txt',
     });
 
-    expect(vi.mocked(connector.upload_small_file).mock.calls[0]![4]).toBe('Report-copy.txt');
+    expect(vi.mocked(connector.upload_small_file).mock.calls[0]![0].file_name).toBe(
+      'Report-copy.txt',
+    );
   });
 
   it('refuses to rename when the restore resolves to more than one file', async () => {

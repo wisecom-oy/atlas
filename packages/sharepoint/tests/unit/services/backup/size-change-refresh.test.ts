@@ -4,8 +4,8 @@ import type {
   SharePointSiteConnector,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { assert_transferred_size } from '@wisecom/atlas-drive/backup/download-integrity';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { assert_transferred_size } from '@wisecom/atlas-drive/backup/download/download-integrity';
 import {
   process_delta_item,
   type FileTrackingState,
@@ -13,6 +13,7 @@ import {
   type VersionStatsState,
 } from '@/services/backup/library-item-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 // Issue #759: SharePoint rewrote the file on its first download. The entry must record the size
 // that was stored, and the run must not ledger the item as a failure.
@@ -81,15 +82,9 @@ function run_with_growing_file() {
     connector,
     library_state,
     promise: process_delta_item(
-      connector,
+      make_site_backup_run({ connector, ctx, tracking, versions, version_stats }),
       make_item(),
-      'site-1',
-      'snap-1',
-      ctx,
-      tracking,
       library_state,
-      versions,
-      version_stats,
     ),
   };
 }
@@ -100,9 +95,7 @@ describe('SharePoint file that grows on its first download (issue #759)', () => 
     await promise;
 
     expect(connector.fetch_item_by_id).toHaveBeenCalledWith(
-      'tenant-1',
-      'site-1',
-      'drive-1',
+      { tenant_id: 'tenant-1', owner_id: 'site-1', drive_id: 'drive-1' },
       'item-1',
     );
     expect(library_state.library_entries).toHaveLength(1);

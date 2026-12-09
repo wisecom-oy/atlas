@@ -1,18 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import type {
-  DrivePermission,
-  OneDriveConnector,
-  OneDriveDeltaItem,
-  TenantContext,
-} from '@wisecom/atlas-types';
-import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/stub-folder-color-reader';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import { PERMISSION_READ_FAILURE_REASON } from '@wisecom/atlas-drive/backup/unread-permissions';
+import type { DrivePermission, OneDriveConnector, OneDriveDeltaItem } from '@wisecom/atlas-types';
+import { stub_folder_color_reader } from '@wisecom/atlas-types/testing/drive/stub-folder-color-reader';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import { PERMISSION_READ_FAILURE_REASON } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import { digest_permissions } from '@wisecom/atlas-drive/permissions/permission-digest';
 import { scan_all_drives } from '@/services/backup/backup-drive-processor';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import { build_tracking_state } from '@/services/backup/run-metadata-capture';
 import type { DriveTrackingState } from '@/services/backup/delta-item-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 vi.mock('@/services/backup/backup-file-processor', () => ({ process_backup_file: vi.fn() }));
 vi.mock('@/services/versioning/version-sync', () => ({
@@ -57,7 +53,7 @@ async function scan(
       delta_link: 'next-link',
       reset_detected: false,
     })),
-    fetch_item_by_id: vi.fn(async (_t: string, _o: string, _d: string, id: string) =>
+    fetch_item_by_id: vi.fn(async (_drive: unknown, id: string) =>
       [TEAM, PLAN].find((item) => item.item_id === id),
     ),
     fetch_item_permissions: vi.fn(
@@ -67,19 +63,18 @@ async function scan(
     ...stub_folder_color_reader().connector,
   } as unknown as OneDriveConnector;
   return scan_all_drives(
-    connector,
+    make_drive_backup_run({
+      connector,
+      snapshot_id: 'od-snap-test',
+      tracking_state: tracking,
+      delta_link_by_drive: {},
+      previous_cursor: {
+        delta_link_by_drive: { d1: 'saved-link' },
+        failed_items: options.failed_items,
+      },
+      versions: { watermarks: {}, pending: {}, rows: new Map() },
+    }),
     [{ drive_id: 'd1', drive_name: 'Documents' }],
-    'tenant-1',
-    'owner-1',
-    'od-snap-test',
-    {} as TenantContext,
-    tracking,
-    {},
-    { delta_link_by_drive: { d1: 'saved-link' }, failed_items: options.failed_items },
-    false,
-    { watermarks: {}, pending: {}, rows: new Map() },
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    () => {},
   );
 }
 

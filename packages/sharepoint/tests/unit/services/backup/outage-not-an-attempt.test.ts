@@ -1,24 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GraphUnavailableError, ThrottledError } from '@wisecom/atlas-types';
-import type {
-  SharePointDeltaItem,
-  SharePointSiteConnector,
-  TenantContext,
-} from '@wisecom/atlas-types';
+import type { SharePointDeltaItem, SharePointSiteConnector } from '@wisecom/atlas-types';
 import {
   describe_failed_items,
   MAX_FAILED_ITEM_ATTEMPTS,
   record_item_failure,
   retryable_items,
   type FailedItemLedger,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import { TransientDownloadError } from '@wisecom/atlas-drive/backup/transient-download-failure';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import { TransientDownloadError } from '@wisecom/atlas-drive/backup/error-classification/transient-download-failure';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import {
   process_delta_item,
   type LibraryProcessingState,
 } from '@/services/backup/library-item-processor';
 import { retry_failed_items } from '@/services/backup/library-item-retry';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 // Issue #857, SharePoint twin of the OneDrive test: an outage, throttling or a dropped connection
 // spends none of the file's five attempts, on the download and on the re-read of a listed file.
@@ -59,20 +56,18 @@ async function run_once(
 ): Promise<void> {
   vi.mocked(process_backup_file).mockImplementationOnce(download);
   await process_delta_item(
-    {} as never,
+    make_site_backup_run({
+      connector: {} as never,
+      tracking: {
+        previous_path_by_file_id: {},
+        previous_name_by_file_id: {},
+        previous_etag_by_file_id: {},
+        previous_kind_by_file_id: {},
+      },
+      versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+    }),
     ITEM,
-    'site-1',
-    'snap-1',
-    {} as never,
-    {
-      previous_path_by_file_id: {},
-      previous_name_by_file_id: {},
-      previous_etag_by_file_id: {},
-      previous_kind_by_file_id: {},
-    },
     library,
-    { watermarks: {}, pending: {}, rows: new Map() } as never,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
   );
 }
 
@@ -131,16 +126,13 @@ describe('SharePoint re-read of a listed file during an outage (issue #857)', ()
       fetch_item_by_id: vi.fn().mockRejectedValue(err),
     } as unknown as SharePointSiteConnector;
     return retry_failed_items(
-      connector,
-      'tenant-1',
-      'site-1',
-      'snap-1',
+      make_site_backup_run({
+        connector,
+        tracking: { previous_path_by_file_id: {}, previous_etag_by_file_id: {} } as never,
+        versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+      }),
       'drive-1',
-      {} as TenantContext,
-      { previous_path_by_file_id: {}, previous_etag_by_file_id: {} } as never,
       library,
-      { watermarks: {}, pending: {}, rows: new Map() } as never,
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
     );
   }
 

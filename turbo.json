@@ -14,7 +14,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
-    "lint": {},
+    // The shared lint config lives at the root, outside every package's default inputs.
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/eslint.config.js"]
+    },
     "format:check": {}
   }
 }

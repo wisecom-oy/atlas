@@ -19,7 +19,7 @@ import { Banner } from '@/ui/components/banner';
 import { KeyValueList } from '@/ui/components/key-value-list';
 import type { KeyValueItem } from '@/ui/components/key-value-list';
 import { render_static_view } from '@/ui/render';
-import { parse_object_lock_mode } from '@wisecom/atlas-core/services/shared/object-lock-policy';
+import { parse_object_lock_mode } from '@wisecom/atlas-core/services/shared/object-lock/object-lock-policy';
 import { parse_retention_days } from '@/command-object-lock';
 import {
   describe_conditional_writes,

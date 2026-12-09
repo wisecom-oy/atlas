@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { run_one_upload_per_key } from '@/services/backup/content-upload-queue';
 import { sync_single_folder } from '@/services/backup/folder-sync-executor';
 import {
@@ -67,7 +67,7 @@ describe('a page holding two messages with identical content', () => {
     const page = [page_message('msg-1'), page_message('msg-2')];
     const connector: Partial<MailboxConnector> = {
       fetch_mime: async () => same_mime,
-      fetch_delta: async (_tenant, _owner, _folder, _link, on_page) => {
+      fetch_delta: async (_mailbox, _folder, _link, on_page) => {
         await on_page?.(1, page.length, page);
         return streamed_round();
       },

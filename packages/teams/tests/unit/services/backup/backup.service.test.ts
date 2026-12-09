@@ -11,7 +11,7 @@ import {
 import { backup_channel } from '@/services/backup/channel-backup-processor';
 import { channel_output, make_ports, TEAM_ID, TENANT_ID } from './backup-service-harness';
 
-vi.mock('@wisecom/atlas-core/services/shared/run-object-lock', () => ({
+vi.mock('@wisecom/atlas-core/services/shared/object-lock/run-object-lock', () => ({
   apply_run_retention: vi.fn(async (ctx: unknown) => ({ ctx })),
 }));
 vi.mock('@/services/backup/channel-backup-processor', () => ({ backup_channel: vi.fn() }));
@@ -78,7 +78,10 @@ describe('TeamsBackupService.backup_team', () => {
 
     const result = await ports.service.backup_team(TENANT_ID, TEAM_ID.toUpperCase(), {});
 
-    expect(ports.connector.get_team).toHaveBeenCalledWith(TENANT_ID, TEAM_ID);
+    expect(ports.connector.get_team).toHaveBeenCalledWith({
+      tenant_id: TENANT_ID,
+      team_id: TEAM_ID,
+    });
     expect(ports.cursors.save).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ team_id: TEAM_ID }),

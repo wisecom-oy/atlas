@@ -20,7 +20,7 @@ export function channel_hosted_journal(scope: BackupRunScope, run: ChannelRun): 
   let written = 0;
   return {
     lookup: (locator, hosted_id) => run.hosted.get(journal_key(locator, hosted_id)),
-    record: async (locator, hosted_id, ref: TeamsHostedRef) => {
+    record: async (locator, hosted_id, ref: TeamsHostedRef): Promise<void> => {
       const key = journal_key(locator, hosted_id);
       run.hosted.set(key, ref);
       if (run.head === undefined) await flush_channel_run(scope, run, { threads: [], seen: [] });

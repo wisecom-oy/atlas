@@ -12,10 +12,10 @@ import {
   type DriveChainEntryRow,
   type DriveChainManifest,
   type DriveManifestLookup,
-} from '@/shared/manifest-chain';
-import { join_drive_path } from '@/shared/logical-path';
-import { entry_kind } from '@/shared/entry-kind';
-import { present_folder_color } from '@/shared/folder-color';
+} from '@/shared/snapshot-chain/manifest-chain';
+import { join_drive_path } from '@/shared/manifest-entries/logical-path';
+import { entry_kind } from '@/shared/manifest-entries/entry-kind';
+import { present_folder_color } from '@/shared/manifest-entries/folder-color';
 
 /** What the permission listing reads. */
 export interface DrivePermissionCatalogDeps<TManifest extends DriveChainManifest> {

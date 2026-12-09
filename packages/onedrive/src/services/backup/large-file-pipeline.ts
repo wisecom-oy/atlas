@@ -5,12 +5,12 @@ import {
   process_large_drive_file,
   type DriveLargeFileDeps,
   type LargeFileResult,
-} from '@wisecom/atlas-drive/backup/large-file-pipeline';
+} from '@wisecom/atlas-drive/backup/content-capture/large-file-pipeline';
 import { ONEDRIVE_CHUNK_DOWNLOADER } from '@/adapters/graph-onedrive-chunk-downloader';
 import { ONEDRIVE_KEYS } from '@/services/shared/storage-keys';
 
-export { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/large-file-threshold';
-export type { LargeFileResult } from '@wisecom/atlas-drive/backup/large-file-pipeline';
+export { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/content-capture/large-file-threshold';
+export type { LargeFileResult } from '@wisecom/atlas-drive/backup/content-capture/large-file-pipeline';
 
 /** OneDrive's half of the shared large-file pipeline: its key layout and its chunk fetcher. */
 export const ONEDRIVE_LARGE_FILE_DEPS: DriveLargeFileDeps = {
@@ -26,14 +26,9 @@ export async function process_large_file(
   ctx: TenantContext,
   object_lock_policy?: StorageObjectLockPolicy,
 ): Promise<LargeFileResult> {
-  return process_large_drive_file(
-    ONEDRIVE_LARGE_FILE_DEPS,
-    connector,
-    item,
-    owner_id,
-    ctx,
+  return process_large_drive_file(ONEDRIVE_LARGE_FILE_DEPS, connector, item, owner_id, ctx, {
     object_lock_policy,
-  );
+  });
 }
 
 /** Removes leftover staging objects and incomplete multipart uploads. */

@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthError } from '@wisecom/atlas-types';
 import type { SharePointSiteConnector, TenantContext } from '@wisecom/atlas-types';
 import { retry_failed_items } from '@/services/backup/library-item-retry';
-import { record_item_failure } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { record_item_failure } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import { make_site_backup_run } from './site-backup-run.fixtures';
 
 /**
  * Issue #371. The retry re-fetched each ledger item with `fetch_item_by_id` and awaited it
@@ -37,7 +38,7 @@ function make_ctx(): TenantContext {
 
 async function run(failure: Error): Promise<FailedItemLedger> {
   const connector = {
-    fetch_item_by_id: vi.fn(async (_t: string, _s: string, _d: string, item_id: string) => {
+    fetch_item_by_id: vi.fn(async (_drive: unknown, item_id: string) => {
       if (item_id === 'item-1') throw failure;
       return undefined;
     }),
@@ -52,16 +53,19 @@ async function run(failure: Error): Promise<FailedItemLedger> {
   };
 
   await retry_failed_items(
-    connector,
-    'tenant-1',
-    'site-1',
-    'snap-1',
+    make_site_backup_run({
+      connector,
+      ctx: make_ctx(),
+      tracking: { previous_path_by_file_id: {}, previous_etag_by_file_id: {} } as never,
+      versions: { watermarks: {}, rows: [] } as never,
+      version_stats: {
+        total_versions_stored: 0,
+        total_versions_unavailable: 0,
+        total_versions_failed: 0,
+      } as never,
+    }),
     'drive-1',
-    make_ctx(),
-    { previous_path_by_file_id: {}, previous_etag_by_file_id: {} } as never,
     library_state as never,
-    { watermarks: {}, rows: [] } as never,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 } as never,
   );
 
   return library_state.failed_items;

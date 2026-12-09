@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { OneDriveConnector, OneDriveDeltaItem, TenantContext } from '@wisecom/atlas-types';
+import type { OneDriveConnector, OneDriveDeltaItem } from '@wisecom/atlas-types';
 import { scan_all_drives } from '@/services/backup/backup-drive-processor';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import type { DriveTrackingState } from '@/services/backup/delta-item-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 vi.mock('@/services/backup/backup-file-processor', () => ({ process_backup_file: vi.fn() }));
 vi.mock('@/services/versioning/version-sync', () => ({
@@ -48,19 +49,15 @@ async function run(tracking_state: DriveTrackingState) {
   } as unknown as OneDriveConnector;
   const links: Record<string, string> = {};
   const result = await scan_all_drives(
-    connector,
+    make_drive_backup_run({
+      connector,
+      snapshot_id: 'od-snap-test',
+      tracking_state,
+      delta_link_by_drive: links,
+      previous_cursor: { delta_link_by_drive: {} },
+      versions: { watermarks: {}, pending: {}, rows: new Map() },
+    }),
     [{ drive_id: 'd1', drive_name: 'Documents' }],
-    'tenant-1',
-    'owner-1',
-    'od-snap-test',
-    {} as TenantContext,
-    tracking_state,
-    links,
-    { delta_link_by_drive: {} },
-    false,
-    { watermarks: {}, pending: {}, rows: new Map() },
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    () => {},
   );
   return { result, links };
 }

@@ -12,7 +12,7 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { GraphRestoreConnector } from '@/adapters/graph-restore-connector.adapter';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
@@ -68,7 +68,7 @@ async function add_attachment(
   ms = 600_000,
 ): Promise<unknown> {
   const outcome = connector
-    .add_attachment('t', OWNER, 'msg-1', {
+    .add_attachment({ tenant_id: 't', mailbox_id: OWNER }, 'msg-1', {
       name: 'Report.docx',
       content_type: 'application/octet-stream',
       content: Buffer.alloc(bytes, 1),

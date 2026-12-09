@@ -1,8 +1,11 @@
 import { WriteOutcomeUnknownError } from '@wisecom/atlas-types';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { restore_parent_path } from '@wisecom/atlas-core/services/shared/restore-destination';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { restore_parent_path } from '@wisecom/atlas-drive/restore/restore-destination';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
+  DriveRef,
+  DriveUploadOptions,
+  DriveUploadTarget,
   LargeFileContent,
   OneDriveConnector,
   OutcomeUnknownFile,
@@ -21,9 +24,8 @@ import { ensure_onedrive_folder_path } from '@/services/restore/restore-folder-p
 
 /** Where one file is restored. */
 export interface FileRestoreTarget {
-  readonly tenant_id: string;
-  readonly target_owner: string;
-  readonly drive_id: string;
+  /** The target owner's drive the entry was routed to. */
+  readonly drive: DriveRef;
   readonly folder_ids: Map<string, string>;
   readonly conflict: NonNullable<OneDriveRestoreOptions['conflict_behavior']>;
   readonly root: string;
@@ -55,9 +57,7 @@ export async function restore_onedrive_file_entry(
   try {
     const parent_id = await ensure_onedrive_folder_path(
       connector,
-      target.tenant_id,
-      target.target_owner,
-      target.drive_id,
+      target.drive,
       target_path,
       target.folder_ids,
     );
@@ -74,7 +74,7 @@ export async function restore_onedrive_file_entry(
     }
     const item_id = await upload_content(connector, entry, target, parent_id, read.content);
     logger.info(`Restored: ${target_path}/${target.file_name}`);
-    await apply_restored_file_permissions(sharing, target.drive_id, item_id, entry);
+    await apply_restored_file_permissions(sharing, target.drive.drive_id, item_id, entry);
     return { restored: true };
   } catch (err) {
     // An upload cut short by Ctrl+C is the run stopping, not a failed file (issue #682), unless the
@@ -107,26 +107,17 @@ async function upload_content(
   parent_id: string,
   content: LargeFileContent,
 ): Promise<string | undefined> {
-  if (Buffer.isBuffer(content)) {
-    return connector.upload_small_file(
-      target.tenant_id,
-      target.target_owner,
-      target.drive_id,
-      parent_id,
-      target.file_name,
-      content,
-      target.conflict,
-      entry.file_system_info,
-    );
-  }
-  return connector.upload_large_file(
-    target.tenant_id,
-    target.target_owner,
-    target.drive_id,
+  const upload_target: DriveUploadTarget = {
+    ...target.drive,
     parent_id,
-    target.file_name,
-    content,
-    target.conflict,
-    entry.file_system_info,
-  );
+    file_name: target.file_name,
+  };
+  const options: DriveUploadOptions = {
+    conflict_behavior: target.conflict,
+    file_system_info: entry.file_system_info,
+  };
+  if (Buffer.isBuffer(content)) {
+    return connector.upload_small_file(upload_target, content, options);
+  }
+  return connector.upload_large_file(upload_target, content, options);
 }

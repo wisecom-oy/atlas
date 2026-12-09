@@ -1,4 +1,4 @@
-import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { describe, expect, it, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import type {
   MailboxConnector,
@@ -54,7 +54,13 @@ async function resolve(filter: Record<string, unknown>): Promise<string[]> {
     ]),
   } as unknown as MailboxConnector;
   const ctx = {} as TenantContext;
-  const result = await resolve_snapshot_entries(ctx, repo, connector, 't', 'snap-1', filter);
+  const result = await resolve_snapshot_entries(
+    ctx,
+    repo,
+    connector,
+    { tenant_id: 't', snapshot_id: 'snap-1' },
+    filter,
+  );
   return result.entries.map((e) => e.object_id);
 }
 

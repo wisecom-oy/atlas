@@ -5,10 +5,10 @@ import type {
   SharePointSnapshotManifest,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { record_lock_policies } from '@wisecom/atlas-types/testing/lock-policy-recorder';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
-import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { record_lock_policies } from '@wisecom/atlas-types/testing/object-storage/lock-policy-recorder';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
+import { ObjectLockingStorage } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { store_version_content } from '@wisecom/atlas-drive/versioning/version-content-store';
 import type { DriveContentConnector, DriveDeltaItem } from '@wisecom/atlas-drive/drive-ports';
 import { S3SharePointDeltaCursorRepository } from '@/adapters/s3-sharepoint-delta-cursor-repository.adapter';
@@ -65,11 +65,8 @@ describe('SharePoint writes under a retained run', () => {
     } as unknown as SharePointFileVersionIndex;
 
     const content = await store_version_content(
-      SHAREPOINT_KEYS,
-      connector,
+      { keys: SHAREPOINT_KEYS, connector, ctx, owner_id: SITE },
       item,
-      SITE,
-      ctx,
       version,
     );
     await new S3SharePointManifestRepository().save(ctx, manifest);

@@ -13,11 +13,14 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { is_within_folder_scope, normalize_folder_scope } from '@/services/backup/folder-scope';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 const DRIVE_ID = 'd1';
@@ -200,7 +203,10 @@ describe('backup_onedrive with a folder scope', () => {
 
     await harness.service.backup_onedrive('t', OWNER_ID, { folder_scope: '/E2E' });
 
-    expect(harness.fetch_delta).toHaveBeenCalledWith('t', OWNER_ID, DRIVE_ID, 'delta-1');
+    expect(harness.fetch_delta).toHaveBeenCalledWith(
+      { tenant_id: 't', owner_id: OWNER_ID, drive_id: DRIVE_ID },
+      'delta-1',
+    );
   });
 
   it('re-crawls when the scope narrows, instead of resuming a drive-wide link', async () => {
@@ -208,7 +214,10 @@ describe('backup_onedrive with a folder scope', () => {
 
     await harness.service.backup_onedrive('t', OWNER_ID, { folder_scope: '/E2E' });
 
-    expect(harness.fetch_delta).toHaveBeenCalledWith('t', OWNER_ID, DRIVE_ID, undefined);
+    expect(harness.fetch_delta).toHaveBeenCalledWith(
+      { tenant_id: 't', owner_id: OWNER_ID, drive_id: DRIVE_ID },
+      undefined,
+    );
   });
 
   it('re-crawls when the scope widens, so filtered-out changes are not lost', async () => {
@@ -219,6 +228,9 @@ describe('backup_onedrive with a folder scope', () => {
 
     await harness.service.backup_onedrive('t', OWNER_ID);
 
-    expect(harness.fetch_delta).toHaveBeenCalledWith('t', OWNER_ID, DRIVE_ID, undefined);
+    expect(harness.fetch_delta).toHaveBeenCalledWith(
+      { tenant_id: 't', owner_id: OWNER_ID, drive_id: DRIVE_ID },
+      undefined,
+    );
   });
 });

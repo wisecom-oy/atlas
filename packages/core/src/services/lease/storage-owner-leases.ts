@@ -12,7 +12,7 @@ import {
   type OwnerLeaseRuntime,
 } from '@/services/lease/owner-lease-timing';
 import { RenewingOwnerLease } from '@/services/lease/renewing-owner-lease';
-import { ObjectLockingStorage } from '@/services/shared/run-object-lock';
+import { ObjectLockingStorage } from '@/services/shared/object-lock/run-object-lock';
 
 /**
  * Owner leases kept as one plaintext JSON object per workload and owner in the tenant bucket

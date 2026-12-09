@@ -3,7 +3,7 @@ import type { ResolvedUserIdentity } from '@wisecom/atlas-types';
 import {
   get_active_abort_signal,
   run_with_abort_signal,
-} from '@/services/shared/graph-request-context';
+} from '@/services/shared/graph-traffic/graph-request-context';
 import { STORED_BACKUPS_GRAPH_WAIT_MS } from '@/adapters/identity/graph-identity-lookup';
 import {
   capture_warnings,

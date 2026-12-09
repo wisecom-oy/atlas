@@ -137,7 +137,7 @@ describe('drive status commands (issue #163)', () => {
   it('checks SharePoint status under the resolved composite site id', async () => {
     await h.program.parseAsync(['sharepoint', 'status', '--site', SITE_URL], { from: 'user' });
 
-    expect(h.resolve_site).toHaveBeenCalledWith(TENANT_ID, SITE_URL);
+    expect(h.resolve_site).toHaveBeenCalledWith({ tenant_id: TENANT_ID, site_url_or_id: SITE_URL });
     expect(h.check_sharepoint_status).toHaveBeenCalledWith(TENANT_ID, SITE_ID);
   });
 

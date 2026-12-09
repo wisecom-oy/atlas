@@ -10,16 +10,16 @@ import {
   type TeamsSummaryListing,
   type TenantContext,
 } from '@wisecom/atlas-types';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
-import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/run-object-lock';
-import { type SnapshotOwnerKeys } from '@wisecom/atlas-core/services/shared/snapshot-owner-listing';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
+import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
+import { type SnapshotOwnerKeys } from '@wisecom/atlas-core/services/shared/snapshot-manifests/snapshot-owner-listing';
 import {
   decode_encrypted_json,
   is_json_record,
-} from '@wisecom/atlas-core/services/shared/stored-json-reader';
-import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
+} from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
 import { logger } from '@wisecom/atlas-core';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { all_index_keys, TEAMS_KEYS } from '@/services/shared/storage-keys';
 
 const SUMMARY_FORMAT_VERSION = 1;

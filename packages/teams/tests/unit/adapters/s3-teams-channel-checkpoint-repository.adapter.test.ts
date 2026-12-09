@@ -4,7 +4,7 @@ import { UnreadableContentError } from '@wisecom/atlas-types';
 import {
   stub_encrypted_object_store,
   type StubEncryptedObjectStore,
-} from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+} from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import { S3TeamsChannelCheckpointRepository } from '@/adapters/s3-teams-channel-checkpoint-repository.adapter';
 import {
   teams_checkpoint_head_key,

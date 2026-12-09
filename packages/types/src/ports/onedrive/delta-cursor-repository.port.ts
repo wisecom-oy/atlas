@@ -1,5 +1,5 @@
-import type { OneDriveDeltaCursor } from '../../domain/onedrive/manifest';
-import type { TenantContext } from '../tenant/context.port';
+import type { OneDriveDeltaCursor } from '@/domain/onedrive/manifest';
+import type { TenantContext } from '@/ports/tenant/context.port';
 
 export interface OneDriveDeltaCursorRepository {
   /** Loads the persisted delta cursor for a user. */

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { backup_channel } from '@/services/backup/channel-backup-processor';
 import { channel_output, make_ports, TEAM_ID, TENANT_ID } from './backup-service-harness';
 
-vi.mock('@wisecom/atlas-core/services/shared/run-object-lock', () => ({
+vi.mock('@wisecom/atlas-core/services/shared/object-lock/run-object-lock', () => ({
   apply_run_retention: vi.fn(async (ctx: unknown) => ({ ctx })),
 }));
 vi.mock('@/services/backup/channel-backup-processor', () => ({ backup_channel: vi.fn() }));

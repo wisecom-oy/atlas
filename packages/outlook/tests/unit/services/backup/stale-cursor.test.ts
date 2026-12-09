@@ -5,7 +5,7 @@ import type {
   Manifest,
 } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issues #703 and #704. A cursor that outlived its snapshot, through `delete -s` of the newest
@@ -53,7 +53,7 @@ function arrange(head: Manifest | undefined, cursor: MailboxDeltaCursor | undefi
 
 /** The delta link the run handed Graph for folder-1; undefined means a full enumeration. */
 function link_requested(harness: Harness): string | undefined {
-  return vi.mocked(harness.mock_connector.fetch_delta).mock.calls[0]?.[3];
+  return vi.mocked(harness.mock_connector.fetch_delta).mock.calls[0]?.[2];
 }
 
 function saved_cursor(harness: { mock_cursors: MailboxDeltaCursorRepository }): MailboxDeltaCursor {

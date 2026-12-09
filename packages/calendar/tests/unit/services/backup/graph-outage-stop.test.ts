@@ -13,14 +13,14 @@ import {
   ATTEMPTS_PER_RETRY_CHAIN,
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
 import {
   calendar,
   calendar_event,
   delta_of,
-} from '@wisecom/atlas-types/testing/stub-calendar-ports';
-import { calendar_rig } from '@wisecom/atlas-types/testing/stub-calendar-rig';
-import { MAILBOX } from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
+import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
+import { MAILBOX } from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 import { CalendarBackupService } from '@/services/backup/backup.service';
@@ -79,7 +79,7 @@ describe('Calendar backup under a whole-run Graph outage (issue #881)', () => {
     const graph = new GraphOutageFault();
     const read_delta = h.connector.fetch_event_delta.bind(h.connector);
     vi.spyOn(h.connector, 'fetch_event_delta').mockImplementation((...args) =>
-      args[2] === 'cal-default' ? read_delta(...args) : with_graph_retry(graph.send),
+      args[1] === 'cal-default' ? read_delta(...args) : with_graph_retry(graph.send),
     );
 
     const run = h.service.backup_calendar('tenant-1', MAILBOX).catch((err: unknown) => err);

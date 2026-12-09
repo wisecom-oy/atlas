@@ -8,7 +8,10 @@ import {
   SHAREPOINT_VERIFICATION_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import {
   execute_sharepoint_backup,
   execute_sharepoint_list_sites,
@@ -179,10 +182,10 @@ describe('execute_sharepoint_restore', () => {
       restorePermissions: true,
     });
 
-    expect(connector.resolve_site).toHaveBeenCalledWith(
-      'tenant-1',
-      'https://contoso.sharepoint.com/sites/target',
-    );
+    expect(connector.resolve_site).toHaveBeenCalledWith({
+      tenant_id: 'tenant-1',
+      site_url_or_id: 'https://contoso.sharepoint.com/sites/target',
+    });
     expect(restore_sharepoint).toHaveBeenCalledWith(
       'tenant-1',
       SITE_ID,
@@ -201,13 +204,27 @@ describe('execute_sharepoint_restore', () => {
 });
 
 describe('execute_sharepoint_verify', () => {
-  function run_verify(result: Record<string, unknown>): Promise<void> {
-    const verify_sharepoint_snapshot = vi.fn().mockResolvedValue(result);
+  const verify_sharepoint_snapshot = vi.fn();
+
+  function run_verify(result: Record<string, unknown>, fast?: boolean): Promise<void> {
+    verify_sharepoint_snapshot.mockReset().mockResolvedValue(result);
     container
       .bind(SHAREPOINT_VERIFICATION_USE_CASE_TOKEN)
       .toConstantValue({ verify_sharepoint_snapshot });
-    return execute_sharepoint_verify(container, { site: SITE_ID, snapshot: 'snap-1' });
+    return execute_sharepoint_verify(container, {
+      site: SITE_ID,
+      snapshot: 'snap-1',
+      ...(fast === undefined ? {} : { fast }),
+    });
   }
+
+  it('passes --fast to the verification use case', async () => {
+    await run_verify({ total_checked: 1, failed_file_ids: [], index_issues: [] }, true);
+
+    expect(verify_sharepoint_snapshot).toHaveBeenCalledWith(expect.anything(), SITE_ID, 'snap-1', {
+      fast: true,
+    });
+  });
 
   it('reports success when every entry passed', async () => {
     await run_verify({ total_checked: 8, failed_file_ids: [], index_issues: [] });

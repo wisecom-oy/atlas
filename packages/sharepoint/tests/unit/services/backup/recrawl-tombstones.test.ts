@@ -18,7 +18,7 @@ import {
   make_manifests,
   make_service,
 } from './backup-determinism.fixtures';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 function stored_entry(file_id: string, drive_id = 'drive-1'): SharePointManifestEntry {
   return {
@@ -68,7 +68,7 @@ function two_libraries(
       { drive_id: 'drive-1', drive_name: 'Documents' },
       { drive_id: 'drive-2', drive_name: 'Slides' },
     ]),
-    fetch_delta: vi.fn(async (_t: string, _s: string, drive_id: string) => ({
+    fetch_delta: vi.fn(async ({ drive_id }: { drive_id: string }) => ({
       drive_id,
       delta_link: `next-${drive_id}`,
       items: drive_id === 'drive-1' ? drive_1.items : [],

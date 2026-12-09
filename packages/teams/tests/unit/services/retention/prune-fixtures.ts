@@ -6,12 +6,12 @@ import type {
   TeamsThread,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import {
   in_memory_versioned_storage,
   type InMemoryVersionedStorage,
-} from '@wisecom/atlas-types/testing/in-memory-versioned-storage';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { S3TeamsChannelCheckpointRepository } from '@/adapters/s3-teams-channel-checkpoint-repository.adapter';
 import { S3TeamsChannelShardRepository } from '@/adapters/s3-teams-channel-shard-repository.adapter';

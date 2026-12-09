@@ -1,4 +1,4 @@
-import { retryable_items } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { retryable_items } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { rethrow_if_retry_exhausted } from '@wisecom/atlas-m365-graph';
 import {
   TEAMS_FORMAT_VERSION,
@@ -17,6 +17,7 @@ import type { HostedRecheck } from '@/services/backup/hosted-recheck';
 import { shard_fingerprint } from '@/services/backup/shard-fingerprint';
 import { error_message } from '@/services/shared/error-message';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
+import { channel_ref_of } from '@/services/backup/team-ref-builder';
 
 /** What a channel starts from: its previous index entry and shard, and its stored cursor state. */
 export interface ChannelStartState {
@@ -65,14 +66,12 @@ export async function backup_channel(
   channel: TeamsGraphResource,
   start: ChannelStartState,
 ): Promise<ChannelBackupOutput> {
-  const { tenant_id, team_id } = scope;
+  const channel_ref = channel_ref_of(scope, channel.id);
   const warnings: string[] = [];
   // A standard channel's members are the team's members; listing them again repeats the team list.
   const standard = channel.membershipType === 'standard';
-  const members = standard
-    ? []
-    : await scope.connector.list_channel_members(tenant_id, team_id, channel.id);
-  const tabs = await scope.connector.list_channel_tabs(tenant_id, team_id, channel.id);
+  const members = standard ? [] : await scope.connector.list_channel_members(channel_ref);
+  const tabs = await scope.connector.list_channel_tabs(channel_ref);
   const folder = await resolve_files_folder(
     scope,
     channel.id,
@@ -110,7 +109,7 @@ export async function backup_channel(
   const complete = !interrupted && retryable_items(run.state.failed_roots, channel.id).length === 0;
   const shard: TeamsChannelShard = {
     format_version: TEAMS_FORMAT_VERSION,
-    team_id,
+    team_id: scope.team_id,
     channel_id: channel.id,
     channel,
     members,
@@ -169,11 +168,7 @@ async function resolve_shared_teams(
     return undefined;
   }
   try {
-    return await scope.connector.list_channel_shared_teams(
-      scope.tenant_id,
-      scope.team_id,
-      channel.id,
-    );
+    return await scope.connector.list_channel_shared_teams(channel_ref_of(scope, channel.id));
   } catch (err) {
     rethrow_if_retry_exhausted(err);
     warnings.push(

@@ -1,4 +1,4 @@
-export { EnvelopeKeyService } from './envelope-key-service.adapter';
+export { EnvelopeKeyService } from '@/adapters/keystore/envelope-key-service.adapter';
 export {
   DEFAULT_KDF_STRATEGY,
   KDF_STRATEGIES,
@@ -6,7 +6,7 @@ export {
   ScryptKdfStrategy,
   SCRYPT_PARAMS_LENGTH,
   type KdfStrategy,
-} from './kdf-strategy';
+} from '@/adapters/keystore/kdf-strategy';
 export {
   DEK_BLOB_VERSION,
   build_header_bytes,
@@ -14,4 +14,4 @@ export {
   serialize_dek_blob,
   type DekBlobHeader,
   type ParsedDekBlob,
-} from './dek-blob-codec';
+} from '@/adapters/keystore/dek-blob-codec';

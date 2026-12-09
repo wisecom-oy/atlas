@@ -2,6 +2,7 @@ import tseslint from 'typescript-eslint';
 import checkFile from 'eslint-plugin-check-file';
 import sonarjs from 'eslint-plugin-sonarjs';
 import prettierConfig from 'eslint-config-prettier';
+import globals from 'globals';
 
 const sonarjs_code_smell_rules = {
   'sonarjs/cognitive-complexity': ['error', 15],
@@ -31,15 +32,22 @@ const type_aware_rules = {
   '@typescript-eslint/no-unnecessary-type-assertion': 'error',
 };
 
+/** The 80-line function limit, shared by package sources and `tools/` (#1043). */
+const function_length_rule = {
+  'max-lines-per-function': [
+    'error',
+    { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
+  ],
+};
+
 /**
  * Structural conventions from `.claude/CLAUDE.md` that nothing checked before.
- * Folder naming is an error because the tree is already clean. The
- * relative-import and function-length rules are warnings until their existing
- * hits are fixed, then they are promoted to errors too.
+ * Folder naming, relative imports and the function length limit are errors
+ * because the tree is clean of all three.
  */
 const structural_convention_rules = {
   'no-restricted-imports': [
-    'warn',
+    'error',
     {
       patterns: [
         {
@@ -65,10 +73,9 @@ const structural_convention_rules = {
         'Spreading into unshift throws RangeError on large arrays. Build a new array instead: [...items, ...target] has no argument limit.',
     },
   ],
-  'max-lines-per-function': [
-    'warn',
-    { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
-  ],
+  ...function_length_rule,
+  // Run-scoped values travel in a context object, not as a run of positional IDs (#1042).
+  'max-params': ['error', 6],
 };
 
 export default tseslint.config(
@@ -277,6 +284,42 @@ export default tseslint.config(
     files: ['packages/sdk/src/**/*.ts'],
     rules: {
       '@typescript-eslint/explicit-function-return-type': 'off',
+    },
+  },
+  {
+    // Developer tooling outside the workspace packages. Not type-aware, since the scripts are
+    // plain JavaScript; the complexity and size limits match packages/, because graph-tap's
+    // redactor decides what tenant data reaches a public issue and deserves the same review bar
+    // (#1048).
+    files: ['tools/**/*.{mjs,cjs,js,ts}'],
+    plugins: { sonarjs },
+    rules: {
+      ...sonarjs_code_smell_rules,
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+      ...function_length_rule,
+    },
+  },
+  {
+    // Nothing type-checks the plain scripts, so a call to a name that no longer exists would only
+    // surface at run time (#1120). ESM scripts get Node's built-in globals without the CommonJS
+    // wrapper names (`__dirname`, `require`), which are undefined in ESM. The TypeScript under
+    // tools/perf is left to its own `tsc --noEmit`, as typescript-eslint advises.
+    files: ['tools/**/*.{mjs,cjs,js}'],
+    languageOptions: {
+      globals: globals.nodeBuiltin,
+    },
+    rules: {
+      'no-undef': 'error',
+    },
+  },
+  {
+    files: ['tools/**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: globals.node,
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
     },
   },
   prettierConfig,

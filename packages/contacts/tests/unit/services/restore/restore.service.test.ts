@@ -7,8 +7,8 @@ import { AuthError } from '@wisecom/atlas-types';
 import {
   contact,
   memory_manifests,
-  tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   CONTACTS_MAILBOX,
   CONTACTS_SNAPSHOT,
@@ -17,8 +17,8 @@ import {
   type ContactsTarget,
   SOURCE_CONTACT_TAG_ID,
   stored_contact,
-} from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { ContactsRestoreService } from '@/services/restore/restore.service';
 

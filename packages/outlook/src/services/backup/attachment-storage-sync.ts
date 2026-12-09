@@ -1,11 +1,13 @@
 import type { TenantContext } from '@wisecom/atlas-types';
 import { is_unrecordable_failure } from '@/services/backup/message-payload-store';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import type { MailboxConnector, ManifestEntry, MessageAttachment } from '@wisecom/atlas-types';
+import type { ManifestEntry, MessageAttachment } from '@wisecom/atlas-types';
 import type { AttachmentEntry } from '@wisecom/atlas-types';
 import type { ObjectLockPolicy } from '@wisecom/atlas-types';
+import type { MessageCaptureScope } from '@/services/backup/mailbox-sync-run';
+import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
 /** Invoked after each attachment is stored: (done_so_far, total_attachments). */
 export type AttachmentProgressCallback = (done: number, total: number) => void;
@@ -16,15 +18,12 @@ export type AttachmentProgressCallback = (done: number, total: number) => void;
  * The optional on_progress callback fires after each attachment is processed.
  */
 export async function fetch_and_store_attachments(
-  ctx: TenantContext,
-  connector: MailboxConnector,
-  tenant_id: string,
-  owner_id: string,
+  scope: MessageCaptureScope,
   message_id: string,
   on_progress?: AttachmentProgressCallback,
-  object_lock_policy?: ObjectLockPolicy,
 ): Promise<AttachmentEntry[]> {
-  const raw = await connector.fetch_attachments(tenant_id, owner_id, message_id);
+  const { ctx, connector, owner_id, object_lock_policy } = scope;
+  const raw = await connector.fetch_attachments(owner_mailbox_ref(scope), message_id);
   const entries: AttachmentEntry[] = [];
 
   for (let i = 0; i < raw.length; i++) {
@@ -74,6 +73,14 @@ export interface PendingAttachment {
   message_id: string;
 }
 
+/** The folder state a flush fills in: entries gain attachments, failures and counts are recorded. */
+export interface AttachmentFlushState {
+  readonly entries: ManifestEntry[];
+  readonly stats: { stored: number; deduplicated: number; att_stored: number };
+  readonly pending_attachments: PendingAttachment[];
+  readonly message_errors: string[];
+}
+
 /**
  * Drains all pending attachment fetches in parallel batches of `concurrency`.
  *
@@ -92,18 +99,12 @@ export interface PendingAttachment {
  * would skip them for good (issue #434).
  */
 export async function flush_pending_attachments(
-  ctx: TenantContext,
-  connector: MailboxConnector,
-  tenant_id: string,
-  owner_id: string,
-  entries: ManifestEntry[],
-  stats: { stored: number; deduplicated: number; att_stored: number },
-  pending: PendingAttachment[],
-  message_errors: string[],
+  scope: MessageCaptureScope,
+  state: AttachmentFlushState,
   is_interrupted: () => boolean,
-  object_lock_policy?: ObjectLockPolicy,
   concurrency = DEFAULT_ATTACHMENT_CONCURRENCY,
 ): Promise<boolean> {
+  const { entries, stats, pending_attachments: pending, message_errors } = state;
   while (pending.length > 0) {
     // An interrupted run stops scheduling; what is already in flight finishes.
     if (is_interrupted()) {
@@ -113,15 +114,7 @@ export async function flush_pending_attachments(
     const batch = pending.splice(0, concurrency);
     const tasks = batch.map(async (p) => {
       try {
-        const att = await fetch_and_store_attachments(
-          ctx,
-          connector,
-          tenant_id,
-          owner_id,
-          p.message_id,
-          undefined,
-          object_lock_policy,
-        );
+        const att = await fetch_and_store_attachments(scope, p.message_id);
         if (att && att.length > 0) {
           stats.att_stored += att.length;
           entries[p.entry_index] = { ...entries[p.entry_index]!, attachments: att };

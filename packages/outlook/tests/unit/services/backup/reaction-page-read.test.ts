@@ -20,10 +20,10 @@ describe('an outlook backup capturing reactions', () => {
     const result = await harness.service.sync_mailbox('t', 'john.doe@example.com');
 
     expect(fetch_extended_properties).toHaveBeenCalledOnce();
-    expect(fetch_extended_properties).toHaveBeenCalledWith('t', 'john.doe@example.com', [
-      'msg-1',
-      'msg-2',
-    ]);
+    expect(fetch_extended_properties).toHaveBeenCalledWith(
+      { tenant_id: 't', mailbox_id: 'john.doe@example.com' },
+      ['msg-1', 'msg-2'],
+    );
     expect(result.summary.stored).toBe(2);
     expect(result.summary.warnings).toEqual([
       expect.stringContaining('reactions and pin not captured for 1 message(s)'),

@@ -6,8 +6,8 @@ import type {
 import {
   get_active_abort_signal,
   run_with_abort_signal,
-} from '@/services/shared/graph-request-context';
-import { is_graph_outage } from '@/services/shared/graph-outage-latch';
+} from '@/services/shared/graph-traffic/graph-request-context';
+import { is_graph_outage } from '@/services/shared/graph-traffic/graph-outage-latch';
 
 /**
  * How long a lookup for a command that only reads stored backups waits on Microsoft Graph before

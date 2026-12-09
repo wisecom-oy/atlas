@@ -15,12 +15,14 @@ import {
   ONEDRIVE_DELETION_USE_CASE_TOKEN,
   ONEDRIVE_QUARANTINE_USE_CASE_TOKEN,
   OUTLOOK_QUARANTINE_USE_CASE_TOKEN,
+  OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   OWNER_LEASE_TOKEN,
   SHAREPOINT_DELETION_USE_CASE_TOKEN,
   SHAREPOINT_QUARANTINE_USE_CASE_TOKEN,
   TEAMS_BACKUP_USE_CASE_TOKEN,
   TEAMS_DELETION_USE_CASE_TOKEN,
   TEAMS_QUARANTINE_USE_CASE_TOKEN,
+  TENANT_PURGE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import type { AtlasInstanceConfig } from '@wisecom/atlas-types';
 import { StorageOwnerLeases } from '@wisecom/atlas-core/services/lease/storage-owner-leases';
@@ -29,7 +31,7 @@ import { ContactsBackupService } from '@wisecom/atlas-contacts';
 import { OneDriveBackupService } from '@wisecom/atlas-onedrive';
 import { SharePointBackupService } from '@wisecom/atlas-sharepoint';
 import { create_container_from_config } from '@/container';
-import { normalize_config } from '@/instance-config';
+import { normalize_config } from '@/instance-lifecycle/instance-config';
 
 const config: AtlasInstanceConfig = {
   tenantId: randomUUID(),
@@ -60,6 +62,8 @@ const LEASE_TAKERS: readonly (readonly [string, symbol | (new (...args: never[])
   ['contacts quarantine', CONTACTS_QUARANTINE_USE_CASE_TOKEN],
   ['calendar quarantine', CALENDAR_QUARANTINE_USE_CASE_TOKEN],
   ['Teams quarantine', TEAMS_QUARANTINE_USE_CASE_TOKEN],
+  ['Outlook prune', OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN],
+  ['tenant purge', TENANT_PURGE_USE_CASE_TOKEN],
 ];
 
 describe('owner lease wiring in the SDK container (issue #623)', () => {

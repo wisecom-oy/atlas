@@ -13,7 +13,7 @@
  * Verified: 2026-05-28
  */
 
-import type { GraphServiceLimits } from './service-limits';
+import type { GraphServiceLimits } from '@/domain/graph/service-limits';
 
 export const GRAPH_SERVICE_LIMITS: GraphServiceLimits = Object.freeze({
   outlook: Object.freeze({

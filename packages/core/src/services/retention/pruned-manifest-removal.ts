@@ -73,7 +73,8 @@ async function delete_manifest_versions<M extends PrunableManifest>(
   await settle_versions(target.ctx.storage, only_keys(listing, pruned_keys), tally, {
     dry_run: writes.dry_run,
     predict: writes.dry_run
-      ? (version) => (writes.retained_manifest_keys.has(version.key) ? 'retained' : 'deleted')
+      ? (version): 'retained' | 'deleted' =>
+          writes.retained_manifest_keys.has(version.key) ? 'retained' : 'deleted'
       : undefined,
     observe: (version, outcome) =>
       outcomes.set(version.key, worse_of(outcomes.get(version.key), outcome)),

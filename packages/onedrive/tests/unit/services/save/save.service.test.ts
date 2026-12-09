@@ -1,4 +1,4 @@
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import type { Writable } from 'node:stream';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { apply_overrides, type Overrides } from '@wisecom/atlas-types/testing/apply-overrides';
@@ -7,7 +7,7 @@ import 'reflect-metadata';
 import {
   create_file_archive,
   finalize_file_archive,
-} from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+} from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 import { OneDriveSaveService } from '@/services/save/save.service';
 import {
   ONEDRIVE_MANIFEST_REPOSITORY_TOKEN,
@@ -20,30 +20,31 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import type * as FileSaveZipWriterModule from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 
-vi.mock('@wisecom/atlas-core/services/shared/file-save-zip-writer', async (import_original) => {
-  const actual =
-    await import_original<
-      typeof import('@wisecom/atlas-core/services/shared/file-save-zip-writer')
-    >();
-  const mock_archive = {
-    append: vi.fn(),
-    finalize: vi.fn().mockResolvedValue(undefined),
-    pointer: vi.fn().mockReturnValue(4096),
-  };
-  return {
-    ...actual,
-    create_file_archive: vi.fn().mockReturnValue({
-      archive: mock_archive,
-      promise: Promise.resolve(4096),
-      publish: vi.fn().mockResolvedValue(undefined),
-      abort: vi.fn().mockResolvedValue(undefined),
-    }),
-    add_file_to_archive: vi.fn().mockResolvedValue(undefined),
-    finalize_file_archive: vi.fn().mockResolvedValue(undefined),
-  };
-});
+vi.mock(
+  '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer',
+  async (import_original) => {
+    const actual = await import_original<typeof FileSaveZipWriterModule>();
+    const mock_archive = {
+      append: vi.fn(),
+      finalize: vi.fn().mockResolvedValue(undefined),
+      pointer: vi.fn().mockReturnValue(4096),
+    };
+    return {
+      ...actual,
+      create_file_archive: vi.fn().mockReturnValue({
+        archive: mock_archive,
+        promise: Promise.resolve(4096),
+        publish: vi.fn().mockResolvedValue(undefined),
+        abort: vi.fn().mockResolvedValue(undefined),
+      }),
+      add_file_to_archive: vi.fn().mockResolvedValue(undefined),
+      finalize_file_archive: vi.fn().mockResolvedValue(undefined),
+    };
+  },
+);
 vi.mock('@wisecom/atlas-drive/restore/streaming-restore', () => ({
   should_stream_restore: vi.fn().mockReturnValue(false),
   verify_streaming_checksum: vi.fn().mockReturnValue(true),

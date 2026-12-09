@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client, HTTPMessageHandler } from '@microsoft/microsoft-graph-client';
-import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   binary_graph_response,
   graph_error_response,
   queued_graph_fetch,
   throttled_graph_response,
   type QueuedGraphFetch,
-} from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   recording_throttle_coordinator,
   type RecordingThrottleCoordinator,
-} from '@wisecom/atlas-types/testing/recording-throttle-coordinator';
+} from '@wisecom/atlas-types/testing/graph-traffic/recording-throttle-coordinator';
 import { fetch_message_mime } from '@/adapters/graph-message-mime-fetcher';
 import { fetch_attachment_content } from '@/adapters/graph-attachment-content-fetcher';
 

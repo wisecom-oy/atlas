@@ -3,8 +3,8 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import type { SharePointDeltaItem } from '@wisecom/atlas-types';
 import { GraphSharePointConnector } from '@/adapters/graph-sharepoint-connector.adapter';
 
@@ -109,7 +109,11 @@ describe('GraphSharePointConnector restore writes', () => {
   it('creates a folder under the parent in the site library and returns its id', async () => {
     const { connector, calls } = connector_over(() => ({ id: 'folder-9' }));
 
-    const id = await connector.create_folder('tenant', SITE, DRIVE, 'root', 'Reports');
+    const id = await connector.create_folder(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      'root',
+      'Reports',
+    );
 
     expect(id).toBe('folder-9');
     expect(calls[0]).toMatchObject({
@@ -129,14 +133,15 @@ describe('GraphSharePointConnector restore writes', () => {
     };
 
     const id = await connector.upload_small_file(
-      'tenant',
-      SITE,
-      DRIVE,
-      'parent-1',
-      'Report.docx',
+      {
+        tenant_id: 'tenant',
+        owner_id: SITE,
+        drive_id: DRIVE,
+        parent_id: 'parent-1',
+        file_name: 'Report.docx',
+      },
       BYTES,
-      'replace',
-      captured,
+      { conflict_behavior: 'replace', file_system_info: captured },
     );
 
     expect(id).toBe('file-3');
@@ -152,13 +157,15 @@ describe('GraphSharePointConnector restore writes', () => {
     const { connector, calls } = connector_over(() => ({ uploadUrl: 'https://upload.test/s1' }));
 
     await connector.upload_large_file(
-      'tenant',
-      SITE,
-      DRIVE,
-      'root',
-      'Archive.zip',
+      {
+        tenant_id: 'tenant',
+        owner_id: SITE,
+        drive_id: DRIVE,
+        parent_id: 'root',
+        file_name: 'Archive.zip',
+      },
       Buffer.alloc(32),
-      'fail',
+      { conflict_behavior: 'fail' },
     );
 
     expect(calls).toEqual([

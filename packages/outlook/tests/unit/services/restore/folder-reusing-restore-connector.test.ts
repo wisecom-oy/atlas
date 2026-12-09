@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MailFolder, RestoreConnector } from '@wisecom/atlas-types';
+import type { MailboxRef, MailFolder, RestoreConnector } from '@wisecom/atlas-types';
 import { FolderReusingRestoreConnector } from '@/services/restore/folder-reusing-restore-connector';
 import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 
@@ -16,10 +16,10 @@ function folder(folder_id: string, display_name: string): MailFolder {
 /** Graph's behaviour: a second folder of the same name under one parent is refused. */
 function make_mailbox(existing: Record<string, MailFolder>): RestoreConnector {
   return {
-    find_child_mail_folder: vi.fn(async (_t: string, _o: string, name: string, parent?: string) => {
+    find_child_mail_folder: vi.fn(async (_mailbox: MailboxRef, name: string, parent?: string) => {
       return existing[`${parent ?? 'root'}/${name.toLowerCase()}`];
     }),
-    create_mail_folder: vi.fn(async (_t: string, _o: string, name: string, parent?: string) => {
+    create_mail_folder: vi.fn(async (_mailbox: MailboxRef, name: string, parent?: string) => {
       if (existing[`${parent ?? 'root'}/${name.toLowerCase()}`]) {
         throw new Error('ErrorFolderExists: A folder with the specified name already exists.');
       }
@@ -27,6 +27,8 @@ function make_mailbox(existing: Record<string, MailFolder>): RestoreConnector {
     }),
   } as unknown as RestoreConnector;
 }
+
+const MAILBOX: MailboxRef = { tenant_id: 't', mailbox_id: 'u' };
 
 const PREVIOUS_RUN = {
   'dest/inbox': folder('prev-inbox', 'Inbox'),
@@ -43,7 +45,17 @@ describe('FolderReusingRestoreConnector', () => {
     const mailbox = make_mailbox(PREVIOUS_RUN);
 
     await expect(
-      ensure_subfolder(mailbox, 't', 'u', 'dest', 'src-projects', FOLDER_MAP, new Map()),
+      ensure_subfolder(
+        {
+          restore_connector: mailbox,
+          tenant_id: 't',
+          target_mailbox: 'u',
+          root: { folder_id: 'dest' },
+          folder_map: FOLDER_MAP,
+          created_folders: new Map(),
+        },
+        'src-projects',
+      ),
     ).rejects.toThrow('ErrorFolderExists');
   });
 
@@ -52,13 +64,15 @@ describe('FolderReusingRestoreConnector', () => {
     const reusing = new FolderReusingRestoreConnector(mailbox);
 
     const target = await ensure_subfolder(
-      reusing,
-      't',
-      'u',
-      'dest',
+      {
+        restore_connector: reusing,
+        tenant_id: 't',
+        target_mailbox: 'u',
+        root: { folder_id: 'dest' },
+        folder_map: FOLDER_MAP,
+        created_folders: new Map(),
+      },
       'src-projects',
-      FOLDER_MAP,
-      new Map(),
     );
 
     expect(target).toBe('prev-projects');
@@ -70,12 +84,22 @@ describe('FolderReusingRestoreConnector', () => {
     const reusing = new FolderReusingRestoreConnector(mailbox);
     const created = new Map<string, string>();
 
-    await ensure_subfolder(reusing, 't', 'u', 'dest', 'src-2026', FOLDER_MAP, created);
-    const deeper = await reusing.create_mail_folder('t', 'u', 'Q1', 'new-2026');
+    await ensure_subfolder(
+      {
+        restore_connector: reusing,
+        tenant_id: 't',
+        target_mailbox: 'u',
+        root: { folder_id: 'dest' },
+        folder_map: FOLDER_MAP,
+        created_folders: created,
+      },
+      'src-2026',
+    );
+    const deeper = await reusing.create_mail_folder(MAILBOX, 'Q1', 'new-2026');
 
     expect(vi.mocked(mailbox.create_mail_folder).mock.calls).toEqual([
-      ['t', 'u', '2026', 'prev-projects'],
-      ['t', 'u', 'Q1', 'new-2026'],
+      [MAILBOX, '2026', 'prev-projects'],
+      [MAILBOX, 'Q1', 'new-2026'],
     ]);
     // Inbox, Projects and 2026 were looked up; Q1's parent was created in this run, so it was not.
     expect(mailbox.find_child_mail_folder).toHaveBeenCalledTimes(3);
@@ -85,11 +109,11 @@ describe('FolderReusingRestoreConnector', () => {
   it('reports whether a folder was found or created', async () => {
     const reusing = new FolderReusingRestoreConnector(make_mailbox(PREVIOUS_RUN));
 
-    await expect(reusing.find_or_create_mail_folder('t', 'u', 'INBOX', 'dest')).resolves.toEqual({
+    await expect(reusing.find_or_create_mail_folder(MAILBOX, 'INBOX', 'dest')).resolves.toEqual({
       folder: PREVIOUS_RUN['dest/inbox'],
       created: false,
     });
-    await expect(reusing.find_or_create_mail_folder('t', 'u', 'Sent', 'dest')).resolves.toEqual({
+    await expect(reusing.find_or_create_mail_folder(MAILBOX, 'Sent', 'dest')).resolves.toEqual({
       folder: folder('new-Sent', 'Sent'),
       created: true,
     });

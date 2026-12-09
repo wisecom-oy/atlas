@@ -13,7 +13,7 @@ import {
 import { DAMAGED_OBJECT_REASON } from '@/restore/restore-content-read';
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
 import { restore_drive_version, type DriveVersionRestoreDeps } from '@/restore/version-restore';
-import { readable_indexes } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_indexes } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },

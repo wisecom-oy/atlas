@@ -15,9 +15,17 @@ import {
   type CalendarListCommandOptions,
 } from '@/commands/calendar/data-ops.handlers';
 import {
+  execute_calendar_read,
+  type CalendarReadCommandOptions,
+} from '@/commands/calendar/catalog.handlers';
+import {
   execute_calendar_save,
   type CalendarSaveCommandOptions,
 } from '@/commands/calendar/save.handlers';
+import {
+  execute_calendar_status,
+  type CalendarStatusCommandOptions,
+} from '@/commands/calendar/status.handlers';
 import {
   collect_repeated_value,
   with_object_lock,
@@ -47,13 +55,15 @@ export function register_calendar_command(program: Command, get_container: Conta
   const group = program
     .command('calendar')
     .description(
-      'Outlook calendar backup, restore, list, verify, save, prune, and deletion commands',
+      'Outlook calendar backup, restore, list, read, verify, save, status, prune, and deletion commands',
     );
   register_calendar_backup(group, get_container);
   register_calendar_restore(group, get_container);
   register_calendar_list(group, get_container);
+  register_calendar_read(group, get_container);
   register_calendar_verify(group, get_container);
   register_calendar_save(group, get_container);
+  register_calendar_status(group, get_container);
   register_calendar_delete(group, get_container);
   register_prune_command(group, get_container, {
     workload: 'calendar',
@@ -104,10 +114,29 @@ function register_calendar_restore(group: Command, get_container: ContainerFacto
 function register_calendar_list(group: Command, get_container: ContainerFactory): void {
   const command = group
     .command('list')
-    .description('List calendar snapshots for one mailbox')
-    .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION);
+    .description('List calendar snapshots for one mailbox, or the events of one snapshot')
+    .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION)
+    .option('--all', 'with -s, show all events (default caps at 50)')
+    .option(
+      '-S, --subjects',
+      'with -s, reveal event subjects and calendar names (hidden by default for data protection)',
+    );
+  with_snapshot(command, 'list the events of this snapshot, with the IDs --event takes');
   with_tenant(command).action((options: CalendarListCommandOptions) =>
     execute_calendar_list(get_container(), options),
+  );
+}
+
+function register_calendar_read(group: Command, get_container: ContainerFactory): void {
+  const command = group
+    .command('read')
+    .description('Decrypt and display one stored event of a snapshot')
+    .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION)
+    .requiredOption('--event <id>', 'event ID from atlas calendar list -s')
+    .option('--json', 'output the stored record as JSON instead of the formatted view');
+  with_required_snapshot(command, 'snapshot containing the event');
+  with_tenant(command).action((options: CalendarReadCommandOptions) =>
+    execute_calendar_read(get_container(), options),
   );
 }
 
@@ -150,5 +179,15 @@ function register_calendar_save(group: Command, get_container: ContainerFactory)
   with_overwrite_yes(command);
   with_tenant(command).action((options: CalendarSaveCommandOptions) =>
     execute_calendar_save(get_container(), options),
+  );
+}
+
+function register_calendar_status(group: Command, get_container: ContainerFactory): void {
+  const command = group
+    .command('status')
+    .description('Check if a mailbox calendar backup is up to date (delta peek, no backup runs)')
+    .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION);
+  with_tenant(command).action((options: CalendarStatusCommandOptions) =>
+    execute_calendar_status(get_container(), options),
   );
 }

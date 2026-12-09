@@ -6,8 +6,12 @@ import 'reflect-metadata';
 import { Command } from 'commander';
 import { Container } from 'inversify';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { DELETION_USE_CASE_TOKEN, SAVE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
-import { pipe_stdin } from '@wisecom/atlas-types/testing/piped-stdin';
+import {
+  DELETION_USE_CASE_TOKEN,
+  SAVE_USE_CASE_TOKEN,
+  TENANT_PURGE_USE_CASE_TOKEN,
+} from '@wisecom/atlas-types';
+import { pipe_stdin } from '@wisecom/atlas-types/testing/process-io/piped-stdin';
 import { register_outlook_command } from '@/commands/outlook/outlook.command';
 import { register_tenant_delete_command } from '@/commands/tenant/delete.command';
 import { handle_fatal_error } from '@/fatal-error';
@@ -30,7 +34,8 @@ const DELETE_RESULT = {
 describe('confirmation prompts with stdin at EOF (issue #706)', () => {
   let program: Command;
   let save_snapshot: Mock;
-  let deletion: { delete_snapshot: Mock; purge_tenant: Mock };
+  let deletion: { delete_snapshot: Mock };
+  let purge: { purge_tenant: Mock };
   let work_dir: string;
   let existing_output: string;
   let restore_stdin: () => void = () => {};
@@ -55,15 +60,14 @@ describe('confirmation prompts with stdin at EOF (issue #706)', () => {
       interrupted: false,
       integrity_failures: [],
     });
-    deletion = {
-      delete_snapshot: vi.fn().mockResolvedValue(DELETE_RESULT),
-      purge_tenant: vi.fn().mockResolvedValue(DELETE_RESULT),
-    };
+    deletion = { delete_snapshot: vi.fn().mockResolvedValue(DELETE_RESULT) };
+    purge = { purge_tenant: vi.fn().mockResolvedValue(DELETE_RESULT) };
 
     const container = new Container();
     container.bind(ATLAS_CONFIG_TOKEN).toConstantValue({ tenant_id: 'tenant-1' });
     container.bind(SAVE_USE_CASE_TOKEN).toConstantValue({ save_snapshot, save_mailbox: vi.fn() });
     container.bind(DELETION_USE_CASE_TOKEN).toConstantValue(deletion);
+    container.bind(TENANT_PURGE_USE_CASE_TOKEN).toConstantValue(purge);
     program = new Command();
     register_outlook_command(program, () => container);
     register_tenant_delete_command(program, () => container);
@@ -106,7 +110,7 @@ describe('confirmation prompts with stdin at EOF (issue #706)', () => {
     const run_purge = run(['delete', '--purge']);
 
     await expect(run_purge).rejects.toBeInstanceOf(PromptUnansweredError);
-    expect(deletion.purge_tenant).not.toHaveBeenCalled();
+    expect(purge.purge_tenant).not.toHaveBeenCalled();
   });
 
   it('still deletes on a piped "y" answer', async () => {

@@ -7,8 +7,8 @@ import {
   type FakeConnector,
   fake_connector,
   folder,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import {
   type FolderSyncDeps,
@@ -30,7 +30,7 @@ const F1 = folder('f1', 'Contacts');
 /** Answers each photo request from `photos`, a 404 (`undefined`) for any contact not in it. */
 function answer_photos(fake: FakeConnector, photos: Map<string, Uint8Array>): string[] {
   const requested: string[] = [];
-  fake.connector.fetch_contact_photo = async (_tenant, _mailbox, _folder, contact_id) => {
+  fake.connector.fetch_contact_photo = async (_mailbox, _folder, contact_id) => {
     requested.push(contact_id);
     return photos.get(contact_id);
   };

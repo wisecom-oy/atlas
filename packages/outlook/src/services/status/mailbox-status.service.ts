@@ -1,10 +1,10 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { inject, injectable } from 'inversify';
 import type { TenantContextFactory } from '@wisecom/atlas-types';
-import type { MailboxConnector, MailFolder } from '@wisecom/atlas-types';
+import type { MailboxConnector, MailboxRef, MailFolder } from '@wisecom/atlas-types';
 import type { ManifestRepository, MailboxDeltaCursorRepository } from '@wisecom/atlas-types';
 import type { StatusUseCase, MailboxStatusResult, FolderStatus } from '@wisecom/atlas-types';
-import { assert_mailbox_exists } from '@wisecom/atlas-core/services/shared/mailbox-assertions';
+import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
 import {
   TENANT_CONTEXT_FACTORY_TOKEN,
   MAILBOX_CONNECTOR_TOKEN,
@@ -13,6 +13,7 @@ import {
 } from '@wisecom/atlas-types';
 import { peek_folder_or_record_error } from '@/services/status/folder-delta-peek';
 import { resumable_delta_links } from '@/services/shared/resumable-delta-links';
+import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
 /** The status row for a folder with no saved delta link. */
 function never_backed_up_folder(folder: MailFolder): FolderStatus {
@@ -43,7 +44,8 @@ export class MailboxStatusService implements StatusUseCase {
    */
   async check_mailbox_status(tenant_id: string, owner_id: string): Promise<MailboxStatusResult> {
     owner_id = normalize_owner_id(owner_id);
-    await assert_mailbox_exists(this._connector, tenant_id, owner_id);
+    const mailbox = owner_mailbox_ref({ tenant_id, owner_id });
+    await assert_mailbox_exists(this._connector, mailbox);
 
     const ctx = await this._tenant_factory.create_readonly(tenant_id);
     try {
@@ -61,13 +63,8 @@ export class MailboxStatusService implements StatusUseCase {
         head?.id_format === 'immutable' ? head.delta_links : {},
       );
 
-      const all_folders = await this._connector.list_mail_folders(tenant_id, owner_id);
-      const folder_statuses = await this.peek_all_folders(
-        tenant_id,
-        owner_id,
-        all_folders,
-        saved_links,
-      );
+      const all_folders = await this._connector.list_mail_folders(mailbox);
+      const folder_statuses = await this.peek_all_folders(mailbox, all_folders, saved_links);
 
       const total_pending = folder_statuses.reduce(
         (sum, f) => sum + f.pending_new + f.pending_removed,
@@ -93,8 +90,7 @@ export class MailboxStatusService implements StatusUseCase {
   }
 
   private async peek_all_folders(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     folders: MailFolder[],
     saved_links: Record<string, string>,
   ): Promise<FolderStatus[]> {
@@ -103,13 +99,7 @@ export class MailboxStatusService implements StatusUseCase {
       const delta_link = saved_links[folder.folder_id];
       results.push(
         delta_link
-          ? await peek_folder_or_record_error(
-              this._connector,
-              tenant_id,
-              owner_id,
-              folder,
-              delta_link,
-            )
+          ? await peek_folder_or_record_error(this._connector, mailbox, folder, delta_link)
           : never_backed_up_folder(folder),
       );
     }

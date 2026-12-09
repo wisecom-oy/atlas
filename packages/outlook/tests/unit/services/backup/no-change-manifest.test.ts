@@ -5,7 +5,7 @@ import type {
   Manifest,
 } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness, make_delta } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issue #370. Outlook backup wrote a snapshot manifest on every run, including runs where the
@@ -85,8 +85,7 @@ describe('an outlook backup that captured nothing', () => {
 
     // Resumed rather than re-enumerated: the link it was given is the one it asked Graph with.
     expect(harness.mock_connector.fetch_delta).toHaveBeenCalledWith(
-      'test-tenant',
-      'john.doe@example.com',
+      { tenant_id: 'test-tenant', mailbox_id: 'john.doe@example.com' },
       'folder-1',
       'https://delta/from-manifest',
       expect.anything(),

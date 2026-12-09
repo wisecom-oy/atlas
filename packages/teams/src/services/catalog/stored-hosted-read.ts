@@ -1,4 +1,4 @@
-import { read_stored_item } from '@wisecom/atlas-core/services/shared/stored-item-read';
+import { read_stored_item } from '@wisecom/atlas-core/services/shared/stored-objects/stored-item-read';
 import {
   NotFoundError,
   type TeamsChannelShard,

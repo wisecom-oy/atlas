@@ -9,7 +9,10 @@ import {
   type StatsUseCase,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import { register_stats_command } from '@/commands/stats/stats.command';
 import { bucket_stats, drive_stats, mailbox_stats } from './stats-fixtures';
 
@@ -115,10 +118,10 @@ describe('atlas stats service selection', () => {
   it('resolves a --site URL through the SharePoint connector', async () => {
     await run('--site', 'https://contoso.sharepoint.com/sites/example');
 
-    expect(resolve_site).toHaveBeenCalledWith(
-      'tenant-1',
-      'https://contoso.sharepoint.com/sites/example',
-    );
+    expect(resolve_site).toHaveBeenCalledWith({
+      tenant_id: 'tenant-1',
+      site_url_or_id: 'https://contoso.sharepoint.com/sites/example',
+    });
     expect(stats.get_sharepoint_stats).toHaveBeenCalledWith('tenant-1', SITE_ID);
   });
 

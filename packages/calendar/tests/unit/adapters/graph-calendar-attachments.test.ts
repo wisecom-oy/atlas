@@ -2,7 +2,10 @@ import 'reflect-metadata';
 
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { describe, expect, it } from 'vitest';
-import { stub_graph_client, type GraphCall } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  stub_graph_client,
+  type GraphCall,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 
 import {
   fetch_attachment_content,

@@ -6,12 +6,12 @@
  */
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { create_contact_folder } from '@/adapters/graph-contacts-folders';
 import { create_contact, upload_contact_photo } from '@/adapters/graph-contacts-items';
 

@@ -1,8 +1,9 @@
-import type { FolderStatus, MailboxConnector, MailFolder } from '@wisecom/atlas-types';
+import type { FolderStatus, MailboxConnector, MailboxRef, MailFolder } from '@wisecom/atlas-types';
 import {
   describe_peek_error,
   rethrow_if_peek_fatal,
-} from '@wisecom/atlas-core/services/shared/status-peek-error';
+} from '@wisecom/atlas-core/services/shared/status-peek/status-peek-error';
+import { STATUS_PEEK_MAX_PAGES } from '@wisecom/atlas-core/services/shared/status-peek/status-peek-limits';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 
 /**
@@ -11,19 +12,10 @@ import { logger } from '@wisecom/atlas-core/utils/logger';
  */
 export const STATUS_PEEK_PAGE_SIZE = 50;
 
-/**
- * Pages a status peek reads per folder before it stops and reports its count as a lower bound.
- * Counting exactly would mean downloading every pending message body, which is the backup's job;
- * 5 pages (up to 250 changes) answers "how much is waiting" for any routine incremental and caps
- * a folder whose delta was reset to a few requests.
- */
-export const STATUS_PEEK_MAX_PAGES = 5;
-
 /** Reads a folder's pending delta, up to the page cap, without saving the advanced link. */
 export async function peek_folder_delta(
   connector: MailboxConnector,
-  tenant_id: string,
-  owner_id: string,
+  mailbox: MailboxRef,
   folder: MailFolder,
   delta_link: string,
 ): Promise<FolderStatus> {
@@ -31,8 +23,7 @@ export async function peek_folder_delta(
   let stopped_at_cap = false;
 
   const result = await connector.fetch_delta(
-    tenant_id,
-    owner_id,
+    mailbox,
     folder.folder_id,
     delta_link,
     (page_num, _total, page_messages) => {
@@ -62,13 +53,12 @@ export async function peek_folder_delta(
  */
 export async function peek_folder_or_record_error(
   connector: MailboxConnector,
-  tenant_id: string,
-  owner_id: string,
+  mailbox: MailboxRef,
   folder: MailFolder,
   delta_link: string,
 ): Promise<FolderStatus> {
   try {
-    return await peek_folder_delta(connector, tenant_id, owner_id, folder, delta_link);
+    return await peek_folder_delta(connector, mailbox, folder, delta_link);
   } catch (err) {
     rethrow_if_peek_fatal(err);
     const peek_error = describe_peek_error(err);

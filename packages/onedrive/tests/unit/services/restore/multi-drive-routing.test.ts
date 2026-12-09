@@ -6,7 +6,7 @@
  * every upload succeeded against real folder ids.
  */
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type {
@@ -18,7 +18,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { OneDriveRestoreService } from '@/services/restore/restore.service';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 const CONTENT = Buffer.from('file-content');
 const CHECKSUM = createHash('sha256').update(CONTENT).digest('hex');
@@ -75,7 +75,7 @@ function make_harness(entries: OneDriveManifestEntry[], target_drives: string[])
     create_folder: vi
       .fn()
       .mockImplementation(
-        async (_t: string, _o: string, drive_id: string, _p: string, name: string) =>
+        async ({ drive_id }: { drive_id: string }, _p: string, name: string) =>
           `${drive_id}/${String(name)}`,
       ),
     upload_small_file: vi.fn().mockResolvedValue(undefined),
@@ -96,7 +96,7 @@ function make_harness(entries: OneDriveManifestEntry[], target_drives: string[])
 
 /** The drive id each upload was addressed to, in call order. */
 function upload_drives(connector: OneDriveConnector): string[] {
-  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => String(call[2]));
+  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => String(call[0].drive_id));
 }
 
 describe('a snapshot spanning two drives', () => {
@@ -157,5 +157,10 @@ describe('a snapshot spanning two drives', () => {
 
     expect(result.files_restored).toBe(2);
     expect(upload_drives(connector)).toEqual(['drive-target', 'drive-target']);
+    const targets = vi.mocked(connector.upload_small_file).mock.calls.map(([target]) => target);
+    expect(targets.map((target) => [target.tenant_id, target.owner_id])).toEqual([
+      ['tenant-1', 'owner-2'],
+      ['tenant-1', 'owner-2'],
+    ]);
   });
 });

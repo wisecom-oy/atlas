@@ -10,13 +10,14 @@
 
 import { describe, it, expect, vi, type Mock } from 'vitest';
 import type { OneDriveConnector, OneDriveDeltaItem, TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import {
   process_delta_item,
   type DriveTrackingState,
   type VersionStats,
 } from '@/services/backup/delta-item-processor';
 import type { RunVersionCollector } from '@/services/versioning/version-sync';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 function make_item(overrides: Partial<OneDriveDeltaItem> = {}): OneDriveDeltaItem {
   return {
@@ -72,15 +73,15 @@ async function run(item: OneDriveDeltaItem) {
   };
 
   const outcome = await process_delta_item(
-    connector,
+    make_drive_backup_run({
+      connector,
+      ctx: make_context(),
+      tracking_state: make_state(),
+      version_stats,
+      on_version_stats_update: () => undefined,
+      versions,
+    }),
     item,
-    'owner-1',
-    'snap-1',
-    make_context(),
-    make_state(),
-    version_stats,
-    () => undefined,
-    versions,
   );
 
   return { outcome, download };

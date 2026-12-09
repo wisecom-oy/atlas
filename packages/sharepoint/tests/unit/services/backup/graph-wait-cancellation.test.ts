@@ -13,7 +13,10 @@ import type {
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { SharePointBackupService } from '@/services/backup/backup.service';
 import { SharePointSiteTreeBackupService } from '@/services/backup/site-tree-backup.service';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 /** A Graph call throttled with `Retry-After: 360`, which on its own waits six minutes. */

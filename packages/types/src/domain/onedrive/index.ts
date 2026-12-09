@@ -6,4 +6,4 @@ export type {
   OneDriveFileVersionIndex,
   OneDriveDeltaCursor,
   OneDriveVersionWatermark,
-} from './manifest';
+} from '@/domain/onedrive/manifest';

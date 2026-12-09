@@ -3,4 +3,4 @@ export type {
   TenantContextFactory,
   TenantStorageContext,
   TenantCryptoContext,
-} from './context.port';
+} from '@/ports/tenant/context.port';

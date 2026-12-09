@@ -44,7 +44,10 @@ describe('GraphRestoreConnector', () => {
         totalItemCount: 0,
       });
 
-      const result = await connector.create_mail_folder('t', 'user@test.com', 'Restore-2026-03-08');
+      const result = await connector.create_mail_folder(
+        { tenant_id: 't', mailbox_id: 'user@test.com' },
+        'Restore-2026-03-08',
+      );
 
       expect(result.folder_id).toBe('new-folder-id');
       expect(result.display_name).toBe('Restore-2026-03-08');
@@ -57,7 +60,11 @@ describe('GraphRestoreConnector', () => {
         displayName: 'Inbox',
       });
 
-      await connector.create_mail_folder('t', 'user@test.com', 'Inbox', 'parent-id');
+      await connector.create_mail_folder(
+        { tenant_id: 't', mailbox_id: 'user@test.com' },
+        'Inbox',
+        'parent-id',
+      );
 
       expect(mock_client.api).toHaveBeenCalledWith(
         '/users/user@test.com/mailFolders/parent-id/childFolders',
@@ -69,9 +76,13 @@ describe('GraphRestoreConnector', () => {
     it('creates a message and returns the ID', async () => {
       mock_client.post.mockResolvedValue({ id: 'new-msg-id' });
 
-      const msg_id = await connector.create_message('t', 'user@test.com', 'folder-1', {
-        subject: 'Test',
-      });
+      const msg_id = await connector.create_message(
+        { tenant_id: 't', mailbox_id: 'user@test.com' },
+        'folder-1',
+        {
+          subject: 'Test',
+        },
+      );
 
       expect(msg_id).toBe('new-msg-id');
       expect(mock_client.api).toHaveBeenCalledWith(
@@ -83,7 +94,9 @@ describe('GraphRestoreConnector', () => {
       mock_client.post.mockResolvedValue({});
 
       await expect(
-        connector.create_message('t', 'user@test.com', 'f1', { subject: 'Test' }),
+        connector.create_message({ tenant_id: 't', mailbox_id: 'user@test.com' }, 'f1', {
+          subject: 'Test',
+        }),
       ).rejects.toThrow('Graph returned no message ID');
     });
   });
@@ -93,7 +106,7 @@ describe('GraphRestoreConnector', () => {
       mock_client.post.mockResolvedValue({});
       const content = Buffer.from('file-data');
 
-      await connector.add_attachment('t', 'user@test.com', 'msg-1', {
+      await connector.add_attachment({ tenant_id: 't', mailbox_id: 'user@test.com' }, 'msg-1', {
         name: 'doc.pdf',
         content_type: 'application/pdf',
         content,
@@ -115,7 +128,7 @@ describe('GraphRestoreConnector', () => {
     it('includes contentId in payload for inline attachments with content_id', async () => {
       mock_client.post.mockResolvedValue({});
 
-      await connector.add_attachment('t', 'user@test.com', 'msg-1', {
+      await connector.add_attachment({ tenant_id: 't', mailbox_id: 'user@test.com' }, 'msg-1', {
         name: 'logo.png',
         content_type: 'image/png',
         content: Buffer.from('png-data'),
@@ -134,7 +147,7 @@ describe('GraphRestoreConnector', () => {
     it('omits contentId from payload when content_id is not set', async () => {
       mock_client.post.mockResolvedValue({});
 
-      await connector.add_attachment('t', 'user@test.com', 'msg-1', {
+      await connector.add_attachment({ tenant_id: 't', mailbox_id: 'user@test.com' }, 'msg-1', {
         name: 'file.pdf',
         content_type: 'application/pdf',
         content: Buffer.from('pdf-data'),
@@ -154,8 +167,7 @@ describe('GraphRestoreConnector', () => {
       });
 
       const session = await connector.create_upload_session(
-        't',
-        'user@test.com',
+        { tenant_id: 't', mailbox_id: 'user@test.com' },
         'msg-1',
         'bigfile.zip',
         10_000_000,

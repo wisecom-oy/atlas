@@ -6,9 +6,9 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { UnreadableContentError, UnsupportedFormatVersionError } from '@wisecom/atlas-types';
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/absent-object';
-import { write_encrypted_json_text } from '@wisecom/atlas-core/services/shared/stored-json-writer';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
+import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
+import { write_encrypted_json_text } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { canonical_json } from '@/services/shared/canonical-json';
 import { assert_shard_shape } from '@/services/shared/teams-object-shape';

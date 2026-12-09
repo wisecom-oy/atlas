@@ -19,9 +19,13 @@ import {
 import { resolve_tenant_id } from '@/commands/onedrive/command.handlers';
 import { resolve_owner, resolve_stored_owner } from '@/commands/shared/owner-resolution';
 import type { ContactsTenantOptions } from '@/commands/contacts/command.handlers';
+import { execute_contacts_list_entries } from '@/commands/contacts/catalog.handlers';
 
 export interface ContactsListCommandOptions extends ContactsTenantOptions {
   mailbox: string;
+  snapshot?: string;
+  all?: boolean;
+  names?: boolean;
 }
 
 export interface ContactsDeleteCommandOptions extends ContactsTenantOptions {
@@ -42,11 +46,18 @@ const snapshot_columns: TableColumn<SnapshotRow>[] = [
   { key: 'total_contacts', header: 'Contacts', align: 'right' },
 ];
 
-/** Lists a mailbox's contacts snapshots, newest first. */
+/** Lists a mailbox's contacts snapshots newest first, or with `-s` the contacts of one snapshot. */
 export async function execute_contacts_list(
   container: Container,
   options: ContactsListCommandOptions,
 ): Promise<void> {
+  if (options.snapshot !== undefined) {
+    await execute_contacts_list_entries(container, { ...options, snapshot: options.snapshot });
+    return;
+  }
+  if (options.all === true || options.names === true) {
+    logger.warn('--all and -N apply only with -s; listing snapshots');
+  }
   const tenant_id = resolve_tenant_id(container, options);
   const mailbox = await resolve_stored_owner(container, tenant_id, options.mailbox);
   const catalog = container.get<ContactsCatalogUseCase>(CONTACTS_CATALOG_USE_CASE_TOKEN);

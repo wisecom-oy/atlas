@@ -52,7 +52,7 @@ export const CONFIG_KEYS: readonly ConfigKeySpec[] = [
     field: 's3_endpoint',
     secret: false,
     description: 'S3-compatible endpoint URL',
-    validate: (v) => {
+    validate: (v): string | null => {
       try {
         const url = new URL(v);
         return url.protocol === 'http:' || url.protocol === 'https:'

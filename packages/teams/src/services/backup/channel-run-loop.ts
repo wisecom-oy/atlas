@@ -1,8 +1,8 @@
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { setMaxListeners } from 'node:events';
-import { retryable_items } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import { retryable_items } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import {
   AuthError,
@@ -134,7 +134,7 @@ function link_pool_signal(
   controller: AbortController,
 ): () => void {
   if (parent === undefined) return () => undefined;
-  const forward = () => controller.abort(parent.reason);
+  const forward = (): void => controller.abort(parent.reason);
   if (parent.aborted) forward();
   parent.addEventListener('abort', forward, { once: true });
   return () => parent.removeEventListener('abort', forward);

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { graph_error, stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  graph_error,
+  stub_graph_client,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import {
   graph_create_item_link,
   graph_grant_item_access,

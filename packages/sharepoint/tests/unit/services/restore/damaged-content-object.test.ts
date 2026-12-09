@@ -5,7 +5,7 @@
  * A key that does not unwrap still stops the run before anything is written.
  */
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { drive_chain_reads } from '@wisecom/atlas-types/testing/stub-drive-manifest-chain';
+import { drive_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-drive-manifest-chain';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -15,9 +15,9 @@ import {
   type SharePointSiteConnector,
   type TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { SharePointRestoreService } from '@/services/restore/restore.service';
-import { readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { readable_manifests } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -101,7 +101,7 @@ function make_harness(damage: Damage, open_context?: () => Promise<unknown>) {
 
 /** File names the restore uploaded, in order. */
 function uploaded_names(connector: SharePointSiteConnector): string[] {
-  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => call[4]);
+  return vi.mocked(connector.upload_small_file).mock.calls.map((call) => call[0].file_name);
 }
 
 describe('SharePoint restore past one damaged content object (issue #712)', () => {

@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { describe, it, expect, vi } from 'vitest';
 import type { MailboxConnector, MailMessage, TenantContext } from '@wisecom/atlas-types';
 import { AuthError } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import {
   capture_page_extended_properties,
   store_single_message,
@@ -79,14 +79,16 @@ describe('reaction capture on backup (issues #481, #513)', () => {
         ]),
     );
 
-    const result = await capture_page_extended_properties(connector, 't', 'owner', PAGE);
+    const result = await capture_page_extended_properties(
+      { connector, tenant_id: 't', owner_id: 'owner' },
+      PAGE,
+    );
 
     expect(connector.fetch_extended_properties).toHaveBeenCalledOnce();
-    expect(connector.fetch_extended_properties).toHaveBeenCalledWith('t', 'owner', [
-      'msg-1',
-      'msg-2',
-      'msg-3',
-    ]);
+    expect(connector.fetch_extended_properties).toHaveBeenCalledWith(
+      { tenant_id: 't', mailbox_id: 'owner' },
+      ['msg-1', 'msg-2', 'msg-3'],
+    );
     expect(result.by_message.get('msg-1')?.reaction_properties).toEqual(REACTIONS);
     expect(result.failed).toBe(1);
   });
@@ -94,7 +96,10 @@ describe('reaction capture on backup (issues #481, #513)', () => {
   it('counts every message on the page when the read fails, and keeps the messages', async () => {
     const connector = connector_with(() => Promise.reject(new Error('Graph 503')));
 
-    const result = await capture_page_extended_properties(connector, 't', 'owner', PAGE);
+    const result = await capture_page_extended_properties(
+      { connector, tenant_id: 't', owner_id: 'owner' },
+      PAGE,
+    );
 
     expect(result.by_message.size).toBe(0);
     expect(result.failed).toBe(3);
@@ -104,7 +109,7 @@ describe('reaction capture on backup (issues #481, #513)', () => {
     const connector = connector_with(async () => undefined);
 
     await expect(
-      capture_page_extended_properties(connector, 't', 'owner', PAGE),
+      capture_page_extended_properties({ connector, tenant_id: 't', owner_id: 'owner' }, PAGE),
     ).resolves.toMatchObject({
       failed: 0,
     });
@@ -113,7 +118,7 @@ describe('reaction capture on backup (issues #481, #513)', () => {
   it('propagates a permission failure instead of silently dropping reactions', async () => {
     const connector = connector_with(() => Promise.reject(new AuthError('denied')));
     await expect(
-      capture_page_extended_properties(connector, 't', 'owner', PAGE),
+      capture_page_extended_properties({ connector, tenant_id: 't', owner_id: 'owner' }, PAGE),
     ).rejects.toBeInstanceOf(AuthError);
   });
 });

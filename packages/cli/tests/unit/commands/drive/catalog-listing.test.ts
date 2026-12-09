@@ -11,7 +11,10 @@ import {
   type OneDriveFileVersionRecord,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import { register_onedrive_command } from '@/commands/onedrive/onedrive.command';
 import { register_sharepoint_command } from '@/commands/sharepoint/sharepoint.command';
 

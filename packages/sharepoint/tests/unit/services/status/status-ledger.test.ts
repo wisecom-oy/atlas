@@ -8,8 +8,8 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { SharePointStatusService } from '@/services/status/status.service';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
-import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 
 const TENANT_ID = 'tenant-1';
 const SITE_ID =

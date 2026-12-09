@@ -5,7 +5,7 @@ import {
   ATTEMPTS_PER_RETRY_CHAIN,
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
 import { fetch_message_extended_properties } from '@/adapters/graph-message-extended-property-fetcher';
 
 /**

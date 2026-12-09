@@ -32,6 +32,27 @@ describe('teams verify result', () => {
     vi.restoreAllMocks();
   });
 
+  it('passes --fast to the verification use case (issue #1052)', async () => {
+    verify_teams_snapshot.mockResolvedValueOnce({
+      snapshot_id: 'snap',
+      total_checked: 0,
+      passed: 0,
+      failed_storage_keys: [],
+      missing_storage_keys: [],
+      unsupported_storage_keys: [],
+      interrupted: false,
+    } satisfies TeamsVerificationResult);
+
+    await execute_teams_verify(container, {
+      tenant: TENANT,
+      team: 'team-a',
+      snapshot: 'snap',
+      fast: true,
+    });
+
+    expect(verify_teams_snapshot).toHaveBeenCalledWith(TENANT, 'team-a', 'snap', { fast: true });
+  });
+
   it('counts a newer-format shard as an unsupported failure, not a blob mismatch (P12)', async () => {
     const result: TeamsVerificationResult = {
       snapshot_id: 'teams-snap-2000-bbbbbb',

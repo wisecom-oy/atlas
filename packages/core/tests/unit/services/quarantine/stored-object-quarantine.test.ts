@@ -6,8 +6,8 @@ import {
   UnreadableObjectsError,
   UnsupportedFormatVersionError,
 } from '@wisecom/atlas-types';
-import { read_encrypted_json } from '@/services/shared/stored-json-reader';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { read_encrypted_json } from '@/services/shared/stored-objects/stored-json-reader';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import {
   quarantine_unreadable_object,
   type QuarantineTarget,

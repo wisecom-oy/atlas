@@ -31,7 +31,7 @@ import type {
 import { logger } from '@/utils/logger';
 import { ATLAS_CONFIG_TOKEN, type S3Config } from '@/utils/config';
 import { storage_endpoint_fingerprint } from '@/services/stats/storage-endpoint-fingerprint';
-import { sum_entry_bytes } from '@/services/stats/stats-summary-aggregator';
+import { sum_entry_bytes } from '@/services/stats/outlook-summary-aggregator';
 import { require_every_summary } from '@/services/stats/require-every-summary';
 import { run_usage_listing } from '@/services/stats/storage-usage-run';
 import {
@@ -59,6 +59,7 @@ const WORKLOAD_ORDER: readonly StorageUsageWorkload[] = [
 
 @injectable()
 export class StorageUsageService implements StorageUsageUseCase {
+  // eslint-disable-next-line max-params -- DI constructor: one injected port per parameter
   constructor(
     @inject(STORAGE_INVENTORY_FACTORY_TOKEN)
     private readonly _open_inventory: StorageInventoryFactory,

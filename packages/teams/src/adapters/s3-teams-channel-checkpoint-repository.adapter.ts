@@ -8,9 +8,9 @@ import type {
 } from '@wisecom/atlas-types';
 import { UnreadableContentError } from '@wisecom/atlas-types';
 import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/concurrency-semaphore';
-import { load_encrypted_json } from '@wisecom/atlas-core/services/shared/encrypted-state-reader';
-import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-json-writer';
-import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/run-object-lock';
+import { load_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/encrypted-state-reader';
+import { write_encrypted_json } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-writer';
+import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import {
   assert_checkpoint_head_shape,
   assert_checkpoint_hosted_entry_shape,

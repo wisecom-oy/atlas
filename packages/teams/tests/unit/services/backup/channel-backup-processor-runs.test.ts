@@ -79,9 +79,7 @@ describe('backup_channel read modes', () => {
     );
 
     expect(connector.fetch_message_delta_page).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       'stored-link',
     );
     expect(output.shard.read_mode).toBe('delta');
@@ -100,9 +98,7 @@ describe('backup_channel read modes', () => {
     );
 
     expect(connector.fetch_message_delta_page).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       undefined,
     );
     expect(output.shard.read_mode).toBe('full');
@@ -178,9 +174,7 @@ describe('backup_channel retries and link retention', () => {
     );
 
     expect(connector.get_channel_message).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       'm9',
     );
     expect(Object.keys(output.failed_roots)).toEqual([]);

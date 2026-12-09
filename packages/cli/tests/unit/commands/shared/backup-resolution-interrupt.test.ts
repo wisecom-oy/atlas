@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Container } from 'inversify';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
-import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   BACKUP_USE_CASE_TOKEN,
   CALENDAR_BACKUP_USE_CASE_TOKEN,

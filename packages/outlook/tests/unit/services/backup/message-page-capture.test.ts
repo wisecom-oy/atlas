@@ -1,13 +1,13 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { AuthError, StorageFullError } from '@wisecom/atlas-types';
 import type { MailboxConnector, MailMessage } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import {
   capture_page_messages,
   MESSAGE_CAPTURE_CONCURRENCY,
   type PageCapture,
 } from '@/services/backup/message-page-capture';
-import type { MessageCaptureScope } from '@/services/backup/folder-message-processor';
+import type { MessageCaptureScope } from '@/services/backup/mailbox-sync-run';
 import {
   deferred,
   mime_of,
@@ -33,14 +33,12 @@ interface HeldReads {
 function held_reads(): HeldReads {
   const reads = new Map<string, Deferred<Buffer>>();
   const started: string[] = [];
-  const fetch_mime = vi.fn<NonNullable<MailboxConnector['fetch_mime']>>(
-    (_tenant, _owner, message_id) => {
-      const read = deferred<Buffer>();
-      reads.set(message_id, read);
-      started.push(message_id);
-      return read.promise;
-    },
-  );
+  const fetch_mime = vi.fn<NonNullable<MailboxConnector['fetch_mime']>>((_mailbox, message_id) => {
+    const read = deferred<Buffer>();
+    reads.set(message_id, read);
+    started.push(message_id);
+    return read.promise;
+  });
   return {
     fetch_mime,
     started,

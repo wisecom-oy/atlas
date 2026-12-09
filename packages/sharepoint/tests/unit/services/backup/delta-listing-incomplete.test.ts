@@ -6,14 +6,14 @@ import type {
   SharePointDeltaCursor,
   SharePointSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,
   type StubDriveDelta,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-listing-end';
+import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 
 import { SharePointBackupService } from '@/services/backup/backup.service';
 
@@ -74,7 +74,7 @@ function harness() {
         drive_id: library.drive_id,
         drive_name: library.drive_id,
       })),
-    fetch_delta: async (_tenant: string, _site: string, drive_id: string, link?: string) =>
+    fetch_delta: async ({ drive_id }: { drive_id: string }, link?: string) =>
       read_library(drive_id, link),
     fetch_item_by_id: async () => undefined,
     download_file_content: async (item: { item_id: string; etag?: string }) =>

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { restore_one_entry } from '@/services/restore/restore-execution-orchestrator';
 import type { ManifestEntry, RestoreConnector } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { sha } from './mime-entry.fixtures';
 import {
   HTML_BODY_PART,
@@ -47,15 +47,17 @@ async function restore_and_read_properties(mime: Buffer): Promise<Map<string, st
   const restore_connector = make_restore_connector();
 
   await restore_one_entry(
-    ctx,
-    restore_connector,
-    'tenant-1',
-    'john.doe@example.com',
+    {
+      ctx,
+      restore_connector,
+      tenant_id: 'tenant-1',
+      target_mailbox: 'john.doe@example.com',
+    },
     'target-folder',
     build_mime_entry(mime),
   );
 
-  const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![3];
+  const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![2];
   const properties = payload['singleValueExtendedProperties'] as { id: string; value: string }[];
   return new Map(properties.map((property) => [property.id, property.value]));
 }
@@ -74,8 +76,6 @@ function make_restore_connector(): RestoreConnector {
     add_attachment: vi.fn(),
     create_upload_session: vi.fn(),
     upload_attachment_chunk: vi.fn(),
-    count_folder_messages: vi.fn(),
-    list_folder_messages: vi.fn(),
   };
 }
 
@@ -85,17 +85,19 @@ describe('restore of a meeting response captured as MIME', () => {
     const restore_connector = make_restore_connector();
 
     const outcome = await restore_one_entry(
-      ctx,
-      restore_connector,
-      'tenant-1',
-      'john.doe@example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'tenant-1',
+        target_mailbox: 'john.doe@example.com',
+      },
       'target-folder',
       MEETING_RESPONSE_ENTRY,
     );
 
     const uploaded = vi
       .mocked(restore_connector.add_attachment)
-      .mock.calls.map(([, , , attachment]) => `${attachment.name} (${attachment.content_type})`);
+      .mock.calls.map(([, , attachment]) => `${attachment.name} (${attachment.content_type})`);
     expect(uploaded).toEqual(['invite.ics (application/ics)']);
     expect(outcome.report.attachments_expected).toEqual({ file: 1, inline: 0 });
     expect(outcome.report.attachments_uploaded).toEqual({ file: 1, inline: 0 });
@@ -106,15 +108,17 @@ describe('restore of a meeting response captured as MIME', () => {
     const restore_connector = make_restore_connector();
 
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'tenant-1',
-      'john.doe@example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'tenant-1',
+        target_mailbox: 'john.doe@example.com',
+      },
       'target-folder',
       MEETING_RESPONSE_ENTRY,
     );
 
-    const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![3];
+    const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![2];
     expect(payload['body']).toEqual({
       contentType: 'html',
       content: expect.stringContaining('<p>Jane Roe has accepted this invitation.</p>'),

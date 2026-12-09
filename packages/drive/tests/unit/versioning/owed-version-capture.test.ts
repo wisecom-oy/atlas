@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
 import type { DriveContentConnector, DriveDeltaItem, DriveFileVersion } from '@/drive-ports';
 import { build_drive_storage_keys } from '@/shared/storage-keys';
 import { capture_owed_file_versions } from '@/versioning/owed-version-capture';
@@ -45,12 +45,8 @@ async function capture(
 ): Promise<unknown> {
   const { ctx } = in_memory_tenant_context();
   return await capture_owed_file_versions(
-    KEYS,
-    connector,
+    { keys: KEYS, connector, ctx, owner_id: 'owner-1', snapshot_id: 'snap-1' },
     ITEM,
-    'owner-1',
-    'snap-1',
-    ctx,
     versions,
     content_deduplicated,
   );

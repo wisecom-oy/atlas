@@ -1,9 +1,9 @@
 import { Container } from 'inversify';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { RateLimitedGraphConnector } from '@wisecom/atlas-m365-graph';
-import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/in-process-throttle-coordinator';
-import { DefaultMailboxRateLimiterFactory } from '@wisecom/atlas-core/services/shared/mailbox-rate-limiter';
-import { MAILBOX_CONNECTOR_TOKEN } from '@wisecom/atlas-types';
+import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
+import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
+import { GRAPH_SERVICE_LIMITS, MAILBOX_CONNECTOR_TOKEN } from '@wisecom/atlas-types';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
 import {
   release_command_process_holds,
@@ -17,6 +17,12 @@ import {
  */
 const TENANT = 'tenant-a';
 const MAILBOX = 'mailbox-a';
+/** A one-token window, at the Exchange window length and concurrency `bind_outlook` paces to. */
+const ONE_TOKEN_LIMITS = {
+  window_ms: GRAPH_SERVICE_LIMITS.outlook.window_duration_ms,
+  window_capacity: 1,
+  max_concurrent_requests: GRAPH_SERVICE_LIMITS.outlook.max_concurrent_requests,
+};
 
 interface FakeTimer {
   hasRef(): boolean;
@@ -40,7 +46,11 @@ function container_with_mailbox_connector(build: () => MailboxConnector): Contai
 function one_token_connector(): RateLimitedGraphConnector {
   const throttle = new InProcessThrottleCoordinator();
   const inner = { fetch_mime: async () => Buffer.from('mime') } as unknown as MailboxConnector;
-  return new RateLimitedGraphConnector(inner, new DefaultMailboxRateLimiterFactory(1), throttle);
+  return new RateLimitedGraphConnector(
+    inner,
+    new DefaultOwnerRateLimiterFactory(ONE_TOKEN_LIMITS),
+    throttle,
+  );
 }
 
 describe('request windows once a CLI command has ended', () => {
@@ -59,9 +69,9 @@ describe('request windows once a CLI command has ended', () => {
       container_with_mailbox_connector(one_token_connector),
     );
     const connector = container.get<RateLimitedGraphConnector>(MAILBOX_CONNECTOR_TOKEN);
-    await connector.fetch_mime(TENANT, MAILBOX, 'm1');
+    await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'm1');
     let parked_read_done = false;
-    void connector.fetch_mime(TENANT, MAILBOX, 'm2').then(() => {
+    void connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'm2').then(() => {
       parked_read_done = true;
     });
     await vi.advanceTimersByTimeAsync(0);

@@ -5,13 +5,13 @@ import {
   UnreadableContentError,
   UnsupportedFormatVersionError,
 } from '@wisecom/atlas-types';
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import { canonical_json } from '@/services/shared/canonical-json';
 import {
   stub_encrypted_object_store,
   type StubEncryptedObjectStore,
-} from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+} from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { S3TeamsChannelShardRepository } from '@/adapters/s3-teams-channel-shard-repository.adapter';
 import { teams_channel_shard_key } from '@/services/shared/storage-keys';
 import { logger } from '@wisecom/atlas-core/utils/logger';

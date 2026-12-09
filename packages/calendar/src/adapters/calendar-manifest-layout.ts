@@ -1,4 +1,4 @@
-import type { FullSnapshotManifestLayout } from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-store';
+import type { FullSnapshotManifestLayout } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-manifest-store';
 import { calendar_manifest_key, calendar_manifest_prefix } from '@/services/shared/storage-keys';
 
 /** How the calendar workload lays out and shapes its snapshot manifests. */

@@ -1,10 +1,7 @@
 import type { MailMessage } from '@wisecom/atlas-types';
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
-import {
-  capture_message,
-  type MessageCapture,
-  type MessageCaptureScope,
-} from '@/services/backup/folder-message-processor';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
+import { capture_message, type MessageCapture } from '@/services/backup/folder-message-processor';
+import type { MessageCaptureScope } from '@/services/backup/mailbox-sync-run';
 
 /**
  * Messages of one mailbox captured at once (issue #796). Exchange Online allows an app four

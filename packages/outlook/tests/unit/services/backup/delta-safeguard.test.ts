@@ -1,4 +1,4 @@
-import { outlook_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
@@ -18,10 +18,13 @@ import {
   type TenantContextFactory,
   type ObjectStorage,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/stub-tenant-create-decipher';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-decipher';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 function make_message(id: string, body: string): MailMessage {
@@ -163,8 +166,7 @@ describe('MailboxSyncService – force_full / stale-delta safeguard', () => {
     await service.sync_mailbox('t', 'user@test.com', { force_full: true });
 
     expect(mock_connector.fetch_delta).toHaveBeenCalledWith(
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'folder-1',
       undefined,
       expect.any(Function),
@@ -198,8 +200,7 @@ describe('MailboxSyncService – force_full / stale-delta safeguard', () => {
     expect(mock_connector.fetch_delta).toHaveBeenCalledTimes(2);
     expect(mock_connector.fetch_delta).toHaveBeenNthCalledWith(
       1,
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'folder-1',
       'https://stale-delta',
       expect.any(Function),
@@ -207,8 +208,7 @@ describe('MailboxSyncService – force_full / stale-delta safeguard', () => {
     );
     expect(mock_connector.fetch_delta).toHaveBeenNthCalledWith(
       2,
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'folder-1',
       undefined,
       expect.any(Function),

@@ -3,7 +3,7 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { fetch_drive_item_permissions } from '@/permissions/graph-permission-fetch';
 
 interface SubRequest {

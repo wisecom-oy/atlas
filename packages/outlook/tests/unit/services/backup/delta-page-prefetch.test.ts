@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StorageFullError } from '@wisecom/atlas-types';
 import type { DeltaPageCallback, MailboxConnector, MailMessage } from '@wisecom/atlas-types';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { sync_single_folder } from '@/services/backup/folder-sync-executor';
 import {
   deferred,
@@ -32,7 +32,7 @@ function recorded_reads(events: Events): {
 } {
   const reads = new Map<string, Deferred<Buffer>>();
   return {
-    fetch_mime: (_tenant, _owner, message_id) => {
+    fetch_mime: (_mailbox, message_id) => {
       events.push(`read ${message_id}`);
       const read = deferred<Buffer>();
       reads.set(message_id, read);
@@ -59,7 +59,7 @@ function streaming(
   pages: MailMessage[][],
   between_pages: () => Promise<void> = async () => undefined,
 ): MailboxConnector['fetch_delta'] {
-  return async (_tenant, _owner, _folder, _link, on_page?: DeltaPageCallback) => {
+  return async (_mailbox, _folder, _link, on_page?: DeltaPageCallback) => {
     let handed_over = 0;
     for (const [index, page] of pages.entries()) {
       events.push(`page ${index + 1} read`);

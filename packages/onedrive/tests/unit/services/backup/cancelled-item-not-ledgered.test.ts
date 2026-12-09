@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { TenantContext } from '@wisecom/atlas-types';
-import { process_drive_backup_file } from '@wisecom/atlas-drive/backup/file-processor';
+import { process_drive_backup_file } from '@wisecom/atlas-drive/backup/content-capture/file-processor';
 import type { DriveContentConnector, DriveDeltaItem } from '@wisecom/atlas-drive/drive-ports';
-import type { DriveLargeFileDeps } from '@wisecom/atlas-drive/backup/large-file-pipeline';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/large-file-threshold';
+import type { DriveLargeFileDeps } from '@wisecom/atlas-drive/backup/content-capture/large-file-pipeline';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/content-capture/large-file-threshold';
 
 /**
  * Issue #344: once the download became abortable, a cancelled transfer looked exactly like a file
@@ -77,8 +77,7 @@ describe('a cancelled large-file download (issue #344)', () => {
         ITEM,
         'owner-1',
         make_ctx(),
-        async () => undefined,
-        cancel.signal,
+        { refetch_item: async () => undefined, abort_signal: cancel.signal },
       ),
     ).rejects.toThrow(/run cancelled/);
   });
@@ -90,7 +89,7 @@ describe('a cancelled large-file download (issue #344)', () => {
       ITEM,
       'owner-1',
       make_ctx(),
-      async () => undefined,
+      { refetch_item: async () => undefined },
     );
 
     expect(result).toBeUndefined();

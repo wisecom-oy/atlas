@@ -1,4 +1,4 @@
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import type {
   SharePointManifestEntry,
   SharePointRestoreOptions,
@@ -46,9 +46,7 @@ export async function restore_sharepoint_item_metadata(
         ensure_folder: (path) =>
           ensure_sharepoint_folder_path(
             connector,
-            target.tenant_id,
-            target.target_site,
-            drive_id,
+            { tenant_id: target.tenant_id, owner_id: target.target_site, drive_id },
             path,
             target.folder_ids,
           ),

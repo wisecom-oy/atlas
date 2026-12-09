@@ -1,6 +1,6 @@
 {
   "name": "@wisecom/atlas-types",
-  "version": "7.5.0",
+  "version": "7.6.0",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -22,7 +22,8 @@
   "scripts": {
     "build": "tsc --project tsconfig.json && tsc-alias --project tsconfig.json -f",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "lint": "eslint src/",
-    "format:check": "prettier --check \"src/**/*.ts\""
+    "test": "vitest run",
+    "lint": "eslint --max-warnings 0 src/ tests/",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
   }
 }

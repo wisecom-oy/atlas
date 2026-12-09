@@ -7,9 +7,9 @@ import {
   type FakeConnector,
   fake_connector,
   folder,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { CONTACTS_READ, graph_call } from '@/adapters/graph-contacts-requests';
 import { type FolderSyncDeps, sync_folder } from '@/services/backup/backup-folder-sync';
@@ -29,7 +29,7 @@ function folder_with_refused_photo(code: string): FakeConnector {
   const fake = fake_connector();
   const upserted = [contact('c1'), contact('c2'), contact('c3')];
   fake.script.deltas['f1'] = { upserted, removed_ids: [], delta_link: 'l2', reset: false };
-  fake.connector.fetch_contact_photo = (_tenant, _mailbox, _folder, contact_id) =>
+  fake.connector.fetch_contact_photo = (_mailbox, _folder, contact_id) =>
     contact_id === 'c2'
       ? graph_call(CONTACTS_READ, () => Promise.reject(graph_error(403, code, 'Refused')))
       : Promise.resolve(undefined);

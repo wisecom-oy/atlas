@@ -7,11 +7,11 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import { OneDriveStatusService } from '@/services/status/status.service';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import {
   LISTED_DRIVE_SNAPSHOT_ID,
   list_one_drive_snapshot,
-} from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 
 const TENANT_ID = 'tenant-1';
 const OWNER_ID = '00000000-0000-0000-0000-000000000001';
@@ -236,7 +236,10 @@ describe('OneDriveStatusService', () => {
     // The cursor and manifest prefixes are case-sensitive in S3 (issue #38).
     expect(result.owner_id).toBe(OWNER_ID);
     expect(mocks.cursors.load).toHaveBeenCalledWith(expect.anything(), OWNER_ID);
-    expect(mocks.connector.list_drives).toHaveBeenCalledWith(TENANT_ID, OWNER_ID);
+    expect(mocks.connector.list_drives).toHaveBeenCalledWith({
+      tenant_id: TENANT_ID,
+      owner_id: OWNER_ID,
+    });
   });
 
   it('reports an owner with no drives as having nothing pending', async () => {

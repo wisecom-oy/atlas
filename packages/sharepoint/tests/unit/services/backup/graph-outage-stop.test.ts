@@ -7,17 +7,17 @@ import {
   type SharePointDeltaCursor,
   type SharePointSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,
   type StubGraphDrive,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
 import {
   ATTEMPTS_PER_RETRY_CHAIN,
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { SharePointBackupService } from '@/services/backup/backup.service';
@@ -43,7 +43,7 @@ function harness() {
   const connector = {
     list_document_libraries: async () =>
       libraries.map((library) => ({ drive_id: library.drive_id, drive_name: library.drive_id })),
-    fetch_delta: async (_tenant: string, _site: string, drive_id: string, link?: string) =>
+    fetch_delta: async ({ drive_id }: { drive_id: string }, link?: string) =>
       reached_outage(drive_id) ? with_graph_retry(graph.send) : by_id.get(drive_id)!.delta(link),
     fetch_item_by_id: async () => undefined,
     download_file_content: async (item: { item_id: string; etag?: string }) =>

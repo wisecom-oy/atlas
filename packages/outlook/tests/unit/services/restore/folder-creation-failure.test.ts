@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type {
+  MailboxRef,
   ManifestEntry,
   RestoreConnector,
   TenantContext,
@@ -50,7 +51,7 @@ function make_dashboard(): TransferProgressReporter {
 /** Refuses to create exactly one folder, by the display name the folder map gives it. */
 function make_connector(refused: string): RestoreConnector {
   return {
-    create_mail_folder: vi.fn(async (_t: string, _o: string, name: string, _parent: string) => {
+    create_mail_folder: vi.fn(async (_mailbox: MailboxRef, name: string, _parent: string) => {
       if (name === refused) throw new Error('ErrorAccessDenied');
       return { folder_id: `created-${name}`, display_name: name };
     }),
@@ -58,7 +59,6 @@ function make_connector(refused: string): RestoreConnector {
     add_attachment: vi.fn(),
     create_upload_session: vi.fn(),
     upload_attachment_chunk: vi.fn(),
-    count_folder_messages: vi.fn(),
   } as unknown as RestoreConnector;
 }
 
@@ -80,20 +80,22 @@ async function run(refused: string): Promise<{
   ]);
 
   const result = await execute_restore_loop(
-    make_ctx(),
-    connector,
-    'tenant-1',
-    'john.doe@example.com',
-    'snap-1',
-    { folder_id: 'root-1', display_name: 'Restore-2026' },
+    {
+      ctx: make_ctx(),
+      restore_connector: connector,
+      tenant_id: 'tenant-1',
+      target_mailbox: 'john.doe@example.com',
+      snapshot_id: 'snap-1',
+      root: { folder_id: 'root-1', display_name: 'Restore-2026' },
+      folder_map,
+      created_folders: new Map<string, string>(),
+      dashboard: make_dashboard(),
+      control: {},
+    },
     groups,
-    folder_map,
-    new Map<string, string>(),
-    make_dashboard(),
-    {},
   );
 
-  const created = vi.mocked(connector.create_mail_folder).mock.calls.map((call) => String(call[2]));
+  const created = vi.mocked(connector.create_mail_folder).mock.calls.map((call) => String(call[1]));
   return { restored_count: result.restored_count, errors: result.errors, created };
 }
 

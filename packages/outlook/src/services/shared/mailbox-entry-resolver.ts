@@ -5,7 +5,10 @@ import type {
   ManifestRepository,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { filter_manifests_by_date, merge_snapshot_entries } from '@wisecom/atlas-core';
+import {
+  filter_manifests_by_date,
+  merge_snapshot_entries,
+} from '@/services/shared/manifest-entry-merger';
 import { filter_entries_by_folder_name } from '@/services/restore/folder-restore-planner';
 import { apply_recoverable_items_policy } from '@/services/restore/recoverable-items-filter';
 import { backfill_missing_folder_ids } from '@/services/restore/restore-execution-orchestrator';
@@ -17,6 +20,12 @@ export interface MailboxEntryFilter {
   readonly include_recoverable_items?: boolean;
   readonly start_date?: Date;
   readonly end_date?: Date;
+}
+
+/** The mailbox a backup, restore or save reads from, and the tenant it belongs to. */
+export interface SourceMailbox {
+  readonly tenant_id: string;
+  readonly owner_id: string;
 }
 
 /** The mailbox's snapshots in the date range, newest first, and the entries selected from them. */
@@ -41,10 +50,10 @@ export async function resolve_mailbox_entries(
   ctx: TenantContext,
   manifests: ManifestRepository,
   connector: MailboxConnector,
-  tenant_id: string,
-  owner_id: string,
+  mailbox: SourceMailbox,
   filter: MailboxEntryFilter,
 ): Promise<ResolvedMailboxEntries> {
+  const { tenant_id, owner_id } = mailbox;
   const for_mailbox = await load_mailbox_manifests(ctx, manifests, owner_id);
   const in_range = filter_manifests_by_date(for_mailbox, filter.start_date, filter.end_date);
   const folder_manifests = [...in_range, ...for_mailbox.filter((m) => !in_range.includes(m))];

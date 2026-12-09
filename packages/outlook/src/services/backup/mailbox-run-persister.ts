@@ -75,6 +75,14 @@ export interface MailboxRunPersistence {
   readonly cursors: MailboxDeltaCursorRepository;
 }
 
+/** What a finished run commits: its manifest and snapshot, against the head it started from. */
+export interface MailboxRunCommit {
+  readonly manifest: Manifest;
+  readonly snapshot: Snapshot;
+  readonly previous: Manifest | undefined;
+  readonly object_count: number;
+}
+
 export interface MailboxRunOutcome {
   /** The snapshot to report: the one written, or the head a quiet run left in place. */
   readonly snapshot: Snapshot;
@@ -114,11 +122,9 @@ export async function persist_mailbox_run(
   deps: MailboxRunPersistence,
   ctx: TenantContext,
   lease: HeldOwnerLease,
-  manifest: Manifest,
-  snapshot: Snapshot,
-  previous: Manifest | undefined,
-  object_count: number,
+  commit: MailboxRunCommit,
 ): Promise<MailboxRunOutcome> {
+  const { manifest, snapshot, previous, object_count } = commit;
   const wrote_snapshot = run_writes_snapshot(manifest, previous);
   if (wrote_snapshot) {
     lease.assert_held();

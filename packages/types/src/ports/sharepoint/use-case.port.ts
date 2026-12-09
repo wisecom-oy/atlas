@@ -2,10 +2,10 @@ import type { DrivePermissionListing } from '@/ports/drive/permission-listing.po
 import type {
   SharePointFileVersionRecord,
   SharePointSnapshotManifest,
-} from '../../domain/sharepoint/manifest';
+} from '@/domain/sharepoint/manifest';
 import type { SharePointSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
-import type { NoSnapshotReason, ObjectLockRequest } from '../backup/use-case.port';
+import type { NoSnapshotReason, ObjectLockRequest } from '@/ports/backup/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';
 import type {

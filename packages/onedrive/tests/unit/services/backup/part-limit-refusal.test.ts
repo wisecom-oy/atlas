@@ -3,11 +3,11 @@ import type { OneDriveDeltaItem } from '@wisecom/atlas-types';
 import {
   describe_failed_items,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import {
   max_streamed_object_bytes,
   plan_multipart_part_size,
-} from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+} from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import {
   process_delta_item,
@@ -15,6 +15,7 @@ import {
 } from '@/services/backup/delta-item-processor';
 import { record_item_outcome_failure } from '@/services/backup/drive-item-outcome';
 import type { SingleDriveResult } from '@/services/backup/backup-drive-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 // Issue #925: a file too large for the multipart part limit uploaded 78 GiB, failed, and spent one
 // of its five attempts per run. It is now refused before any upload and recorded as permanently
@@ -71,15 +72,11 @@ describe('a file too large for the multipart part limit (issue #925)', () => {
     vi.mocked(process_backup_file).mockRejectedValueOnce(refusal);
 
     const outcome = await process_delta_item(
-      {} as never,
+      make_drive_backup_run({
+        tracking_state: empty_state(),
+        versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+      }),
       ITEM,
-      'owner-1',
-      'snap-1',
-      {} as never,
-      empty_state(),
-      { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-      () => {},
-      { watermarks: {}, pending: {}, rows: new Map() } as never,
     );
     const result = empty_result();
     record_item_outcome_failure(result, new Set(), 'drive-1', ITEM, outcome);

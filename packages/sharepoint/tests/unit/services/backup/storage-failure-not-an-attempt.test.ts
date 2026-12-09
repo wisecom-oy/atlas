@@ -7,11 +7,11 @@ import type {
   SharePointDeltaCursor,
   SharePointSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { SharePointBackupService } from '@/services/backup/backup.service';
 
@@ -43,9 +43,8 @@ function harness() {
   }) as ObjectStorage['put'];
   const connector = {
     list_document_libraries: async () => [{ drive_id: drive.drive_id, drive_name: 'Documents' }],
-    fetch_delta: async (_tenant: string, _owner: string, _drive: string, link?: string) =>
-      drive.delta(link),
-    fetch_item_by_id: async (_t: string, _o: string, _d: string, item_id: string) =>
+    fetch_delta: async (_drive: unknown, link?: string) => drive.delta(link),
+    fetch_item_by_id: async (_drive: unknown, item_id: string) =>
       drive.delta().items.find((item) => item.item_id === item_id),
     download_file_content: async (item: { item_id: string; etag?: string }) =>
       Buffer.from(`${item.item_id}:${item.etag}`),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TeamsChannelShard, TeamsStoredBlobRef } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
-import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/stub-encrypted-object-store';
+import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
 import {
   index_listing,
   put_blob,

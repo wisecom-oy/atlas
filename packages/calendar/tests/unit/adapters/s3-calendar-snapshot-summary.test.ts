@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CalendarSnapshotManifest } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
-import { save_full_snapshot_manifest } from '@wisecom/atlas-core/services/shared/full-snapshot-manifest-store';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
+import { save_full_snapshot_manifest } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-manifest-store';
 import { CALENDAR_MANIFEST_LAYOUT } from '@/adapters/calendar-manifest-layout';
 import { S3CalendarManifestRepository } from '@/adapters/s3-calendar-manifest-repository.adapter';
 import {

@@ -7,6 +7,7 @@ export type {
   TeamsRootFetchResult,
   TeamsHostedContent,
 } from '@/ports/teams/connector.port';
+export type { TeamRef, ChannelRef } from '@/ports/teams/team-ref.port';
 export type {
   TeamsIndexRepository,
   TeamsLatestIndex,
@@ -53,7 +54,7 @@ export type {
   TeamsSdkChannelPageOptions,
   TeamsSdkChannelPage,
   TeamsSdkStoredHostedContent,
-} from './api.port';
+} from '@/ports/teams/api.port';
 export type {
   TeamsChannelPageOptions,
   TeamsChannelPage,
@@ -61,4 +62,4 @@ export type {
   TeamsStoredMessage,
   TeamsStoredHostedInfo,
   TeamsStoredHostedContent,
-} from './stored-item.port';
+} from '@/ports/teams/stored-item.port';

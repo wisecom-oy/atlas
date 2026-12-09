@@ -4,8 +4,12 @@
  * while that chunk was in flight.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { UploadCommitUnknownError, type RestoreConnector } from '@wisecom/atlas-types';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import {
+  UploadCommitUnknownError,
+  type MailboxRef,
+  type RestoreConnector,
+} from '@wisecom/atlas-types';
 import { restore_parsed_attachments } from '@/services/restore/restore-attachment-writer';
 import type { MimeAttachment } from '@/services/shared/mime-message-parser';
 
@@ -25,7 +29,7 @@ const ATTACHMENTS = ['a.pdf', 'b.pdf', 'c.pdf'].map((name): MimeAttachment => ({
 /** A connector whose `add_attachment` runs `add` for each attachment in turn. */
 function connector_adding(add: (name: string) => Promise<void>): RestoreConnector {
   return {
-    add_attachment: vi.fn((_t: string, _o: string, _m: string, att: { name: string }) =>
+    add_attachment: vi.fn((_mailbox: MailboxRef, _m: string, att: { name: string }) =>
       add(att.name),
     ),
   } as unknown as RestoreConnector;
@@ -37,7 +41,11 @@ describe('restore_parsed_attachments with an attachment whose final chunk ended 
       name === 'b.pdf' ? Promise.reject(UNKNOWN) : Promise.resolve(),
     );
 
-    const result = await restore_parsed_attachments(connector, 't', 'u', 'msg-1', ATTACHMENTS);
+    const result = await restore_parsed_attachments(
+      { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+      'msg-1',
+      ATTACHMENTS,
+    );
 
     expect(result.restored).toBe(2);
     expect(result.errors).toEqual([`b.pdf: ${UNKNOWN.message}`]);
@@ -53,7 +61,11 @@ describe('restore_parsed_attachments with an attachment whose final chunk ended 
     });
 
     const result = await run_with_abort_signal(controller.signal, () =>
-      restore_parsed_attachments(connector, 't', 'u', 'msg-1', ATTACHMENTS),
+      restore_parsed_attachments(
+        { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+        'msg-1',
+        ATTACHMENTS,
+      ),
     );
 
     expect(result.restored).toBe(1);
@@ -72,7 +84,11 @@ describe('restore_parsed_attachments with an attachment whose final chunk ended 
     });
 
     const result = await run_with_abort_signal(controller.signal, () =>
-      restore_parsed_attachments(connector, 't', 'u', 'msg-1', ATTACHMENTS),
+      restore_parsed_attachments(
+        { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
+        'msg-1',
+        ATTACHMENTS,
+      ),
     );
 
     expect(result.errors).toEqual(['2 attachment(s) not uploaded: the run was interrupted']);

@@ -1,5 +1,6 @@
 import { vi, type Mock } from 'vitest';
 import type {
+  ChannelRef,
   FailedItemLedger,
   TeamsChannelCursor,
   TeamsChannelShard,
@@ -96,8 +97,8 @@ export function make_ports(options: PortOptions = {}): Ports {
       async () => options.channels ?? [{ id: 'channel-1' }, { id: 'channel-2' }],
     ),
     channel_exists: vi.fn(
-      async (_tenant: string, _team: string, channel_id: string) =>
-        options.existing_channel_ids?.includes(channel_id) === true,
+      async (channel: ChannelRef) =>
+        options.existing_channel_ids?.includes(channel.channel_id) === true,
     ),
   };
   const indexes = {

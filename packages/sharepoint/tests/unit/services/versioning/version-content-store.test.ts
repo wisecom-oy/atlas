@@ -9,8 +9,8 @@ import type {
 } from '@wisecom/atlas-types';
 import { LARGE_FILE_THRESHOLD } from '@/services/backup/large-file-pipeline';
 import { sync_file_versions } from '@/services/versioning/version-sync';
-import { stub_drive_version_download } from '@wisecom/atlas-types/testing/stub-drive-version-download';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 
 const KEY = randomBytes(32);
 
@@ -96,7 +96,11 @@ describe('historical version content storage', () => {
     const version = make_version(LARGE_FILE_THRESHOLD - 1);
     const connector = make_connector(version);
 
-    const outcome = await sync_file_versions(connector, item, 'site-1', 'snap-1', ctx, {});
+    const outcome = await sync_file_versions(
+      { connector, ctx, owner_id: 'site-1', snapshot_id: 'snap-1' },
+      item,
+      {},
+    );
 
     expect(connector.download_file_version).toHaveBeenCalledTimes(1);
     expect(connector.stream_file_version).not.toHaveBeenCalled();
@@ -108,7 +112,11 @@ describe('historical version content storage', () => {
     const version = make_version(LARGE_FILE_THRESHOLD);
     const connector = make_connector(version);
 
-    const outcome = await sync_file_versions(connector, item, 'site-1', 'snap-1', ctx, {});
+    const outcome = await sync_file_versions(
+      { connector, ctx, owner_id: 'site-1', snapshot_id: 'snap-1' },
+      item,
+      {},
+    );
 
     expect(connector.stream_file_version).toHaveBeenCalledTimes(1);
     expect(connector.download_file_version).not.toHaveBeenCalled();
@@ -126,7 +134,11 @@ describe('historical version content storage', () => {
       download_file_version: vi.fn().mockResolvedValue(Buffer.alloc(1024, 7)),
     });
 
-    const outcome = await sync_file_versions(connector, item, 'site-1', 'snap-1', ctx, {});
+    const outcome = await sync_file_versions(
+      { connector, ctx, owner_id: 'site-1', snapshot_id: 'snap-1' },
+      item,
+      {},
+    );
 
     // The listed size also reaches the connector, which scales its drain timeout with it.
     expect(connector.download_file_version).toHaveBeenCalledWith('drive-1', 'item-1', 'v1', 4096);
@@ -142,7 +154,11 @@ describe('historical version content storage', () => {
       stream_file_version: vi.fn().mockResolvedValue(Readable.from([Buffer.alloc(1024, 7)])),
     });
 
-    const outcome = await sync_file_versions(connector, item, 'site-1', 'snap-1', ctx, {});
+    const outcome = await sync_file_versions(
+      { connector, ctx, owner_id: 'site-1', snapshot_id: 'snap-1' },
+      item,
+      {},
+    );
 
     expect(outcome.versions_failed).toBe(1);
     expect(outcome.records).toEqual([]);
@@ -158,7 +174,11 @@ describe('historical version content storage', () => {
       stream_file_version: vi.fn().mockRejectedValue(graph_status_error(404)),
     });
 
-    const outcome = await sync_file_versions(connector, item, 'site-1', 'snap-1', ctx, {});
+    const outcome = await sync_file_versions(
+      { connector, ctx, owner_id: 'site-1', snapshot_id: 'snap-1' },
+      item,
+      {},
+    );
 
     expect(outcome.versions_unavailable).toBe(1);
     expect(outcome.versions_failed).toBe(0);
@@ -174,7 +194,11 @@ describe('historical version content storage', () => {
       stream_file_version: vi.fn().mockResolvedValue(dies()),
     });
 
-    const outcome = await sync_file_versions(connector, item, 'site-1', 'snap-1', ctx, {});
+    const outcome = await sync_file_versions(
+      { connector, ctx, owner_id: 'site-1', snapshot_id: 'snap-1' },
+      item,
+      {},
+    );
 
     expect(outcome.versions_failed).toBe(1);
     // A failed version must not advance the watermark, or the next run skips it.
@@ -188,9 +212,9 @@ describe('historical version content storage', () => {
       new Error('bucket refused the copy'),
     );
 
-    await expect(sync_file_versions(connector, item, 'site-1', 'snap-1', ctx, {})).rejects.toThrow(
-      'bucket refused the copy',
-    );
+    await expect(
+      sync_file_versions({ connector, ctx, owner_id: 'site-1', snapshot_id: 'snap-1' }, item, {}),
+    ).rejects.toThrow('bucket refused the copy');
   });
 
   it('deduplicates a streamed version already present, without completing the upload', async () => {
@@ -206,7 +230,11 @@ describe('historical version content storage', () => {
     );
     vi.mocked(ctx.storage.exists as ReturnType<typeof vi.fn>).mockResolvedValue(true);
 
-    const outcome = await sync_file_versions(connector, item, 'site-1', 'snap-1', ctx, {});
+    const outcome = await sync_file_versions(
+      { connector, ctx, owner_id: 'site-1', snapshot_id: 'snap-1' },
+      item,
+      {},
+    );
 
     expect(outcome.versions_deduplicated).toBe(1);
     expect(handle.abort).toHaveBeenCalledTimes(1);

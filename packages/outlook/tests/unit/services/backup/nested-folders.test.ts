@@ -1,4 +1,4 @@
-import { outlook_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
@@ -19,9 +19,12 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 function make_folder(path: string, id: string): MailFolder {
@@ -54,7 +57,7 @@ function make_mock_context(): TenantContext {
 
 /** Folder ids passed to fetch_delta, in call order. */
 function synced_folder_ids(connector: MailboxConnector): unknown[] {
-  return vi.mocked(connector.fetch_delta).mock.calls.map((c) => c[2]);
+  return vi.mocked(connector.fetch_delta).mock.calls.map((c) => c[1]);
 }
 
 describe('MailboxSyncService - nested folders', () => {

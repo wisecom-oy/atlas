@@ -1,8 +1,11 @@
 import { WriteOutcomeUnknownError } from '@wisecom/atlas-types';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { restore_parent_path } from '@wisecom/atlas-core/services/shared/restore-destination';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { restore_parent_path } from '@wisecom/atlas-drive/restore/restore-destination';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
+  DriveRef,
+  DriveUploadOptions,
+  DriveUploadTarget,
   LargeFileContent,
   OutcomeUnknownFile,
   SharePointManifestEntry,
@@ -20,9 +23,8 @@ import { ensure_sharepoint_folder_path } from '@/services/restore/restore-folder
 
 /** Where one file is restored. */
 export interface FileRestoreTarget {
-  readonly tenant_id: string;
-  readonly target_site: string;
-  readonly drive_id: string;
+  /** The target site's library the entry was routed to; `owner_id` is the target site. */
+  readonly library: DriveRef;
   readonly conflict: string;
   readonly folder_ids: Map<string, string>;
   readonly root: string;
@@ -55,15 +57,15 @@ export async function restore_sharepoint_file_entry(
   try {
     const parent_id = await ensure_sharepoint_folder_path(
       connector,
-      target.tenant_id,
-      target.target_site,
-      target.drive_id,
+      target.library,
       target_path,
       target.folder_ids,
     );
 
     if (parent_id === undefined) {
-      errors.push(`Could not create folder path: ${target_path} in drive ${target.drive_id}`);
+      errors.push(
+        `Could not create folder path: ${target_path} in drive ${target.library.drive_id}`,
+      );
       return 'skipped';
     }
 
@@ -75,8 +77,8 @@ export async function restore_sharepoint_file_entry(
       return 'skipped';
     }
     const item_id = await upload_content(connector, entry, target, parent_id, read.content);
-    logger.info(`Restored: ${target_path}/${target.file_name} (drive: ${target.drive_id})`);
-    await apply_restored_file_permissions(sharing, target.drive_id, item_id, entry);
+    logger.info(`Restored: ${target_path}/${target.file_name} (drive: ${target.library.drive_id})`);
+    await apply_restored_file_permissions(sharing, target.library.drive_id, item_id, entry);
     return 'restored';
   } catch (err) {
     // An upload cut short by Ctrl+C is the run stopping, not a failed file (issue #682), unless the
@@ -106,26 +108,17 @@ async function upload_content(
   parent_id: string,
   content: LargeFileContent,
 ): Promise<string | undefined> {
-  if (Buffer.isBuffer(content)) {
-    return connector.upload_small_file(
-      target.tenant_id,
-      target.target_site,
-      target.drive_id,
-      parent_id,
-      target.file_name,
-      content,
-      target.conflict,
-      entry.file_system_info,
-    );
-  }
-  return connector.upload_large_file(
-    target.tenant_id,
-    target.target_site,
-    target.drive_id,
+  const upload_target: DriveUploadTarget = {
+    ...target.library,
     parent_id,
-    target.file_name,
-    content,
-    target.conflict,
-    entry.file_system_info,
-  );
+    file_name: target.file_name,
+  };
+  const options: DriveUploadOptions = {
+    conflict_behavior: target.conflict,
+    file_system_info: entry.file_system_info,
+  };
+  if (Buffer.isBuffer(content)) {
+    return connector.upload_small_file(upload_target, content, options);
+  }
+  return connector.upload_large_file(upload_target, content, options);
 }

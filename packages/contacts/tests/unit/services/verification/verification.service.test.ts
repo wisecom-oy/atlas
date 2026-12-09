@@ -4,11 +4,9 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 import type { ContactManifestEntry, ContactsSnapshotManifest } from '@wisecom/atlas-types';
-import {
-  memory_manifests,
-  tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { memory_manifests } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { ContactsVerificationService } from '@/services/verification/verification.service';
 

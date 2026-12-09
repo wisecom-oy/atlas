@@ -2,16 +2,16 @@ import 'reflect-metadata';
 
 import { describe, expect, it } from 'vitest';
 import { NotFoundError, UnreadableObjectsError } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/stub-calendar-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
+import { memory_calendar_manifests } from '@wisecom/atlas-types/testing/calendar/stub-calendar-repositories';
 import {
   MAILBOX,
   SNAPSHOT,
   save_snapshot,
   stored_event,
   stored_file,
-} from '@wisecom/atlas-types/testing/stub-calendar-snapshots';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/calendar/stub-calendar-snapshots';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { CalendarCatalogService } from '@/services/catalog/catalog.service';
 
 const SERIES = {

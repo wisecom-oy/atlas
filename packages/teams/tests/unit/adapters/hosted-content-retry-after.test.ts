@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client, HTTPMessageHandler } from '@microsoft/microsoft-graph-client';
-import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_throttle_coordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   graph_error_response,
   queued_graph_fetch,
   throttled_graph_response,
-} from '@wisecom/atlas-types/testing/queued-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   recording_throttle_coordinator,
   type RecordingThrottleCoordinator,
-} from '@wisecom/atlas-types/testing/recording-throttle-coordinator';
+} from '@wisecom/atlas-types/testing/graph-traffic/recording-throttle-coordinator';
 import { download_hosted_content } from '@/adapters/graph-teams-thread-fetch';
 
 /**
@@ -18,7 +18,12 @@ import { download_hosted_content } from '@/adapters/graph-teams-thread-fetch';
  * real Graph client runs over a stubbed transport.
  */
 
-const LOCATOR = { team_id: 'team-1', channel_id: 'channel-1', root_id: 'root-1' };
+const LOCATOR = {
+  tenant_id: 'tenant-1',
+  team_id: 'team-1',
+  channel_id: 'channel-1',
+  root_id: 'root-1',
+};
 const IMAGE = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 
 let coordinator: RecordingThrottleCoordinator;

@@ -14,29 +14,25 @@ import {
 } from '@/services/backup/backup-builders';
 import { process_backup_file } from '@/services/backup/backup-file-processor';
 import { is_download_refused } from '@wisecom/atlas-m365-graph';
-import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/multipart-part-plan';
+import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
-import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/transient-download-failure';
+import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/error-classification/transient-download-failure';
 import { classify_change_type } from '@/services/backup/change-classifier';
-import { process_folder_item } from '@wisecom/atlas-drive/backup/folder-item-processor';
+import { process_folder_item } from '@wisecom/atlas-drive/backup/metadata-capture/folder-item-processor';
 import {
   permission_digests,
   record_file_permission_digest,
   with_captured_permissions,
   type DriveSharingCapture,
   type PermissionObservation,
-} from '@wisecom/atlas-drive/backup/sharing-capture';
-import {
-  create_item_metadata_capture,
-  type DriveItemMetadataCapture,
-} from '@wisecom/atlas-drive/backup/item-metadata-capture';
-import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/sharing-only-change';
-import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/unread-permissions';
+} from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-only-change';
+import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import {
   capture_owed_file_versions,
   forget_pending_versions,
-  type RunVersionCollector,
 } from '@/services/versioning/version-sync';
+import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 
 export interface DriveTrackingState {
   previous_path_by_file_id: Record<string, string>;
@@ -113,18 +109,11 @@ function entry_only(entry: OneDriveManifestEntry | undefined): DeltaItemOutcome 
  * when only their sharing did.
  */
 export async function process_delta_item(
-  connector: OneDriveConnector,
+  run: DriveBackupRun,
   item: OneDriveDeltaItem,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
-  state: DriveTrackingState,
-  version_stats: VersionStats,
-  on_version_stats_update: (stored: number, unavailable: number, failed: number) => void,
-  versions: RunVersionCollector,
-  abort_signal?: AbortSignal,
-  capture: DriveItemMetadataCapture = create_item_metadata_capture(connector),
 ): Promise<DeltaItemOutcome> {
+  const { connector, owner_id, ctx, tracking_state: state, versions, capture } = run;
+  const abort_signal = run.control.abort_signal;
   const effective_kind = resolve_backed_up_kind(item, state.previous_kind_by_file_id);
   if (effective_kind === 'folder') {
     return entry_only(await process_folder_item(item, state, capture));
@@ -178,17 +167,13 @@ export async function process_delta_item(
 
   // Deduplicated content still owes versions when an earlier run stopped before capturing them.
   const version_result = await capture_owed_file_versions(
-    connector,
+    { connector, ctx, owner_id, snapshot_id: run.snapshot_id, abort_signal },
     item,
-    owner_id,
-    snapshot_id,
-    ctx,
     versions,
     result.deduplicated,
-    abort_signal,
   );
   if (version_result) {
-    accumulate_version_stats(version_result, version_stats, on_version_stats_update);
+    accumulate_version_stats(version_result, run.version_stats, run.on_version_stats_update);
   }
   state.previous_path_by_file_id[item.item_id] = item.parent_path;
   state.previous_name_by_file_id[item.item_id] = item.file_name;

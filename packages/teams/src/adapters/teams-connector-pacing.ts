@@ -1,8 +1,12 @@
 import {
   run_with_request_pacing,
   type RequestPacing,
-} from '@wisecom/atlas-core/services/shared/graph-request-context';
-import { channel_id_of_call, team_id_of_call } from '@/adapters/teams-call-target';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import {
+  channel_id_of_call,
+  team_id_of_call,
+  tenant_id_of_call,
+} from '@/adapters/teams-call-target';
 import type { TeamsRequestPacer } from '@/adapters/teams-request-pacer';
 import {
   get_active_teams_request_stats,
@@ -18,11 +22,12 @@ const MESSAGE_METHOD = /message|repl|hosted/i;
  * retry loop runs the hook before every attempt, retries included, and reports each 429 to it.
  *
  * A Proxy for the same reason as `scope_connector_throttling`: the connector port is wide and the
- * wrapping is identical for every method. The first argument of every method is the tenant id.
+ * wrapping is identical for every method. The first argument names the target: a team or channel
+ * ref, a message locator, or the tenant id for `list_teams`.
  */
 export function pace_teams_connector<T extends object>(inner: T, pacer: TeamsRequestPacer): T {
   return new Proxy(inner, {
-    get(target, property) {
+    get(target, property): unknown {
       // Read against the target, not the proxy, so getters and private fields see their own object.
       const value: unknown = Reflect.get(target, property);
       if (typeof value !== 'function') return value;
@@ -48,16 +53,16 @@ function pacing_for_call(
   const stats = get_active_teams_request_stats();
   const request = {
     request_class,
-    tenant_id: String(args[0]),
+    tenant_id: String(tenant_id_of_call(args)),
     team_id: team_id_of_call(args),
     channel_id: channel_id_of_call(args),
   };
   return {
-    async before_attempt(signal) {
+    async before_attempt(signal): Promise<void> {
       await pacer.acquire(request, signal);
       stats?.record_attempt(request_class);
     },
-    on_throttled() {
+    on_throttled(): void {
       stats?.record_throttled(request_class);
     },
   };

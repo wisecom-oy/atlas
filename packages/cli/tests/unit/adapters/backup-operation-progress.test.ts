@@ -5,7 +5,10 @@ import type {
   BackupUseCase,
   SyncResult,
 } from '@wisecom/atlas-types/ports/backup/use-case.port';
-import { capture_stdout, type CapturedStdout } from '@wisecom/atlas-types/testing/captured-stdout';
+import {
+  capture_stdout,
+  type CapturedStdout,
+} from '@wisecom/atlas-types/testing/process-io/captured-stdout';
 import type { InterruptGate } from '@/adapters/interrupt-gate';
 import {
   OUTLOOK_INTERRUPT_MESSAGE,

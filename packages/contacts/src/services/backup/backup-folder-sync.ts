@@ -1,3 +1,4 @@
+import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import type {
   ContactFolderDelta,
   ContactManifestEntry,
@@ -6,8 +7,8 @@ import type {
   GraphContactPayload,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { is_run_fatal } from '@/services/shared/run-fatal-error';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
+import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { store_contact_entry } from '@/services/backup/backup-contact-store';
 import { capture_contact_photo, is_photo_pending } from '@/services/backup/contact-photo-capture';
 import { error_message } from '@/services/shared/error-message';
@@ -75,7 +76,7 @@ async function apply_contact(
     merge.objects_stored += stored.objects_stored;
     merge.by_id.set(contact.id, stored.entry);
   } catch (err) {
-    if (is_run_fatal(err) || is_graph_outage(err)) throw err;
+    if (is_full_snapshot_run_fatal(err) || is_graph_outage(err)) throw err;
     merge.errors.push(
       `Contact ${describe_contact(contact)} in ${folder.display_name} failed: ${error_message(err)}`,
     );
@@ -100,7 +101,7 @@ async function recheck_pending_photo(
     merge.objects_stored += captured.objects_stored;
     merge.by_id.set(entry.contact_id, captured.entry);
   } catch (err) {
-    if (is_run_fatal(err) || is_graph_outage(err)) throw err;
+    if (is_full_snapshot_run_fatal(err) || is_graph_outage(err)) throw err;
     merge.errors.push(
       `Photo of contact ${entry.contact_id} in ${folder.display_name} failed: ${error_message(err)}`,
     );
@@ -163,11 +164,7 @@ async function read_ids_with_attachments(
   delta: ContactFolderDelta,
 ): Promise<ReadonlySet<string>> {
   if (delta.upserted.length === 0) return new Set();
-  return deps.connector.list_contact_ids_with_attachments(
-    deps.tenant_id,
-    deps.mailbox_id,
-    folder.id,
-  );
+  return deps.connector.list_contact_ids_with_attachments(full_snapshot_owner_ref(deps), folder.id);
 }
 
 /**
@@ -187,8 +184,7 @@ export async function sync_folder(
   delta_link: string | undefined,
 ): Promise<FolderSyncResult> {
   const delta = await deps.connector.fetch_contact_delta(
-    deps.tenant_id,
-    deps.mailbox_id,
+    full_snapshot_owner_ref(deps),
     folder.id,
     delta_link,
   );

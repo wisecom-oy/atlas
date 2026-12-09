@@ -5,10 +5,13 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 // Issue #339: change tracking must never be committed ahead of the snapshot
@@ -52,7 +55,7 @@ function make_harness(options: {
     list_drives: vi.fn().mockResolvedValue(drives),
     // Cursor-sensitive on purpose: a link this run already advanced past returns nothing, which is
     // what Graph does. A run resuming an advanced link therefore cannot see the missed file.
-    fetch_delta: vi.fn((_t: string, _o: string, drive_id: string, prev_delta?: string) =>
+    fetch_delta: vi.fn(({ drive_id }: { drive_id: string }, prev_delta?: string) =>
       Promise.resolve({
         drive_id,
         delta_link: `delta-${drive_id}`,

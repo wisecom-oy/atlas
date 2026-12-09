@@ -3,11 +3,11 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import type { OneDriveDeltaCursor, OneDriveSnapshotManifest } from '@wisecom/atlas-types';
 import { OwnerBusyError, OwnerLeaseLostError } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 import { OneDriveBackupService } from '@/services/backup/backup.service';
@@ -31,8 +31,7 @@ function harness() {
   const cursor_loads: string[] = [];
   const connector = {
     list_drives: async () => [{ drive_id: drive.drive_id, drive_name: 'OneDrive' }],
-    fetch_delta: async (_tenant: string, _owner: string, _drive: string, link?: string) =>
-      drive.delta(link),
+    fetch_delta: async (_drive: unknown, link?: string) => drive.delta(link),
     fetch_item_by_id: async () => undefined,
     download_file_content: async (item: { item_id: string; etag?: string }) =>
       Buffer.from(`${item.item_id}:${item.etag}`),

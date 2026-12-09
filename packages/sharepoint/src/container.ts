@@ -14,6 +14,7 @@ import {
   SHAREPOINT_CATALOG_USE_CASE_TOKEN,
   SHAREPOINT_VERSION_RESTORE_USE_CASE_TOKEN,
   SHAREPOINT_STATUS_USE_CASE_TOKEN,
+  SHAREPOINT_DELETION_USE_CASE_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
   THROTTLE_COORDINATOR_TOKEN,
 } from '@wisecom/atlas-types';
@@ -33,6 +34,7 @@ import { SharePointCatalogService } from '@/services/catalog/catalog.service';
 import { SharePointStatusService } from '@/services/status/status.service';
 import { SharePointQuarantineService } from '@/services/quarantine/quarantine.service';
 import { SharePointSnapshotPruneService } from '@/services/retention/prune.service';
+import { SharePointDeletionService } from '@/services/deletion/deletion.service';
 
 /** Registers SharePoint-specific DI bindings. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first. */
 export function bind_sharepoint(container: Container): void {
@@ -99,5 +101,9 @@ export function bind_sharepoint(container: Container): void {
   container
     .bind(SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
     .to(SharePointSnapshotPruneService)
+    .inSingletonScope();
+  container
+    .bind(SHAREPOINT_DELETION_USE_CASE_TOKEN)
+    .to(SharePointDeletionService)
     .inSingletonScope();
 }

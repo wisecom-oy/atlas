@@ -1,6 +1,6 @@
-import type { ArchiveEntrySink } from '@wisecom/atlas-core/services/shared/item-save-archive';
+import type { ArchiveEntrySink } from '@wisecom/atlas-core/services/shared/save-archive/item-save-archive';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
-import { read_verified_content } from '@wisecom/atlas-core/services/shared/verified-content-read';
+import { read_verified_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
 import {
   UnreadableContentError,
   type CalendarEventEntry,

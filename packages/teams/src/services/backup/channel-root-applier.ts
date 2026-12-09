@@ -1,7 +1,7 @@
 import {
   clear_item_failure,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import {
   AuthError,
   type FailedItemLedger,
@@ -9,8 +9,8 @@ import {
   type TeamsRootFetchResult,
   type TeamsThread,
 } from '@wisecom/atlas-types';
-import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-outage-latch';
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import { MAX_HOSTED_RECHECK_ATTEMPTS } from '@/services/backup/hosted-recheck';
 import {
@@ -25,6 +25,7 @@ import { mark_root_removed, store_thread } from '@/services/backup/thread-store'
 import { canonical_json } from '@/services/shared/canonical-json';
 import { error_message } from '@/services/shared/error-message';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
+import { channel_ref_of } from '@/services/backup/team-ref-builder';
 
 /** The outcome of one batch of root tasks: roots it recorded, and whether an interrupt stopped it. */
 export interface RootBatchResult {
@@ -193,7 +194,7 @@ export function fetched_task(
     reason,
     load: () =>
       as_root_refusal(() =>
-        scope.connector.get_channel_message(scope.tenant_id, scope.team_id, channel_id, root_id),
+        scope.connector.get_channel_message(channel_ref_of(scope, channel_id), root_id),
       ),
   };
 }
@@ -221,7 +222,7 @@ async function apply_one_root(
     (change.deleted
       ? []
       : await as_root_refusal(() =>
-          scope.connector.list_replies(scope.tenant_id, scope.team_id, channel_id, change.root.id),
+          scope.connector.list_replies(channel_ref_of(scope, channel_id), change.root.id),
         ));
   const stored = await store_thread(scope, channel_id, previous, change.root, replies);
   const changed =

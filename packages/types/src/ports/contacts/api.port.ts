@@ -12,6 +12,8 @@ import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TargetTenantOption } from '@/ports/atlas/tenant.port';
 import type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
 import type { ContactsSaveOptions, ContactsSaveResult } from '@/ports/contacts/save.port';
+import type { ContactsStatusResult } from '@/ports/contacts/status.port';
+import type { ContactsMailboxStats } from '@/domain/stats/full-snapshot-stats';
 import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
@@ -43,6 +45,8 @@ export type ContactsSdkSaveOptions = Camelize<
 > &
   SdkOperationOptions;
 export type ContactsSdkSaveResult = Camelize<ContactsSaveResult>;
+export type ContactsSdkStatusResult = Camelize<ContactsStatusResult>;
+export type ContactsSdkStats = Camelize<ContactsMailboxStats>;
 
 /** Mailbox arguments accept an Entra object ID or a mail address. */
 export interface ContactsApi {
@@ -99,4 +103,20 @@ export interface ContactsApi {
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.
    */
   quarantine(storageKey: string): Promise<SdkQuarantineResult>;
+  /**
+   * Counts each contact folder's pending delta items from the stored link, reading at most 5 pages
+   * (`pendingCapped` marks a lower bound) and never saving the link it advances to, so the next
+   * `backup` still picks up every change. `checkpointExpired` marks a link Graph rejected. Writes
+   * no cursor, snapshot or lease. Rejects with `AuthError` or `MailboxNotLicensedError` when Graph
+   * refuses the peek.
+   */
+  checkStatus(mailbox: string): Promise<ContactsSdkStatusResult>;
+  /**
+   * Reports the mailbox's backup statistics: snapshot count, first and latest backup, a monthly
+   * breakdown, and the newest snapshot's totals per folder. Reads the summary index and the newest
+   * manifest only, and makes no Graph request beyond the address lookup. Rejects with
+   * `UnreadableObjectsError` when a manifest it needs could not be read, and with `NotFoundError`
+   * when the newest manifest is removed while the call reads it.
+   */
+  getStats(mailbox: string): Promise<ContactsSdkStats>;
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ObjectLockRetainedError } from '@wisecom/atlas-types';
 import { ContactsVerificationService } from '@/services/verification/verification.service';
 import { contacts_delta_cursor_key, contacts_manifest_key } from '@/services/shared/storage-keys';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { MAILBOX, day, prune_rig, snapshot_id, three_snapshots } from './prune-fixtures';
 
 /** Issue #988: prune a mailbox's contacts snapshots and the content only they referenced. */

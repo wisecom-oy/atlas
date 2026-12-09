@@ -77,6 +77,7 @@ export interface OneDriveRestoreCommandOptions extends OneDriveTenantOptions {
 export interface OneDriveVerifyOptions extends OneDriveTenantOptions {
   owner: string;
   snapshot: string;
+  fast?: boolean;
 }
 
 export interface OneDriveSaveCommandOptions extends OneDriveTenantOptions {
@@ -279,6 +280,7 @@ export async function execute_onedrive_verify(
     tenant_id,
     owner.object_id,
     options.snapshot,
+    { fast: options.fast === true },
   );
 
   await render_static_view(<Banner title={banner_title('onedrive', 'Verify')} />);

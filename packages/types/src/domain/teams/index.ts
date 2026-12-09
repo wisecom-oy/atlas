@@ -1,4 +1,4 @@
-export { TEAMS_FORMAT_VERSION } from './manifest';
+export { TEAMS_FORMAT_VERSION } from '@/domain/teams/manifest';
 export type {
   TeamsGraphResource,
   TeamsStoredBlobRef,
@@ -14,11 +14,11 @@ export type {
   TeamsSnapshotIndex,
   TeamsChannelShard,
   TeamsChannelCursor,
-} from './manifest';
+} from '@/domain/teams/manifest';
 export type {
   TeamsCheckpointMode,
   TeamsCheckpointPhase,
   TeamsChannelCheckpointHead,
   TeamsChannelCheckpointSegment,
   TeamsChannelCheckpointHostedEntry,
-} from './checkpoint';
+} from '@/domain/teams/checkpoint';

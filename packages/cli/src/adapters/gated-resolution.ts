@@ -1,4 +1,4 @@
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import type { InterruptGate } from '@/adapters/interrupt-gate';
 
 /**

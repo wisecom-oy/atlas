@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeltaSyncResult, Manifest } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issue #512. A delta run's `@removed` ids were dropped, so a snapshot chain brought back mail
@@ -94,10 +94,12 @@ describe('an outlook backup whose delta reports removed messages', () => {
   // Issue #534: the move destination was pruned, so the removal must not hide the message.
   it('records none when a folder mail can be moved into was excluded', async () => {
     const harness = create_mailbox_sync_harness();
-    vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(async (_t, _o, opts) => {
-      opts?.on_excluded?.({ folder_path: 'Junk Email', reason: 'junk-excluded' });
-      return [INBOX];
-    });
+    vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(
+      async (_mailbox, opts) => {
+        opts?.on_excluded?.({ folder_path: 'Junk Email', reason: 'junk-excluded' });
+        return [INBOX];
+      },
+    );
     vi.mocked(harness.mock_connector.fetch_delta).mockResolvedValue(
       delta_with_removals(['msg-moved-to-junk']),
     );
@@ -109,13 +111,15 @@ describe('an outlook backup whose delta reports removed messages', () => {
 
   it('still records them when only a hidden system folder was excluded', async () => {
     const harness = create_mailbox_sync_harness();
-    vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(async (_t, _o, opts) => {
-      opts?.on_excluded?.({
-        folder_path: 'Conversation Action Settings',
-        reason: 'hidden-system-folder',
-      });
-      return [INBOX];
-    });
+    vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(
+      async (_mailbox, opts) => {
+        opts?.on_excluded?.({
+          folder_path: 'Conversation Action Settings',
+          reason: 'hidden-system-folder',
+        });
+        return [INBOX];
+      },
+    );
     vi.mocked(harness.mock_connector.fetch_delta).mockResolvedValue(
       delta_with_removals(['msg-deleted']),
     );

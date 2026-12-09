@@ -1,6 +1,6 @@
 // A relative path on purpose, as in `index.ts`: the other packages' tests load this package from
 // source, where `@/` names their own `src`, so a runtime import between files here must not use it.
-import { UnreadableContentError } from './atlas-errors';
+import { UnreadableContentError } from '@/errors/atlas-errors';
 
 /**
  * A stored sync-state object does not decrypt or parse, or names a different owner than its key:

@@ -31,13 +31,13 @@ import {
 } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/storage-full';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
+import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import {
   is_graph_outage,
   outage_with_partial_result,
-} from '@wisecom/atlas-core/services/shared/graph-outage-latch';
-import { build_empty_result } from '@/services/backup/backup-builders';
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { build_empty_result, unscanned_run_figures } from '@/services/backup/backup-builders';
 import { interrupted_before_scan } from '@/services/backup/interrupted-scan-result';
 
 @injectable()
@@ -71,7 +71,7 @@ export class SharePointSiteTreeBackupService implements SharePointSiteTreeBackup
     root_site_id: string,
     options: SharePointBackupOptions,
   ): Promise<SharePointBackupResult[]> {
-    const tree = await this._connector.list_subsites(tenant_id, root_site_id);
+    const tree = await this._connector.list_subsites({ tenant_id, owner_id: root_site_id });
     const include_subsites = options.include_subsites === true;
 
     const root_findings = listing_findings(tree, include_subsites);
@@ -170,7 +170,13 @@ function site_tree_failure(err: unknown, stop: SiteTreeStop): unknown {
 
 /** The result of a subsite that was not backed up because another operation held it. */
 function busy_subsite_result(site_id: string, busy: OwnerBusyError): SharePointBackupResult {
-  return build_empty_result(site_id, 0, 0, 0, 0, 0, 0, [busy.message], [], false, false, false);
+  const figures = unscanned_run_figures({
+    errors: [busy.message],
+    warnings: [],
+    interrupted: false,
+    healthy: false,
+  });
+  return build_empty_result(site_id, figures, false);
 }
 
 /** One warning per subsite left out of the backup, naming the flag that covers it. */
@@ -224,18 +230,11 @@ function not_started_subsite_result(subsite: SharePointSite): SharePointBackupRe
   const warning =
     `Subsite not backed up: ${subsite.site_url || subsite.site_id}. ` +
     'The run was interrupted before it started.';
-  return build_empty_result(
-    normalize_owner_id(subsite.site_id),
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    [],
-    [warning],
-    false,
-    true,
-    false,
-  );
+  const figures = unscanned_run_figures({
+    errors: [],
+    warnings: [warning],
+    interrupted: true,
+    healthy: false,
+  });
+  return build_empty_result(normalize_owner_id(subsite.site_id), figures, false);
 }

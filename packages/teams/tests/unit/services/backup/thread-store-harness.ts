@@ -1,6 +1,6 @@
 import { vi, type Mock } from 'vitest';
 import type { TeamsConnector, TeamsGraphResource, TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { InMemoryTeamsChannelCheckpointRepository } from '@wisecom/atlas-types/testing/in-memory-teams-channel-checkpoint-repository';
 import { create_backup_counters, type BackupRunScope } from '@/services/backup/backup-run-scope';
 import { stub_held_owner_lease } from '@wisecom/atlas-types/testing/stub-owner-leases';

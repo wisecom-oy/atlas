@@ -1,7 +1,7 @@
 import { Box, Static, Text } from 'ink';
 import type { ReactElement } from 'react';
 import { useSyncExternalStore } from 'react';
-import { format_duration } from '@wisecom/atlas-core/services/shared/progress-rate';
+import { format_duration } from '@wisecom/atlas-core/services/shared/run-lifecycle/progress-rate';
 import type {
   TransferProgressState,
   TransferProgressStore,

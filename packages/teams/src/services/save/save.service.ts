@@ -1,13 +1,13 @@
-import type { ArchiveTarget } from '@wisecom/atlas-core/services/shared/file-save-zip-writer';
+import type { ArchiveTarget } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   resolve_save_target,
   settle_empty_save_target,
   settle_failed_save_target,
-} from '@wisecom/atlas-core/services/shared/save-archive-target';
+} from '@wisecom/atlas-core/services/shared/save-archive/save-archive-target';
 import { inject, injectable } from 'inversify';
 import {
   NotFoundError,

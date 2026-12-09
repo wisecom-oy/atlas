@@ -2,17 +2,18 @@ import 'reflect-metadata';
 
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { describe, expect, it, vi } from 'vitest';
-import { AuthError, MailboxNotLicensedError } from '@wisecom/atlas-types';
+import { AuthError, MailboxNotLicensedError, type MailboxRef } from '@wisecom/atlas-types';
 import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 
 import { GraphContactsConnector } from '@/adapters/graph-contacts-connector.adapter';
 
 const MAILBOX = '00000000-0000-0000-0000-00000000abcd';
+const MAILBOX_REF: MailboxRef = { tenant_id: 'tenant-1', mailbox_id: MAILBOX };
 const FOLDER = 'folder-1';
 const DELTA_URL = `/users/${MAILBOX}/contactFolders/${FOLDER}/contacts/delta`;
 
@@ -31,7 +32,7 @@ describe('GraphContactsConnector delta reads', () => {
       return { value: [{ id: 'c2' }], '@odata.deltaLink': 'https://graph.example.com/delta-end' };
     });
 
-    const result = await connector.fetch_contact_delta('tenant-1', MAILBOX, FOLDER);
+    const result = await connector.fetch_contact_delta(MAILBOX_REF, FOLDER);
 
     expect(result.upserted.map((c) => c.id)).toEqual(['c1', 'c2']);
     expect(result.delta_link).toBe('https://graph.example.com/delta-end');
@@ -45,7 +46,7 @@ describe('GraphContactsConnector delta reads', () => {
       '@odata.nextLink': DELTA_URL,
     }));
 
-    await expect(connector.fetch_contact_delta('tenant-1', MAILBOX, FOLDER)).rejects.toThrow(
+    await expect(connector.fetch_contact_delta(MAILBOX_REF, FOLDER)).rejects.toThrow(
       'did not advance',
     );
   });
@@ -62,7 +63,7 @@ describe('GraphContactsConnector delta reads', () => {
       '@odata.deltaLink': 'https://graph.example.com/delta-end',
     }));
 
-    const result = await connector.fetch_contact_delta('tenant-1', MAILBOX, FOLDER);
+    const result = await connector.fetch_contact_delta(MAILBOX_REF, FOLDER);
 
     expect(result.upserted).toEqual([{ id: 'kept' }]);
     expect(result.removed_ids).toEqual([]);
@@ -76,7 +77,7 @@ describe('GraphContactsConnector delta reads', () => {
       '@odata.deltaLink': 'https://graph.example.com/delta-end',
     }));
 
-    const result = await connector.fetch_contact_delta('tenant-1', MAILBOX, FOLDER);
+    const result = await connector.fetch_contact_delta(MAILBOX_REF, FOLDER);
 
     expect(result.upserted.map((c) => c.id)).toEqual(['kept']);
     expect(result.removed_ids).toEqual(['gone']);
@@ -89,7 +90,7 @@ describe('GraphContactsConnector delta reads', () => {
       return { value: [{ id: 'c1' }], '@odata.deltaLink': 'https://graph.example.com/fresh' };
     });
 
-    const result = await connector.fetch_contact_delta('tenant-1', MAILBOX, FOLDER, stored);
+    const result = await connector.fetch_contact_delta(MAILBOX_REF, FOLDER, stored);
 
     expect(result.reset).toBe(true);
     expect(result.upserted.map((c) => c.id)).toEqual(['c1']);
@@ -103,9 +104,7 @@ describe('GraphContactsConnector delta reads', () => {
       throw graph_error(400, 'BadRequest');
     });
 
-    await expect(
-      connector.fetch_contact_delta('tenant-1', MAILBOX, FOLDER, stored),
-    ).rejects.toThrow();
+    await expect(connector.fetch_contact_delta(MAILBOX_REF, FOLDER, stored)).rejects.toThrow();
     expect(calls.map((c) => c.url)).toEqual([stored]);
   });
 
@@ -115,7 +114,7 @@ describe('GraphContactsConnector delta reads', () => {
     });
 
     const error = await connector
-      .fetch_contact_delta('tenant-1', MAILBOX, FOLDER)
+      .fetch_contact_delta(MAILBOX_REF, FOLDER)
       .catch((err: unknown) => err);
 
     expect(error).toBeInstanceOf(AuthError);
@@ -127,7 +126,7 @@ describe('GraphContactsConnector delta reads', () => {
       throw graph_error(403, 'MailboxNotEnabledForRESTAPI', 'Mailbox not enabled for REST API.');
     });
 
-    await expect(connector.fetch_contact_delta('tenant-1', MAILBOX, FOLDER)).rejects.toBeInstanceOf(
+    await expect(connector.fetch_contact_delta(MAILBOX_REF, FOLDER)).rejects.toBeInstanceOf(
       MailboxNotLicensedError,
     );
   });
@@ -145,7 +144,7 @@ describe('GraphContactsConnector delta reads', () => {
     };
     const connector = new GraphContactsConnector(client as unknown as Client);
 
-    await connector.fetch_contact_delta('tenant-1', MAILBOX, FOLDER);
+    await connector.fetch_contact_delta(MAILBOX_REF, FOLDER);
 
     expect(headers.Prefer).toBe('IdType="ImmutableId"');
   });
@@ -157,15 +156,13 @@ describe('GraphContactsConnector photos', () => {
       throw graph_error(404, 'ErrorItemNotFound');
     });
 
-    await expect(
-      connector.fetch_contact_photo('tenant-1', MAILBOX, FOLDER, 'c1'),
-    ).resolves.toBeUndefined();
+    await expect(connector.fetch_contact_photo(MAILBOX_REF, FOLDER, 'c1')).resolves.toBeUndefined();
   });
 
   it('returns the photo bytes when present', async () => {
     const { connector } = connector_with(() => new Response(new Uint8Array([1, 2, 3])));
 
-    const photo = await connector.fetch_contact_photo('tenant-1', MAILBOX, FOLDER, 'c1');
+    const photo = await connector.fetch_contact_photo(MAILBOX_REF, FOLDER, 'c1');
 
     expect(Array.from(photo ?? [])).toEqual([1, 2, 3]);
   });
@@ -176,7 +173,7 @@ describe('GraphContactsConnector folder listing for restore', () => {
     const graph = stub_graph_client(() => ({ value: [{ id: 'c1' }] }), { record_headers: true });
     const connector = new GraphContactsConnector(graph.client as unknown as Client);
 
-    const contacts = await connector.list_folder_contacts('tenant-1', MAILBOX, FOLDER);
+    const contacts = await connector.list_folder_contacts(MAILBOX_REF, FOLDER);
 
     expect(contacts).toEqual([{ id: 'c1' }]);
     const call = graph.calls[0];
@@ -200,7 +197,7 @@ describe('GraphContactsConnector attachment listing for photo requests', () => {
     );
     const connector = new GraphContactsConnector(graph.client as unknown as Client);
 
-    const ids = await connector.list_contact_ids_with_attachments('tenant-1', MAILBOX, FOLDER);
+    const ids = await connector.list_contact_ids_with_attachments(MAILBOX_REF, FOLDER);
 
     expect([...ids]).toEqual(['c1', 'c2', 'c3']);
     const first = graph.calls[0];

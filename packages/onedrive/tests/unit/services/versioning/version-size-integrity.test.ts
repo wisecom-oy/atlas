@@ -1,10 +1,10 @@
 import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import type { TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { DownloadIntegrityError } from '@wisecom/atlas-drive/backup/download-integrity';
-import { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/large-file-threshold';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { DownloadIntegrityError } from '@wisecom/atlas-drive/backup/download/download-integrity';
+import { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/content-capture/large-file-threshold';
 import {
   store_version_content,
   VersionDownloadError,
@@ -76,7 +76,11 @@ describe('version download size check (issue #616)', () => {
     } as unknown as DriveContentConnector;
 
     const failure = await capture_failure(
-      store_version_content(KEYS, connector, ITEM, 'owner-1', ctx, make_version(4096)),
+      store_version_content(
+        { keys: KEYS, connector, ctx, owner_id: 'owner-1' },
+        ITEM,
+        make_version(4096),
+      ),
     );
 
     expect(failure.source).toBeInstanceOf(DownloadIntegrityError);
@@ -92,11 +96,8 @@ describe('version download size check (issue #616)', () => {
 
     const failure = await capture_failure(
       store_version_content(
-        KEYS,
-        connector,
+        { keys: KEYS, connector, ctx, owner_id: 'owner-1' },
         ITEM,
-        'owner-1',
-        ctx,
         make_version(LARGE_FILE_THRESHOLD),
       ),
     );
@@ -112,11 +113,8 @@ describe('version download size check (issue #616)', () => {
     } as unknown as DriveContentConnector;
 
     const stored = await store_version_content(
-      KEYS,
-      connector,
+      { keys: KEYS, connector, ctx, owner_id: 'owner-1' },
       ITEM,
-      'owner-1',
-      ctx,
       make_version(4096),
     );
 

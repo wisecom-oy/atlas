@@ -2,7 +2,7 @@ import type { Manifest, OutlookSnapshotSummary, TenantContext } from '@wisecom/a
 import {
   count_objects_after_run,
   type OutlookManifestReader,
-} from '@wisecom/atlas-core/services/catalog/outlook-chain-counts';
+} from '@/services/catalog/chain-counts';
 import { run_writes_snapshot } from '@/services/backup/mailbox-run-persister';
 
 /** The mailbox state a run's message count is computed from. */

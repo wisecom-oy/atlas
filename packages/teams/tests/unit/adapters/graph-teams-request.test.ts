@@ -5,7 +5,7 @@ import {
   graph_error,
   stub_graph_client,
   type GraphCall,
-} from '@wisecom/atlas-types/testing/stub-graph-client';
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { graph_teams_call, read_all_pages } from '@/adapters/graph-teams-request';
 
 const START = '/teams?$select=id,displayName';

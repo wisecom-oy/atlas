@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { store_version_content } from '@wisecom/atlas-drive/versioning/version-content-store';
-import { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/large-file-threshold';
+import { LARGE_FILE_THRESHOLD } from '@wisecom/atlas-drive/backup/content-capture/large-file-threshold';
 import type {
   DriveContentConnector,
   DriveDeltaItem,
@@ -92,7 +92,11 @@ describe('version content source lifetime (issue #344)', () => {
     const source = tracked_source(5);
 
     await expect(
-      store_version_content(KEYS, source.connector, ITEM, 'owner-1', failing_upload_ctx(), VERSION),
+      store_version_content(
+        { keys: KEYS, connector: source.connector, ctx: failing_upload_ctx(), owner_id: 'owner-1' },
+        ITEM,
+        VERSION,
+      ),
     ).rejects.toThrow(/refused the part/);
 
     expect(source.closed()).toBe(true);

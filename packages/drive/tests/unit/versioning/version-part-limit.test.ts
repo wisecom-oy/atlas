@@ -3,8 +3,8 @@ import type { TenantContext } from '@wisecom/atlas-types';
 import {
   assert_stream_within_part_limit,
   max_streamed_object_bytes,
-} from '@wisecom/atlas-core/services/shared/multipart-part-plan';
-import { stream_to_content_addressed_storage } from '@wisecom/atlas-core/services/shared/stream-encrypt-upload';
+} from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
+import { stream_to_content_addressed_storage } from '@wisecom/atlas-core/services/shared/object-streaming/stream-encrypt-upload';
 import type { DriveContentConnector, DriveDeltaItem, DriveFileVersion } from '@/drive-ports';
 import { build_drive_storage_keys } from '@/shared/storage-keys';
 import { sync_file_versions } from '@/versioning/version-sync';
@@ -18,7 +18,7 @@ vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('@wisecom/atlas-core/services/shared/stream-encrypt-upload', () => ({
+vi.mock('@wisecom/atlas-core/services/shared/object-streaming/stream-encrypt-upload', () => ({
   stream_to_content_addressed_storage: vi.fn(),
 }));
 
@@ -43,12 +43,14 @@ function connector_listing(version: DriveFileVersion): DriveContentConnector {
 
 function sync(connector: DriveContentConnector) {
   return sync_file_versions(
-    build_drive_storage_keys('onedrive'),
-    connector,
+    {
+      keys: build_drive_storage_keys('onedrive'),
+      connector,
+      ctx: {} as TenantContext,
+      owner_id: 'owner-1',
+      snapshot_id: 'snap-1',
+    },
     ITEM,
-    'owner-1',
-    'snap-1',
-    {} as TenantContext,
     {},
   );
 }

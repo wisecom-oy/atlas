@@ -6,14 +6,14 @@ import type {
   OneDriveDeltaCursor,
   OneDriveSnapshotManifest,
 } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,
   type StubDriveDelta,
-} from '@wisecom/atlas-types/testing/stub-drive-backup-rig';
+} from '@wisecom/atlas-types/testing/drive/stub-drive-backup-rig';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-listing-end';
+import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 
 import { OneDriveBackupService } from '@/services/backup/backup.service';
 
@@ -60,7 +60,7 @@ function harness() {
   const connector = {
     list_drives: async () => [{ drive_id: drive.drive_id, drive_name: 'OneDrive' }],
     // A rejected link (410 resyncRequired) makes the real connector enumerate afresh and report it.
-    fetch_delta: async (_tenant: string, _owner: string, _drive: string, link?: string) =>
+    fetch_delta: async (_drive: unknown, link?: string) =>
       end_listing(
         next_run.resync === true
           ? { ...drive.delta(undefined), reset_detected: true }

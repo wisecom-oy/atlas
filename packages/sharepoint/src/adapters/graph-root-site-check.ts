@@ -1,5 +1,5 @@
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
-import type { DriveGraphClient } from '@wisecom/atlas-drive/backup/graph-item-content';
+import type { DriveGraphClient } from '@wisecom/atlas-drive/backup/download/graph-item-content';
 
 /**
  * Whether the app can read the tenant's root site (`GET /sites/root?$select=id`). Every app holding

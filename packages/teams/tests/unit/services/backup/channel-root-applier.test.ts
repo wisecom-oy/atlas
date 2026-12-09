@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthError, type FailedItemLedger } from '@wisecom/atlas-types';
-import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { apply_root_changes, type ChannelRootRead } from './channel-root-applier-harness';
 import { mark_root_removed, store_thread } from '@/services/backup/thread-store';
 import {
@@ -87,9 +87,7 @@ describe('apply_root_changes stored roots', () => {
 
     expect(connector.list_replies).toHaveBeenCalledTimes(1);
     expect(connector.list_replies).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       'm1',
     );
     expect(vi.mocked(store_thread).mock.calls[1]?.[4]).toEqual([]);
@@ -111,9 +109,7 @@ describe('apply_root_changes stored roots', () => {
 
     expect(connector.get_channel_message).toHaveBeenCalledTimes(1);
     expect(connector.get_channel_message).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       'm2',
     );
     expect(out.threads.m2?.deleted_at).toBe(BACKUP_AT);
@@ -199,9 +195,7 @@ describe('apply_root_changes failed-root ledger', () => {
     );
 
     expect(connector.get_channel_message).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       'm9',
     );
     expect(out.threads.m9).toBeDefined();

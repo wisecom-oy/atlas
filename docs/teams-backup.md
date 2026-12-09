@@ -6,7 +6,7 @@ description: 'Back up Microsoft Teams channel messages, replies, members, and ta
 
 Atlas backs up the channels of Microsoft Teams teams: channel messages with their replies, edits, deletions, and inline images, plus team settings, members, channels, and tabs. After the first run, each channel is read incrementally, so a run fetches only the threads that changed.
 
-You can back up, verify, and export a snapshot as JSON and browsable HTML. Atlas does not write messages back into Teams; see [Restore](#restore).
+You can back up, verify, read a channel from a snapshot, and export a snapshot as JSON and browsable HTML. Atlas does not write messages back into Teams; see [Restore](#restore).
 
 ## Quick start
 
@@ -22,6 +22,10 @@ atlas teams backup --team <team-id> --channel <channel-id>
 # Check a snapshot, then save it as a browsable zip
 atlas teams verify --team <team-id> -s <snapshot-id>
 atlas teams save --team <team-id> -s <snapshot-id> --output teams.zip
+
+# List a snapshot's channels, then read one in the terminal, 50 threads at a time
+atlas teams read --team <team-id> -s <snapshot-id>
+atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id>
 ```
 
 Team IDs are Microsoft Graph team GUIDs. Atlas trims and lowercases the value, so upper-case and lower-case spellings address the same team.
@@ -145,10 +149,11 @@ An index Atlas cannot read is named with its storage key and the `atlas teams qu
 
 ### verify
 
-Checks the snapshot index, its channel shards, and every message, reply, image, and kept version the index references.
+Checks the snapshot index, its channel shards, and every message, reply, image, and kept version the index references. `--fast` still reads the index and shards, but only checks that each referenced object exists, without downloading or decrypting it.
 
 ```bash
 atlas teams verify --team <team-id> -s <snapshot-id>
+atlas teams verify --team <team-id> -s <snapshot-id> --fast
 ```
 
 | Finding     | Meaning                                                                             |
@@ -220,6 +225,34 @@ A deleted message shows its last kept version, marked as deleted, or a tombstone
 | Ctrl+C. The archive is still written with the channels finished so far                                                | `2`  |
 
 The archive holds everything else in each case. An error takes precedence over the `2` for uncaptured content.
+
+### read
+
+Prints one page of a channel's threads from a snapshot, without exporting it. Without `--channel`, it lists the snapshot's channels with their IDs.
+
+```bash
+atlas teams read --team <team-id> -s <snapshot-id>
+atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id>
+atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --limit 20 --cursor <cursor>
+atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --json > page.json
+```
+
+| Flag                  | Description                                          | Default        |
+| --------------------- | ---------------------------------------------------- | -------------- |
+| `--team <id>`         | Team ID                                              | Required       |
+| `-s, --snapshot <id>` | Snapshot to read                                     | Required       |
+| `--channel <id>`      | Channel to read                                      | List channels  |
+| `--limit <n>`         | Threads per page, 1 to 200                           | `50`           |
+| `--cursor <cursor>`   | Continue after the page that printed it              | First page     |
+| `-N, --names`         | Without `--channel`, show channel names, in `--json` too | Hidden      |
+| `--json`              | Print the page record or channel list as JSON        | `false`        |
+| `-t, --tenant <id>`   | Tenant identifier                                    | Config default |
+
+The channel list prints each channel's ID, its thread count, and whether Teams reported it deleted or the backup captured it incompletely. A channel ID copied from a Teams link is URL-encoded (`19%3a...`); `--channel` accepts it in that form too.
+
+Each thread prints its root message and then its replies, oldest first, with post time, sender, and body as text. A deleted message shows its last kept version marked as deleted, or `(message deleted)` when none was kept, as in `save`. While more threads follow, the output ends with the command for the next page, `--cursor` included. `--json` prints the threads as `messages.json` holds them, plus `next_cursor`.
+
+`read` reads storage only: no Microsoft Graph call, no team lease. A damaged message is named and the rest of the page still prints, then the command exits `9`. Hosted files are not written; they are in a `save` archive.
 
 ### status
 
@@ -407,6 +440,7 @@ A snapshot index is unreadable when it cannot be decrypted or parsed, when its t
 
 | Command                                            | What it does with an unreadable index                                                                                            |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `read`, index of the requested snapshot            | Names its key with the `atlas teams quarantine` command, exits `9`. Other indexes of the team are listed by key, not downloaded  |
 | `status`, `list-snapshots`                         | Skips it, names its key with the `atlas teams quarantine` command, exits `9` (`ATLAS_CONTENT_UNREADABLE`)                        |
 | `backup`, index newer than the latest readable one | Same, and warns that its baseline is an older snapshot. A channel failure in the same run keeps exit `2`; the key is still named |
 | `backup`, team fails after reading indexes         | Names the key. The failure's own exit code applies                                                                               |
@@ -546,7 +580,7 @@ if (run.snapshot) {
 const page = await atlas.teams.readChannel(teamId, '<snapshot-id>', '<channel-id>', { limit: 20 });
 ```
 
-`readChannel` returns threads as `save` writes them in `messages.json`, a page at a time, and `readHostedContent` returns one captured image or file. Both read storage only. See [Reading stored items](/reference/sdk#reading-stored-items).
+`getSnapshot` returns one snapshot's index, with the channel IDs `readChannel` takes. It lists the team's index keys, then downloads and decrypts only that index. `readChannel` returns threads as `save` writes them in `messages.json`, a page at a time, and `readHostedContent` returns one captured image or file. All three read storage only. `atlas teams read` makes the same read from a shell. See [Reading stored items](/reference/sdk#reading-stored-items).
 
 `backup` accepts `concurrency`, the number of channels backed up at once (1 to 16, default 4). The result's `summary` reports:
 

@@ -74,10 +74,13 @@ atlas teams backup --team <team-id>
 | `atlas contacts backup`   | Back up a mailbox's personal contacts                               |
 | `atlas calendar backup`   | Back up a mailbox's Outlook calendars                               |
 | `atlas contacts save`, `atlas calendar save` | Export a snapshot as vCard or iCalendar files, reading storage only |
+| `atlas contacts status`, `atlas calendar status` | Count the changes the next backup would pick up, without moving the sync checkpoint |
+| `atlas calendar list -s`, `atlas calendar read`, and the same for `contacts` | List a snapshot's items with the IDs `restore --event` and `restore --contact` take, or print one, reading storage only |
 | `atlas sharepoint backup` | Back up a SharePoint site                                           |
 | `atlas teams backup`      | Back up Teams channel messages to object storage                    |
+| `atlas teams read`        | List a snapshot's channels, or print a channel's stored threads a page at a time |
 | `atlas outlook prune`     | Remove snapshots older than a cut-off, e.g. `--before 90d`; also `onedrive` and `sharepoint` |
-| `atlas stats`             | Storage statistics                                                  |
+| `atlas stats`             | Backup statistics per workload; per mailbox for Outlook, Calendar, and Contacts with `-m` |
 | `atlas stats storage`     | Physical bytes in the bucket: versions, staging, incomplete uploads |
 | `atlas storage-check`     | Check Object Lock, conditional writes, the writer-exclusion mode, and lifecycle rules; `--apply-lifecycle` adds or repairs them |
 

@@ -98,9 +98,8 @@ async function run_scenario({ work, fake, name, args, script, env = {} }) {
   return { run_dir, obs, ...read_run(run_dir) };
 }
 
-/** Runs the outage, verify, determinism and replay scenarios and registers their checks. */
-export async function run_replay_checks({ work, fake, check }) {
-  const outage_script = write_script(work, 'outage-child.mjs', OUTAGE_CHILD);
+/** Runs the outage scenario with a verify command and checks the window and the verify run. */
+async function run_outage_window_checks({ work, fake, check }, outage_script) {
   const verify_script = write_script(work, 'verify.mjs', VERIFY_SCRIPT);
 
   const source = await run_scenario({
@@ -137,7 +136,11 @@ export async function run_replay_checks({ work, fake, check }) {
     assert.ok(Number.isInteger(source.run.verify.duration_ms));
     assert.ok(!source.run_text.includes('verify.mjs'), 'verify command arguments were recorded');
   });
+  return source;
+}
 
+/** Replays the outage run, then a diverging child, and compares the two run directories. */
+async function run_exact_replay_checks({ work, fake, check }, outage_script, source) {
   const replay = await run_scenario({
     work,
     fake,
@@ -188,7 +191,10 @@ export async function run_replay_checks({ work, fake, check }) {
     assert_clean(compare_json, 'compare.json');
     assert_clean(readFileSync(join(source.run_dir, 'compare.md'), 'utf8'), 'compare.md');
   });
+}
 
+/** Runs one concurrent workload in two arrival orders and checks the faults match per identity. */
+async function run_determinism_checks({ work, fake, check }) {
   const concurrent_script = write_script(work, 'concurrent-child.mjs', CONCURRENT_CHILD);
   const profile = write_profile(work, 'determinism-profile.json', {
     id: 'determinism',
@@ -229,4 +235,12 @@ export async function run_replay_checks({ work, fake, check }) {
       assert.deepEqual(decisions(forward.entries), decisions(reverse.entries));
     },
   );
+}
+
+/** Runs the outage, verify, determinism and replay scenarios and registers their checks. */
+export async function run_replay_checks({ work, fake, check }) {
+  const outage_script = write_script(work, 'outage-child.mjs', OUTAGE_CHILD);
+  const source = await run_outage_window_checks({ work, fake, check }, outage_script);
+  await run_exact_replay_checks({ work, fake, check }, outage_script, source);
+  await run_determinism_checks({ work, fake, check });
 }

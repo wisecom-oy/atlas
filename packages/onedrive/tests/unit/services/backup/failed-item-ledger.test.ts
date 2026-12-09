@@ -6,12 +6,15 @@ import type {
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { MAX_FAILED_ITEM_ATTEMPTS } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { OneDriveBackupService } from '@/services/backup/backup.service';
 import { resolve_retry_items } from '@/services/backup/failed-item-retry';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
-import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/stub-drive-snapshot-listing';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { list_one_drive_snapshot } from '@wisecom/atlas-types/testing/drive/stub-drive-snapshot-listing';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 
 // Issue #34: one persistently failing file must not freeze a drive's delta
@@ -84,8 +87,8 @@ function make_harness(options: {
   const saved_cursors: OneDriveDeltaCursor[] = [];
   const save_order: string[] = [];
 
-  const fetch_item_by_id = vi.fn(async (..._args: string[]) => {
-    calls.push(`fetch:${_args[3]}`);
+  const fetch_item_by_id = vi.fn(async (_drive: unknown, item_id: string) => {
+    calls.push(`fetch:${item_id}`);
     return options.retry_item;
   });
 
@@ -240,7 +243,10 @@ describe('OneDrive persistent item failure (issue #34)', () => {
 
     const result = await harness.service.backup_onedrive('t', OWNER_ID);
 
-    expect(harness.fetch_item_by_id).toHaveBeenCalledWith('t', OWNER_ID, DRIVE_ID, 'p1');
+    expect(harness.fetch_item_by_id).toHaveBeenCalledWith(
+      { tenant_id: 't', owner_id: OWNER_ID, drive_id: DRIVE_ID },
+      'p1',
+    );
     expect(harness.calls).toEqual(['fetch:p1', 'download:p1', 'download:n2']);
     expect(drive_cursor(harness).failed_items).toEqual({});
     expect(result.summary.healthy).toBe(true);
@@ -302,13 +308,10 @@ describe('OneDrive persistent item failure (issue #34)', () => {
     const connector = { fetch_item_by_id } as unknown as OneDriveConnector;
 
     const result = await resolve_retry_items(
-      connector,
-      't',
-      OWNER_ID,
+      { connector, tenant_id: 't', owner_id: OWNER_ID, control: { should_interrupt: () => true } },
       DRIVE_ID,
       { p1: make_failure('p1', 1) },
       new Set<string>(),
-      () => true,
     );
 
     expect(result.interrupted).toBe(true);

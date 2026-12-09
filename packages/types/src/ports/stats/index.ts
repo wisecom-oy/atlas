@@ -1,1 +1,1 @@
-export type { StatsUseCase } from './use-case.port';
+export type { StatsUseCase } from '@/ports/stats/use-case.port';

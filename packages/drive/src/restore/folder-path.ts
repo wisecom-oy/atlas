@@ -1,16 +1,11 @@
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import type { DriveRef } from '@wisecom/atlas-types';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { is_restore_run_refusal } from '@/restore/restore-run-refusal';
 
 /** The one connector call folder creation needs. */
 export interface DriveFolderCreator {
-  create_folder(
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    name: string,
-  ): Promise<string>;
+  create_folder(drive: DriveRef, parent_id: string, name: string): Promise<string>;
 }
 
 /**
@@ -22,17 +17,18 @@ export interface DriveFolderCreator {
  * made a restore write the second drive's files into the first drive's folder, silently, because
  * the memo answered before the create call was ever made (issue #316).
  *
+ * Every folder is created in `drive`, which a restore builds from its target owner and drive.
+ *
  * Returns undefined when a segment could not be created; the caller reports that entry as
  * skipped, which is what keeps one over-long path from aborting the whole run.
  */
 export async function ensure_drive_folder_path(
   connector: DriveFolderCreator,
-  tenant_id: string,
-  owner_id: string,
-  drive_id: string,
+  drive: DriveRef,
   path: string,
   folder_ids: Map<string, string>,
 ): Promise<string | undefined> {
+  const { drive_id } = drive;
   const normalized = path.length === 0 || path === '.' ? '/' : path;
   const cache_key = `${drive_id}:${normalized}`;
   const cached = folder_ids.get(cache_key);
@@ -58,7 +54,7 @@ export async function ensure_drive_folder_path(
 
     const folder_id = await create_folder_segment(
       connector,
-      { tenant_id, owner_id, drive_id, parent_id, segment },
+      { drive, parent_id, segment },
       current_path,
     );
     if (folder_id === undefined) return undefined;
@@ -71,9 +67,7 @@ export async function ensure_drive_folder_path(
 
 /** Where one folder segment is created. */
 interface FolderSegment {
-  readonly tenant_id: string;
-  readonly owner_id: string;
-  readonly drive_id: string;
+  readonly drive: DriveRef;
   readonly parent_id: string;
   readonly segment: string;
 }
@@ -89,17 +83,11 @@ async function create_folder_segment(
   current_path: string,
 ): Promise<string | undefined> {
   try {
-    return await connector.create_folder(
-      at.tenant_id,
-      at.owner_id,
-      at.drive_id,
-      at.parent_id,
-      at.segment,
-    );
+    return await connector.create_folder(at.drive, at.parent_id, at.segment);
   } catch (err) {
     if (is_active_run_cancelled() || is_restore_run_refusal(err)) throw err;
     logger.warn(
-      `Failed to create folder ${current_path} in drive ${at.drive_id}: ${err instanceof Error ? err.message : String(err)}`,
+      `Failed to create folder ${current_path} in drive ${at.drive.drive_id}: ${err instanceof Error ? err.message : String(err)}`,
     );
     return undefined;
   }

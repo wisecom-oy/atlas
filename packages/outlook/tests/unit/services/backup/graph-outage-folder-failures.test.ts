@@ -8,8 +8,8 @@ import type { MailboxDeltaCursor, Manifest, SyncResult } from '@wisecom/atlas-ty
 import {
   GraphOutageFault,
   RETRY_BUDGET_SPAN_MS,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
@@ -140,10 +140,12 @@ describe('an Outlook backup whose folders failed (issue #869)', () => {
   });
 
   it('names ATLAS_THROTTLED for a folder whose throttle outlasted the budget', async () => {
-    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(async (_t, _o, folder_id) => {
-      if (folder_id === 'folder-2') throw new ThrottledError('kept throttling', 30_000);
-      return make_delta([], NEXT_LINK);
-    });
+    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, folder_id) => {
+        if (folder_id === 'folder-2') throw new ThrottledError('kept throttling', 30_000);
+        return make_delta([], NEXT_LINK);
+      },
+    );
 
     const result = (await run_backup(harness)) as SyncResult;
 
@@ -164,10 +166,12 @@ describe('an Outlook backup whose folders failed (issue #869)', () => {
 
   it('resolves, partial, when a folder failed for another reason and the others completed', async () => {
     const refused = new GraphAccessRefusedError('Graph refused the folder', {}, 'access_refused');
-    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(async (_t, _o, folder_id) => {
-      if (folder_id === 'folder-3') throw refused;
-      return make_delta([make_message(`${folder_id}-msg`, '{}')], NEXT_LINK);
-    });
+    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, folder_id) => {
+        if (folder_id === 'folder-3') throw refused;
+        return make_delta([make_message(`${folder_id}-msg`, '{}')], NEXT_LINK);
+      },
+    );
 
     const result = (await run_backup(harness)) as SyncResult;
 
@@ -188,10 +192,12 @@ describe('an Outlook backup whose folders failed (issue #869)', () => {
   });
 
   it('records a failure Atlas did not classify without a code, as not transient', async () => {
-    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(async (_t, _o, folder_id) => {
-      if (folder_id === 'folder-1') throw new Error('unexpected');
-      return make_delta([], NEXT_LINK);
-    });
+    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, folder_id) => {
+        if (folder_id === 'folder-1') throw new Error('unexpected');
+        return make_delta([], NEXT_LINK);
+      },
+    );
 
     const result = (await run_backup(harness)) as SyncResult;
 

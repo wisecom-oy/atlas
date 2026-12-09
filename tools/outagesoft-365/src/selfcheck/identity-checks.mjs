@@ -71,13 +71,8 @@ async function run_identity_child({ work, fake, name, script }) {
   return { ...read_run(run_dir), run_dir, stderr: result.stderr };
 }
 
-/** Runs the identity scenario twice and registers its checks. */
-export async function run_identity_checks({ work, fake, check }) {
-  const script = write_script(work, 'identity-child.mjs', IDENTITY_CHILD);
-  const first = await run_identity_child({ work, fake, name: 'run-identity-1', script });
-  const second = await run_identity_child({ work, fake, name: 'run-identity-2', script });
-  const { entries } = first;
-
+/** No tenant, site, file or person name in any output of the first run. */
+async function run_output_redaction_check({ check, first }) {
   await check(
     'no tenant, site, file or person name reaches journal, run.json, stderr or reports',
     async () => {
@@ -89,6 +84,10 @@ export async function run_identity_checks({ work, fake, check }) {
       assert_clean(readFileSync(join(first.run_dir, 'report.md'), 'utf8'), 'report.md');
     },
   );
+}
+
+/** Body digests split identities; only read-only batches are idempotent; resets keep a digest. */
+async function run_body_identity_checks({ check, first, entries }) {
   await check('JSON bodies split identities: same body repeats, different body is new', () => {
     const batches = entries.filter((e) => e.kind === 'batch').slice(0, 3);
     assert.equal(batches.length, 3);
@@ -124,6 +123,10 @@ export async function run_identity_checks({ work, fake, check }) {
     assert.equal(reset.delivered.outcome, 'reset');
     assert.match(reset.body_key, /^[0-9a-f]{16}$/);
   });
+}
+
+/** Upload fragments and paging cursors get their own ordinals. */
+async function run_fragment_and_page_checks({ check, entries }) {
   await check('upload fragments are identified by session ordinal and offset', () => {
     const fragments = entries.filter((e) => e.kind === 'upload' && e.url.includes('uploadSession'));
     assert.equal(fragments.length, 4);
@@ -149,10 +152,26 @@ export async function run_identity_checks({ work, fake, check }) {
     assert.equal(new Set(pages.map((e) => e.listing_key)).size, 1);
     assert.match(pages[0].listing_key, /^[0-9a-f]{16}$/);
   });
+}
+
+/** Identity keys repeat across two runs of the same workload. */
+async function run_cross_run_check({ check, second, entries }) {
   await check('identity keys are identical across two runs of the same sequential workload', () => {
     assert.deepEqual(
       second.entries.map((e) => [e.identity_key, e.occurrence]),
       entries.map((e) => [e.identity_key, e.occurrence]),
     );
   });
+}
+
+/** Runs the identity scenario twice and registers its checks. */
+export async function run_identity_checks({ work, fake, check }) {
+  const script = write_script(work, 'identity-child.mjs', IDENTITY_CHILD);
+  const first = await run_identity_child({ work, fake, name: 'run-identity-1', script });
+  const second = await run_identity_child({ work, fake, name: 'run-identity-2', script });
+  const context = { check, first, second, entries: first.entries };
+  await run_output_redaction_check(context);
+  await run_body_identity_checks(context);
+  await run_fragment_and_page_checks(context);
+  await run_cross_run_check(context);
 }

@@ -123,6 +123,17 @@ import { logger } from '../../utils/logger';
 import { logger } from '@/utils/logger';
 ```
 
+Barrels follow the same rule. An `index.ts` re-exports its siblings as
+`export * from '@/ports/tokens/outgoing.tokens'`, and names a re-exported
+folder by its `index` (`'@/domain/shared/index'`). `no-restricted-imports` is
+an error, so a relative specifier under `src/` fails lint. Tests may import
+sibling fixtures relatively, since `@/` in a test resolves to the package's
+`src`, not to `tests/`.
+
+A package whose Vitest run loads another package's `src` resolves `@/` per
+importer with a `resolveId` plugin in its `vitest.config.ts`. A single `'@'`
+alias would point every package's `@/` at the `src` of the package under test.
+
 ## Architecture: Hexagonal + DI
 
 The project follows hexagonal architecture with Inversify for dependency injection.
@@ -154,6 +165,7 @@ src/
 - A `services/index.ts` barrel is the package's cross-package surface: the service classes other packages resolve from the container, plus the few helpers another package actually imports. Anything used only inside its own package is reached by path and never widened into the barrel. `packages/outlook` exports `parse_mime_message` because the CLI renders MIME; `packages/onedrive` exported storage-key and download helpers that nothing outside the package ever imported, which is the pattern to avoid.
 - `core`, `types`, and the other private workspace packages keep the `./*` wildcard in their export map. They are never published, so the wildcard exposes nothing outside this repository, and the 200-odd deep imports into `@wisecom/atlas-core/services/...` are the normal way to reach them. Dropping the wildcard would rewrite every one of those imports and buy no encapsulation, so the root `index.ts` stays a convenience entry point rather than a gate.
 - Code that OneDrive and SharePoint would otherwise hold two copies of belongs in `packages/drive`, not in `core` and not duplicated. The two providers differ in values, not behavior: manifest prefix, whether the owning segment is a drive owner or a site, and the connector's name. Shared code takes those as a parameter and stays generic over the manifest type. `core` is the wrong home for it because the shared drive code needs `@wisecom/atlas-m365-graph`, and core must not depend on an adapter package.
+- `packages/drive` does not follow the `services/<capability>` layout. It is a library that OneDrive and SharePoint call with their own values, not a workload, and it has no container or services of its own, so its capability folders (`backup/`, `restore/`, `shared/` and so on) sit directly under `src/`. The capability subfolder rule applies within each of them: `backup/download/`, `shared/manifest-store/`.
 - All injectable classes use `@injectable()` and `@inject()` decorators.
 
 ## Testing
@@ -168,7 +180,7 @@ Maintain high test coverage on all business-critical logic.
 - Mock port interfaces in tests, never real adapters
 - Run tests: `pnpm run test`
 - `pnpm run typecheck` runs `tsc --noEmit -p tsconfig.test.json`, which covers `src` **and** `tests`. Vitest does not typecheck, so a mock that has drifted from its port is only caught here. Build already typechecks `src`, so never point `typecheck` back at `tsconfig.json`.
-- Port stubs belong in `packages/types/src/testing/`, imported as `@wisecom/atlas-types/testing/<helper>`. Do not hand-roll crypto or context stubs per test file.
+- Port stubs belong under `packages/types/src/testing/`, in the capability folder of the port they stand in for (such as `tenant-context/` or `object-storage/`), imported as `@wisecom/atlas-types/testing/<group>/<helper>`. A helper with no group yet stays at the root. Do not hand-roll crypto or context stubs per test file.
 
 ## JSDoc
 

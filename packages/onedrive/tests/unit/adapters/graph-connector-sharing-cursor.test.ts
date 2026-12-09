@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { stub_graph_client } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { GraphOneDriveConnector } from '@/adapters/graph-onedrive-connector.adapter';
 
 const DRIVE = 'drive-1';
@@ -18,7 +18,10 @@ describe('GraphOneDriveConnector delta and the #580 selection', () => {
     }));
     const connector = new GraphOneDriveConnector(client as never);
 
-    const result = await connector.fetch_delta('tenant', OWNER, DRIVE, PRE_SHARING_CURSOR);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+      PRE_SHARING_CURSOR,
+    );
 
     expect(calls.map((call) => call.url)).toEqual([ROOT_DELTA]);
     expect(calls[0]?.select).toContain('shared');
@@ -36,7 +39,7 @@ describe('GraphOneDriveConnector delta and the #580 selection', () => {
     );
     const connector = new GraphOneDriveConnector(client as never);
 
-    await connector.fetch_delta('tenant', OWNER, DRIVE);
+    await connector.fetch_delta({ tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE });
 
     expect(calls.map((call) => call.headers?.Prefer)).toEqual([
       'hierarchicalsharing',

@@ -3,7 +3,7 @@ import { NotFoundError } from '@wisecom/atlas-types';
 import {
   in_memory_versioned_storage,
   type InMemoryVersionedStorage,
-} from '@wisecom/atlas-types/testing/in-memory-versioned-storage';
+} from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
 import { EnvelopeKeyService } from '@/adapters/keystore/envelope-key-service.adapter';
 import { StorageOwnerLeases } from '@/services/lease/storage-owner-leases';
 

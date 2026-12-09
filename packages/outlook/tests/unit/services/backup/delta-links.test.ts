@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Manifest, ManifestRepository } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 function legacy_manifest(overrides: Partial<Manifest> = {}): Manifest {
   return {
@@ -52,8 +52,7 @@ describe('MailboxSyncService - delta link continuity', () => {
     await harness.service.sync_mailbox('t', 'user@test.com');
 
     expect(harness.mock_connector.fetch_delta).toHaveBeenCalledWith(
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'folder-1',
       'https://prev-delta',
       expect.any(Function),
@@ -70,8 +69,7 @@ describe('MailboxSyncService - delta link continuity', () => {
 
     // Legacy mutable-ID delta link must NOT be resumed — no prev link passed.
     expect(harness.mock_connector.fetch_delta).toHaveBeenCalledWith(
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'folder-1',
       undefined,
       expect.any(Function),
@@ -97,8 +95,7 @@ describe('MailboxSyncService - delta link continuity', () => {
     // An Outlook manifest holds only its own run's changes, so nothing is built on the damaged
     // head: the run resumes from the older baseline and still records where the delta stopped.
     expect(harness.mock_connector.fetch_delta).toHaveBeenCalledWith(
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'folder-1',
       'https://prev-delta',
       expect.any(Function),

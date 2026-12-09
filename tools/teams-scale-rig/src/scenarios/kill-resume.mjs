@@ -29,6 +29,113 @@ const CHILD = path.join(path.dirname(fileURLToPath(import.meta.url)), 'kill-resu
 const KILL_FRACTION = 0.25;
 
 /**
+ * Runs a child on a fresh store until a quarter of the hosted images are downloaded, kills it, and
+ * records the blobs stored at the kill. Then expires the lease the killed child could not release.
+ */
+async function run_killed_child({ server, config, tenant_store, expected }) {
+  const kill_at = Math.max(1, Math.floor(expected * KILL_FRACTION));
+  server.stats.reset();
+  const killed = await run_child_until_kill(server, config, kill_at);
+  const keys_at_kill = new Set(await list_hosted_blob_keys(tenant_store));
+  // The killed child could not release its lease. Expire it as the TTL would, so the resume
+  // takes it over (see dead-owner-leases.mjs) instead of waiting five minutes for it to run out.
+  const dead_leases = await expire_dead_team_leases(tenant_store);
+  return { kill_at, killed, keys_at_kill, dead_leases };
+}
+
+/** Reruns a child to completion on a store and returns its result with the server counters. */
+async function run_measured_child(server, config) {
+  server.stats.reset();
+  const result = await run_child(server, config);
+  return { result, stats: server.stats.snapshot() };
+}
+
+/** Reads the resumed and control stores back and lists every way they disagree. */
+async function compare_with_control({ args, passphrase, server, team_ids }, dirs, phases) {
+  const resumed_read = await read_store_snapshot(args, server, dirs.resume, passphrase, team_ids);
+  const control_read = await read_store_snapshot(args, server, dirs.control, passphrase, team_ids);
+  const problems = diff_snapshots(control_read.teams, resumed_read.teams);
+  const blobs = resume_blob_problems({
+    keys_at_kill: phases.kill.keys_at_kill,
+    served_ids: phases.resume.stats.hosted_ids,
+    hosted_keys: resumed_read.hosted_keys,
+  });
+  const unread = team_ids.filter((id) => !control_read.teams[id] || !resumed_read.teams[id]);
+  return { problems, blobs, unread };
+}
+
+/** One line per child: the killed one, the resumed one and the control run. */
+function kill_resume_runs({ kill, resume, control }) {
+  return [
+    {
+      name: 'killed child',
+      wall_ms: kill.killed.wall_ms,
+      blobs_at_kill: kill.keys_at_kill.size,
+      kill_at: kill.kill_at,
+    },
+    {
+      name: 'resumed child',
+      wall_ms: resume.result.wall_ms,
+      hosted_downloads: resume.stats.hosted_downloads,
+    },
+    {
+      name: 'control run',
+      wall_ms: control.result.wall_ms,
+      hosted_downloads: control.stats.hosted_downloads,
+    },
+  ];
+}
+
+/** The kill-resume checks: the kill, the lease, downloads on resume, and convergence. */
+function kill_resume_checks({ kill, resume, control }, expected, { problems, blobs, unread }) {
+  const { killed, dead_leases, keys_at_kill } = kill;
+  const resume_stats = resume.stats;
+  const control_downloads = control.stats.hosted_downloads;
+  return [
+    check(
+      'child was killed before completing',
+      killed.exit_code === null,
+      `exit ${killed.exit_code}`,
+    ),
+    check(
+      'killed child left a live lease for the resume to take over',
+      dead_leases.length > 0,
+      `${dead_leases.length} team lease(s) expired`,
+    ),
+    check(
+      'control run downloads every reachable hosted image',
+      control_downloads === expected,
+      `${control_downloads} of ${expected}`,
+    ),
+    check(
+      'every team has a readable snapshot on both stores',
+      unread.length === 0,
+      unread.length ? unread.join(', ') : 'all teams',
+    ),
+    check(
+      'resume downloads no blob stored at the kill',
+      blobs.reused.length === 0,
+      `${blobs.reused.length} stored blobs downloaded again; ${resume_stats.hosted_downloads} downloaded on resume, ${keys_at_kill.size} stored at kill`,
+    ),
+    check(
+      'every blob in the snapshot is stored at the kill or downloaded on resume',
+      blobs.unaccounted.length === 0,
+      `${blobs.unaccounted.length} blobs unaccounted for`,
+    ),
+    check(
+      'every resumed download is referenced by the snapshot',
+      blobs.unmapped.length === 0,
+      `${blobs.unmapped.length} downloads with no referencing snapshot`,
+    ),
+    check(
+      'resumed snapshot equals control snapshot',
+      problems.length === 0,
+      problems.join('; ') || 'converged',
+    ),
+  ];
+}
+
+/**
  * @param {{args: object, store: string, passphrase: string}} run
  * @returns {Promise<{runs: object[], checks: object[]}>}
  */
@@ -45,97 +152,25 @@ export async function run_kill_resume({ args, store, passphrase }) {
     team_ids,
   };
   try {
-    const resume_dir = fresh_dir(store, 'kill-resume');
-    const kill_at = Math.max(1, Math.floor(expected * KILL_FRACTION));
-    server.stats.reset();
-    const killed = await run_child_until_kill(
+    const dirs = { resume: fresh_dir(store, 'kill-resume') };
+    const kill = await run_killed_child({
       server,
-      { ...config, store_root: resume_dir },
-      kill_at,
-    );
-    const keys_at_kill = new Set(
-      await list_hosted_blob_keys(tenant_store_dir(resume_dir, TENANT_ID)),
-    );
-    // The killed child could not release its lease. Expire it as the TTL would, so the resume
-    // takes it over (see dead-owner-leases.mjs) instead of waiting five minutes for it to run out.
-    const dead_leases = await expire_dead_team_leases(tenant_store_dir(resume_dir, TENANT_ID));
-
-    server.stats.reset();
-    const resumed = await run_child(server, { ...config, store_root: resume_dir });
-    const resume_stats = server.stats.snapshot();
-
-    const control_dir = fresh_dir(store, 'kill-resume-control');
-    server.stats.reset();
-    const control = await run_child(server, { ...config, store_root: control_dir });
-    const control_downloads = server.stats.snapshot().hosted_downloads;
-
-    const resumed_read = await read_store_snapshot(args, server, resume_dir, passphrase, team_ids);
-    const control_read = await read_store_snapshot(args, server, control_dir, passphrase, team_ids);
-    const problems = diff_snapshots(control_read.teams, resumed_read.teams);
-    const blobs = resume_blob_problems({
-      keys_at_kill,
-      served_ids: resume_stats.hosted_ids,
-      hosted_keys: resumed_read.hosted_keys,
+      config: { ...config, store_root: dirs.resume },
+      tenant_store: tenant_store_dir(dirs.resume, TENANT_ID),
+      expected,
     });
-    const unread = team_ids.filter((id) => !control_read.teams[id] || !resumed_read.teams[id]);
-
+    const resume = await run_measured_child(server, { ...config, store_root: dirs.resume });
+    dirs.control = fresh_dir(store, 'kill-resume-control');
+    const control = await run_measured_child(server, { ...config, store_root: dirs.control });
+    const phases = { kill, resume, control };
+    const comparison = await compare_with_control(
+      { args, passphrase, server, team_ids },
+      dirs,
+      phases,
+    );
     return {
-      runs: [
-        {
-          name: 'killed child',
-          wall_ms: killed.wall_ms,
-          blobs_at_kill: keys_at_kill.size,
-          kill_at,
-        },
-        {
-          name: 'resumed child',
-          wall_ms: resumed.wall_ms,
-          hosted_downloads: resume_stats.hosted_downloads,
-        },
-        { name: 'control run', wall_ms: control.wall_ms, hosted_downloads: control_downloads },
-      ],
-      checks: [
-        check(
-          'child was killed before completing',
-          killed.exit_code === null,
-          `exit ${killed.exit_code}`,
-        ),
-        check(
-          'killed child left a live lease for the resume to take over',
-          dead_leases.length > 0,
-          `${dead_leases.length} team lease(s) expired`,
-        ),
-        check(
-          'control run downloads every reachable hosted image',
-          control_downloads === expected,
-          `${control_downloads} of ${expected}`,
-        ),
-        check(
-          'every team has a readable snapshot on both stores',
-          unread.length === 0,
-          unread.length ? unread.join(', ') : 'all teams',
-        ),
-        check(
-          'resume downloads no blob stored at the kill',
-          blobs.reused.length === 0,
-          `${blobs.reused.length} stored blobs downloaded again; ${resume_stats.hosted_downloads} downloaded on resume, ${keys_at_kill.size} stored at kill`,
-        ),
-        check(
-          'every blob in the snapshot is stored at the kill or downloaded on resume',
-          blobs.unaccounted.length === 0,
-          `${blobs.unaccounted.length} blobs unaccounted for`,
-        ),
-        check(
-          'every resumed download is referenced by the snapshot',
-          blobs.unmapped.length === 0,
-          `${blobs.unmapped.length} downloads with no referencing snapshot`,
-        ),
-        check(
-          'resumed snapshot equals control snapshot',
-          problems.length === 0,
-          problems.join('; ') || 'converged',
-        ),
-      ],
+      runs: kill_resume_runs(phases),
+      checks: kill_resume_checks(phases, expected, comparison),
     };
   } finally {
     await server.close();

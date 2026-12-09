@@ -1,6 +1,6 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { is_invalid_delta_error } from '@wisecom/atlas-m365-graph';
-import type { CalendarEventDelta, GraphEventPayload } from '@wisecom/atlas-types';
+import type { DeltaPageLimit, CalendarEventDelta, GraphEventPayload } from '@wisecom/atlas-types';
 import { CALENDARS_READ, get_json, mailbox_url } from '@/adapters/graph-calendar-requests';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import { logger } from '@wisecom/atlas-core/utils/logger';
@@ -11,6 +11,12 @@ interface DeltaPage {
   readonly value?: DeltaItem[];
   readonly '@odata.nextLink'?: string;
   readonly '@odata.deltaLink'?: string;
+}
+
+interface DeltaPages {
+  readonly items: DeltaItem[];
+  readonly delta_link: string;
+  readonly capped: boolean;
 }
 
 /**
@@ -59,28 +65,46 @@ export async function fetch_calendar_delta(
   mailbox_id: string,
   calendar_id: string,
   delta_link?: string,
+  limit?: DeltaPageLimit,
 ): Promise<CalendarEventDelta> {
   const full_url = `${mailbox_url(mailbox_id)}/calendars/${encodeURIComponent(calendar_id)}/events/delta?$select=${EVENT_FIELDS}`;
-  if (delta_link === undefined) return read_delta(client, full_url, false);
+  if (delta_link === undefined) return read_delta(client, full_url, false, limit);
   try {
-    return await read_delta(client, delta_link, false);
+    return await read_delta(client, delta_link, false, limit);
   } catch (err) {
     if (!is_invalid_delta_error(err)) throw err;
-    return read_delta(client, full_url, true);
+    return read_delta(client, full_url, true, limit);
   }
 }
 
-/** Follows every delta page to the final delta link and splits upserts from removals. */
+/**
+ * Follows the delta pages to the final delta link and splits upserts from removals. With a
+ * `limit`, stops after `max_pages` pages and returns `capped` with no delta link.
+ */
 async function read_delta(
   client: Client,
   start_url: string,
   reset: boolean,
+  limit: DeltaPageLimit | undefined,
 ): Promise<CalendarEventDelta> {
+  const pages = await follow_delta_pages(client, start_url, limit?.max_pages ?? Infinity);
+  const { upserted, removed_ids } = split_final_items(pages.items);
+  if (pages.capped) return { upserted, removed_ids, delta_link: '', capped: true, reset };
+  return { upserted, removed_ids, delta_link: pages.delta_link, reset };
+}
+
+/** Reads pages until the delta link, or until `max_pages` pages leave a next link unread. */
+async function follow_delta_pages(
+  client: Client,
+  start_url: string,
+  max_pages: number,
+): Promise<DeltaPages> {
   const items: DeltaItem[] = [];
   const seen = new Set<string>();
   let next: string | undefined = start_url;
   let delta_link: string | undefined;
   while (next !== undefined) {
+    if (seen.size >= max_pages) return { items, delta_link: '', capped: true };
     if (seen.has(next)) throw new Error('Calendar delta paging did not advance');
     seen.add(next);
     const page: DeltaPage = await get_json(client, next, CALENDARS_READ);
@@ -89,6 +113,14 @@ async function read_delta(
     delta_link = page['@odata.deltaLink'] ?? delta_link;
   }
   if (delta_link === undefined) throw new Error('Calendar delta response carried no deltaLink');
+  return { items, delta_link, capped: false };
+}
+
+/** Keeps each item's last appearance and splits the survivors into upserts and removals. */
+function split_final_items(items: readonly DeltaItem[]): {
+  upserted: DeltaItem[];
+  removed_ids: string[];
+} {
   // An event can appear more than once in one round (a series edited across pages, removed then
   // re-added); only its last appearance describes the calendar's current state.
   const last_by_id = new Map<string, DeltaItem>();
@@ -108,7 +140,5 @@ async function read_delta(
   return {
     upserted: finals.filter((item) => !('@removed' in item)),
     removed_ids: finals.filter((item) => '@removed' in item).map((item) => item.id),
-    delta_link,
-    reset,
   };
 }

@@ -107,7 +107,10 @@ describe('GraphMailboxConnector.list_mail_folders - repeats and the listing coun
         '@odata.count': 2,
       });
 
-    const folders = await create_connector(mock_client).list_mail_folders('tenant-1', OWNER);
+    const folders = await create_connector(mock_client).list_mail_folders({
+      tenant_id: 'tenant-1',
+      mailbox_id: OWNER,
+    });
 
     expect(folders.map((f) => f.folder_id)).toEqual(['f-inbox']);
   });
@@ -123,7 +126,7 @@ describe('GraphMailboxConnector.list_mail_folders - repeats and the listing coun
     });
 
     await expect(
-      create_connector(mock_client).list_mail_folders('tenant-1', OWNER),
+      create_connector(mock_client).list_mail_folders({ tenant_id: 'tenant-1', mailbox_id: OWNER }),
     ).rejects.toMatchObject({
       code: 'ATLAS_LISTING_INCOMPLETE',
       listed_count: 2,

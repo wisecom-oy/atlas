@@ -12,16 +12,16 @@ import type {
 import {
   forget_snapshot_summaries_or_warn,
   forget_snapshot_summary_or_warn,
-} from '@wisecom/atlas-core/services/shared/snapshot-summary-pruner';
+} from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-pruner';
 import { baseline_lock_policy } from '@wisecom/atlas-core/services/retention/baseline-lock-policy';
-import { replace_drive_manifest } from '@wisecom/atlas-drive/shared/manifest-baseline-replace';
+import { replace_drive_manifest } from '@wisecom/atlas-drive/shared/manifest-store/manifest-baseline-replace';
 import {
   find_latest_readable_by_summary,
   list_snapshot_summaries,
   list_tenant_snapshot_summaries,
-} from '@wisecom/atlas-core/services/shared/snapshot-summary-reader';
-import { record_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary-writer';
-import { build_drive_summary_layout } from '@wisecom/atlas-drive/shared/drive-snapshot-summary-layout';
+} from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-reader';
+import { record_snapshot_summary_or_warn } from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-writer';
+import { build_drive_summary_layout } from '@wisecom/atlas-drive/shared/manifest-store/drive-snapshot-summary-layout';
 import {
   as_manifest_listing,
   read_drive_manifest,
@@ -30,7 +30,7 @@ import {
   require_readable_drive_manifests,
   save_drive_manifest,
   type DriveManifestLayout,
-} from '@wisecom/atlas-drive/shared/drive-manifest-store';
+} from '@wisecom/atlas-drive/shared/manifest-store/drive-manifest-store';
 import {
   ONEDRIVE_KEYS,
   onedrive_manifest_key,

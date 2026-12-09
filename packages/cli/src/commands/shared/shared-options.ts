@@ -16,7 +16,14 @@ export const LOCK_MODES = ['governance', 'compliance'] as const;
 export const CONFLICT_MODES = ['replace', 'rename', 'fail'] as const;
 
 /** What `atlas stats --service` accepts, including the all-services default. */
-export const STATS_SERVICES = ['outlook', 'onedrive', 'sharepoint', 'all'] as const;
+export const STATS_SERVICES = [
+  'outlook',
+  'onedrive',
+  'sharepoint',
+  'calendar',
+  'contacts',
+  'all',
+] as const;
 
 /** `-t, --tenant`: every command reads the tenant from the flag or falls back to config. */
 export function with_tenant(command: Command): Command {

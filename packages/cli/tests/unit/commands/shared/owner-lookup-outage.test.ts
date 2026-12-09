@@ -16,7 +16,7 @@ import {
 import {
   ATTEMPTS_PER_RETRY_CHAIN,
   GraphOutageFault,
-} from '@wisecom/atlas-types/testing/graph-outage-fault';
+} from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
 import { InMemoryIdentityRegistryRepository } from '@wisecom/atlas-types/testing/in-memory-identity-registry';
 import { execute_outlook_backup } from '@/commands/outlook/backup.handlers';
 import { execute_outlook_list } from '@/commands/outlook/catalog.handlers';

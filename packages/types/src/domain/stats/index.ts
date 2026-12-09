@@ -6,5 +6,14 @@ export type {
   DriveStats,
   DriveOwnerSummary,
   DriveMonthlyBreakdown,
-} from './stats';
-export type * from './storage-usage';
+} from '@/domain/stats/stats';
+export type {
+  FullSnapshotHistoryStats,
+  CalendarStats,
+  CalendarMonthlyBreakdown,
+  CalendarMailboxStats,
+  ContactFolderStats,
+  ContactsMonthlyBreakdown,
+  ContactsMailboxStats,
+} from '@/domain/stats/full-snapshot-stats';
+export type * from '@/domain/stats/storage-usage';

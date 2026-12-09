@@ -136,13 +136,9 @@ describe('restoring original timestamps (issue #54)', () => {
 
     await graph_onedrive_upload_small_file(
       client as never,
-      'owner-1',
-      'drive-1',
-      'root',
-      'report.docx',
+      { owner_id: 'owner-1', drive_id: 'drive-1', parent_id: 'root', file_name: 'report.docx' },
       Buffer.from('x'),
-      'rename',
-      captured,
+      { conflict_behavior: 'rename', file_system_info: captured },
     );
 
     const patch = calls.find((c) => c.method === 'patch');
@@ -160,12 +156,9 @@ describe('restoring original timestamps (issue #54)', () => {
 
     await graph_onedrive_upload_small_file(
       client as never,
-      'owner-1',
-      'drive-1',
-      'root',
-      'report.docx',
+      { owner_id: 'owner-1', drive_id: 'drive-1', parent_id: 'root', file_name: 'report.docx' },
       Buffer.from('x'),
-      'rename',
+      { conflict_behavior: 'rename' },
     );
 
     expect(calls.some((c) => c.method === 'patch')).toBe(false);
@@ -193,13 +186,9 @@ describe('restoring original timestamps (issue #54)', () => {
     await expect(
       graph_onedrive_upload_small_file(
         { api } as never,
-        'owner-1',
-        'drive-1',
-        'root',
-        'report.docx',
+        { owner_id: 'owner-1', drive_id: 'drive-1', parent_id: 'root', file_name: 'report.docx' },
         Buffer.from('x'),
-        'rename',
-        captured,
+        { conflict_behavior: 'rename', file_system_info: captured },
       ),
     ).resolves.toBe('new-item');
     expect(calls).toContain('put');
@@ -211,13 +200,9 @@ describe('restoring original timestamps (issue #54)', () => {
 
     await graph_onedrive_upload_large_file(
       client as never,
-      'owner-1',
-      'drive-1',
-      'root',
-      'big.zip',
+      { owner_id: 'owner-1', drive_id: 'drive-1', parent_id: 'root', file_name: 'big.zip' },
       Buffer.alloc(16),
-      'rename',
-      captured,
+      { conflict_behavior: 'rename', file_system_info: captured },
     );
 
     const session = calls.find((c) => c.method === 'post');
@@ -238,12 +223,9 @@ describe('restoring original timestamps (issue #54)', () => {
 
     await graph_onedrive_upload_large_file(
       client as never,
-      'owner-1',
-      'drive-1',
-      'root',
-      'big.zip',
+      { owner_id: 'owner-1', drive_id: 'drive-1', parent_id: 'root', file_name: 'big.zip' },
       Buffer.alloc(16),
-      'rename',
+      { conflict_behavior: 'rename' },
     );
 
     const session = calls.find((c) => c.method === 'post');

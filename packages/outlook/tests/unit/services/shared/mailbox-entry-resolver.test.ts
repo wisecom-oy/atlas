@@ -50,8 +50,7 @@ async function resolve(filter = {}) {
     {} as TenantContext,
     repo,
     connector,
-    't',
-    'john.doe@example.com',
+    { tenant_id: 't', owner_id: 'john.doe@example.com' },
     filter,
   );
 }

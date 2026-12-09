@@ -1,15 +1,14 @@
-import type { TenantContext } from '@wisecom/atlas-types';
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
-import { stream_to_content_addressed_storage } from '@wisecom/atlas-core/services/shared/stream-encrypt-upload';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
+import { stream_to_content_addressed_storage } from '@wisecom/atlas-core/services/shared/object-streaming/stream-encrypt-upload';
 import {
   assert_listed_size_fits_part_limit,
   MultipartPartLimitError,
   PartLimitBreach,
-} from '@wisecom/atlas-core/services/shared/multipart-part-plan';
-import { assert_transferred_size, size_checked_chunks } from '@/backup/download-integrity';
-import { LARGE_FILE_THRESHOLD } from '@/backup/large-file-threshold';
+} from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
+import { assert_transferred_size, size_checked_chunks } from '@/backup/download/download-integrity';
+import { LARGE_FILE_THRESHOLD } from '@/backup/content-capture/large-file-threshold';
 import type { DriveContentConnector, DriveDeltaItem, DriveFileVersion } from '@/drive-ports';
-import type { DriveStorageKeys } from '@/shared/storage-keys';
+import type { VersionContentScope } from '@/versioning/version-capture-scope';
 
 export interface StoredVersionContent {
   readonly checksum: string;
@@ -49,29 +48,22 @@ export class VersionDownloadError extends Error {
  * @throws MultipartPartLimitError when the version's listed size is too large to store.
  */
 export async function store_version_content(
-  keys: DriveStorageKeys,
-  connector: DriveContentConnector,
+  scope: VersionContentScope,
   item: DriveDeltaItem,
-  owner_id: string,
-  ctx: TenantContext,
   version: DriveFileVersion,
-  abort_signal?: AbortSignal,
 ): Promise<StoredVersionContent> {
   if (version.size_bytes >= LARGE_FILE_THRESHOLD) {
-    return await store_streamed(keys, connector, item, owner_id, ctx, version, abort_signal);
+    return await store_streamed(scope, item, version);
   }
-  return await store_buffered(keys, connector, item, owner_id, ctx, version);
+  return await store_buffered(scope, item, version);
 }
 
 async function store_streamed(
-  keys: DriveStorageKeys,
-  connector: DriveContentConnector,
+  scope: VersionContentScope,
   item: DriveDeltaItem,
-  owner_id: string,
-  ctx: TenantContext,
   version: DriveFileVersion,
-  abort_signal?: AbortSignal,
 ): Promise<StoredVersionContent> {
+  const { keys, connector, ctx, owner_id, abort_signal } = scope;
   // Before the download opens: a stream refused before its first read is never closed (#925).
   assert_listed_size_fits_part_limit(version.size_bytes);
   const chunks = await open_version_stream(connector, item, version);
@@ -103,13 +95,11 @@ async function store_streamed(
 }
 
 async function store_buffered(
-  keys: DriveStorageKeys,
-  connector: DriveContentConnector,
+  scope: VersionContentScope,
   item: DriveDeltaItem,
-  owner_id: string,
-  ctx: TenantContext,
   version: DriveFileVersion,
 ): Promise<StoredVersionContent> {
+  const { keys, connector, ctx, owner_id } = scope;
   let content: Buffer;
   try {
     content = await connector.download_file_version(

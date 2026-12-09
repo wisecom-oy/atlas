@@ -1,4 +1,4 @@
-import type { OneDriveConnector, OneDriveDeltaItem, TenantContext } from '@wisecom/atlas-types';
+import type { OneDriveDeltaItem } from '@wisecom/atlas-types';
 import {
   sync_file_versions as sync_drive_file_versions,
   type VersionHistoryState,
@@ -6,6 +6,7 @@ import {
 } from '@wisecom/atlas-drive/versioning/version-sync';
 import { capture_owed_file_versions as capture_owed_drive_file_versions } from '@wisecom/atlas-drive/versioning/owed-version-capture';
 import type { RunVersionCollector } from '@wisecom/atlas-drive/versioning/run-version-collector';
+import type { ProviderVersionCaptureScope } from '@wisecom/atlas-drive/versioning/version-capture-scope';
 import { ONEDRIVE_KEYS } from '@/services/shared/storage-keys';
 
 export {
@@ -19,26 +20,16 @@ export {
   type RunVersionCollector,
 } from '@wisecom/atlas-drive/versioning/run-version-collector';
 
-/** Stores every historical version of the file that the dedup watermark does not already cover. */
+/**
+ * Stores every historical version of the file that the dedup watermark does not already cover.
+ * `scope.owner_id` is the drive owner.
+ */
 export async function sync_file_versions(
-  connector: OneDriveConnector,
+  scope: ProviderVersionCaptureScope,
   item: OneDriveDeltaItem,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
   history: VersionHistoryState,
-  abort_signal?: AbortSignal,
 ): Promise<VersionSyncOutcome> {
-  return sync_drive_file_versions(
-    ONEDRIVE_KEYS,
-    connector,
-    item,
-    owner_id,
-    snapshot_id,
-    ctx,
-    history,
-    abort_signal,
-  );
+  return sync_drive_file_versions({ ...scope, keys: ONEDRIVE_KEYS }, item, history);
 }
 
 /**
@@ -46,24 +37,15 @@ export async function sync_file_versions(
  * did not finish; `undefined` when nothing was owed and Graph was not asked (issue #858).
  */
 export async function capture_owed_file_versions(
-  connector: OneDriveConnector,
+  scope: ProviderVersionCaptureScope,
   item: OneDriveDeltaItem,
-  owner_id: string,
-  snapshot_id: string,
-  ctx: TenantContext,
   versions: RunVersionCollector,
   content_deduplicated: boolean,
-  abort_signal?: AbortSignal,
 ): Promise<VersionSyncOutcome | undefined> {
   return capture_owed_drive_file_versions(
-    ONEDRIVE_KEYS,
-    connector,
+    { ...scope, keys: ONEDRIVE_KEYS },
     item,
-    owner_id,
-    snapshot_id,
-    ctx,
     versions,
     content_deduplicated,
-    abort_signal,
   );
 }

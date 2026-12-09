@@ -13,10 +13,8 @@ import {
   MailboxNotLicensedError,
   type ContactManifestEntry,
 } from '@wisecom/atlas-types';
-import {
-  memory_manifests,
-  tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
+import { memory_manifests } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   CONTACTS_MAILBOX,
   CONTACTS_SNAPSHOT,
@@ -24,8 +22,8 @@ import {
   contacts_target,
   type ContactsTarget,
   stored_contact,
-} from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { ContactsRestoreService } from '@/services/restore/restore.service';
 
@@ -46,10 +44,10 @@ function target_failing_default_listing(failure: () => Error): {
   const target = contacts_target();
   const listed: string[] = [];
   const list = target.connector.list_folder_contacts.bind(target.connector);
-  target.connector.list_folder_contacts = async (tenant, mailbox, folder_id) => {
+  target.connector.list_folder_contacts = async (mailbox, folder_id) => {
     listed.push(folder_id);
     if (folder_id === 'f-default') throw failure();
-    return list(tenant, mailbox, folder_id);
+    return list(mailbox, folder_id);
   };
   return { target, listed };
 }

@@ -104,8 +104,8 @@ const REDACTION_SHAPES = [
   ],
 ];
 
-/** Registers the review-fix unit checks. */
-export async function run_safety_unit_checks(check) {
+/** Tenant-content redaction and the limits on where content and lost-response faults land. */
+async function run_redaction_and_fault_limit_checks(check) {
   await check(
     'tenant content in URLs is templated: paths, sites, hosts, literals, tenants, ids by position',
     () => {
@@ -141,6 +141,10 @@ export async function run_safety_unit_checks(check) {
       assert.equal(decision, null);
     }
   });
+}
+
+/** The --upstream rules, Outlook upload hosts and the 410 Location. */
+async function run_upstream_and_host_checks(check) {
   await check('--upstream allows plain http only to loopback and never echoes credentials', () => {
     const run = (url) => parse_run_args(['--upstream', url, '--', 'node']);
     for (const ok of [
@@ -169,6 +173,10 @@ export async function run_safety_unit_checks(check) {
     });
     assert.equal(response.headers.location, `${GRAPH}/v1.0/me/messages/delta?$select=id`);
   });
+}
+
+/** Upload fragment and page ordinals, and which query parameters are identity. */
+async function run_identity_refinement_checks(check) {
   await check('upload fragments and pages get stable ordinals in their identity', () => {
     const ordinals = create_identity_ordinals();
     const base = base_identity(
@@ -211,6 +219,10 @@ export async function run_safety_unit_checks(check) {
     assert.notEqual(users('?$select=id'), users('?$select=displayName'));
     assert.notEqual(users("?$filter=startswith(mail,'a')"), users("?$filter=startswith(mail,'b')"));
   });
+}
+
+/** Signal exit codes, the chaos summary, the tool home and the shared identity key. */
+async function run_process_and_tool_home_checks(check) {
   await check('a signal exit maps to 128 plus its number', () => {
     assert.equal(exit_code_for({ exit_code: null, signal: 'SIGTERM' }), 143);
     assert.equal(exit_code_for({ exit_code: null, signal: 'SIGUSR1' }), 128 + 10);
@@ -259,4 +271,12 @@ export async function run_safety_unit_checks(check) {
       keys.join(' '),
     );
   });
+}
+
+/** Registers the review-fix unit checks. */
+export async function run_safety_unit_checks(check) {
+  await run_redaction_and_fault_limit_checks(check);
+  await run_upstream_and_host_checks(check);
+  await run_identity_refinement_checks(check);
+  await run_process_and_tool_home_checks(check);
 }

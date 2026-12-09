@@ -9,7 +9,7 @@ import {
   graph_json_response,
   held_graph_fetch,
   type HeldGraphFetch,
-} from '@wisecom/atlas-types/testing/held-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/held-graph-fetch';
 import { fetch_initial_delta_page } from '@/adapters/graph-sharepoint-delta-fetch';
 
 const TIMEOUT_MS = 60_000;

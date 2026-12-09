@@ -1,7 +1,10 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { describe, expect, it } from 'vitest';
 import { ListingIncompleteError } from '@wisecom/atlas-types';
-import { stub_graph_client, type GraphCall } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  stub_graph_client,
+  type GraphCall,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { GraphTeamsConnector } from '@/adapters/graph-teams-connector.adapter';
 
 const TENANT = 'tenant-1';
@@ -73,7 +76,7 @@ describe('GraphTeamsConnector.list_channels with a channel Graph lists twice (#9
       ],
     );
 
-    const channels = await connector.list_channels(TENANT, TEAM);
+    const channels = await connector.list_channels({ tenant_id: TENANT, team_id: TEAM });
 
     expect(channels).toEqual([
       { id: 'channel-1', displayName: 'General' },
@@ -88,8 +91,10 @@ describe('GraphTeamsConnector.list_channels with a channel Graph lists twice (#9
     }));
 
     const channels = await new GraphTeamsConnector(graph.client as unknown as Client).list_channels(
-      TENANT,
-      TEAM,
+      {
+        tenant_id: TENANT,
+        team_id: TEAM,
+      },
     );
 
     expect(channels).toEqual([{ id: 'channel-1' }]);

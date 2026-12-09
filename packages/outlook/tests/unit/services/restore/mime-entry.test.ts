@@ -6,9 +6,9 @@ import {
 } from '@/services/restore/restore-execution-orchestrator';
 import type { MailboxConnector, MailFolder } from '@wisecom/atlas-types';
 import type { RestoreConnector, TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/stub-tenant-create-decipher';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-decipher';
 import {
   ATTACHMENT_BYTES,
   JSON_ATTACHMENT_BYTES,
@@ -67,7 +67,7 @@ describe('restore of MIME and legacy JSON entries', () => {
     };
 
     restore_connector = {
-      create_mail_folder: vi.fn().mockImplementation((_t, _o, display_name: string) =>
+      create_mail_folder: vi.fn().mockImplementation((_mailbox, display_name: string) =>
         Promise.resolve({
           folder_id: display_name === 'Inbox' ? 'restore-inbox' : 'restore-root',
           display_name,
@@ -81,8 +81,6 @@ describe('restore of MIME and legacy JSON entries', () => {
       add_attachment: vi.fn(),
       create_upload_session: vi.fn(),
       upload_attachment_chunk: vi.fn(),
-      count_folder_messages: vi.fn().mockResolvedValue(0),
-      list_folder_messages: vi.fn().mockResolvedValue([]),
     };
 
     connector = {
@@ -101,19 +99,19 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('creates a MIME entry as a non-draft message from the parsed MIME', async () => {
     const result = await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       MIME_ENTRY,
     );
 
     expect(restore_connector.create_message).toHaveBeenCalledTimes(1);
-    const [tenant, owner, folder, payload] = vi.mocked(restore_connector.create_message).mock
-      .calls[0]!;
-    expect(tenant).toBe('test-tenant');
-    expect(owner).toBe('target@corp.example.com');
+    const [mailbox, folder, payload] = vi.mocked(restore_connector.create_message).mock.calls[0]!;
+    expect(mailbox).toEqual({ tenant_id: 'test-tenant', mailbox_id: 'target@corp.example.com' });
     expect(folder).toBe('target-folder');
 
     expect(payload['isDraft']).toBe(false);
@@ -137,15 +135,17 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('derives the MAPI delivery and submit times from the MIME Date header', async () => {
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       MIME_ENTRY,
     );
 
-    const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![3];
+    const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![2];
     expect(payload['singleValueExtendedProperties']).toEqual([
       { id: 'Integer 0x0E07', value: '1' },
       { id: 'SystemTime 0x0E06', value: '2025-03-04T09:14:58.000Z' },
@@ -155,16 +155,18 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('uploads attachments parsed out of the MIME with the exact bytes', async () => {
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       MIME_ENTRY,
     );
 
     expect(restore_connector.add_attachment).toHaveBeenCalledTimes(1);
-    const [, , message_id, upload] = vi.mocked(restore_connector.add_attachment).mock.calls[0]!;
+    const [, message_id, upload] = vi.mocked(restore_connector.add_attachment).mock.calls[0]!;
     expect(message_id).toBe('new-msg-id');
     expect(upload.name).toBe('q1.csv');
     expect(upload.content_type).toBe('text/csv');
@@ -174,10 +176,12 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('never reads a separate attachment blob for a MIME entry', async () => {
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       MIME_ENTRY,
     );
@@ -188,15 +192,17 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('still restores a legacy JSON entry through the sanitized JSON path', async () => {
     const result = await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       JSON_ENTRY,
     );
 
-    const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![3];
+    const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![2];
     // sanitize_message_for_restore strips read-only Graph fields and forces isDraft.
     expect(payload['id']).toBeUndefined();
     expect(payload['parentFolderId']).toBeUndefined();
@@ -211,10 +217,12 @@ describe('restore of MIME and legacy JSON entries', () => {
 
   it('restores legacy JSON attachments from their own storage blob', async () => {
     await restore_one_entry(
-      ctx,
-      restore_connector,
-      'test-tenant',
-      'target@corp.example.com',
+      {
+        ctx,
+        restore_connector,
+        tenant_id: 'test-tenant',
+        target_mailbox: 'target@corp.example.com',
+      },
       'target-folder',
       JSON_ENTRY,
     );
@@ -222,31 +230,39 @@ describe('restore of MIME and legacy JSON entries', () => {
     expect(ctx.storage.get).toHaveBeenCalledWith('data/user/json-blob');
     expect(ctx.storage.get).toHaveBeenCalledWith('data/user/att-blob');
 
-    const [, , , upload] = vi.mocked(restore_connector.add_attachment).mock.calls[0]!;
+    const [, , upload] = vi.mocked(restore_connector.add_attachment).mock.calls[0]!;
     expect(upload.name).toBe('legacy.txt');
     expect(upload.content.equals(JSON_ATTACHMENT_BYTES)).toBe(true);
   });
 
   it('resolves the MIME entry folder from the manifest without parsing the blob', async () => {
     const result = await restore_single_message(
-      ctx,
-      connector,
-      restore_connector,
-      'test-tenant',
-      'source@corp.example.com',
-      'target@corp.example.com',
-      'snap-1',
-      MIME_ENTRY,
-      await create_restore_root(restore_connector, 'test-tenant', 'target@corp.example.com'),
+      {
+        ctx,
+        connector,
+        tenant_id: 'test-tenant',
+        source_mailbox: 'source@corp.example.com',
+        target_mailbox: 'target@corp.example.com',
+        snapshot_id: 'snap-1',
+        entry: MIME_ENTRY,
+        manifests: [],
+      },
+      {
+        folder: await create_restore_root({
+          restore_connector,
+          tenant_id: 'test-tenant',
+          target_mailbox: 'target@corp.example.com',
+        }),
+        connector: restore_connector,
+      },
     );
 
     expect(restore_connector.create_mail_folder).toHaveBeenCalledWith(
-      'test-tenant',
-      'target@corp.example.com',
+      { tenant_id: 'test-tenant', mailbox_id: 'target@corp.example.com' },
       'Inbox',
       'restore-root',
     );
-    expect(vi.mocked(restore_connector.create_message).mock.calls[0]![2]).toBe('restore-inbox');
+    expect(vi.mocked(restore_connector.create_message).mock.calls[0]![1]).toBe('restore-inbox');
     // One decrypt only: the MIME blob. The folder came from entry.folder_id.
     expect(ctx.storage.get).toHaveBeenCalledTimes(1);
     expect(result.restored_count).toBe(1);

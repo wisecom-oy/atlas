@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import type { ManifestRepository, TenantContextFactory } from '@wisecom/atlas-types';
 import { UnreadableObjectsError } from '@wisecom/atlas-types';
-import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/in-memory-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { OutlookQuarantineService } from '@/services/quarantine/quarantine.service';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 

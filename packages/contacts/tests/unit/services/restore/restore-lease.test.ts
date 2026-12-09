@@ -5,17 +5,17 @@ import { OwnerBusyError } from '@wisecom/atlas-types';
 import {
   contact,
   memory_manifests,
-  tenant_factory_for,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   CONTACTS_MAILBOX,
   CONTACTS_SNAPSHOT,
   contacts_snapshot,
   contacts_target,
   stored_contact,
-} from '@wisecom/atlas-types/testing/stub-contacts-snapshots';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-snapshots';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 import { ContactsRestoreService } from '@/services/restore/restore.service';
 
 async function service_with(leases: ReturnType<typeof stub_owner_leases>) {

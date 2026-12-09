@@ -1,1 +1,1 @@
-export type * from './use-case.port';
+export type * from '@/ports/storage-usage/use-case.port';

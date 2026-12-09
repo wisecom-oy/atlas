@@ -113,17 +113,22 @@ Atlas enforces conventions via ESLint and Prettier. The linter config in `eslint
 | `PascalCase` types, classes, interfaces              | `@typescript-eslint/naming-convention` |
 | `UPPER_CASE` enum members                            | `@typescript-eslint/naming-convention` |
 | Max 300 effective lines per file                     | `max-lines` ESLint rule                |
-| Max 80 effective lines per function (warning)        | `max-lines-per-function` ESLint rule   |
+| Max 80 effective lines per function (not tests)      | `max-lines-per-function` ESLint rule   |
+| Max 6 parameters per function                        | `max-params` ESLint rule               |
 | Single quotes, trailing commas, 100-char print width | Prettier                               |
-| `@/` path aliases, no relative imports (warning)     | `no-restricted-imports` ESLint rule    |
+| `@/` path aliases, no relative imports (barrels too) | `no-restricted-imports` ESLint rule    |
 | Type-aware: promises, unsafe `any`, assertions       | `typescript-eslint` type-checked       |
 | No spread into `push` or `unshift`                   | `no-restricted-syntax` ESLint rule     |
 | JSDoc on all exported functions                      | Convention                             |
 
-Two rules are staged as warnings because the codebase still has existing hits:
-190 relative imports and 19 oversized functions. They move to errors once those
-are cleared, so a new violation shows up in the lint output of the PR that
-introduces it rather than being silently accepted.
+Each package's `lint` script passes `--max-warnings 0`, so `pnpm run lint` and
+CI fail on any warning, not only on errors.
+
+The parameter limit has one sanctioned exception: an Inversify constructor takes
+one injected port per parameter, and splitting it would only hide its
+dependencies. Such a constructor carries
+`// eslint-disable-next-line max-params -- DI constructor: one injected port per parameter`
+and nothing else does. Run-scoped values elsewhere travel in a context object.
 
 `target.push(...items)` passes every element as a separate call argument, and V8
 throws `RangeError: Maximum call stack size exceeded` once an array passes
@@ -132,6 +137,19 @@ libraries reach that size, so `src/` code appends with `append_all` from
 `@wisecom/atlas-core/utils/append-all` instead. `unshift` has the same limit; to
 prepend, build a new array with `[...items, ...target]`, since spread inside an
 array literal is not a call argument.
+
+Scripts under `tools/` are linted too, as plain ESM and TypeScript without type
+information. The complexity and size limits are errors there, including the
+80-line function limit that also applies to `packages/*/src`. `graph-tap`
+decides what tenant data reaches a capture that may be pasted into a public
+issue, so it is held to the same review bar as the packages.
+
+Nothing type-checks the `.mjs`, `.cjs` and `.js` scripts, so `no-undef` is an
+error for them. ESM scripts get only Node's built-in globals, without
+`__dirname`, `__filename` and `require`, which are undefined there. `.cjs`
+scripts also get the CommonJS names. A call to a name that is no longer defined
+or imported fails lint instead of failing at run time. The TypeScript under
+`tools/perf` is left to its own `tsc --noEmit` typecheck.
 
 **SDK exception:** Files under `src/sdk.ts`, `src/ports/atlas/`, and `src/adapters/sdk/` use standard ES6 `camelCase` naming to provide a familiar interface for external consumers. This is configured as an ESLint override.
 

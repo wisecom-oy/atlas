@@ -32,7 +32,10 @@ describe('MailboxSyncService - attachment backup (core)', () => {
 
     const result = await sync_mailbox('t', 'user@test.com');
 
-    expect(mock_connector.fetch_attachments).toHaveBeenCalledWith('t', 'user@test.com', 'msg-att');
+    expect(mock_connector.fetch_attachments).toHaveBeenCalledWith(
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
+      'msg-att',
+    );
     expect(result.manifest.entries[0]!.attachments).toHaveLength(1);
     expect(result.manifest.entries[0]!.attachments![0]!.name).toBe('report.pdf');
     expect(result.manifest.entries[0]!.attachments![0]!.storage_key).toContain(

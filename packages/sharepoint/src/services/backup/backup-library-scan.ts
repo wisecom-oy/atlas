@@ -1,26 +1,18 @@
-import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/storage-full';
+import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/failed-item-ledger';
-import type { PackageReport } from '@wisecom/atlas-core/services/shared/package-item-reporter';
-import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/operation-progress';
+import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import type { PackageReport } from '@wisecom/atlas-drive/backup/run-outcome/package-item-reporter';
+import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import type {
-  SharePointBackupOptions,
-  SharePointDeltaCursor,
   SharePointDocumentLibrary,
   SharePointFileVersionRecord,
   SharePointManifestEntry,
-  SharePointSiteConnector,
-  TenantContext,
 } from '@wisecom/atlas-types';
 import { process_single_library } from '@/services/backup/backup-library-processor';
-import type {
-  FileTrackingState,
-  VersionStatsState,
-} from '@/services/backup/library-item-processor';
-import type { RunVersionCollector } from '@/services/versioning/version-sync';
-import type { DriveRecrawl } from '@wisecom/atlas-drive/backup/recrawl-tombstones';
+import type { VersionStatsState } from '@/services/backup/library-item-processor';
+import type { SiteBackupRun } from '@/services/backup/site-backup-run';
+import type { DriveRecrawl } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
-import type { DriveItemMetadataCapture } from '@wisecom/atlas-drive/backup/item-metadata-capture';
 
 export interface SharePointLibraryScanResult {
   entries: SharePointManifestEntry[];
@@ -42,39 +34,13 @@ export interface SharePointLibraryScanResult {
   recrawls: DriveRecrawl[];
 }
 
-interface SharePointLibraryScanParams {
-  connector: SharePointSiteConnector;
-  versions: RunVersionCollector;
-  tenant_id: string;
-  site_id: string;
-  snapshot_id: string;
-  libraries: readonly SharePointDocumentLibrary[];
-  options: SharePointBackupOptions;
-  previous_cursor: SharePointDeltaCursor | undefined;
-  tracking: FileTrackingState;
-  delta_link_by_drive: Record<string, string>;
-  ctx: TenantContext;
-  initial_failed_items: FailedItemLedger;
-  /** The run's metadata capture; absent reads metadata without carrying blobs forward. */
-  capture?: DriveItemMetadataCapture;
-}
-
 /** Scans libraries sequentially and stops at a safe item boundary. */
-export async function scan_all_libraries({
-  connector,
-  versions,
-  tenant_id,
-  site_id,
-  snapshot_id,
-  libraries,
-  options,
-  previous_cursor,
-  tracking,
-  delta_link_by_drive,
-  ctx,
-  initial_failed_items,
-  capture,
-}: SharePointLibraryScanParams): Promise<SharePointLibraryScanResult> {
+export async function scan_all_libraries(
+  run: SiteBackupRun,
+  libraries: readonly SharePointDocumentLibrary[],
+  initial_failed_items: FailedItemLedger,
+): Promise<SharePointLibraryScanResult> {
+  const { options } = run;
   // No index read here: version dedup rides on the delta cursor watermarks the
   // caller already loaded (issue #161).
   const result: SharePointLibraryScanResult = {
@@ -84,17 +50,13 @@ export async function scan_all_libraries({
     deleted_items: 0,
     errors: [],
     failed_items: initial_failed_items,
-    version_stats: {
-      total_versions_stored: 0,
-      total_versions_unavailable: 0,
-      total_versions_failed: 0,
-    },
+    version_stats: run.version_stats,
     package_reports: [],
     libraries_scanned: 0,
     items_processed: 0,
     files_processed: 0,
     interrupted: false,
-    version_rows: versions.rows,
+    version_rows: run.versions.rows,
     recrawls: [],
   };
 
@@ -106,18 +68,8 @@ export async function scan_all_libraries({
     result.libraries_scanned++;
     try {
       const library_result = await process_single_library(
-        connector,
-        versions,
-        tenant_id,
-        site_id,
-        snapshot_id,
+        run,
         library,
-        options,
-        previous_cursor,
-        tracking,
-        delta_link_by_drive,
-        ctx,
-        result.version_stats,
         result.failed_items,
         (item) => {
           result.items_processed++;
@@ -130,7 +82,6 @@ export async function scan_all_libraries({
             current: item.file_name,
           });
         },
-        capture,
       );
 
       result.failed_items = library_result.failed_items;

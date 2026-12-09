@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Container } from 'inversify';
 import { rethrow_if_teams_access_denied } from '@wisecom/atlas-m365-graph';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { execute_teams_backup } from '@/commands/teams/command.handlers';
 import { handle_fatal_error } from '@/fatal-error';
 import {

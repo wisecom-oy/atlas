@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeltaSyncResult, MailFolder, Manifest } from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 /**
  * Issue #690. A folder deleted while the backup lists folders is skipped instead of failing the
@@ -55,7 +55,7 @@ function harness_resuming_from_old_links(): MailboxSyncHarness {
 
 /** The connector's listing when "Example Folder" vanished between its parent and child listing. */
 function list_with_vanished_folder(harness: MailboxSyncHarness): void {
-  vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(async (_t, _o, opts) => {
+  vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(async (_mailbox, opts) => {
     opts?.on_excluded?.({ folder_path: 'Example Folder', reason: 'deleted-during-listing' });
     return [INBOX, SENT];
   });

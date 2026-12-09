@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxDeltaCursor, Manifest, ManifestEntry } from '@wisecom/atlas-types';
-import { build_outlook_aggregates } from '@wisecom/atlas-core/services/catalog/outlook-snapshot-aggregates';
-import { outlook_summary_row } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
-import { latest_readable, readable_summaries } from '@wisecom/atlas-types/testing/readable-listing';
+import { build_outlook_aggregates } from '@/services/catalog/snapshot-aggregates';
+import { outlook_summary_row } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
+import {
+  latest_readable,
+  readable_summaries,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import {
   create_mailbox_sync_harness,
   make_delta,

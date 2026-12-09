@@ -4,14 +4,16 @@ import {
   begin_operation_progress,
   emit_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
-import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
-  DriveFileSystemInfo,
   DriveRestoredVersion,
+  DriveUploadOptions,
+  DriveRef,
+  DriveUploadTarget,
   DriveVersionPlacement,
   DriveVersionRestoreOptions,
   DriveVersionRestoreResult,
@@ -34,24 +36,14 @@ import type { RestoreContentRead } from '@/restore/restore-content-read';
 /** The upload surface of a drive connector; both provider connectors satisfy it structurally. */
 export interface DriveUploadConnector {
   upload_small_file(
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: Buffer,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined>;
   upload_large_file(
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    file_name: string,
+    target: DriveUploadTarget,
     content: LargeFileContent,
-    conflict_behavior?: string,
-    file_system_info?: DriveFileSystemInfo,
+    options?: DriveUploadOptions,
   ): Promise<string | undefined>;
 }
 
@@ -73,9 +65,7 @@ export interface DriveVersionRestoreDeps {
   ) => Promise<RestoreContentRead>;
   /** Resolves or creates the folder chain the restored file goes into, within one drive. */
   readonly ensure_folder_path: (
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
+    drive: DriveRef,
     parent_path: string,
     folder_ids: Map<string, string>,
   ) => Promise<string | undefined>;
@@ -145,6 +135,19 @@ async function restore_selected_versions(
   }
 }
 
+/**
+ * The values one version restore carries to every version it uploads. `folder_ids` is the run's
+ * own memo of resolved folders, shared by reference across versions.
+ */
+interface VersionRestoreRun {
+  readonly deps: DriveVersionRestoreDeps;
+  readonly ctx: TenantContext;
+  readonly tenant_id: string;
+  readonly owner_id: string;
+  readonly folder_ids: Map<string, string>;
+  readonly placement: DriveVersionPlacement;
+}
+
 /** Restores the selected versions while holding the owner's lease. */
 async function restore_versions_leased(
   deps: DriveVersionRestoreDeps,
@@ -163,6 +166,7 @@ async function restore_versions_leased(
   // be a guess. One memo for all of them: `ensure_folder_path` keys it by `drive_id:path`, so
   // two drives holding the same path cannot collide in it (issue #316).
   const folder_ids = new Map<string, string>();
+  const run: VersionRestoreRun = { deps, ctx, tenant_id, owner_id, folder_ids, placement };
   const restored: DriveRestoredVersion[] = [];
   const errors: string[] = [...selection.skipped];
   let files_skipped = selection.skipped.length;
@@ -177,15 +181,7 @@ async function restore_versions_leased(
 
   for (const [index, candidate] of selection.selected.entries()) {
     if (options.should_interrupt?.() === true || options.abort_signal?.aborted === true) break;
-    const outcome = await restore_one_version(
-      deps,
-      tenant_id,
-      owner_id,
-      ctx,
-      folder_ids,
-      candidate,
-      placement,
-    );
+    const outcome = await restore_one_version(run, candidate);
     // Cut short by Ctrl+C: neither restored nor skipped, so the count reads as interrupted. A
     // version whose final chunk may have landed is still named (issue #892).
     if (outcome.cancelled === true) {
@@ -248,29 +244,19 @@ function readable_indexes_or_raise(
 
 /** Fetches one stored version and uploads it, honouring the placement choice. */
 async function restore_one_version(
-  deps: DriveVersionRestoreDeps,
-  tenant_id: string,
-  owner_id: string,
-  ctx: TenantContext,
-  folder_ids: Map<string, string>,
+  run: VersionRestoreRun,
   candidate: SelectedVersion,
-  placement: DriveVersionPlacement,
 ): Promise<{ restored?: DriveRestoredVersion; error?: string; cancelled?: true }> {
+  const { deps, ctx, tenant_id, owner_id, folder_ids, placement } = run;
   const { version, original_path } = candidate;
-  const drive_id = version.drive_id;
+  const drive: DriveRef = { tenant_id, owner_id, drive_id: version.drive_id };
   try {
     const read = await deps.download_blob(ctx, version);
     if (read.kind === 'unrestorable') return { error: `${original_path}: ${read.reason}` };
     const content = read.content;
 
     const { parent_path } = split_parent_path(original_path);
-    const parent_id = await deps.ensure_folder_path(
-      tenant_id,
-      owner_id,
-      drive_id,
-      parent_path,
-      folder_ids,
-    );
+    const parent_id = await deps.ensure_folder_path(drive, parent_path, folder_ids);
     if (!parent_id) {
       return { error: `${original_path}: could not resolve or create ${parent_path}` };
     }
@@ -287,28 +273,12 @@ async function restore_one_version(
       : undefined;
     // The blob reader decides buffered or streamed by the recorded size, so the shape it returns
     // is also the upload to use: a stream is only produced for a file past the small-file limit.
+    const target: DriveUploadTarget = { ...drive, parent_id, file_name };
+    const upload_options: DriveUploadOptions = { conflict_behavior: conflict, file_system_info };
     if (Buffer.isBuffer(content)) {
-      await deps.connector.upload_small_file(
-        tenant_id,
-        owner_id,
-        drive_id,
-        parent_id,
-        file_name,
-        content,
-        conflict,
-        file_system_info,
-      );
+      await deps.connector.upload_small_file(target, content, upload_options);
     } else {
-      await deps.connector.upload_large_file(
-        tenant_id,
-        owner_id,
-        drive_id,
-        parent_id,
-        file_name,
-        content,
-        conflict,
-        file_system_info,
-      );
+      await deps.connector.upload_large_file(target, content, upload_options);
     }
 
     const restored_to = parent_path === '/' ? `/${file_name}` : `${parent_path}/${file_name}`;

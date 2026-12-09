@@ -49,8 +49,8 @@ function response_of(id, service, params = {}) {
   return build_error_response(id, context);
 }
 
-/** Registers the status-fault checks. */
-export async function run_status_fault_unit_checks(check) {
+/** Status faults are opt-in and land only where their rate, --services or outage puts them. */
+async function run_status_fault_selection_checks(check) {
   await check('status faults are Graph-only, opt-in, and in no built-in profile', () => {
     for (const [id, category] of STATUS_FAULTS) {
       const fault = get_fault(id);
@@ -86,6 +86,10 @@ export async function run_status_fault_unit_checks(check) {
     assert.throws(() => parse_outage_spec('outlook:0s:1m:bandwidth_509'), /does not apply/);
     assert.equal(plan_get({ ...PLAN, rates: { transient_403: 1 } }, 'transfer'), null);
   });
+}
+
+/** The transient_403 code parameter and its validation. */
+async function run_status_fault_code_checks(check) {
   await check('transient_403 takes a code and refuses every missing-grant code', () => {
     const one = profile_with({ transient_403: 1 }, { transient_403: { code: 'activityBlocked' } });
     assert.equal(plan_get({ ...PLAN, ...one }, 'teams').params.code, 'activityBlocked');
@@ -115,6 +119,10 @@ export async function run_status_fault_unit_checks(check) {
       /non-negative/,
     );
   });
+}
+
+/** The wire shape of each status fault and how the report classifies it. */
+async function run_status_fault_shape_and_report_checks(check) {
   await check('status faults have the wire shape of the service they land on', () => {
     const forbidden = response_of('transient_403', 'outlook', { code: 'activityBlocked' });
     assert.equal(forbidden.status, 403);
@@ -156,4 +164,11 @@ export async function run_status_fault_unit_checks(check) {
     };
     assert.deepEqual(gaps_without_retry_after(chain), [5, 5]);
   });
+}
+
+/** Registers the status-fault checks. */
+export async function run_status_fault_unit_checks(check) {
+  await run_status_fault_selection_checks(check);
+  await run_status_fault_code_checks(check);
+  await run_status_fault_shape_and_report_checks(check);
 }

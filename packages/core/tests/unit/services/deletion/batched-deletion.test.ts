@@ -5,8 +5,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ObjectLockRetainedError } from '@wisecom/atlas-types';
 import type { ObjectStorage, StorageDeleteTarget } from '@wisecom/atlas-types';
-import { in_memory_paged_version_storage } from '@wisecom/atlas-types/testing/in-memory-paged-version-storage';
-import { in_memory_versioned_storage } from '@wisecom/atlas-types/testing/in-memory-versioned-storage';
+import { in_memory_paged_version_storage } from '@wisecom/atlas-types/testing/object-storage/in-memory-paged-version-storage';
+import { in_memory_versioned_storage } from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
 import { delete_scopes } from '@/services/deletion/shared/prefix-deleter';
 import {
   CONCURRENT_DELETE_BATCHES,

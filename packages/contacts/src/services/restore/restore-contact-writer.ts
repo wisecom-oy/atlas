@@ -1,3 +1,4 @@
+import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import type { ContactManifestEntry, ContactsConnector, TenantContext } from '@wisecom/atlas-types';
 
 import {
@@ -6,7 +7,7 @@ import {
 } from '@/services/restore/target-folder-contacts';
 import { assert_checksum, read_content } from '@/services/shared/content-objects';
 import { is_record } from '@/services/shared/json-record';
-import { is_run_fatal } from '@/services/shared/run-fatal-error';
+import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { source_tag_property } from '@/services/shared/source-tag';
 
 /** Graph-owned fields that Graph rejects or regenerates on create. */
@@ -89,8 +90,7 @@ export async function restore_entry(
 
   const payload = restore_payload(contact, entry.contact_id);
   const contact_id = await deps.connector.create_contact(
-    deps.tenant_id,
-    deps.target_mailbox_id,
+    full_snapshot_target_ref(deps),
     folder_id,
     payload,
   );
@@ -98,14 +98,13 @@ export async function restore_entry(
   if (photo.photo === undefined) return { status: 'restored' };
   try {
     await deps.connector.upload_contact_photo(
-      deps.tenant_id,
-      deps.target_mailbox_id,
+      full_snapshot_target_ref(deps),
       folder_id,
       contact_id,
       photo.photo,
     );
   } catch (err) {
-    if (is_run_fatal(err)) throw err;
+    if (is_full_snapshot_run_fatal(err)) throw err;
     return { status: 'restored', photo_error: err };
   }
   return { status: 'restored' };

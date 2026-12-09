@@ -15,7 +15,7 @@ import {
   SHAREPOINT_MANIFEST_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/cursor-snapshot-binding';
+import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import { SHAREPOINT_KEYS } from '@/services/shared/storage-keys';
 
 /** Binds the shared drive status peek to the SharePoint connector, cursor and manifest lookup. */
@@ -50,7 +50,10 @@ export class SharePointStatusService implements SharePointStatusUseCase {
       // A damaged manifest is named in the result instead of failing the site (issue #631).
       const latest = await this._manifests.find_latest_readable(ctx, site_id);
       const previous_manifest = latest.manifest;
-      const all_libraries = await this._connector.list_document_libraries(tenant_id, site_id);
+      const all_libraries = await this._connector.list_document_libraries({
+        tenant_id,
+        owner_id: site_id,
+      });
 
       const library_statuses = await peek_drive_statuses({
         drives: all_libraries,
@@ -58,7 +61,7 @@ export class SharePointStatusService implements SharePointStatusUseCase {
         previous_kind_by_file_id: previous_cursor?.previous_kind_by_file_id ?? {},
         failed_items,
         fetch_delta: (drive_id, delta_link) =>
-          this._connector.fetch_delta(tenant_id, site_id, drive_id, delta_link),
+          this._connector.fetch_delta({ tenant_id, owner_id: site_id, drive_id }, delta_link),
         item_label: 'library',
       });
 

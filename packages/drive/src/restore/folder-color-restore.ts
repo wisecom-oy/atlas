@@ -1,6 +1,6 @@
 import type { DriveFolderColorRestoreSummary } from '@wisecom/atlas-types';
 import type { DriveManifestEntry } from '@/drive-ports';
-import { present_folder_color } from '@/shared/folder-color';
+import { present_folder_color } from '@/shared/manifest-entries/folder-color';
 
 /**
  * The folder colours a restore leaves out, as result fields. Graph refuses every write to the

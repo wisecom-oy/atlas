@@ -1,6 +1,6 @@
 import { run_with_owner_lease_when_writable } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
-import { run_cancellable } from '@wisecom/atlas-core/services/shared/cancellable-run';
+import { run_cancellable } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { inject, injectable } from 'inversify';
 import type { TenantContextFactory, TenantContext } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
@@ -28,9 +28,13 @@ import {
   restore_message_run,
 } from '@/services/restore/single-message-restore-run';
 import { execute_restore_loop } from '@/services/restore/restore-loop-executor';
+import {
+  target_mailbox_ref,
+  type MailboxRestoreScope,
+} from '@/services/restore/mailbox-restore-run';
 import { NoopTransferProgressReporter } from '@/services/shared/noop-transfer-progress-reporter';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { assert_mailbox_exists } from '@wisecom/atlas-core/services/shared/mailbox-assertions';
+import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
 import type { RestoreUseCase, RestoreResult, RestoreOptions } from '@wisecom/atlas-types';
 import {
   TENANT_CONTEXT_FACTORY_TOKEN,
@@ -42,7 +46,7 @@ import {
 import {
   begin_operation_progress,
   finish_operation_progress,
-} from '@wisecom/atlas-core/services/shared/operation-progress';
+} from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 
 @injectable()
 export class RestoreService implements RestoreUseCase {
@@ -94,8 +98,7 @@ export class RestoreService implements RestoreUseCase {
         ctx,
         this._manifests,
         this._connector,
-        tenant_id,
-        snapshot_id,
+        { tenant_id, snapshot_id },
         options,
       );
       const scope = {
@@ -105,13 +108,16 @@ export class RestoreService implements RestoreUseCase {
       } as const;
       return await run_with_owner_lease_when_writable(this._leases, ctx, scope, (leased) =>
         this.restore_resolved_snapshot(
-          leased,
-          tenant_id,
-          snapshot_id,
-          source_mailbox,
+          {
+            ctx: leased,
+            tenant_id,
+            source_mailbox,
+            target_mailbox: options.target_mailbox?.toLowerCase() ?? source_mailbox,
+            snapshot_id,
+            options,
+          },
           entries,
           manifests,
-          options,
         ),
       );
     } finally {
@@ -121,17 +127,13 @@ export class RestoreService implements RestoreUseCase {
 
   /** Restores a resolved snapshot while holding the source mailbox's lease. */
   private async restore_resolved_snapshot(
-    ctx: TenantContext,
-    tenant_id: string,
-    snapshot_id: string,
-    source_mailbox: string,
+    restore: MailboxRestoreScope,
     entries: ManifestEntry[],
     manifests: readonly Manifest[],
-    options: RestoreOptions,
   ): Promise<RestoreResult> {
-    const target_mailbox = options.target_mailbox?.toLowerCase() ?? source_mailbox;
+    const { snapshot_id, options } = restore;
 
-    await assert_mailbox_exists(this._connector, tenant_id, target_mailbox);
+    await assert_mailbox_exists(this._connector, target_mailbox_ref(restore));
 
     if (entries.length === 0) {
       logger.warn('No entries to restore');
@@ -140,29 +142,15 @@ export class RestoreService implements RestoreUseCase {
 
     if (options.message_ref) {
       return restore_message_run({
-        ctx,
+        ...restore,
         connector: this._connector,
         restore_connector: this._restore_connector,
-        tenant_id,
-        source_mailbox,
-        target_mailbox,
-        snapshot_id,
         entry: entries[0]!,
         manifests,
-        options,
       });
     }
 
-    return this.restore_batch(
-      ctx,
-      tenant_id,
-      source_mailbox,
-      target_mailbox,
-      snapshot_id,
-      entries,
-      manifests,
-      options,
-    );
+    return this.restore_batch(restore, entries, manifests);
   }
 
   /**
@@ -213,7 +201,10 @@ export class RestoreService implements RestoreUseCase {
   ): Promise<RestoreResult> {
     const target = options.target_mailbox?.toLowerCase() ?? owner_id;
 
-    await assert_mailbox_exists(this._connector, tenant_id, target);
+    await assert_mailbox_exists(
+      this._connector,
+      target_mailbox_ref({ tenant_id, target_mailbox: target }),
+    );
 
     const {
       manifests,
@@ -223,8 +214,7 @@ export class RestoreService implements RestoreUseCase {
       ctx,
       this._manifests,
       this._connector,
-      tenant_id,
-      owner_id,
+      { tenant_id, owner_id },
       options,
     );
     if (manifests.length === 0) {
@@ -240,40 +230,36 @@ export class RestoreService implements RestoreUseCase {
     logger.info(`Aggregated ${manifests.length} snapshots -- ${filtered.length} unique messages`);
 
     return this.restore_batch(
-      ctx,
-      tenant_id,
-      owner_id,
-      target,
-      'mailbox',
+      {
+        ctx,
+        tenant_id,
+        source_mailbox: owner_id,
+        target_mailbox: target,
+        snapshot_id: 'mailbox',
+        options,
+      },
       filtered,
       folder_manifests,
-      options,
     );
   }
 
   /** Restores a batch of messages with dashboard progress. */
   private async restore_batch(
-    ctx: TenantContext,
-    tenant_id: string,
-    source_mailbox: string,
-    target_mailbox: string,
-    snapshot_id: string,
+    restore: MailboxRestoreScope,
     entries: ManifestEntry[],
     manifests: readonly Manifest[],
-    options: RestoreOptions,
   ): Promise<RestoreResult> {
+    const { ctx, tenant_id, target_mailbox, options } = restore;
     // Backfilled first, so the folder map knows every folder it must name.
     await backfill_missing_folder_ids(ctx, entries);
     const folder_map = await resolve_folder_paths(
-      { connector: this._connector, tenant_id, owner_id: source_mailbox, manifests },
+      { connector: this._connector, tenant_id, owner_id: restore.source_mailbox, manifests },
       entries,
     );
 
     const groups = group_entries_by_folder(entries);
     const root = await open_restore_root(
-      this._restore_connector,
-      tenant_id,
-      target_mailbox,
+      { restore_connector: this._restore_connector, tenant_id, target_mailbox },
       options.destination,
     );
     const created_folders = new Map<string, string>();
@@ -291,17 +277,19 @@ export class RestoreService implements RestoreUseCase {
       options.create_progress?.(folder_summaries) ?? new NoopTransferProgressReporter();
 
     return execute_restore_loop(
-      ctx,
-      root.connector,
-      tenant_id,
-      target_mailbox,
-      snapshot_id,
-      root.folder,
+      {
+        ctx,
+        restore_connector: root.connector,
+        tenant_id,
+        target_mailbox,
+        snapshot_id: restore.snapshot_id,
+        root: root.folder,
+        folder_map,
+        created_folders,
+        dashboard,
+        control: options,
+      },
       groups,
-      folder_map,
-      created_folders,
-      dashboard,
-      options,
     );
   }
 

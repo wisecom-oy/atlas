@@ -9,7 +9,7 @@ import {
   graph_json_response,
   held_graph_fetch,
   type HeldGraphFetch,
-} from '@wisecom/atlas-types/testing/held-graph-fetch';
+} from '@wisecom/atlas-types/testing/graph-traffic/held-graph-fetch';
 import { read_collection_page } from '@/adapters/graph-teams-request';
 
 const TIMEOUT_MS = 60_000;

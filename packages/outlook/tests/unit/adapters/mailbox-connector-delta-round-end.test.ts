@@ -47,8 +47,7 @@ describe('GraphMailboxConnector - a delta round that ends without a delta link',
     const handed_over: string[] = [];
 
     const fetching = connector.fetch_delta(
-      't',
-      'u',
+      { tenant_id: 't', mailbox_id: 'u' },
       'f-inbox',
       undefined,
       collect_handed_over(handed_over),
@@ -61,7 +60,9 @@ describe('GraphMailboxConnector - a delta round that ends without a delta link',
   it('rejects when no page callback is given', async () => {
     cut_round_short(mock_client);
 
-    await expect(connector.fetch_delta('t', 'u', 'f-inbox')).rejects.toThrow(INCOMPLETE);
+    await expect(
+      connector.fetch_delta({ tenant_id: 't', mailbox_id: 'u' }, 'f-inbox'),
+    ).rejects.toThrow(INCOMPLETE);
   });
 
   it('rejects when the full re-read after an invalid delta link is cut short', async () => {
@@ -70,9 +71,9 @@ describe('GraphMailboxConnector - a delta round that ends without a delta link',
     );
     cut_round_short(mock_client);
 
-    await expect(connector.fetch_delta('t', 'u', 'f-inbox', STALE_LINK)).rejects.toThrow(
-      INCOMPLETE,
-    );
+    await expect(
+      connector.fetch_delta({ tenant_id: 't', mailbox_id: 'u' }, 'f-inbox', STALE_LINK),
+    ).rejects.toThrow(INCOMPLETE);
   });
 
   it('returns a single-page round that ends with a delta link', async () => {
@@ -81,7 +82,12 @@ describe('GraphMailboxConnector - a delta round that ends without a delta link',
       '@odata.deltaLink': DELTA_LINK,
     });
 
-    const result = await connector.fetch_delta('t', 'u', 'f-inbox', undefined, () => true);
+    const result = await connector.fetch_delta(
+      { tenant_id: 't', mailbox_id: 'u' },
+      'f-inbox',
+      undefined,
+      () => true,
+    );
 
     expect(result.delta_link).toBe(DELTA_LINK);
   });
@@ -89,7 +95,12 @@ describe('GraphMailboxConnector - a delta round that ends without a delta link',
   it('returns an empty link without rejecting when the callback stops the round early', async () => {
     cut_round_short(mock_client);
 
-    const result = await connector.fetch_delta('t', 'u', 'f-inbox', undefined, () => false);
+    const result = await connector.fetch_delta(
+      { tenant_id: 't', mailbox_id: 'u' },
+      'f-inbox',
+      undefined,
+      () => false,
+    );
 
     expect(result.delta_link).toBe('');
     expect(mock_client._chain.get).toHaveBeenCalledOnce();

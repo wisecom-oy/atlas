@@ -5,8 +5,8 @@ import type {
   SharePointRestoreOptions,
   SharePointSiteConnector,
 } from '@wisecom/atlas-types';
-import { graph_error } from '@wisecom/atlas-types/testing/stub-graph-client';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { SharingRestoreTally } from '@wisecom/atlas-drive/restore/sharing-restore-tally';
 import {
   restore_sharepoint_item_metadata,
@@ -41,8 +41,7 @@ type GrantAccess = (
 
 function rig(grant_item_access: GrantAccess = async () => ({ status: 'applied' })) {
   const create_folder = vi.fn(
-    async (_tenant: string, _site: string, _drive: string, parent: string, name: string) =>
-      `${parent}/${name}`,
+    async (_drive: unknown, parent: string, name: string) => `${parent}/${name}`,
   );
   const grant = vi.fn(grant_item_access);
   const connector = {
@@ -72,7 +71,7 @@ describe('restore_sharepoint_item_metadata', () => {
     const interrupted = await restore([folder('Team Docs')]);
 
     expect(interrupted).toBe(false);
-    expect(create_folder.mock.calls.map((call) => call[4])).toEqual([
+    expect(create_folder.mock.calls.map((call) => call[2])).toEqual([
       'Restore-1',
       'Shared',
       'Team Docs',

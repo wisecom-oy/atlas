@@ -3,7 +3,7 @@ import { with_graph_retry } from '@wisecom/atlas-m365-graph';
 import type { OneDriveDeltaItem, OneDriveDeltaResult } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { plan_delta_start, type DeltaStartPlan } from '@wisecom/atlas-drive/graph/saved-delta-link';
-import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-listing-end';
+import { final_delta_link } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 import {
   DRIVE_DELTA_PREFER,
   DRIVE_DELTA_SELECT_FIELDS,

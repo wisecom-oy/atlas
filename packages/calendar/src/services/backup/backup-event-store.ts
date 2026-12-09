@@ -1,4 +1,4 @@
-import { compute_content_digests } from '@wisecom/atlas-core/services/shared/content-digests';
+import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import type {
   CalendarAttachmentRecord,
@@ -16,6 +16,7 @@ import { event_schedule_fields } from '@/services/backup/event-schedule-fields';
 import { put_content_if_absent } from '@/services/shared/content-objects';
 import { is_record } from '@/services/shared/json-record';
 import { calendar_attachment_key, calendar_data_key } from '@/services/shared/storage-keys';
+import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
 /** Shared inputs for storing the events of one mailbox. */
 export interface EventStoreDeps {
@@ -68,13 +69,13 @@ async function payload_to_store(
   event: GraphEventPayload,
 ): Promise<GraphEventPayload> {
   if (event['type'] !== 'seriesMaster') return event;
-  const { connector, tenant_id, mailbox_id } = deps;
+  const { connector } = deps;
   const zone = series_time_zone(event);
   try {
-    return await connector.fetch_series_master(tenant_id, mailbox_id, event.id, zone);
+    return await connector.fetch_series_master(full_snapshot_owner_ref(deps), event.id, zone);
   } catch (err) {
     if (zone === 'UTC' || !is_time_zone_rejected(err)) throw err;
-    return connector.fetch_series_master(tenant_id, mailbox_id, event.id, 'UTC');
+    return connector.fetch_series_master(full_snapshot_owner_ref(deps), event.id, 'UTC');
   }
 }
 
@@ -101,8 +102,8 @@ async function store_attachments(
   event_id: string,
   references: readonly string[],
 ): Promise<StoredAttachments> {
-  const { ctx, connector, tenant_id, mailbox_id } = deps;
-  const listed = await connector.list_event_attachments(tenant_id, mailbox_id, event_id);
+  const { ctx, connector, mailbox_id } = deps;
+  const listed = await connector.list_event_attachments(full_snapshot_owner_ref(deps), event_id);
   const records: CalendarAttachmentRecord[] = [];
   const warnings: string[] = [];
   let objects_stored = 0;
@@ -112,7 +113,11 @@ async function store_attachments(
       continue;
     }
     const bytes = Buffer.from(
-      await connector.fetch_attachment_content(tenant_id, mailbox_id, event_id, attachment.id),
+      await connector.fetch_attachment_content(
+        full_snapshot_owner_ref(deps),
+        event_id,
+        attachment.id,
+      ),
     );
     const digests = compute_content_digests(ctx, bytes);
     const storage_key = calendar_attachment_key(mailbox_id, digests.content_name);

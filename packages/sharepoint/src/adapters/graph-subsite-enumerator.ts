@@ -14,8 +14,8 @@ import type { Client } from '@microsoft/microsoft-graph-client';
 import { rethrow_if_retry_exhausted, with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { AuthError, type SharePointSite, type SharePointSubsiteTree } from '@wisecom/atlas-types';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
-import { is_cancellation_of } from '@wisecom/atlas-core/services/shared/cancellable-run';
-import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { is_cancellation_of } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { has_site_id, map_site_record, type GraphSiteRecord } from '@/adapters/graph-site-record';
 
 interface GraphSiteCollection {

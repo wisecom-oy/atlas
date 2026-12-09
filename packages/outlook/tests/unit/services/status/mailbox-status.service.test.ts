@@ -1,4 +1,4 @@
-import { outlook_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
@@ -14,10 +14,13 @@ import type { MailboxConnector, MailFolder, DeltaSyncResult } from '@wisecom/atl
 import type { ManifestRepository } from '@wisecom/atlas-types';
 import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
 import type { Manifest } from '@wisecom/atlas-types';
-import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/stub-tenant-create-cipher';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
-import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/stub-tenant-create-decipher';
-import { latest_readable, readable_manifests } from '@wisecom/atlas-types/testing/readable-listing';
+import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
+import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-decipher';
+import {
+  latest_readable,
+  readable_manifests,
+} from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 
 function make_folder(name: string, id?: string, count = 10): MailFolder {
   return {
@@ -177,10 +180,17 @@ describe('MailboxStatusService', () => {
     vi.mocked(mock_manifests.find_latest_readable).mockResolvedValue(latest_readable(manifest));
     vi.mocked(mock_connector.list_mail_folders).mockResolvedValue([make_folder('Inbox', 'f1')]);
 
-    vi.mocked(mock_connector.fetch_delta).mockImplementation(async (_t, _m, _f, _link, on_page) => {
-      on_page?.(1, 0, []);
-      return { messages: [], removed_ids: [], delta_link: 'https://delta/new', delta_reset: false };
-    });
+    vi.mocked(mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, _f, _link, on_page) => {
+        on_page?.(1, 0, []);
+        return {
+          messages: [],
+          removed_ids: [],
+          delta_link: 'https://delta/new',
+          delta_reset: false,
+        };
+      },
+    );
 
     const result = await service.check_mailbox_status('t', 'user@test.com');
 
@@ -207,10 +217,17 @@ describe('MailboxStatusService', () => {
       has_attachments: false,
     };
 
-    vi.mocked(mock_connector.fetch_delta).mockImplementation(async (_t, _m, _f, _link, on_page) => {
-      on_page?.(1, 1, [fake_msg]);
-      return { messages: [], removed_ids: [], delta_link: 'https://delta/new', delta_reset: false };
-    });
+    vi.mocked(mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, _f, _link, on_page) => {
+        on_page?.(1, 1, [fake_msg]);
+        return {
+          messages: [],
+          removed_ids: [],
+          delta_link: 'https://delta/new',
+          delta_reset: false,
+        };
+      },
+    );
 
     const result = await service.check_mailbox_status('t', 'user@test.com');
 
@@ -224,15 +241,17 @@ describe('MailboxStatusService', () => {
     vi.mocked(mock_manifests.find_latest_readable).mockResolvedValue(latest_readable(manifest));
     vi.mocked(mock_connector.list_mail_folders).mockResolvedValue([make_folder('Inbox', 'f1')]);
 
-    vi.mocked(mock_connector.fetch_delta).mockImplementation(async (_t, _m, _f, _link, on_page) => {
-      on_page?.(1, 0, []);
-      return {
-        messages: [],
-        removed_ids: ['del-1', 'del-2'],
-        delta_link: 'https://delta/new',
-        delta_reset: false,
-      };
-    });
+    vi.mocked(mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, _f, _link, on_page) => {
+        on_page?.(1, 0, []);
+        return {
+          messages: [],
+          removed_ids: ['del-1', 'del-2'],
+          delta_link: 'https://delta/new',
+          delta_reset: false,
+        };
+      },
+    );
 
     const result = await service.check_mailbox_status('t', 'user@test.com');
 
@@ -249,10 +268,12 @@ describe('MailboxStatusService', () => {
       make_folder('Archive', 'f2'),
     ]);
 
-    vi.mocked(mock_connector.fetch_delta).mockImplementation(async (_t, _m, _f, _link, on_page) => {
-      on_page?.(1, 0, []);
-      return make_empty_delta();
-    });
+    vi.mocked(mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, _f, _link, on_page) => {
+        on_page?.(1, 0, []);
+        return make_empty_delta();
+      },
+    );
 
     const result = await service.check_mailbox_status('t', 'user@test.com');
 
@@ -275,7 +296,7 @@ describe('MailboxStatusService', () => {
     ]);
 
     vi.mocked(mock_connector.fetch_delta)
-      .mockImplementationOnce(async (_t, _m, _f, _link, on_page) => {
+      .mockImplementationOnce(async (_mailbox, _f, _link, on_page) => {
         on_page?.(1, 0, []);
         return make_empty_delta();
       })
@@ -300,8 +321,7 @@ describe('MailboxStatusService', () => {
     await service.check_mailbox_status('t', 'user@test.com');
 
     expect(mock_connector.fetch_delta).toHaveBeenCalledWith(
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'f1',
       'https://delta/saved',
       expect.any(Function),

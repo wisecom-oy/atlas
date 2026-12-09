@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OneDriveConnector, OneDriveDeltaItem } from '@wisecom/atlas-types';
-import { binary_graph_response } from '@wisecom/atlas-types/testing/queued-graph-fetch';
+import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   MAX_FAILED_ITEM_ATTEMPTS,
   retryable_items,
-} from '@wisecom/atlas-core/services/shared/failed-item-ledger';
+} from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { ONEDRIVE_DOWNLOAD_EXECUTOR } from '@/adapters/graph-onedrive-download-executor';
 import {
   process_delta_item,
@@ -12,6 +12,7 @@ import {
 } from '@/services/backup/delta-item-processor';
 import { record_item_outcome_failure } from '@/services/backup/drive-item-outcome';
 import type { SingleDriveResult } from '@/services/backup/backup-drive-processor';
+import { make_drive_backup_run } from './drive-backup-run.fixtures';
 
 // Issue #895: a file below 64 MiB whose download URL expired, whose refreshed URL failed and whose
 // /content fallback failed too spent one of its 5 attempts, unlike a large file (#718). The file
@@ -80,15 +81,12 @@ async function run_once(result: SingleDriveResult, connector: OneDriveConnector)
     previous_kind_by_file_id: {},
   };
   const pending = process_delta_item(
-    connector,
+    make_drive_backup_run({
+      connector,
+      tracking_state: tracking,
+      versions: { watermarks: {}, pending: {}, rows: new Map() } as never,
+    }),
     ITEM,
-    'owner-1',
-    'snap-1',
-    {} as never,
-    tracking,
-    { total_versions_stored: 0, total_versions_unavailable: 0, total_versions_failed: 0 },
-    () => {},
-    { watermarks: {}, pending: {}, rows: new Map() } as never,
   );
   await vi.runAllTimersAsync();
   record_item_outcome_failure(result, new Set(), 'drive-1', ITEM, await pending);

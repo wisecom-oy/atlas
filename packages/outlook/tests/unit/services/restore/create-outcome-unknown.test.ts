@@ -10,11 +10,12 @@ import {
   UploadCommitUnknownError,
   type ManifestEntry,
   type MailboxConnector,
+  type MailboxRef,
   type RestoreConnector,
   type TenantContext,
   type TransferProgressReporter,
 } from '@wisecom/atlas-types';
-import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-request-context';
+import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { execute_restore_loop } from '@/services/restore/restore-loop-executor';
 import { restore_single_message } from '@/services/restore/restore-execution-orchestrator';
 
@@ -78,7 +79,7 @@ function make_dashboard(): TransferProgressReporter {
 function make_connector(fail_on?: string, failure?: () => unknown): RestoreConnector {
   let created = 0;
   return {
-    create_mail_folder: vi.fn(async (_t: string, _o: string, name: string) => ({
+    create_mail_folder: vi.fn(async (_mailbox: MailboxRef, name: string) => ({
       folder_id: `created-${name}`,
       display_name: name,
     })),
@@ -90,7 +91,6 @@ function make_connector(fail_on?: string, failure?: () => unknown): RestoreConne
     add_attachment: vi.fn().mockResolvedValue(undefined),
     create_upload_session: vi.fn(),
     upload_attachment_chunk: vi.fn(),
-    count_folder_messages: vi.fn(),
   } as unknown as RestoreConnector;
 }
 
@@ -104,20 +104,22 @@ function two_folders(attachments = 0): Map<string, ManifestEntry[]> {
 
 function run(connector: RestoreConnector, groups = two_folders(), dashboard = make_dashboard()) {
   return execute_restore_loop(
-    make_ctx(),
-    connector,
-    'tenant-1',
-    'john.doe@example.com',
-    'snap-1',
-    { folder_id: 'root-1', display_name: 'Restore-2026' },
+    {
+      ctx: make_ctx(),
+      restore_connector: connector,
+      tenant_id: 'tenant-1',
+      target_mailbox: 'john.doe@example.com',
+      snapshot_id: 'snap-1',
+      root: { folder_id: 'root-1', display_name: 'Restore-2026' },
+      folder_map: new Map([
+        ['f1', 'Inbox'],
+        ['f2', 'Archive'],
+      ]),
+      created_folders: new Map<string, string>(),
+      dashboard,
+      control: {},
+    },
     groups,
-    new Map([
-      ['f1', 'Inbox'],
-      ['f2', 'Archive'],
-    ]),
-    new Map<string, string>(),
-    dashboard,
-    {},
   );
 }
 
@@ -201,19 +203,24 @@ describe('Outlook single-message restore whose create outcome is unknown (issue 
     } as unknown as MailboxConnector;
 
     const result = await restore_single_message(
-      make_ctx(),
-      mailbox,
-      make_connector('msg-1', unknown_outcome),
-      'tenant-1',
-      'john.doe@example.com',
-      'john.doe@example.com',
-      'snap-1',
-      make_entry('msg-1', 'f1'),
       {
-        folder_id: 'root-1',
-        display_name: 'Restore-2026',
-        folder_path: 'Restore-2026',
-        total_item_count: 0,
+        ctx: make_ctx(),
+        connector: mailbox,
+        tenant_id: 'tenant-1',
+        source_mailbox: 'john.doe@example.com',
+        target_mailbox: 'john.doe@example.com',
+        snapshot_id: 'snap-1',
+        entry: make_entry('msg-1', 'f1'),
+        manifests: [],
+      },
+      {
+        folder: {
+          folder_id: 'root-1',
+          display_name: 'Restore-2026',
+          folder_path: 'Restore-2026',
+          total_item_count: 0,
+        },
+        connector: make_connector('msg-1', unknown_outcome),
       },
     );
 
@@ -231,19 +238,24 @@ describe('Outlook single-message restore whose create outcome is unknown (issue 
 
     await expect(
       restore_single_message(
-        make_ctx(),
-        mailbox,
-        make_connector('msg-1', () => refusal(400)),
-        'tenant-1',
-        'john.doe@example.com',
-        'john.doe@example.com',
-        'snap-1',
-        make_entry('msg-1', 'f1'),
         {
-          folder_id: 'root-1',
-          display_name: 'Restore-2026',
-          folder_path: 'Restore-2026',
-          total_item_count: 0,
+          ctx: make_ctx(),
+          connector: mailbox,
+          tenant_id: 'tenant-1',
+          source_mailbox: 'john.doe@example.com',
+          target_mailbox: 'john.doe@example.com',
+          snapshot_id: 'snap-1',
+          entry: make_entry('msg-1', 'f1'),
+          manifests: [],
+        },
+        {
+          folder: {
+            folder_id: 'root-1',
+            display_name: 'Restore-2026',
+            folder_path: 'Restore-2026',
+            total_item_count: 0,
+          },
+          connector: make_connector('msg-1', () => refusal(400)),
         },
       ),
     ).rejects.toMatchObject({ statusCode: 400 });

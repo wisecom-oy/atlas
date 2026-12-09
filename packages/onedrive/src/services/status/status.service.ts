@@ -1,6 +1,6 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { peek_drive_statuses, summarize_drive_statuses } from '@wisecom/atlas-drive';
-import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/cursor-snapshot-binding';
+import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import { inject, injectable } from 'inversify';
 import type {
   TenantContextFactory,
@@ -45,7 +45,7 @@ export class OneDriveStatusService implements OneDriveStatusUseCase {
       const outlived = await explain_outlived_cursor(ctx, ONEDRIVE_KEYS, owner_id, stored_cursor);
       const saved_cursor = outlived === undefined ? stored_cursor : undefined;
       const failed_items = saved_cursor?.failed_items ?? {};
-      const all_drives = await this._connector.list_drives(tenant_id, owner_id);
+      const all_drives = await this._connector.list_drives({ tenant_id, owner_id });
       // A damaged manifest is named in the result instead of failing the owner (issue #631).
       const latest = await this._manifests.find_latest_readable(ctx, owner_id);
       const previous = latest.manifest;
@@ -56,7 +56,7 @@ export class OneDriveStatusService implements OneDriveStatusUseCase {
         previous_kind_by_file_id: saved_cursor?.previous_kind_by_file_id ?? {},
         failed_items,
         fetch_delta: (drive_id, delta_link) =>
-          this._connector.fetch_delta(tenant_id, owner_id, drive_id, delta_link),
+          this._connector.fetch_delta({ tenant_id, owner_id, drive_id }, delta_link),
         item_label: 'drive',
       });
 

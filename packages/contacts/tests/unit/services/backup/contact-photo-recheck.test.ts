@@ -8,8 +8,8 @@ import {
   type FakeConnector,
   fake_connector,
   folder,
-} from '@wisecom/atlas-types/testing/stub-contacts-ports';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/stub-tenant-context';
+} from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { type FolderSyncDeps, sync_folder } from '@/services/backup/backup-folder-sync';
 
@@ -57,7 +57,7 @@ describe('the repeated photo request after a "not found" (issue #854)', () => {
     };
     fake.script.attachment_ids_by_folder['f1'] = new Set();
     const requested: string[] = [];
-    fake.connector.fetch_contact_photo = async (_t, _m, _f, contact_id) => {
+    fake.connector.fetch_contact_photo = async (_m, _f, contact_id) => {
       requested.push(contact_id);
       return undefined;
     };

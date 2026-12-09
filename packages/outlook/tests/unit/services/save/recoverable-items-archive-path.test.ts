@@ -1,4 +1,4 @@
-import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/stub-outlook-manifest-chain';
+import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Container } from 'inversify';
 import 'reflect-metadata';
@@ -11,6 +11,7 @@ import {
 } from '@wisecom/atlas-types';
 import type {
   MailboxConnector,
+  MailboxRef,
   MailFolder,
   MailFolderListOptions,
   Manifest,
@@ -73,7 +74,7 @@ function make_service(manifest: Manifest): SaveService {
     ...outlook_stub_chain_reads(),
   } as unknown as ManifestRepository);
   container.bind(MAILBOX_CONNECTOR_TOKEN).toConstantValue({
-    list_mail_folders: vi.fn(async (_t: string, _o: string, options?: MailFolderListOptions) =>
+    list_mail_folders: vi.fn(async (_mailbox: MailboxRef, options?: MailFolderListOptions) =>
       options?.include_recoverable_items === true ? [...FOLDERS, DELETIONS] : FOLDERS,
     ),
   } as unknown as MailboxConnector);
@@ -83,7 +84,7 @@ function make_service(manifest: Manifest): SaveService {
 
 /** The folder path the archive writer was given for one source folder. */
 function archived_folder_path(folder_id: string): string | undefined {
-  const folder_map = vi.mocked(save_entries_to_archive).mock.calls[0]![5];
+  const folder_map = vi.mocked(save_entries_to_archive).mock.calls[0]![0].folder_map;
   return folder_map.get(folder_id);
 }
 

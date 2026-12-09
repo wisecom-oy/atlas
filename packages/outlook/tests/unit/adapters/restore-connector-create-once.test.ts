@@ -5,7 +5,10 @@
 import 'reflect-metadata';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { graph_error, stub_graph_client } from '@wisecom/atlas-types/testing/stub-graph-client';
+import {
+  graph_error,
+  stub_graph_client,
+} from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { GraphRestoreConnector } from '@/adapters/graph-restore-connector.adapter';
 
 const OWNER = 'user@example.com';
@@ -38,7 +41,7 @@ describe('GraphRestoreConnector create_message after an ambiguous failure', () =
     });
 
     const outcome = connector
-      .create_message('t', OWNER, 'folder-1', { subject: 'Marker' })
+      .create_message({ tenant_id: 't', mailbox_id: OWNER }, 'folder-1', { subject: 'Marker' })
       .catch((e: unknown) => e);
     await vi.advanceTimersByTimeAsync(600_000);
 
@@ -55,7 +58,7 @@ describe('GraphRestoreConnector create_message after an ambiguous failure', () =
     );
 
     const outcome = connector
-      .create_message('t', OWNER, 'folder-1', { subject: 'Marker' })
+      .create_message({ tenant_id: 't', mailbox_id: OWNER }, 'folder-1', { subject: 'Marker' })
       .catch((e: unknown) => e);
     await vi.advanceTimersByTimeAsync(600_000);
 
@@ -81,7 +84,9 @@ describe('GraphRestoreConnector create_message after an ambiguous failure', () =
     });
     const connector = new GraphRestoreConnector(graph.client as unknown as Client);
 
-    const outcome = connector.create_message('t', OWNER, 'folder-1', { subject: 'Marker' });
+    const outcome = connector.create_message({ tenant_id: 't', mailbox_id: OWNER }, 'folder-1', {
+      subject: 'Marker',
+    });
     await vi.advanceTimersByTimeAsync(5_000);
 
     await expect(outcome).resolves.toBe('msg-1');
@@ -94,7 +99,7 @@ describe('GraphRestoreConnector create_message after an ambiguous failure', () =
     });
 
     const outcome = connector
-      .add_attachment('t', OWNER, 'msg-1', {
+      .add_attachment({ tenant_id: 't', mailbox_id: OWNER }, 'msg-1', {
         name: 'note.txt',
         content_type: 'text/plain',
         content: Buffer.from('hello'),

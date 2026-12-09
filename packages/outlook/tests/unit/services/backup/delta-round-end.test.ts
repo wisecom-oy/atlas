@@ -3,10 +3,11 @@ import type {
   BackupProgressReporter,
   DeltaPageCallback,
   DeltaSyncResult,
+  MailboxRef,
   MailMessage,
   Manifest,
 } from '@wisecom/atlas-types';
-import { latest_readable } from '@wisecom/atlas-types/testing/readable-listing';
+import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { create_mailbox_sync_harness, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
 
@@ -24,8 +25,7 @@ const NEXT_LINK = 'https://delta/link-1';
 /** A connector round that hands each page to on_page and ends with `final_link`. */
 function paged_round(pages: MailMessage[][], final_link: string, after_page?: () => void) {
   return async (
-    _tenant: string,
-    _owner: string,
+    _mailbox: MailboxRef,
     _folder: string,
     _prev?: string,
     on_page?: DeltaPageCallback,

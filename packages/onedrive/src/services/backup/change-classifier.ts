@@ -1,5 +1,5 @@
 import type { OneDriveChangeType, OneDriveDeltaItem } from '@wisecom/atlas-types';
-import { classify_drive_change } from '@wisecom/atlas-drive/backup/change-classifier';
+import { classify_drive_change } from '@wisecom/atlas-drive/backup/delta-scan/change-classifier';
 
 /**
  * Determines the type of change for a delta item based on previous state.

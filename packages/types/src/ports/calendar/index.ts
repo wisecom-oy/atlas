@@ -5,8 +5,11 @@ export type {
   GraphCalendar,
   GraphEventAttachment,
   GraphEventPayload,
-} from './connector.port';
-export type { CalendarManifestRepository, CalendarDeltaCursorRepository } from './repository.port';
+} from '@/ports/calendar/connector.port';
+export type {
+  CalendarManifestRepository,
+  CalendarDeltaCursorRepository,
+} from '@/ports/calendar/repository.port';
 export type {
   CalendarBackupOptions,
   CalendarBackupSummary,
@@ -18,7 +21,7 @@ export type {
   CalendarCatalogUseCase,
   CalendarVerificationUseCase,
   CalendarDeletionUseCase,
-} from './use-case.port';
+} from '@/ports/calendar/use-case.port';
 export type {
   CalendarApi,
   CalendarSdkBackupOptions,
@@ -34,10 +37,22 @@ export type {
   CalendarSdkStoredAttachment,
   CalendarSdkSaveOptions,
   CalendarSdkSaveResult,
-} from './api.port';
+  CalendarSdkStatusResult,
+  CalendarSdkStats,
+} from '@/ports/calendar/api.port';
 export type {
   CalendarStoredAttachmentInfo,
   CalendarStoredEvent,
   CalendarStoredAttachment,
-} from './stored-item.port';
-export type { CalendarSaveUseCase, CalendarSaveOptions, CalendarSaveResult } from './save.port';
+} from '@/ports/calendar/stored-item.port';
+export type {
+  CalendarSaveUseCase,
+  CalendarSaveOptions,
+  CalendarSaveResult,
+} from '@/ports/calendar/save.port';
+export type {
+  CalendarStatus,
+  CalendarStatusResult,
+  CalendarStatusUseCase,
+} from '@/ports/calendar/status.port';
+export type { CalendarStatsUseCase } from '@/ports/calendar/stats.port';

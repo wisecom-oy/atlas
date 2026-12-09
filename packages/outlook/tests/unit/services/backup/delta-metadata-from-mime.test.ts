@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { TenantContext } from '@wisecom/atlas-types';
-import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/stub-tenant-create-content-hmac';
+import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { graph_message_to_mail_message } from '@/adapters/graph-delta-message-mapper';
 import { store_single_message } from '@/services/backup/message-payload-store';
 
