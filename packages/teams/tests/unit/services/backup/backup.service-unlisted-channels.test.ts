@@ -63,11 +63,11 @@ describe('TeamsBackupService.backup_team with a channel listing that ends early'
 
     const result = await ports.service.backup_team(TENANT_ID, TEAM_ID, {});
 
-    expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith(
-      TENANT_ID,
-      TEAM_ID,
-      'channel-2',
-    );
+    expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith({
+      tenant_id: TENANT_ID,
+      team_id: TEAM_ID,
+      channel_id: 'channel-2',
+    });
     expect(saved_index(ports).channels).toContainEqual(index_entry('channel-2'));
     expect(saved_index(ports).incomplete_channel_ids).toEqual(['channel-2']);
     expect(result.summary.errors).toEqual([
@@ -92,11 +92,11 @@ describe('TeamsBackupService.backup_team with a channel listing that ends early'
 
       await ports.service.backup_team(TENANT_ID, TEAM_ID, {});
 
-      expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith(
-        TENANT_ID,
-        TEAM_ID,
-        incomplete,
-      );
+      expect(ports.connector.channel_exists).toHaveBeenCalledExactlyOnceWith({
+        tenant_id: TENANT_ID,
+        team_id: TEAM_ID,
+        channel_id: incomplete,
+      });
       expect(saved_index(ports).incomplete_channel_ids).toEqual(present ? [incomplete] : undefined);
     },
   );

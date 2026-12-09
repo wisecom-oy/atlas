@@ -54,6 +54,7 @@ describe('list_hosted_contents', () => {
 
   it("lists a root message's hosted contents when the locator names no reply", async () => {
     await list_hosted_contents({} as Client, {
+      tenant_id: 'tenant-1',
       team_id: TEAM,
       channel_id: CHANNEL,
       root_id: ROOT,
@@ -67,6 +68,7 @@ describe('list_hosted_contents', () => {
 
   it("lists a reply's hosted contents when the locator names one", async () => {
     await list_hosted_contents({} as Client, {
+      tenant_id: 'tenant-1',
       team_id: TEAM,
       channel_id: CHANNEL,
       root_id: ROOT,
@@ -82,7 +84,7 @@ describe('list_hosted_contents', () => {
 
 describe('download_hosted_content', () => {
   const guarded = graph_teams_call as unknown as Mock;
-  const locator = { team_id: TEAM, channel_id: CHANNEL, root_id: ROOT };
+  const locator = { tenant_id: 'tenant-1', team_id: TEAM, channel_id: CHANNEL, root_id: ROOT };
 
   beforeEach(() => {
     guarded.mockReset();

@@ -73,7 +73,7 @@ beforeEach(() => {
 describe('read_channel_pages', () => {
   it('applies every root once across streamed listing pages', async () => {
     const connector = make_connector({
-      list_channel_messages_page: vi.fn(async (_t, _team, _channel, url) => {
+      list_channel_messages_page: vi.fn(async (_channel, url) => {
         if (url === undefined) return { roots: roots(0, 50), next_link: 'page-2' };
         if (url === 'page-2') return { roots: roots(50, 120) };
         throw new Error(`unexpected url ${url}`);
@@ -86,9 +86,7 @@ describe('read_channel_pages', () => {
     expect(interrupted).toBe(false);
     expect(connector.list_channel_messages_page).toHaveBeenNthCalledWith(
       2,
-      'tenant-1',
-      TEAM_ID,
-      CHANNEL.id,
+      { tenant_id: 'tenant-1', team_id: TEAM_ID, channel_id: CHANNEL.id },
       'page-2',
     );
     expect(applied_ids()).toHaveLength(120);
@@ -98,7 +96,7 @@ describe('read_channel_pages', () => {
   it('resumes a failed page from its saved link without re-applying earlier pages', async () => {
     const page_two_errors = [new Error('connection reset')];
     const connector = make_connector({
-      list_channel_messages_page: vi.fn(async (_t, _team, _channel, url) => {
+      list_channel_messages_page: vi.fn(async (_channel, url) => {
         if (url === undefined) return { roots: roots(0, 50), next_link: 'page-2' };
         if (url === 'page-2' && page_two_errors.length > 0) throw page_two_errors.shift();
         if (url === 'page-2') return { roots: roots(50, 120) };
@@ -125,7 +123,7 @@ describe('read_channel_pages', () => {
       Object.assign(new Error('gone'), { statusCode: 400 }),
     ];
     const connector = make_connector({
-      list_channel_messages_page: vi.fn(async (_t, _team, _channel, url) => {
+      list_channel_messages_page: vi.fn(async (_channel, url) => {
         if (url === undefined) return { roots: roots(0, 50), next_link: 'page-2' };
         if (url === 'page-2' && page_two_errors.length > 0) throw page_two_errors.shift();
         if (url === 'page-2') return { roots: roots(50, 120) };
@@ -140,7 +138,7 @@ describe('read_channel_pages', () => {
     const resumed = await open(scope, 'full', false);
     await read_channel_pages(scope, CHANNEL, resumed);
 
-    expect(vi.mocked(connector.list_channel_messages_page).mock.calls.map((c) => c[3])).toEqual([
+    expect(vi.mocked(connector.list_channel_messages_page).mock.calls.map((c) => c[1])).toEqual([
       undefined,
       'page-2',
       'page-2',
@@ -177,9 +175,7 @@ describe('read_channel_pages', () => {
     expect(run.mode).toBe('full');
     expect(connector.fetch_message_delta_page).toHaveBeenNthCalledWith(
       2,
-      'tenant-1',
-      TEAM_ID,
-      CHANNEL.id,
+      { tenant_id: 'tenant-1', team_id: TEAM_ID, channel_id: CHANNEL.id },
       undefined,
     );
     expect(connector.list_channel_messages_page).toHaveBeenCalledTimes(1);

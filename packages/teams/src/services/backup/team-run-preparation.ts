@@ -8,6 +8,7 @@ import type {
   TeamListing,
 } from '@/services/backup/team-backup-run';
 import { probe_unlisted_channels } from '@/services/backup/unlisted-channel-probe';
+import { team_ref_of } from '@/services/backup/team-ref-builder';
 
 /**
  * Reads the team, its members and its channels from Graph, and splits the channels by owning
@@ -15,9 +16,9 @@ import { probe_unlisted_channels } from '@/services/backup/unlisted-channel-prob
  */
 export async function list_team(run: TeamBackupRun): Promise<TeamListing> {
   const { connector } = run.ports;
-  const team = await connector.get_team(run.tenant_id, run.team_id);
-  const members = await connector.list_team_members(run.tenant_id, run.team_id);
-  const all_channels = await connector.list_channels(run.tenant_id, run.team_id);
+  const team = await connector.get_team(team_ref_of(run));
+  const members = await connector.list_team_members(team_ref_of(run));
+  const all_channels = await connector.list_channels(team_ref_of(run));
   const team_tenant = typeof team.tenantId === 'string' ? team.tenantId : run.tenant_id;
   const { owned, warnings: ownership_warnings } = split_owned_channels(all_channels, team_tenant);
   return { team, members, all_channels, owned, ownership_warnings };

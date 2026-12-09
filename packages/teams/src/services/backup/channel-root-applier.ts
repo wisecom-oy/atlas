@@ -25,6 +25,7 @@ import { mark_root_removed, store_thread } from '@/services/backup/thread-store'
 import { canonical_json } from '@/services/shared/canonical-json';
 import { error_message } from '@/services/shared/error-message';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
+import { channel_ref_of } from '@/services/backup/team-ref-builder';
 
 /** The outcome of one batch of root tasks: roots it recorded, and whether an interrupt stopped it. */
 export interface RootBatchResult {
@@ -193,7 +194,7 @@ export function fetched_task(
     reason,
     load: () =>
       as_root_refusal(() =>
-        scope.connector.get_channel_message(scope.tenant_id, scope.team_id, channel_id, root_id),
+        scope.connector.get_channel_message(channel_ref_of(scope, channel_id), root_id),
       ),
   };
 }
@@ -221,7 +222,7 @@ async function apply_one_root(
     (change.deleted
       ? []
       : await as_root_refusal(() =>
-          scope.connector.list_replies(scope.tenant_id, scope.team_id, channel_id, change.root.id),
+          scope.connector.list_replies(channel_ref_of(scope, channel_id), change.root.id),
         ));
   const stored = await store_thread(scope, channel_id, previous, change.root, replies);
   const changed =

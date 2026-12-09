@@ -21,7 +21,11 @@ function connector_answering(response: unknown) {
 }
 
 function get_files_folder(connector: GraphTeamsConnector) {
-  return connector.get_channel_files_folder('tenant-1', TEAM, CHANNEL);
+  return connector.get_channel_files_folder({
+    tenant_id: 'tenant-1',
+    team_id: TEAM,
+    channel_id: CHANNEL,
+  });
 }
 
 describe('GraphTeamsConnector.get_channel_files_folder', () => {

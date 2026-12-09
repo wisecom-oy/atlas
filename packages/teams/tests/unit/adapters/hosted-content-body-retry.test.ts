@@ -22,7 +22,12 @@ import { download_hosted_content } from '@/adapters/graph-teams-thread-fetch';
  * Graph client runs over a stubbed transport.
  */
 
-const LOCATOR = { team_id: 'team-1', channel_id: 'channel-1', root_id: 'root-1' };
+const LOCATOR = {
+  tenant_id: 'tenant-1',
+  team_id: 'team-1',
+  channel_id: 'channel-1',
+  root_id: 'root-1',
+};
 const IMAGE = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 /** `with_graph_retry` sends the first attempt and 12 retries. */
 const MAX_ATTEMPTS = 13;

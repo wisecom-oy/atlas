@@ -111,9 +111,7 @@ describe('hosted content recheck (P5)', () => {
     );
 
     expect(connector.get_channel_message).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       'm1',
     );
     expect(second.hosted_recheck).toEqual({ m1: 2 });

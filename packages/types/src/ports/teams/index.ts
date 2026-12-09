@@ -7,6 +7,7 @@ export type {
   TeamsRootFetchResult,
   TeamsHostedContent,
 } from '@/ports/teams/connector.port';
+export type { TeamRef, ChannelRef } from '@/ports/teams/team-ref.port';
 export type {
   TeamsIndexRepository,
   TeamsLatestIndex,

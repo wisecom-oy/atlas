@@ -98,9 +98,7 @@ describe('a 400 on a root is a retryable failure (issue #896)', () => {
     );
 
     expect(connector.get_channel_message).toHaveBeenCalledWith(
-      'tenant-1',
-      expect.any(String),
-      'channel-1',
+      { tenant_id: 'tenant-1', team_id: expect.any(String), channel_id: 'channel-1' },
       'm1',
     );
     expect(second.failed_roots).toEqual({});

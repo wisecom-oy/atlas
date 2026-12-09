@@ -33,7 +33,7 @@ function shifted_listing(
   get_channel_message: TeamsConnector['get_channel_message'],
 ): TeamsConnector {
   return make_connector({
-    list_channel_messages_page: vi.fn(async (_t, _team, _channel, url) => {
+    list_channel_messages_page: vi.fn(async (_channel, url) => {
       if (url === undefined)
         return { roots: [root_change('m0'), root_change('m1')], next_link: 'p2' };
       return { roots: [root_change('m3'), root_change('m4')] };
@@ -90,7 +90,7 @@ describe('read_channel_pages, a live root the listing missed', () => {
     const run = await full_read(scope);
 
     expect(connector.get_channel_message).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(connector.get_channel_message).mock.calls[0]?.[3]).toBe('m2');
+    expect(vi.mocked(connector.get_channel_message).mock.calls[0]?.[1]).toBe('m2');
     expect(mark_root_removed).not.toHaveBeenCalled();
     expect(run.state.threads.m2?.deleted_at).toBeUndefined();
     expect(scope.counters.threads_deleted).toBe(0);
