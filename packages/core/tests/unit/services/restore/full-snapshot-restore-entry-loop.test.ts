@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { OperationControlOptions } from '@wisecom/atlas-types';
+import type { OperationControlOptions, OperationProgressEvent } from '@wisecom/atlas-types';
 import { AuthError, MailboxNotLicensedError, StorageFullError } from '@wisecom/atlas-types';
 import { restore_full_snapshot_entries } from '@/services/restore/full-snapshot-restore-entry-loop';
+import { run_with_abort_signal } from '@/services/shared/graph-traffic/graph-request-context';
 import { item, item_rig, type Item } from './full-snapshot-restore-rig';
 
 const TARGETS = new Map([
@@ -97,5 +98,31 @@ describe('restore_full_snapshot_entries', () => {
     const outcome = await run_loop([item('i1')], { abort_signal: controller.signal });
 
     expect(outcome).toMatchObject({ processed: 0, interrupted: true });
+  });
+
+  it('ends interrupted, not failed, when a write is cut short by cancellation (issue #673)', async () => {
+    const rig = item_rig(undefined);
+    const controller = new AbortController();
+    rig.restore_entry.mockImplementationOnce(() => {
+      controller.abort(new Error('stopped'));
+      return Promise.reject(new Error('write cut short'));
+    });
+    const events: OperationProgressEvent[] = [];
+
+    // The signal reaches the loop only through the run's Graph context, as run_cancellable
+    // publishes it, so the check before each entry cannot see it.
+    const outcome = await run_with_abort_signal(controller.signal, () =>
+      run_loop([item('i1'), item('i2')], { on_progress: (event) => events.push(event) }, rig),
+    );
+
+    expect(outcome).toEqual({
+      processed: 1,
+      restored: 0,
+      skipped: 0,
+      errors: [],
+      interrupted: true,
+    });
+    expect(rig.restore_entry).toHaveBeenCalledOnce();
+    expect(events).toEqual([]);
   });
 });

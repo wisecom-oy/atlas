@@ -3,7 +3,7 @@ import type { OperationProgressEvent } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
-import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
+import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { restore_full_snapshot } from '@/services/restore/full-snapshot-restore';
 import type { FullSnapshotRestoreOptions } from '@/services/restore/full-snapshot-restore-target';
 import {
@@ -17,7 +17,7 @@ import {
 function harness(manifest: ItemManifest | undefined): {
   readonly rig: ReturnType<typeof item_rig>;
   readonly leases: ReturnType<typeof stub_owner_leases>;
-  readonly destroy: ReturnType<typeof vi.fn>;
+  readonly destroyed: () => number;
   readonly create_readonly: ReturnType<typeof vi.fn>;
   readonly restore: (
     options: Partial<FullSnapshotRestoreOptions>,
@@ -26,9 +26,7 @@ function harness(manifest: ItemManifest | undefined): {
 } {
   const rig = item_rig(manifest);
   const leases = stub_owner_leases();
-  const { ctx } = stub_tenant_context();
-  const destroy = vi.fn();
-  Object.assign(ctx, { destroy });
+  const { ctx, destroyed } = in_memory_tenant_context();
   const tenant_factory = tenant_factory_for(ctx);
   const create_readonly = vi.spyOn(tenant_factory, 'create_readonly');
   const restore = (
@@ -41,13 +39,13 @@ function harness(manifest: ItemManifest | undefined): {
       options: { snapshot_id: 'snap-1', ...options },
       entry_ids,
     });
-  return { rig, leases, destroy, create_readonly, restore };
+  return { rig, leases, destroyed, create_readonly, restore };
 }
 
 describe('restore_full_snapshot', () => {
   it('restores every entry of a full restore under the source mailbox lease', async () => {
     const entries = [item('i1', 'box-a'), item('i2', 'box-b'), item('i1', 'box-a')];
-    const { rig, leases, destroy, restore } = harness(manifest_of(entries));
+    const { rig, leases, destroyed, restore } = harness(manifest_of(entries));
     const events: OperationProgressEvent[] = [];
 
     const outcome = await restore({ on_progress: (event) => events.push(event) });
@@ -64,7 +62,7 @@ describe('restore_full_snapshot', () => {
       { workload: 'calendar', owner_id: 'owner@example.test', operation: 'restore' },
     ]);
     expect(leases.held()).toBe(0);
-    expect(destroy).toHaveBeenCalledOnce();
+    expect(destroyed()).toBe(1);
     expect(rig.find_manifest).toHaveBeenCalledWith(
       expect.anything(),
       'owner@example.test',
@@ -120,12 +118,12 @@ describe('restore_full_snapshot', () => {
   });
 
   it('names the workload when the mailbox has no such snapshot', async () => {
-    const { destroy, restore } = harness(undefined);
+    const { destroyed, restore } = harness(undefined);
 
     await expect(restore({})).rejects.toThrow(
       new NotFoundError('No calendar snapshot snap-1 found for this mailbox'),
     );
-    expect(destroy).toHaveBeenCalledOnce();
+    expect(destroyed()).toBe(1);
   });
 
   it('puts mapping errors before entry errors and counts created containers', async () => {
