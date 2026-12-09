@@ -29,9 +29,8 @@ const BASE_PLAN = {
 };
 const RUN = (...args) => parse_run_args([...args, '--', 'node', 'x.mjs']);
 
-/** Registers the pure-module checks. */
-// eslint-disable-next-line max-lines-per-function -- #1065
-export async function run_unit_checks(check) {
+/** Option parsing: bad values are named, and both value forms are accepted. */
+async function run_argument_checks(check) {
   await check('invalid input is rejected with the bad value named', () => {
     assert.throws(() => RUN('--profile', 'stormy'), /stormy/);
     assert.throws(() => RUN('--faults', 'throttle_429,throtle_500'), /throtle_500/);
@@ -68,6 +67,10 @@ export async function run_unit_checks(check) {
     assert.throws(() => parse_run_args(['--seed']), /--seed needs a value/);
     assert.throws(() => parse_run_args(['node', 'x.mjs']), /put -- before the command/);
   });
+}
+
+/** Relay path encoding, the host allowlist, and service and kind classification. */
+async function run_routing_and_classification_checks(check) {
   await check('relay path encoding round-trips and refuses smuggled origins', () => {
     const path = encode_relay_path('tok', 'https://graph.microsoft.com', '/v1.0/me?$top=1');
     assert.deepEqual(decode_relay_path(path), {
@@ -133,6 +136,10 @@ export async function run_unit_checks(check) {
     assert.equal(classify_kind('transfer', 'PUT', '/x'), 'upload');
     assert.equal(classify_kind('identity', 'POST', '/t/oauth2/v2.0/token'), 'token');
   });
+}
+
+/** Request and listing identity, and URL redaction in the journal. */
+async function run_request_identity_checks(check) {
   await check('request identity drops volatile parameters and sorts the rest', () => {
     const a = base_identity(
       'GET',
@@ -202,6 +209,10 @@ export async function run_unit_checks(check) {
     );
     assert.ok(!url.includes('user@example.com') && !url.includes('SECRET'), url);
   });
+}
+
+/** The planner's determinism, where faults land, and rate scaling. */
+async function run_fault_planning_checks(check) {
   await check('the planner keys decisions by seed, identity and occurrence', () => {
     const plan = { ...BASE_PLAN, rates: { throttle_429: 0.5 } };
     const request = { service: 'outlook', kind: 'read', method: 'GET' };
@@ -261,6 +272,10 @@ export async function run_unit_checks(check) {
     );
     assert.ok(Math.abs(clamped.throttle_429 + clamped.server_500 - 0.95) < 1e-6);
   });
+}
+
+/** The wire shape of every synthetic fault. */
+async function run_wire_shape_checks(check) {
   await check('every synthetic fault has a wire shape, and Graph errors carry innerError', () => {
     for (const fault of FAULTS.filter(
       (f) => !f.forwards && !['connection_reset', 'no_response'].includes(f.id),
@@ -281,4 +296,13 @@ export async function run_unit_checks(check) {
       assert.ok(JSON.parse(response.body).error.innerError['client-request-id'], fault.id);
     }
   });
+}
+
+/** Registers the pure-module checks. */
+export async function run_unit_checks(check) {
+  await run_argument_checks(check);
+  await run_routing_and_classification_checks(check);
+  await run_request_identity_checks(check);
+  await run_fault_planning_checks(check);
+  await run_wire_shape_checks(check);
 }
