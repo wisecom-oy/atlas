@@ -1,7 +1,8 @@
 /**
- * Outlook statistics from the Outlook snapshot summary rows. Outlook-only, but kept in core: the
- * multi-workload `StatsService` and `StorageUsageService` read these totals, and core cannot depend
- * on the outlook package.
+ * Bucket and mailbox statistics, and the logical byte total, computed from Outlook snapshot summary
+ * rows, with the sorted month and folder rows they report. Kept in core although only Outlook
+ * writes those rows: the multi-workload `StatsService` and `StorageUsageService` read these totals,
+ * and core cannot depend on the outlook package.
  */
 
 import type {
@@ -43,8 +44,8 @@ export function sum_entry_bytes(summaries: readonly OutlookSnapshotSummary[]): n
 }
 
 /**
- * Bucket-wide statistics from every snapshot's summary row, equal to the outlook tests'
- * manifest stats oracle over the same manifests (#726).
+ * Bucket-wide statistics from every snapshot's summary row, equal to the outlook tests' manifest
+ * stats oracle over the same manifests (#726).
  */
 export function aggregate_bucket_stats_from_summaries(
   tenant_id: string,
@@ -71,8 +72,8 @@ export function aggregate_bucket_stats_from_summaries(
 }
 
 /**
- * One mailbox's statistics from its summary rows, equal to the outlook tests' manifest
- * stats oracle over the same manifests (#726).
+ * One mailbox's statistics from its summary rows, equal to the outlook tests' manifest stats oracle
+ * over the same manifests (#726).
  */
 export function aggregate_mailbox_stats_from_summaries(
   owner_id: string,
