@@ -16,8 +16,9 @@ import {
 } from './full-snapshot-backup-rig';
 
 function harness(boxes: readonly Box[], steps = scripted_steps({})) {
-  const { target, store } = item_target(boxes, steps);
   const leases = stub_owner_leases();
+  // Saves join the lease's own event list, so each write is ordered against its lease check.
+  const { target, store } = item_target(boxes, steps, leases.events);
   const tenant = in_memory_tenant_context();
   const tenant_factory = tenant_factory_for(tenant.ctx);
   const create = vi.spyOn(tenant_factory, 'create');
@@ -49,7 +50,14 @@ describe('backup_full_snapshot', () => {
     expect(leases.requests).toEqual([
       { workload: 'calendar', owner_id: 'owner@example.test', operation: 'backup' },
     ]);
-    expect(leases.events).toEqual(['acquire', 'assert', 'assert', 'release']);
+    expect(leases.events).toEqual([
+      'acquire',
+      'assert',
+      'save_manifest',
+      'assert',
+      'save_cursor',
+      'release',
+    ]);
     expect(tenant.destroyed()).toBe(1);
     expect(store.saved_manifests).toEqual([result.snapshot]);
     expect(result.snapshot?.boxes).toEqual([{ box_id: 'a', display_name: 'Box a' }]);
@@ -99,6 +107,24 @@ describe('backup_full_snapshot', () => {
       snapshot_created: false,
       no_snapshot_reason: 'no_changes',
     });
+  });
+
+  it('resumes no link from a cursor bound to a snapshot since deleted (issue #704)', async () => {
+    const steps = scripted_steps({ a: synced([item('i1', 'a')]) });
+    const { store, backup } = harness([box('a')], steps);
+    store.latest = { manifest: PREVIOUS, unreadable_keys: [] };
+    store.cursor = {
+      mailbox_id: 'owner@example.test',
+      links: { a: 'link-old' },
+      snapshot_id: 'box-snap-deleted',
+    };
+
+    await backup();
+
+    expect(steps.sync).toHaveBeenCalledWith(box('a'), PREVIOUS.entries, undefined);
+    expect(store.saved_cursors).toEqual([
+      { mailbox_id: 'owner@example.test', links: { a: 'link-new' }, snapshot_id: 'box-snap-1' },
+    ]);
   });
 
   it('does not read the cursor on a full run', async () => {

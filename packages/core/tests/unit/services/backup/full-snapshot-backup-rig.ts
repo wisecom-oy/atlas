@@ -131,10 +131,14 @@ export interface ItemStore {
   readonly load_cursor: ReturnType<typeof vi.fn<() => Promise<ItemCursor | undefined>>>;
 }
 
-/** Builds a fake target over `boxes`, syncing through `steps`, with read-only boxes skipped. */
+/**
+ * Builds a fake target over `boxes`, syncing through `steps`, with read-only boxes skipped. Each
+ * save is also noted in `journal`, so a test can order it against the lease's own events.
+ */
 export function item_target(
   boxes: readonly Box[],
   steps: ContainerLoopSteps<Box, Item>,
+  journal: string[] = [],
 ): { readonly target: ItemTarget; readonly store: ItemStore } {
   const store: ItemStore = {
     latest: { manifest: undefined, unreadable_keys: [] },
@@ -154,9 +158,17 @@ export function item_target(
         links,
         ...(head_snapshot_id !== undefined ? { snapshot_id: head_snapshot_id } : {}),
       }),
-      save_cursor: (_ctx, cursor) => Promise.resolve(void store.saved_cursors.push(cursor)),
+      save_cursor: (_ctx, cursor) => {
+        journal.push('save_cursor');
+        store.saved_cursors.push(cursor);
+        return Promise.resolve();
+      },
       find_latest: () => Promise.resolve(store.latest),
-      save_manifest: (_ctx, manifest) => Promise.resolve(void store.saved_manifests.push(manifest)),
+      save_manifest: (_ctx, manifest) => {
+        journal.push('save_manifest');
+        store.saved_manifests.push(manifest);
+        return Promise.resolve();
+      },
     },
     containers: {
       list: () => Promise.resolve(boxes),
