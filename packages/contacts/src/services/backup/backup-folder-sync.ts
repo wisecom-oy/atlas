@@ -6,7 +6,7 @@ import type {
   GraphContactPayload,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { is_run_fatal } from '@/services/shared/run-fatal-error';
+import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { store_contact_entry } from '@/services/backup/backup-contact-store';
 import { capture_contact_photo, is_photo_pending } from '@/services/backup/contact-photo-capture';
@@ -75,7 +75,7 @@ async function apply_contact(
     merge.objects_stored += stored.objects_stored;
     merge.by_id.set(contact.id, stored.entry);
   } catch (err) {
-    if (is_run_fatal(err) || is_graph_outage(err)) throw err;
+    if (is_full_snapshot_run_fatal(err) || is_graph_outage(err)) throw err;
     merge.errors.push(
       `Contact ${describe_contact(contact)} in ${folder.display_name} failed: ${error_message(err)}`,
     );
@@ -100,7 +100,7 @@ async function recheck_pending_photo(
     merge.objects_stored += captured.objects_stored;
     merge.by_id.set(entry.contact_id, captured.entry);
   } catch (err) {
-    if (is_run_fatal(err) || is_graph_outage(err)) throw err;
+    if (is_full_snapshot_run_fatal(err) || is_graph_outage(err)) throw err;
     merge.errors.push(
       `Photo of contact ${entry.contact_id} in ${folder.display_name} failed: ${error_message(err)}`,
     );

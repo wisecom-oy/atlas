@@ -1,8 +1,6 @@
 import { restore_full_snapshot } from '@wisecom/atlas-core/services/restore/full-snapshot-restore';
-import type {
-  FullSnapshotRestoreOutcome,
-  FullSnapshotRestorePorts,
-} from '@wisecom/atlas-core/services/restore/full-snapshot-restore-target';
+import type { FullSnapshotRestoreOutcome } from '@wisecom/atlas-core/services/restore/full-snapshot-restore-target';
+import type { FullSnapshotPorts } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-ports';
 import { inject, injectable } from 'inversify';
 import type {
   CalendarConnector,
@@ -47,7 +45,7 @@ function to_restore_result(
  */
 @injectable()
 export class CalendarRestoreService implements CalendarRestoreUseCase {
-  private readonly _ports: FullSnapshotRestorePorts;
+  private readonly _ports: FullSnapshotPorts;
   private readonly _target: CalendarRestoreTarget;
 
   constructor(

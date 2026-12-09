@@ -1,0 +1,104 @@
+import type {
+  FullSnapshotBackupTally,
+  FullSnapshotBackupTarget,
+} from '@wisecom/atlas-core/services/backup/full-snapshot-backup-target';
+import type {
+  ContactFolderRecord,
+  ContactManifestEntry,
+  ContactsBackupSummary,
+  ContactsConnector,
+  ContactsDeltaCursor,
+  ContactsDeltaCursorRepository,
+  ContactsManifestRepository,
+  ContactsSnapshotManifest,
+  GraphContactFolder,
+} from '@wisecom/atlas-types';
+
+import { FOLDER_LOOP_NAMES, folder_loop_steps } from '@/services/backup/backup-folder-loop';
+import {
+  build_snapshot_manifest,
+  CONTACT_CHANGE_RULES,
+  new_snapshot_id,
+} from '@/services/backup/backup-snapshot';
+import { folder_label } from '@/services/shared/folder-label';
+
+/** How the shared full-snapshot backup lists, syncs and records a mailbox's contact folders. */
+export type ContactsBackupTarget = FullSnapshotBackupTarget<
+  ContactsSnapshotManifest,
+  ContactManifestEntry,
+  GraphContactFolder,
+  ContactFolderRecord,
+  ContactsDeltaCursor,
+  ContactsBackupSummary
+>;
+
+/** The summary of a run cancelled before it read anything. */
+function empty_summary(): ContactsBackupSummary {
+  return {
+    folders_scanned: 0,
+    contacts_changed: 0,
+    contacts_removed: 0,
+    objects_stored: 0,
+    snapshot_created: false,
+    errors: [],
+    healthy: true,
+  };
+}
+
+/** The shared tally in the contacts summary's names. */
+function summarize(tally: FullSnapshotBackupTally<GraphContactFolder>): ContactsBackupSummary {
+  return {
+    folders_scanned: tally.scanned,
+    contacts_changed: tally.changed,
+    contacts_removed: tally.removed,
+    objects_stored: tally.objects_stored,
+    snapshot_created: tally.snapshot_created,
+    ...(tally.no_snapshot_reason !== undefined
+      ? { no_snapshot_reason: tally.no_snapshot_reason }
+      : {}),
+    errors: tally.errors,
+    healthy: tally.healthy,
+    ...(tally.unreadable_keys.length > 0 ? { unreadable_keys: [...tally.unreadable_keys] } : {}),
+  };
+}
+
+function record_of(folder: GraphContactFolder): ContactFolderRecord {
+  return { folder_id: folder.id, display_name: folder.display_name, path: folder.path };
+}
+
+/** The contacts backup target: every listed contact folder is read. */
+export function contacts_backup_target(
+  connector: ContactsConnector,
+  manifests: ContactsManifestRepository,
+  cursors: ContactsDeltaCursorRepository,
+): ContactsBackupTarget {
+  return {
+    names: FOLDER_LOOP_NAMES,
+    store: {
+      load_cursor: (ctx, mailbox_id) => cursors.load(ctx, mailbox_id),
+      links_of: (cursor) => cursor.delta_link_by_folder,
+      snapshot_id_of: (cursor) => cursor.snapshot_id,
+      build_cursor: ({ mailbox_id, links, updated_at, head_snapshot_id }) => ({
+        mailbox_id,
+        delta_link_by_folder: links,
+        updated_at,
+        ...(head_snapshot_id !== undefined ? { snapshot_id: head_snapshot_id } : {}),
+      }),
+      save_cursor: (ctx, cursor) => cursors.save(ctx, cursor),
+      find_latest: (ctx, mailbox_id) => manifests.find_latest_readable(ctx, mailbox_id),
+      save_manifest: (ctx, manifest, lease) => manifests.save(ctx, manifest, lease),
+    },
+    containers: {
+      list: (tenant_id, mailbox_id) => connector.list_contact_folders(tenant_id, mailbox_id),
+      progress_label: folder_label,
+      record_of,
+      container_records_of: (manifest) => manifest.folders,
+    },
+    entry_changes: CONTACT_CHANGE_RULES,
+    build_loop_steps: (run) => folder_loop_steps({ ...run, connector }),
+    new_snapshot_id,
+    build_manifest: build_snapshot_manifest,
+    summarize,
+    empty_summary,
+  };
+}

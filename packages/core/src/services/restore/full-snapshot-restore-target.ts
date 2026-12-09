@@ -1,17 +1,6 @@
-import type {
-  OperationControlOptions,
-  OwnerLeasePort,
-  TenantContext,
-  TenantContextFactory,
-} from '@wisecom/atlas-types';
+import type { OperationControlOptions, TenantContext } from '@wisecom/atlas-types';
 import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 import type { EntryIdSelector } from '@/services/shared/snapshot-manifests/entry-id-selection';
-
-/** The ports every full-snapshot restore runs on: tenant contexts and the mailbox lease. */
-export interface FullSnapshotRestorePorts {
-  readonly tenant_factory: TenantContextFactory;
-  readonly leases: OwnerLeasePort;
-}
 
 /** The options a Contacts or Calendar restore shares; each workload adds its own entry ID list. */
 export interface FullSnapshotRestoreOptions extends OperationControlOptions {

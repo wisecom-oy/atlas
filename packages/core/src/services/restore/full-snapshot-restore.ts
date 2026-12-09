@@ -4,11 +4,11 @@ import { run_with_owner_lease_when_writable } from '@/services/lease/run-with-ow
 import { restore_full_snapshot_entries } from '@/services/restore/full-snapshot-restore-entry-loop';
 import type {
   FullSnapshotRestoreOutcome,
-  FullSnapshotRestorePorts,
   FullSnapshotRestoreRequest,
   FullSnapshotRestoreTarget,
   RestoreEntryOutcome,
 } from '@/services/restore/full-snapshot-restore-target';
+import type { FullSnapshotPorts } from '@/services/shared/full-snapshot/full-snapshot-ports';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';
 import {
   begin_operation_progress,
@@ -117,7 +117,7 @@ export async function restore_full_snapshot<
   X,
   O extends RestoreEntryOutcome,
 >(
-  ports: FullSnapshotRestorePorts,
+  ports: FullSnapshotPorts,
   target: FullSnapshotRestoreTarget<M, E, C, X, O>,
   request: FullSnapshotRestoreRequest,
 ): Promise<FullSnapshotRestoreOutcome> {
