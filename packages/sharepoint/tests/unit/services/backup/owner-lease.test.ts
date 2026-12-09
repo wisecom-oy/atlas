@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import type { SharePointDeltaCursor, SharePointSnapshotManifest } from '@wisecom/atlas-types';
 import { OwnerBusyError, OwnerLeaseLostError } from '@wisecom/atlas-types';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   stub_drive_stores,
   stub_graph_drive,

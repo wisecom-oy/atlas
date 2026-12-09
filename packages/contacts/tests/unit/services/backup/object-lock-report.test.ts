@@ -7,8 +7,8 @@ import {
   contact,
   fake_connector,
   memory_cursors,
-  tenant_factory_for,
 } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { S3ContactsManifestRepository } from '@/adapters/s3-contacts-manifest-repository.adapter';
 import { CONTACTS_SUMMARY_LAYOUT } from '@/adapters/contacts-snapshot-summary-layout';

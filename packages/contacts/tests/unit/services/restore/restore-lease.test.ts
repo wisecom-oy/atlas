@@ -5,8 +5,8 @@ import { OwnerBusyError } from '@wisecom/atlas-types';
 import {
   contact,
   memory_manifests,
-  tenant_factory_for,
 } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   CONTACTS_MAILBOX,
   CONTACTS_SNAPSHOT,

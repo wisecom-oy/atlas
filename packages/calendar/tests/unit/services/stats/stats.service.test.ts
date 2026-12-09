@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CalendarSnapshotManifest } from '@wisecom/atlas-types';
 import { UnreadableObjectsError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import {
   MAILBOX,
   SOURCE_CALENDARS,

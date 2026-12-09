@@ -13,11 +13,6 @@ import type {
   ContactsDeltaCursorRepository,
   ContactsManifestRepository,
 } from '@/ports/contacts/repository.port';
-import type {
-  TenantContext,
-  TenantContextFactory,
-  TenantStorageContext,
-} from '@/ports/tenant/context.port';
 
 /** Mutable script for the fake connector: folders, per-folder deltas and failure injection. */
 export interface ConnectorScript {
@@ -179,22 +174,5 @@ export function recording_reporter(): RecordingReporter {
     mark_error: record('mark_error'),
     update_total: record('update_total'),
     finish: record('finish'),
-  };
-}
-
-/** Tenant factory that hands out the given context; storage-only access is served by `storage_only` when supplied. */
-export function tenant_factory_for(
-  ctx: TenantContext,
-  storage_only?: TenantStorageContext,
-): TenantContextFactory {
-  return {
-    create: async () => ctx,
-    create_readonly: async () => ctx,
-    create_storage_only: async (): Promise<TenantStorageContext> => {
-      if (storage_only === undefined) {
-        throw new Error('create_storage_only not expected in this test');
-      }
-      return storage_only;
-    },
   };
 }

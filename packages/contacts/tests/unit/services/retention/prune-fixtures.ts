@@ -9,7 +9,7 @@ import {
   in_memory_versioned_storage,
   type InMemoryVersionedStorage,
 } from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
-import { tenant_factory_for } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { S3ContactsManifestRepository } from '@/adapters/s3-contacts-manifest-repository.adapter';
 import { ContactsSnapshotPruneService } from '@/services/retention/prune.service';

@@ -8,9 +8,9 @@ import {
   memory_cursors,
   memory_manifests,
   recording_reporter,
-  tenant_factory_for,
   type ConnectorScript,
 } from '@wisecom/atlas-types/testing/contacts/stub-contacts-ports';
+import { tenant_factory_for } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context-factory';
 import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 import { ContactsBackupService } from '@/services/backup/backup.service';
