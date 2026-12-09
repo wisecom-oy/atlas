@@ -7,6 +7,11 @@
  *  - list_mail_folders, fetch_delta, fetch_message, fetch_attachments -> outlook pool
  *  - mailbox_exists, list_mailboxes -> identity pool (/users endpoints)
  *
+ * Implements the Outlook port but stays in m365-graph: it hands its pre-send cooldown wait to the
+ * retry loop through this package's private `graph-presend-cooldown` context and uses the retry
+ * loop's Retry-After and cancellation internals, which outlook could reach only by widening this
+ * package's barrel with them. The Exchange limits it paces to come from `bind_outlook`.
+ *
  * @see https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits
  */
 

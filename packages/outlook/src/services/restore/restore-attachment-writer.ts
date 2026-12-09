@@ -8,7 +8,7 @@ import {
   type RunFatalError,
 } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { assert_restored_content_matches } from '@wisecom/atlas-core/services/shared/stored-objects/restored-content-verifier';
+import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
 import type { RestoreTarget, RestoreWriteScope } from '@/services/restore/mailbox-restore-run';
 
 export interface AttachmentRestoreResult {

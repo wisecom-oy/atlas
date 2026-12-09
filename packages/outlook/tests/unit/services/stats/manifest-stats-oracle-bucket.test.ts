@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { aggregate_bucket_stats } from '@/services/stats/stats-aggregator';
-import { make_entry, make_manifest } from './stats-aggregator.fixtures';
+import { aggregate_bucket_stats } from './manifest-stats-oracle';
+import { make_entry, make_manifest } from './manifest-stats-oracle.fixtures';
 
 describe('aggregate_bucket_stats', () => {
   it('returns zeroed stats for empty manifests', () => {

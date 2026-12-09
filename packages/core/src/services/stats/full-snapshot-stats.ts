@@ -12,7 +12,7 @@ import {
 import type { FullSnapshotManifest } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 import { with_aggregation_time } from '@/services/stats/aggregation-timer';
 import { require_every_summary } from '@/services/stats/require-every-summary';
-import { to_month_key } from '@/services/stats/stats-aggregator';
+import { to_month_key } from '@/services/stats/month-key';
 
 /**
  * The manifest repository reads Calendar or Contacts stats make; both repositories satisfy it. The

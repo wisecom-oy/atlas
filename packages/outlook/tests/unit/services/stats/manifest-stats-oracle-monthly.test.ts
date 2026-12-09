@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { aggregate_monthly_breakdown } from '@/services/stats/stats-aggregator';
-import { make_entry, make_manifest } from './stats-aggregator.fixtures';
+import { aggregate_monthly_breakdown } from './manifest-stats-oracle';
+import { make_entry, make_manifest } from './manifest-stats-oracle.fixtures';
 
 describe('aggregate_monthly_breakdown', () => {
   it('returns empty array for no manifests', () => {

@@ -1,15 +1,20 @@
+/**
+ * Bucket and mailbox statistics, and the logical byte total, computed from Outlook snapshot summary
+ * rows, with the sorted month and folder rows they report. Kept in core although only Outlook
+ * writes those rows: the multi-workload `StatsService` and `StorageUsageService` read these totals,
+ * and core cannot depend on the outlook package.
+ */
+
 import type {
   BucketStats,
+  FolderStats,
   MailboxStats,
+  MonthlyBreakdown,
   OutlookSnapshotAggregates,
   OutlookSnapshotSummary,
   SnapshotFolderTotals,
 } from '@wisecom/atlas-types';
-import {
-  build_sorted_breakdown,
-  build_sorted_folders,
-  to_month_key,
-} from '@/services/stats/stats-aggregator';
+import { to_month_key } from '@/services/stats/month-key';
 
 interface Totals {
   messages: number;
@@ -39,8 +44,8 @@ export function sum_entry_bytes(summaries: readonly OutlookSnapshotSummary[]): n
 }
 
 /**
- * Bucket-wide statistics from every snapshot's summary row, equal to `aggregate_bucket_stats` over
- * the same manifests (#726).
+ * Bucket-wide statistics from every snapshot's summary row, equal to the outlook tests' manifest
+ * stats oracle over the same manifests (#726).
  */
 export function aggregate_bucket_stats_from_summaries(
   tenant_id: string,
@@ -67,8 +72,8 @@ export function aggregate_bucket_stats_from_summaries(
 }
 
 /**
- * One mailbox's statistics from its summary rows, equal to `aggregate_mailbox_stats` over the same
- * manifests (#726).
+ * One mailbox's statistics from its summary rows, equal to the outlook tests' manifest stats oracle
+ * over the same manifests (#726).
  */
 export function aggregate_mailbox_stats_from_summaries(
   owner_id: string,
@@ -136,4 +141,49 @@ function add_counts(target: Totals, delta: Totals): void {
 
 function empty_totals(): Totals {
   return { messages: 0, size: 0, att_count: 0, att_size: 0 };
+}
+
+/**
+ * Converts the monthly accumulator map into a sorted MonthlyBreakdown array. Exported for the
+ * manifest stats oracle in the outlook tests, which builds the same rows from manifests.
+ */
+export function build_sorted_breakdown(
+  monthly: Map<
+    string,
+    { snapshots: number; messages: number; size: number; att_count: number; att_size: number }
+  >,
+): MonthlyBreakdown[] {
+  const result: MonthlyBreakdown[] = [];
+
+  for (const [month, data] of monthly) {
+    result.push({
+      month,
+      snapshot_count: data.snapshots,
+      message_count: data.messages,
+      size_bytes: data.size,
+      attachment_count: data.att_count,
+      attachment_size_bytes: data.att_size,
+    });
+  }
+
+  return result.sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/** Converts the folder accumulator map into FolderStats sorted by folder ID. */
+export function build_sorted_folders(
+  folder_map: Map<string, { messages: number; size: number; att_count: number; att_size: number }>,
+): FolderStats[] {
+  const result: FolderStats[] = [];
+
+  for (const [folder_id, data] of folder_map) {
+    result.push({
+      folder_id,
+      message_count: data.messages,
+      total_size_bytes: data.size,
+      attachment_count: data.att_count,
+      attachment_size_bytes: data.att_size,
+    });
+  }
+
+  return result.sort((a, b) => a.folder_id.localeCompare(b.folder_id));
 }

@@ -39,6 +39,9 @@ export interface FullSnapshotVerificationTarget<E> {
   readonly objects_of: (entry: E) => StoredObjectCheck[];
 }
 
+/** Stored objects one full-snapshot verification checks at once. */
+const VERIFY_OBJECT_CONCURRENCY = 4;
+
 interface CheckedObject {
   readonly key: string;
   readonly intact: boolean;
@@ -84,7 +87,7 @@ async function check_all_objects<E>(
   snapshot_id: string,
   options: VerificationOptions,
 ): Promise<VerificationResult> {
-  const semaphore = new ConcurrencySemaphore();
+  const semaphore = new ConcurrencySemaphore(VERIFY_OBJECT_CONCURRENCY);
   let processed = 0;
   let interrupted = false;
 
