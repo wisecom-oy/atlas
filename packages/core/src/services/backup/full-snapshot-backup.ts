@@ -108,7 +108,7 @@ async function run_backup<
   const loop = await sync_full_snapshot_containers(
     {
       names: target.names,
-      entries: target.entry_changes,
+      entry_keys: target.entry_changes,
       steps: target.build_loop_steps({ ctx, tenant_id, mailbox_id, should_interrupt }),
       should_interrupt,
     },

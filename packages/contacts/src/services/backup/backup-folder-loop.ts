@@ -55,7 +55,7 @@ export async function sync_all_folders(
   const outcome = await sync_full_snapshot_containers(
     {
       names: FOLDER_LOOP_NAMES,
-      entries: CONTACT_CHANGE_RULES,
+      entry_keys: CONTACT_CHANGE_RULES,
       steps: folder_loop_steps(deps),
       should_interrupt: deps.should_interrupt,
     },

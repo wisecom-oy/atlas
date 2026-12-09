@@ -33,7 +33,7 @@ async function run_loop(
   const { reporter, calls } = recording_reporter();
   const events: OperationProgressEvent[] = [];
   const outcome = await sync_full_snapshot_containers(
-    { names: ITEM_NAMES, entries: ITEM_RULES, steps, should_interrupt },
+    { names: ITEM_NAMES, entry_keys: ITEM_RULES, steps, should_interrupt },
     boxes,
     state,
     { on_progress: (event) => events.push(event) },

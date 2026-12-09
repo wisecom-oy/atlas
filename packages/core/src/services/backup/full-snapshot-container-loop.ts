@@ -48,7 +48,7 @@ export interface ContainerLoopSteps<G, E> {
 /** One run's loop: its names, how entries are keyed, the workload's sync, and interruption. */
 export interface ContainerLoop<G, E> {
   readonly names: ContainerLoopNames;
-  readonly entries: EntryAccessors<E>;
+  readonly entry_keys: EntryAccessors<E>;
   readonly steps: ContainerLoopSteps<G, E>;
   readonly should_interrupt: () => boolean;
 }
@@ -109,12 +109,12 @@ interface ContainerTurn<E> {
 }
 
 function previous_state_for<E>(
-  entries_of: EntryAccessors<E>,
+  entry_keys: EntryAccessors<E>,
   container: BackupContainer,
   state: ContainerLoopState<E>,
 ): ContainerState<E> {
   const entries = state.previous_entries.filter(
-    (entry) => entries_of.container_of(entry) === container.id,
+    (entry) => entry_keys.container_of(entry) === container.id,
   );
   return { entries, delta_link: state.kept_links[container.id], fresh: false };
 }
@@ -195,11 +195,11 @@ export async function sync_full_snapshot_containers<G extends BackupContainer, E
 ): Promise<ContainerLoopOutcome<E>> {
   const states: ContainerState<E>[] = [];
   const totals: RunTotals = { errors: [], warnings: [], objects_stored: 0, attachments_skipped: 0 };
-  const { names, entries: entries_of, steps, should_interrupt } = loop;
+  const { names, entry_keys, steps, should_interrupt } = loop;
   const run: LoopRun<G, E> = { names, steps, should_interrupt, reporter, totals };
   let interrupted = false;
   for (const [index, container] of containers.entries()) {
-    const previous = previous_state_for(entries_of, container, state);
+    const previous = previous_state_for(entry_keys, container, state);
     if (interrupted || should_interrupt()) {
       interrupted = true;
       states.push(previous);
@@ -219,7 +219,7 @@ export async function sync_full_snapshot_containers<G extends BackupContainer, E
   }
   if (interrupted) reporter.mark_all_pending_interrupted();
   return {
-    entries: merge_container_entries(entries_of.id_of, states),
+    entries: merge_container_entries(entry_keys.id_of, states),
     delta_link_by_container: collect_links(containers, states),
     ...totals,
     interrupted,
