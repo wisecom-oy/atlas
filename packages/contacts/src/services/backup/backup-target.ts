@@ -92,7 +92,7 @@ export function contacts_backup_target(
       list: (tenant_id, mailbox_id) => connector.list_contact_folders(tenant_id, mailbox_id),
       progress_label: folder_label,
       record_of,
-      records_of: (manifest) => manifest.folders,
+      container_records_of: (manifest) => manifest.folders,
     },
     entry_changes: CONTACT_CHANGE_RULES,
     build_loop_steps: (run) => folder_loop_steps({ ...run, connector }),

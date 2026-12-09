@@ -109,7 +109,7 @@ export function calendar_backup_target(
       is_backed_up: is_backed_up_calendar,
       progress_label: (calendar) => calendar.display_name,
       record_of,
-      records_of: (manifest) => manifest.calendars,
+      container_records_of: (manifest) => manifest.calendars,
     },
     entry_changes: EVENT_CHANGE_RULES,
     build_loop_steps: (run) => calendar_loop_steps({ ...run, connector }),

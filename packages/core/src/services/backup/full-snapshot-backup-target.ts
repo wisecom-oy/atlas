@@ -103,7 +103,7 @@ export interface FullSnapshotContainers<M, G, R> {
   /** The container's name in the progress rows. */
   readonly progress_label: (container: G) => string;
   readonly record_of: (container: G) => R;
-  readonly records_of: (manifest: M) => readonly R[];
+  readonly container_records_of: (manifest: M) => readonly R[];
 }
 
 /** The run-scoped values a workload's container sync needs. */

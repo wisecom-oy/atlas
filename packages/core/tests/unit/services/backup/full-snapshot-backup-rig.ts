@@ -163,7 +163,7 @@ export function item_target(
       is_backed_up: (candidate) => candidate.writable !== false,
       progress_label: (candidate) => candidate.display_name,
       record_of: (candidate) => ({ box_id: candidate.id, display_name: candidate.display_name }),
-      records_of: (manifest) => manifest.boxes,
+      container_records_of: (manifest) => manifest.boxes,
     },
     entry_changes: ITEM_RULES,
     build_loop_steps: () => steps,

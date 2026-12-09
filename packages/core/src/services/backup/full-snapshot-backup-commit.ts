@@ -64,7 +64,7 @@ function plan_commit<M extends FullSnapshotManifestShape<E>, E, G extends Backup
     loop.entries,
   );
   const previous_records =
-    previous === undefined ? undefined : target.containers.records_of(previous);
+    previous === undefined ? undefined : target.containers.container_records_of(previous);
   const changed =
     counts.changed + counts.removed + counts.refreshed > 0 ||
     full_snapshot_containers_differ(previous_records, records) ||
