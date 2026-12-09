@@ -6,7 +6,7 @@ import { replay_recurrence_changes } from '@/services/restore/restore-recurrence
 import { assert_checksum, read_content } from '@/services/shared/content-objects';
 import { error_message } from '@/services/shared/error-message';
 import { is_record } from '@/services/shared/json-record';
-import { is_run_fatal } from '@/services/shared/run-fatal-error';
+import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { restore_tags_for, source_tag_property } from '@/services/shared/source-tag';
 
 export interface RestoreWriteDeps {
@@ -88,7 +88,7 @@ async function restore_attachments(
         },
       );
     } catch (err) {
-      if (is_run_fatal(err)) throw err;
+      if (is_full_snapshot_run_fatal(err)) throw err;
       failures.push(describe_attachment_failure(attachment.name, err));
     }
   }
@@ -116,7 +116,7 @@ async function mark_restore_complete(
     });
     return [];
   } catch (err) {
-    if (is_run_fatal(err)) throw err;
+    if (is_full_snapshot_run_fatal(err)) throw err;
     return [`it was not marked as complete: ${error_message(err)}`];
   }
 }

@@ -6,7 +6,7 @@ import {
 } from '@/services/restore/target-folder-contacts';
 import { assert_checksum, read_content } from '@/services/shared/content-objects';
 import { is_record } from '@/services/shared/json-record';
-import { is_run_fatal } from '@/services/shared/run-fatal-error';
+import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { source_tag_property } from '@/services/shared/source-tag';
 
 /** Graph-owned fields that Graph rejects or regenerates on create. */
@@ -105,7 +105,7 @@ export async function restore_entry(
       photo.photo,
     );
   } catch (err) {
-    if (is_run_fatal(err)) throw err;
+    if (is_full_snapshot_run_fatal(err)) throw err;
     return { status: 'restored', photo_error: err };
   }
   return { status: 'restored' };

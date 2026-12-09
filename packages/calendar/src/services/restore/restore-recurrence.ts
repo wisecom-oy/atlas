@@ -3,7 +3,7 @@ import type { RestoreWriteDeps } from '@/services/restore/restore-event-writer';
 import { build_exception_patch } from '@/services/restore/restore-event-payload';
 import { error_message } from '@/services/shared/error-message';
 import { is_record } from '@/services/shared/json-record';
-import { is_run_fatal } from '@/services/shared/run-fatal-error';
+import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -90,7 +90,7 @@ async function attempt(
   try {
     await step();
   } catch (err) {
-    if (is_run_fatal(err)) throw err;
+    if (is_full_snapshot_run_fatal(err)) throw err;
     failures.push(`${label} not applied: ${error_message(err)}`);
   }
 }
