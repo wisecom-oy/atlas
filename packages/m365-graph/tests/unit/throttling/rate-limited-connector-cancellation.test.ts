@@ -39,7 +39,9 @@ function build(window?: number, slots?: number): void {
 /** Starts a MIME read under `signal`, and reports whether and how it settled. */
 function read_under(signal: AbortSignal) {
   const state: { settled: boolean; error?: unknown } = { settled: false };
-  const read = run_with_abort_signal(signal, () => connector.fetch_mime('t', MAILBOX, 'm1'));
+  const read = run_with_abort_signal(signal, () =>
+    connector.fetch_mime({ tenant_id: 't', mailbox_id: MAILBOX }, 'm1'),
+  );
   void read.then(
     () => (state.settled = true),
     (err: unknown) => Object.assign(state, { settled: true, error: err }),
@@ -78,7 +80,7 @@ describe('RateLimitedGraphConnector cancelled while waiting to send (issue #874)
 
   it('ends a wait for request-window tokens at once, without sending', async () => {
     build(1);
-    await connector.fetch_mime('t', MAILBOX, 'm0');
+    await connector.fetch_mime({ tenant_id: 't', mailbox_id: MAILBOX }, 'm0');
     const controller = new AbortController();
     const read = read_under(controller.signal);
     await vi.advanceTimersByTimeAsync(1_000);
@@ -95,7 +97,7 @@ describe('RateLimitedGraphConnector cancelled while waiting to send (issue #874)
     build(undefined, 1);
     const in_flight = Promise.withResolvers<Buffer>();
     send.mockReturnValueOnce(in_flight.promise);
-    const first = connector.fetch_mime('t', MAILBOX, 'm0');
+    const first = connector.fetch_mime({ tenant_id: 't', mailbox_id: MAILBOX }, 'm0');
     const controller = new AbortController();
     const read = read_under(controller.signal);
     await vi.advanceTimersByTimeAsync(0);
@@ -107,7 +109,9 @@ describe('RateLimitedGraphConnector cancelled while waiting to send (issue #874)
 
     expect(read).toEqual({ settled: true, error: INTERRUPTED });
     expect(send).toHaveBeenCalledOnce();
-    await expect(connector.fetch_mime('t', MAILBOX, 'm2')).resolves.toBeInstanceOf(Buffer);
+    await expect(
+      connector.fetch_mime({ tenant_id: 't', mailbox_id: MAILBOX }, 'm2'),
+    ).resolves.toBeInstanceOf(Buffer);
   });
 
   it('does not send a call whose run was cancelled before it started', async () => {
@@ -138,7 +142,7 @@ describe('RateLimitedGraphConnector cancelled while waiting to send (issue #874)
     const outage = new ThrottledError('kept throttling after 12 retries');
 
     const run = run_stopping_on_graph_outage(undefined, async () => {
-      const read = connector.fetch_mime('t', MAILBOX, 'm1');
+      const read = connector.fetch_mime({ tenant_id: 't', mailbox_id: MAILBOX }, 'm1');
       await vi.advanceTimersByTimeAsync(1_000);
       record_graph_outage(outage);
       return read;

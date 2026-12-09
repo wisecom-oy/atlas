@@ -94,10 +94,12 @@ describe('an outlook backup whose delta reports removed messages', () => {
   // Issue #534: the move destination was pruned, so the removal must not hide the message.
   it('records none when a folder mail can be moved into was excluded', async () => {
     const harness = create_mailbox_sync_harness();
-    vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(async (_t, _o, opts) => {
-      opts?.on_excluded?.({ folder_path: 'Junk Email', reason: 'junk-excluded' });
-      return [INBOX];
-    });
+    vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(
+      async (_mailbox, opts) => {
+        opts?.on_excluded?.({ folder_path: 'Junk Email', reason: 'junk-excluded' });
+        return [INBOX];
+      },
+    );
     vi.mocked(harness.mock_connector.fetch_delta).mockResolvedValue(
       delta_with_removals(['msg-moved-to-junk']),
     );
@@ -109,13 +111,15 @@ describe('an outlook backup whose delta reports removed messages', () => {
 
   it('still records them when only a hidden system folder was excluded', async () => {
     const harness = create_mailbox_sync_harness();
-    vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(async (_t, _o, opts) => {
-      opts?.on_excluded?.({
-        folder_path: 'Conversation Action Settings',
-        reason: 'hidden-system-folder',
-      });
-      return [INBOX];
-    });
+    vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(
+      async (_mailbox, opts) => {
+        opts?.on_excluded?.({
+          folder_path: 'Conversation Action Settings',
+          reason: 'hidden-system-folder',
+        });
+        return [INBOX];
+      },
+    );
     vi.mocked(harness.mock_connector.fetch_delta).mockResolvedValue(
       delta_with_removals(['msg-deleted']),
     );

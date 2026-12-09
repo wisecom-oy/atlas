@@ -57,8 +57,10 @@ function timers_hold_process(): boolean {
 
 /** Reads one message the way the backup does: its MIME, then its reactions. */
 async function read_message(message_id: string): Promise<void> {
-  await connector.fetch_mime(TENANT, MAILBOX, message_id);
-  await connector.fetch_extended_properties(TENANT, MAILBOX, [message_id]);
+  await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, message_id);
+  await connector.fetch_extended_properties({ tenant_id: TENANT, mailbox_id: MAILBOX }, [
+    message_id,
+  ]);
 }
 
 beforeEach(() => {
@@ -110,7 +112,7 @@ describe('RateLimitedGraphConnector waiting on the request window', () => {
   });
 
   it('holds nothing once a run is done with tokens left, though the limiter is never shut down', async () => {
-    await connector.fetch_mime(TENANT, MAILBOX, 'm1');
+    await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'm1');
 
     expect(timers_hold_process()).toBe(false);
   });
@@ -133,9 +135,9 @@ describe('RateLimitedGraphConnector waiting on the request window', () => {
 
   it('does not hold the process for a mailbox first read after the release', async () => {
     connector.release_process_hold();
-    await connector.fetch_mime(TENANT, 'mailbox-b', 'm1');
-    await connector.fetch_mime(TENANT, 'mailbox-b', 'm2');
-    void connector.fetch_mime(TENANT, 'mailbox-b', 'm3');
+    await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: 'mailbox-b' }, 'm1');
+    await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: 'mailbox-b' }, 'm2');
+    void connector.fetch_mime({ tenant_id: TENANT, mailbox_id: 'mailbox-b' }, 'm3');
     await vi.advanceTimersByTimeAsync(0);
 
     expect(timers_hold_process()).toBe(false);

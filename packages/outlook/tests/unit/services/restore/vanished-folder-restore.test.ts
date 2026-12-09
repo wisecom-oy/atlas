@@ -36,7 +36,7 @@ function manifest_with_vanished_folders(): Manifest {
 }
 
 function created_folder_names(harness: RestoreHarness): string[] {
-  return vi.mocked(harness.mock_restore.create_mail_folder).mock.calls.map((c) => String(c[2]));
+  return vi.mocked(harness.mock_restore.create_mail_folder).mock.calls.map((c) => String(c[1]));
 }
 
 describe('RestoreService - folders deleted from the source mailbox (issue #690)', () => {

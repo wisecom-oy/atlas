@@ -10,6 +10,7 @@ import {
   UploadCommitUnknownError,
   type ManifestEntry,
   type MailboxConnector,
+  type MailboxRef,
   type RestoreConnector,
   type TenantContext,
   type TransferProgressReporter,
@@ -78,7 +79,7 @@ function make_dashboard(): TransferProgressReporter {
 function make_connector(fail_on?: string, failure?: () => unknown): RestoreConnector {
   let created = 0;
   return {
-    create_mail_folder: vi.fn(async (_t: string, _o: string, name: string) => ({
+    create_mail_folder: vi.fn(async (_mailbox: MailboxRef, name: string) => ({
       folder_id: `created-${name}`,
       display_name: name,
     })),
@@ -90,7 +91,6 @@ function make_connector(fail_on?: string, failure?: () => unknown): RestoreConne
     add_attachment: vi.fn().mockResolvedValue(undefined),
     create_upload_session: vi.fn(),
     upload_attachment_chunk: vi.fn(),
-    count_folder_messages: vi.fn(),
   } as unknown as RestoreConnector;
 }
 

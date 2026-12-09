@@ -34,7 +34,7 @@ function message(n: number): MailMessage {
  * final page carries the delta link.
  */
 function paged_connector(pages: number, per_page: number, removed = 0): MailboxConnector {
-  const fetch_delta = vi.fn(async (_t, _o, _f, _link, on_page): Promise<DeltaSyncResult> => {
+  const fetch_delta = vi.fn(async (_mailbox, _f, _link, on_page): Promise<DeltaSyncResult> => {
     let n = 0;
     for (let page = 1; page <= pages; page++) {
       const batch = Array.from({ length: per_page }, () => message(++n));
@@ -49,7 +49,12 @@ function paged_connector(pages: number, per_page: number, removed = 0): MailboxC
 }
 
 const peek = (connector: MailboxConnector) =>
-  peek_folder_or_record_error(connector, 't', 'owner', FOLDER, 'https://delta/saved');
+  peek_folder_or_record_error(
+    connector,
+    { tenant_id: 't', mailbox_id: 'owner' },
+    FOLDER,
+    'https://delta/saved',
+  );
 
 describe('peek_folder_or_record_error (issue #630)', () => {
   it('counts every pending message across pages instead of stopping at one', async () => {

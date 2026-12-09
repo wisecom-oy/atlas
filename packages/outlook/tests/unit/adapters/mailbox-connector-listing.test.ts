@@ -130,7 +130,10 @@ describe('GraphMailboxConnector - listing APIs', () => {
         '@odata.count': 5,
       });
 
-      const result = await connector.list_mail_folders('tenant-1', 'user-1');
+      const result = await connector.list_mail_folders({
+        tenant_id: 'tenant-1',
+        mailbox_id: 'user-1',
+      });
 
       const names = result.map((f) => f.display_name);
       expect(names).toEqual(['Inbox', 'Sent Items', 'Drafts', 'Outbox', 'Junk Email']);
@@ -155,7 +158,10 @@ describe('GraphMailboxConnector - listing APIs', () => {
           '@odata.count': 2,
         });
 
-      const result = await connector.list_mail_folders('tenant-1', 'user-1');
+      const result = await connector.list_mail_folders({
+        tenant_id: 'tenant-1',
+        mailbox_id: 'user-1',
+      });
       expect(result).toHaveLength(2);
     });
 
@@ -189,7 +195,10 @@ describe('GraphMailboxConnector - listing APIs', () => {
           '@odata.count': 1,
         });
 
-      const result = await connector.list_mail_folders('tenant-1', 'user-1');
+      const result = await connector.list_mail_folders({
+        tenant_id: 'tenant-1',
+        mailbox_id: 'user-1',
+      });
 
       expect(result.map((f) => f.folder_path)).toEqual([
         'Inbox',
@@ -207,7 +216,7 @@ describe('GraphMailboxConnector - listing APIs', () => {
         '@odata.count': 1,
       });
 
-      await connector.list_mail_folders('tenant-1', 'user-1');
+      await connector.list_mail_folders({ tenant_id: 'tenant-1', mailbox_id: 'user-1' });
 
       expect(mock_client.api).not.toHaveBeenCalledWith(expect.stringContaining('/childFolders'));
     });
@@ -218,9 +227,12 @@ describe('GraphMailboxConnector - listing APIs', () => {
         '@odata.count': 1,
       });
 
-      const result = await connector.list_mail_folders('tenant-1', 'user-1', {
-        exclude_junk: true,
-      });
+      const result = await connector.list_mail_folders(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        {
+          exclude_junk: true,
+        },
+      );
 
       expect(result).toEqual([]);
       expect(mock_client.api).not.toHaveBeenCalledWith(expect.stringContaining('/childFolders'));
@@ -229,7 +241,7 @@ describe('GraphMailboxConnector - listing APIs', () => {
     it('asks Graph for hidden folders, which it omits by default', async () => {
       mock_client._chain.get.mockResolvedValueOnce({ value: [], '@odata.count': 0 });
 
-      await connector.list_mail_folders('tenant-1', 'user-1');
+      await connector.list_mail_folders({ tenant_id: 'tenant-1', mailbox_id: 'user-1' });
 
       const url = mock_client.api.mock.calls[0]?.[0] as string;
       expect(url).toContain('includeHiddenFolders=true');
@@ -243,7 +255,9 @@ describe('GraphMailboxConnector - listing APIs', () => {
         '@odata.count': 2,
       });
 
-      await expect(connector.list_mail_folders('tenant-1', 'user-1')).rejects.toMatchObject({
+      await expect(
+        connector.list_mail_folders({ tenant_id: 'tenant-1', mailbox_id: 'user-1' }),
+      ).rejects.toMatchObject({
         name: 'ListingIncompleteError',
         code: 'ATLAS_LISTING_INCOMPLETE',
         listing: 'mail folders',
@@ -263,7 +277,9 @@ describe('GraphMailboxConnector - listing APIs', () => {
           '@odata.count': 3,
         });
 
-      await expect(connector.list_mail_folders('tenant-1', 'user-1')).rejects.toMatchObject({
+      await expect(
+        connector.list_mail_folders({ tenant_id: 'tenant-1', mailbox_id: 'user-1' }),
+      ).rejects.toMatchObject({
         code: 'ATLAS_LISTING_INCOMPLETE',
         listed_count: 1,
         reported_count: 3,
@@ -278,7 +294,10 @@ describe('GraphMailboxConnector - listing APIs', () => {
         })
         .mockResolvedValueOnce({ id: 'f-inbox' });
 
-      const [inbox] = await connector.list_mail_folders('tenant-1', 'user-1');
+      const [inbox] = await connector.list_mail_folders({
+        tenant_id: 'tenant-1',
+        mailbox_id: 'user-1',
+      });
 
       expect(inbox?.well_known_name).toBe('inbox');
       expect(mock_client.api).toHaveBeenCalledWith(expect.stringContaining('/mailFolders/inbox?'));

@@ -58,9 +58,8 @@ beforeEach(() => {
   peak_in_flight = 0;
   throttle = new InProcessThrottleCoordinator();
   const inner: Partial<MailboxConnector> = {
-    fetch_mime: (_tenant, _owner, message_id) =>
-      with_graph_retry(() => send_value_request(message_id)),
-    fetch_delta: async (_tenant, _owner, _folder, _link, on_page) => {
+    fetch_mime: (_mailbox, message_id) => with_graph_retry(() => send_value_request(message_id)),
+    fetch_delta: async (_mailbox, _folder, _link, on_page) => {
       await on_page?.(1, PAGE.length, PAGE);
       return streamed_round();
     },

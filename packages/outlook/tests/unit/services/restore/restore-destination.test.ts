@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MailFolder, RestoreConnector } from '@wisecom/atlas-types';
+import type { MailboxRef, MailFolder, RestoreConnector } from '@wisecom/atlas-types';
 import {
   open_restore_root,
   parse_restore_destination,
@@ -11,6 +11,8 @@ import {
  * refused before anything is created.
  */
 
+const MAILBOX: MailboxRef = { tenant_id: 't', mailbox_id: 'u' };
+
 function folder(folder_id: string, display_name: string): MailFolder {
   return { folder_id, display_name, folder_path: display_name, total_item_count: 0 };
 }
@@ -21,13 +23,11 @@ function make_connector(
   well_known: Record<string, string> = {},
 ): RestoreConnector {
   return {
-    find_child_mail_folder: vi.fn(async (_t: string, _o: string, name: string, parent?: string) => {
+    find_child_mail_folder: vi.fn(async (_mailbox: MailboxRef, name: string, parent?: string) => {
       return existing[`${parent ?? 'root'}/${name.toLowerCase()}`];
     }),
-    find_well_known_folder_role: vi.fn(
-      async (_t: string, _o: string, id: string) => well_known[id],
-    ),
-    create_mail_folder: vi.fn(async (_t: string, _o: string, name: string) =>
+    find_well_known_folder_role: vi.fn(async (_mailbox: MailboxRef, id: string) => well_known[id]),
+    create_mail_folder: vi.fn(async (_mailbox: MailboxRef, name: string) =>
       folder(`new-${name}`, name),
     ),
   } as unknown as RestoreConnector;
@@ -83,8 +83,8 @@ describe('open_restore_root', () => {
     );
 
     expect(vi.mocked(connector.create_mail_folder).mock.calls).toEqual([
-      ['t', 'u', 'Recovered', undefined],
-      ['t', 'u', '2026-03', 'new-Recovered'],
+      [MAILBOX, 'Recovered', undefined],
+      [MAILBOX, '2026-03', 'new-Recovered'],
     ]);
     // A level created in this run is empty, so nothing beneath it is looked up.
     expect(connector.find_child_mail_folder).toHaveBeenCalledTimes(1);
@@ -104,7 +104,7 @@ describe('open_restore_root', () => {
     );
 
     expect(vi.mocked(connector.create_mail_folder).mock.calls).toEqual([
-      ['t', 'u', '2026-03', 'rec'],
+      [MAILBOX, '2026-03', 'rec'],
     ]);
     expect(root.folder.folder_id).toBe('new-2026-03');
     // Reported as the mailbox spells it, not as typed.
@@ -154,7 +154,7 @@ describe('open_restore_root', () => {
       { restore_connector: connector, tenant_id: 't', target_mailbox: 'u' },
       'Recovered',
     );
-    const inbox = await root.connector.create_mail_folder('t', 'u', 'Inbox', root.folder.folder_id);
+    const inbox = await root.connector.create_mail_folder(MAILBOX, 'Inbox', root.folder.folder_id);
 
     expect(inbox.folder_id).toBe('rec-inbox');
     expect(connector.create_mail_folder).not.toHaveBeenCalled();

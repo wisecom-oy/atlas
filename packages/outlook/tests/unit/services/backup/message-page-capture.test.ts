@@ -33,14 +33,12 @@ interface HeldReads {
 function held_reads(): HeldReads {
   const reads = new Map<string, Deferred<Buffer>>();
   const started: string[] = [];
-  const fetch_mime = vi.fn<NonNullable<MailboxConnector['fetch_mime']>>(
-    (_tenant, _owner, message_id) => {
-      const read = deferred<Buffer>();
-      reads.set(message_id, read);
-      started.push(message_id);
-      return read.promise;
-    },
-  );
+  const fetch_mime = vi.fn<NonNullable<MailboxConnector['fetch_mime']>>((_mailbox, message_id) => {
+    const read = deferred<Buffer>();
+    reads.set(message_id, read);
+    started.push(message_id);
+    return read.promise;
+  });
   return {
     fetch_mime,
     started,

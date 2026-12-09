@@ -25,6 +25,7 @@ import type {
   MessageAttachment,
   MessageExtendedProperties,
 } from '@wisecom/atlas-types/ports/outlook/connector.port';
+import type { MailboxRef } from '@wisecom/atlas-types/ports/shared/mailbox-ref.port';
 import type { MailboxPurpose } from '@wisecom/atlas-types/domain/outlook/manifest';
 import type {
   OwnerRateLimiter,
@@ -85,93 +86,73 @@ export class RateLimitedGraphConnector implements MailboxConnector {
     );
   }
 
-  async mailbox_exists(tenant_id: string, owner_id: string): Promise<boolean> {
+  async mailbox_exists(mailbox: MailboxRef): Promise<boolean> {
     // GET /users/{id} -- Identity pool
-    return this.rateLimited(owner_id, DEFAULT_REQUEST_COST, () =>
+    return this.rateLimited(mailbox.mailbox_id, DEFAULT_REQUEST_COST, () =>
       run_with_graph_operation(
         {
           pool: 'identity',
           request_type: 'mailbox_exists',
           resource_units: GRAPH_SERVICE_LIMITS.identity.user_get_cost,
         },
-        () => this._inner.mailbox_exists(tenant_id, owner_id),
+        () => this._inner.mailbox_exists(mailbox),
       ),
     );
   }
 
-  async get_mailbox_purpose(
-    tenant_id: string,
-    owner_id: string,
-  ): Promise<MailboxPurpose | undefined> {
+  async get_mailbox_purpose(mailbox: MailboxRef): Promise<MailboxPurpose | undefined> {
     if (!this._inner.get_mailbox_purpose) return undefined;
     // GET /users/{id}/mailboxSettings -- Identity pool
-    return this.rateLimited(owner_id, DEFAULT_REQUEST_COST, () =>
+    return this.rateLimited(mailbox.mailbox_id, DEFAULT_REQUEST_COST, () =>
       run_with_graph_operation(
         {
           pool: 'identity',
           request_type: 'get_mailbox_purpose',
           resource_units: GRAPH_SERVICE_LIMITS.identity.user_get_cost,
         },
-        () => this._inner.get_mailbox_purpose!(tenant_id, owner_id),
+        () => this._inner.get_mailbox_purpose!(mailbox),
       ),
     );
   }
 
   async list_mail_folders(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     options?: MailFolderListOptions,
   ): Promise<MailFolder[]> {
-    return this.rateLimited(owner_id, DEFAULT_REQUEST_COST, () =>
+    return this.rateLimited(mailbox.mailbox_id, DEFAULT_REQUEST_COST, () =>
       run_with_graph_operation({ pool: 'outlook', request_type: 'list_folders' }, () =>
-        this._inner.list_mail_folders(tenant_id, owner_id, options),
+        this._inner.list_mail_folders(mailbox, options),
       ),
     );
   }
 
   async fetch_delta(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     folder_id: string,
     prev_delta_link?: string,
     on_page?: DeltaPageCallback,
     page_size?: number,
   ): Promise<DeltaSyncResult> {
     const cost = prev_delta_link ? DELTA_WITH_TOKEN_COST : DELTA_WITHOUT_TOKEN_COST;
-    return this.rateLimited(owner_id, cost, () =>
+    return this.rateLimited(mailbox.mailbox_id, cost, () =>
       run_with_graph_operation({ pool: 'outlook', request_type: 'delta_sync' }, () =>
-        this._inner.fetch_delta(
-          tenant_id,
-          owner_id,
-          folder_id,
-          prev_delta_link,
-          on_page,
-          page_size,
-        ),
+        this._inner.fetch_delta(mailbox, folder_id, prev_delta_link, on_page, page_size),
       ),
     );
   }
 
-  async fetch_message(
-    tenant_id: string,
-    owner_id: string,
-    message_id: string,
-  ): Promise<MailMessage> {
-    return this.rateLimited(owner_id, DEFAULT_REQUEST_COST, () =>
+  async fetch_message(mailbox: MailboxRef, message_id: string): Promise<MailMessage> {
+    return this.rateLimited(mailbox.mailbox_id, DEFAULT_REQUEST_COST, () =>
       run_with_graph_operation({ pool: 'outlook', request_type: 'fetch_message' }, () =>
-        this._inner.fetch_message(tenant_id, owner_id, message_id),
+        this._inner.fetch_message(mailbox, message_id),
       ),
     );
   }
 
-  async fetch_attachments(
-    tenant_id: string,
-    owner_id: string,
-    message_id: string,
-  ): Promise<MessageAttachment[]> {
-    return this.rateLimited(owner_id, DEFAULT_REQUEST_COST, () =>
+  async fetch_attachments(mailbox: MailboxRef, message_id: string): Promise<MessageAttachment[]> {
+    return this.rateLimited(mailbox.mailbox_id, DEFAULT_REQUEST_COST, () =>
       run_with_graph_operation({ pool: 'outlook', request_type: 'fetch_attachments' }, () =>
-        this._inner.fetch_attachments(tenant_id, owner_id, message_id),
+        this._inner.fetch_attachments(mailbox, message_id),
       ),
     );
   }
@@ -180,15 +161,11 @@ export class RateLimitedGraphConnector implements MailboxConnector {
    * Forwards the MIME capture (issue #50). Counted as a full message read
    * against the outlook pool, because that is what /$value costs.
    */
-  async fetch_mime(
-    tenant_id: string,
-    owner_id: string,
-    message_id: string,
-  ): Promise<Buffer | undefined> {
+  async fetch_mime(mailbox: MailboxRef, message_id: string): Promise<Buffer | undefined> {
     if (!this._inner.fetch_mime) return undefined;
-    return this.rateLimited(owner_id, DEFAULT_REQUEST_COST, () =>
+    return this.rateLimited(mailbox.mailbox_id, DEFAULT_REQUEST_COST, () =>
       run_with_graph_operation({ pool: 'outlook', request_type: 'fetch_mime' }, () =>
-        this._inner.fetch_mime!(tenant_id, owner_id, message_id),
+        this._inner.fetch_mime!(mailbox, message_id),
       ),
     );
   }
@@ -199,8 +176,7 @@ export class RateLimitedGraphConnector implements MailboxConnector {
    * round trip.
    */
   async fetch_extended_properties(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     message_ids: readonly string[],
   ): Promise<Map<string, MessageExtendedProperties> | undefined> {
     const inner = this._inner;
@@ -211,9 +187,9 @@ export class RateLimitedGraphConnector implements MailboxConnector {
       }
       return undefined;
     }
-    return this.rateLimited(owner_id, message_ids.length, () =>
+    return this.rateLimited(mailbox.mailbox_id, message_ids.length, () =>
       run_with_graph_operation({ pool: 'outlook', request_type: 'fetch_extended_properties' }, () =>
-        inner.fetch_extended_properties!(tenant_id, owner_id, message_ids),
+        inner.fetch_extended_properties!(mailbox, message_ids),
       ),
     );
   }

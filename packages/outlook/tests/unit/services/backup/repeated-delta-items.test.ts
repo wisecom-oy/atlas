@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from '@microsoft/microsoft-graph-client';
-import type { BackupProgressReporter, MailboxConnector } from '@wisecom/atlas-types';
+import type { BackupProgressReporter, MailboxConnector, MailboxRef } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { stub_graph_client } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import type { GraphPageResponse } from '@/adapters/graph-delta-message-mapper';
@@ -45,18 +45,24 @@ function make_connector(pages: GraphPageResponse[]): {
   const mime_downloads: string[] = [];
   const connector = {
     fetch_delta: (
-      _tenant_id: string,
-      owner_id: string,
+      mailbox: MailboxRef,
       folder_id: string,
       prev_delta_link: string | undefined,
-      on_page: Parameters<MailboxConnector['fetch_delta']>[4],
+      on_page: Parameters<MailboxConnector['fetch_delta']>[3],
     ) =>
       run_mail_delta_pass(
         client as unknown as Client,
-        { owner_id, folder_id, prev_delta_link, delta_reset: false, page_size: 10, on_page },
+        {
+          owner_id: mailbox.mailbox_id,
+          folder_id,
+          prev_delta_link,
+          delta_reset: false,
+          page_size: 10,
+          on_page,
+        },
         create_delta_handover(),
       ),
-    fetch_mime: vi.fn(async (_tenant_id: string, _owner_id: string, message_id: string) => {
+    fetch_mime: vi.fn(async (_mailbox: MailboxRef, message_id: string) => {
       mime_downloads.push(message_id);
       return Buffer.from(`MIME of ${message_id}`);
     }),

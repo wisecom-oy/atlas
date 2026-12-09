@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type {
   BackupProgressReporter,
   MailboxConnector,
+  MailboxRef,
   MailMessage,
   ManifestEntry,
   ObjectStorage,
@@ -171,8 +172,7 @@ async function run_folder_sync(fetch_mime: MailboxConnector['fetch_mime']): Prom
     fetch_mime,
     fetch_delta: vi.fn(
       async (
-        _t: string,
-        _o: string,
+        _mailbox: MailboxRef,
         _f: string,
         _prev: string | undefined,
         on_page?: (p: number, t: number, m: MailMessage[]) => Promise<boolean> | boolean | void,

@@ -83,7 +83,10 @@ describe('GraphMailboxConnector – fetch_attachments', () => {
       // arrived inline, and a reference attachment has no bytes to fetch.
       .mockResolvedValueOnce(new Response(attached_mail));
 
-    const result = await connector.fetch_attachments('tenant-1', 'user-1', 'msg-1');
+    const result = await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      'msg-1',
+    );
 
     expect(result).toHaveLength(3);
 
@@ -121,7 +124,10 @@ describe('GraphMailboxConnector – fetch_attachments', () => {
       })
       .mockResolvedValueOnce(new Response(raw_bytes));
 
-    const result = await connector.fetch_attachments('tenant-1', 'user-1', 'msg-1');
+    const result = await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      'msg-1',
+    );
 
     expect(result).toHaveLength(1);
     expect(result[0]!.name).toBe('huge.zip');
@@ -145,7 +151,10 @@ describe('GraphMailboxConnector – fetch_attachments', () => {
       ],
     });
 
-    const result = await connector.fetch_attachments('tenant-1', 'user-1', 'msg-1');
+    const result = await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      'msg-1',
+    );
 
     expect(result).toHaveLength(1);
     expect(result[0]!.content.length).toBe(0);
@@ -167,7 +176,10 @@ describe('GraphMailboxConnector – fetch_attachments', () => {
       ],
     });
 
-    const result = await connector.fetch_attachments('tenant-1', 'user-1', 'msg-1');
+    const result = await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      'msg-1',
+    );
     expect(result[0]!.is_inline).toBe(true);
   });
 
@@ -187,7 +199,10 @@ describe('GraphMailboxConnector – fetch_attachments', () => {
       ],
     });
 
-    const result = await connector.fetch_attachments('tenant-1', 'user-1', 'msg-1');
+    const result = await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      'msg-1',
+    );
     expect(result[0]!.content_id).toBe('image001.png@01DA3B2F.5A7E8990');
   });
 
@@ -206,13 +221,19 @@ describe('GraphMailboxConnector – fetch_attachments', () => {
       ],
     });
 
-    const result = await connector.fetch_attachments('tenant-1', 'user-1', 'msg-1');
+    const result = await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      'msg-1',
+    );
     expect(result[0]!.content_id).toBe('');
   });
 
   it('returns empty array when no attachments exist', async () => {
     mock_client._chain.get.mockResolvedValueOnce({ value: [] });
-    const result = await connector.fetch_attachments('tenant-1', 'user-1', 'msg-1');
+    const result = await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      'msg-1',
+    );
     expect(result).toEqual([]);
   });
 
@@ -246,7 +267,10 @@ describe('GraphMailboxConnector – fetch_attachments', () => {
         ],
       });
 
-    const result = await connector.fetch_attachments('tenant-1', 'user-1', 'msg-1');
+    const result = await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+      'msg-1',
+    );
 
     expect(result).toHaveLength(2);
     expect(result[0]!.name).toBe('a.pdf');
@@ -256,7 +280,10 @@ describe('GraphMailboxConnector – fetch_attachments', () => {
   it('calls the correct Graph API endpoint', async () => {
     mock_client._chain.get.mockResolvedValueOnce({ value: [] });
 
-    await connector.fetch_attachments('tenant-1', 'alice@test.com', 'msg-42');
+    await connector.fetch_attachments(
+      { tenant_id: 'tenant-1', mailbox_id: 'alice@test.com' },
+      'msg-42',
+    );
 
     expect(mock_client.api).toHaveBeenCalledWith(
       '/users/alice@test.com/messages/msg-42/attachments',

@@ -9,7 +9,11 @@ import {
 } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
-import type { RestoreTarget, RestoreWriteScope } from '@/services/restore/mailbox-restore-run';
+import {
+  target_mailbox_ref,
+  type RestoreTarget,
+  type RestoreWriteScope,
+} from '@/services/restore/mailbox-restore-run';
 
 export interface AttachmentRestoreResult {
   readonly restored: number;
@@ -46,7 +50,8 @@ export async function restore_entry_attachments(
   new_message_id: string,
   attachments: AttachmentEntry[],
 ): Promise<AttachmentRestoreResult> {
-  const { ctx, restore_connector, tenant_id, target_mailbox } = scope;
+  const { ctx, restore_connector } = scope;
+  const mailbox = target_mailbox_ref(scope);
   let restored = 0;
   let inline = 0;
   let skipped = 0;
@@ -63,7 +68,7 @@ export async function restore_entry_attachments(
     try {
       const content = await decrypt_attachment(ctx, att);
 
-      await restore_connector.add_attachment(tenant_id, target_mailbox, new_message_id, {
+      await restore_connector.add_attachment(mailbox, new_message_id, {
         name: att.name,
         content_type: att.content_type,
         content,
@@ -97,7 +102,8 @@ export async function restore_parsed_attachments(
   new_message_id: string,
   attachments: readonly MimeAttachment[],
 ): Promise<AttachmentRestoreResult> {
-  const { restore_connector, tenant_id, target_mailbox } = target;
+  const { restore_connector } = target;
+  const mailbox = target_mailbox_ref(target);
   let restored = 0;
   let inline = 0;
   const failures: UploadFailures = { errors: [], outcome_unknown: [] };
@@ -105,7 +111,7 @@ export async function restore_parsed_attachments(
 
   for (const [index, att] of attachments.entries()) {
     try {
-      await restore_connector.add_attachment(tenant_id, target_mailbox, new_message_id, {
+      await restore_connector.add_attachment(mailbox, new_message_id, {
         name: att.name,
         content_type: att.content_type,
         content: att.content,

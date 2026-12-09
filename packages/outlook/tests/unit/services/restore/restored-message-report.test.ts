@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { create_restore_root } from '@/services/restore/folder-restore-planner';
 import type {
   MailboxConnector,
+  MailboxRef,
   ManifestEntry,
   RestoreConnector,
   TenantContext,
@@ -65,7 +66,7 @@ function make_restore(fail_name?: string): RestoreConnector {
   return {
     create_mail_folder: vi.fn(async () => ({ folder_id: 'root', display_name: 'Restore-1' })),
     create_message: vi.fn(async () => 'new-msg'),
-    add_attachment: vi.fn(async (_t: string, _o: string, _m: string, att: { name: string }) => {
+    add_attachment: vi.fn(async (_mailbox: MailboxRef, _m: string, att: { name: string }) => {
       if (att.name === fail_name) throw new Error('Graph 500');
     }),
   } as unknown as RestoreConnector;
@@ -118,7 +119,7 @@ describe('per-message attachment report', () => {
       {
         object_id: 'msg-mime',
         target_message_id: 'new-msg',
-        target_folder_id: vi.mocked(rc.create_message).mock.calls[0]![2],
+        target_folder_id: vi.mocked(rc.create_message).mock.calls[0]![1],
         attachments_expected: { file: 1, inline: 1 },
         attachments_uploaded: { file: 1, inline: 1 },
         attachments_failed: 0,
@@ -238,7 +239,7 @@ function json_entry(object_id: string): ManifestEntry {
 /** Each created folder gets an id derived from its name, so a wrong folder id is visible. */
 function make_distinct_restore(): RestoreConnector {
   return {
-    create_mail_folder: vi.fn(async (_t: string, _o: string, name: string) => ({
+    create_mail_folder: vi.fn(async (_mailbox: MailboxRef, name: string) => ({
       folder_id: `id-${name}`,
       display_name: name,
       folder_path: name,

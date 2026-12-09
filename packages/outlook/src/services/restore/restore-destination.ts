@@ -13,7 +13,7 @@ import { trim_slashes } from '@wisecom/atlas-core/services/shared/trim-slashes';
 import { FOLDER_PATH_SEPARATOR } from '@/adapters/graph-folder-tree-enumerator';
 import { create_restore_root } from '@/services/restore/folder-restore-planner';
 import { FolderReusingRestoreConnector } from '@/services/restore/folder-reusing-restore-connector';
-import type { RestoreTarget } from '@/services/restore/mailbox-restore-run';
+import { target_mailbox_ref, type RestoreTarget } from '@/services/restore/mailbox-restore-run';
 
 /**
  * The folder a restore nests the source tree under, and the connector it must write through.
@@ -80,7 +80,7 @@ async function resolve_destination_folder(
   target: RestoreTarget<FolderReusingRestoreConnector>,
   segments: readonly string[],
 ): Promise<MailFolder> {
-  const { restore_connector: connector, tenant_id, target_mailbox } = target;
+  const { restore_connector: connector } = target;
   const path = segments.join(FOLDER_PATH_SEPARATOR);
   // Reported with the names the mailbox holds, which a case-insensitive match may differ from.
   const resolved_names: string[] = [];
@@ -88,8 +88,7 @@ async function resolve_destination_folder(
   let leaf: MailFolder | undefined;
   for (const [index, segment] of segments.entries()) {
     const resolved = await connector.find_or_create_mail_folder(
-      tenant_id,
-      target_mailbox,
+      target_mailbox_ref(target),
       segment,
       parent_folder_id,
     );
@@ -115,8 +114,7 @@ async function assert_not_well_known(
   path: string,
 ): Promise<void> {
   const role = await target.restore_connector.find_well_known_folder_role(
-    target.tenant_id,
-    target.target_mailbox,
+    target_mailbox_ref(target),
     top_level.folder_id,
   );
   if (role === undefined) return;

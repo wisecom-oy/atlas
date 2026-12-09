@@ -11,6 +11,7 @@ import {
 } from '@wisecom/atlas-types';
 import type {
   MailboxConnector,
+  MailboxRef,
   MailFolder,
   MailFolderListOptions,
   Manifest,
@@ -73,7 +74,7 @@ function make_service(manifest: Manifest): SaveService {
     ...outlook_stub_chain_reads(),
   } as unknown as ManifestRepository);
   container.bind(MAILBOX_CONNECTOR_TOKEN).toConstantValue({
-    list_mail_folders: vi.fn(async (_t: string, _o: string, options?: MailFolderListOptions) =>
+    list_mail_folders: vi.fn(async (_mailbox: MailboxRef, options?: MailFolderListOptions) =>
       options?.include_recoverable_items === true ? [...FOLDERS, DELETIONS] : FOLDERS,
     ),
   } as unknown as MailboxConnector);

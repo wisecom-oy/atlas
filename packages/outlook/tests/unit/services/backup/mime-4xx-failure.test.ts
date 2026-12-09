@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MailboxDeltaCursor, Manifest, ManifestEntry, SyncResult } from '@wisecom/atlas-types';
+import type {
+  MailboxDeltaCursor,
+  MailboxRef,
+  Manifest,
+  ManifestEntry,
+  SyncResult,
+} from '@wisecom/atlas-types';
 import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
@@ -61,7 +67,7 @@ function saved_links(harness: MailboxSyncHarness): Record<string, string> {
 }
 
 function prev_link_of_last_delta(harness: MailboxSyncHarness): string | undefined {
-  return vi.mocked(harness.mock_connector.fetch_delta).mock.lastCall![3];
+  return vi.mocked(harness.mock_connector.fetch_delta).mock.lastCall![2];
 }
 
 function entry_for(result: SyncResult, message_id: string): ManifestEntry | undefined {
@@ -86,7 +92,7 @@ describe('a 4xx on the MIME download withholds the folder delta link (issue #849
   ])(
     'names the message on %i %s, and the next run replaces the JSON entry with MIME',
     async (status, code) => {
-      harness.mock_connector.fetch_mime = vi.fn(async (_t: string, _o: string, id: string) => {
+      harness.mock_connector.fetch_mime = vi.fn(async (_mailbox: MailboxRef, id: string) => {
         if (id === 'msg-1') throw graph_refusal(status, code);
         return MIME;
       });
@@ -110,7 +116,7 @@ describe('a 4xx on the MIME download withholds the folder delta link (issue #849
   );
 
   it('holds the link back once for a message deleted before its MIME was read', async () => {
-    harness.mock_connector.fetch_mime = vi.fn(async (_t: string, _o: string, id: string) => {
+    harness.mock_connector.fetch_mime = vi.fn(async (_mailbox: MailboxRef, id: string) => {
       if (id === 'msg-1') throw graph_refusal(404, 'ErrorItemNotFound');
       return MIME;
     });

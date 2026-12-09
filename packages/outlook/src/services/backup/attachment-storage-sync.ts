@@ -7,6 +7,7 @@ import type { ManifestEntry, MessageAttachment } from '@wisecom/atlas-types';
 import type { AttachmentEntry } from '@wisecom/atlas-types';
 import type { ObjectLockPolicy } from '@wisecom/atlas-types';
 import type { MessageCaptureScope } from '@/services/backup/mailbox-sync-run';
+import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
 /** Invoked after each attachment is stored: (done_so_far, total_attachments). */
 export type AttachmentProgressCallback = (done: number, total: number) => void;
@@ -21,8 +22,8 @@ export async function fetch_and_store_attachments(
   message_id: string,
   on_progress?: AttachmentProgressCallback,
 ): Promise<AttachmentEntry[]> {
-  const { ctx, connector, tenant_id, owner_id, object_lock_policy } = scope;
-  const raw = await connector.fetch_attachments(tenant_id, owner_id, message_id);
+  const { ctx, connector, owner_id, object_lock_policy } = scope;
+  const raw = await connector.fetch_attachments(owner_mailbox_ref(scope), message_id);
   const entries: AttachmentEntry[] = [];
 
   for (let i = 0; i < raw.length; i++) {

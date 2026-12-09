@@ -41,7 +41,7 @@ describe('a single Graph 401 before any item', () => {
     const graph = graph_rejecting_first_token({ id: 'owner-id' });
     const connector = new GraphMailboxConnector(graph.client as unknown as Client);
 
-    const exists = connector.mailbox_exists('t', 'owner-id');
+    const exists = connector.mailbox_exists({ tenant_id: 't', mailbox_id: 'owner-id' });
     await vi.advanceTimersByTimeAsync(5_000);
 
     await expect(exists).resolves.toBe(true);
@@ -54,7 +54,9 @@ describe('a single Graph 401 before any item', () => {
     });
     const connector = new GraphMailboxConnector(graph.client as unknown as Client);
 
-    const exists = connector.mailbox_exists('t', 'owner-id').catch((e: unknown) => e);
+    const exists = connector
+      .mailbox_exists({ tenant_id: 't', mailbox_id: 'owner-id' })
+      .catch((e: unknown) => e);
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(await exists).toMatchObject({ statusCode: 401 });
@@ -79,7 +81,9 @@ describe('a Graph 401 on a restore write', () => {
     const graph = graph_rejecting_first_token({ id: 'msg-1' });
     const connector = new GraphRestoreConnector(graph.client as unknown as Client);
 
-    const created = connector.create_message('t', OWNER, 'folder-1', { subject: 's' });
+    const created = connector.create_message({ tenant_id: 't', mailbox_id: OWNER }, 'folder-1', {
+      subject: 's',
+    });
     await vi.advanceTimersByTimeAsync(5_000);
 
     await expect(created).resolves.toBe('msg-1');
@@ -91,7 +95,7 @@ describe('a Graph 401 on a restore write', () => {
     const connector = new GraphRestoreConnector(graph.client as unknown as Client);
 
     const created = connector
-      .create_message('t', OWNER, 'folder-1', { subject: 's' })
+      .create_message({ tenant_id: 't', mailbox_id: OWNER }, 'folder-1', { subject: 's' })
       .catch((e: unknown) => e);
     await vi.advanceTimersByTimeAsync(5_000);
 

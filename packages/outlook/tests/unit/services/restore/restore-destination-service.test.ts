@@ -21,7 +21,7 @@ describe('RestoreService destination', () => {
     const manifest = make_manifest([make_entry('msg-1', 'f1'), make_entry('msg-2', 'f2')]);
     vi.mocked(harness.mock_manifests.find_by_snapshot).mockResolvedValue(manifest);
     vi.mocked(harness.mock_manifests.list_by_owner).mockResolvedValue([manifest]);
-    vi.mocked(harness.mock_restore.create_mail_folder).mockImplementation(async (_t, _o, name) =>
+    vi.mocked(harness.mock_restore.create_mail_folder).mockImplementation(async (_mailbox, name) =>
       folder(`new-${name}`, name),
     );
   });
@@ -34,7 +34,7 @@ describe('RestoreService destination', () => {
     expect(result.restore_folder_name).toBe('Recovered/2026-03');
     expect(result.restored_count).toBe(2);
     const created = vi.mocked(harness.mock_restore.create_mail_folder).mock.calls;
-    expect(created.map(([, , name, parent]) => [name, parent])).toEqual([
+    expect(created.map(([, name, parent]) => [name, parent])).toEqual([
       ['Recovered', undefined],
       ['2026-03', 'new-Recovered'],
       ['Inbox', 'new-2026-03'],
@@ -44,7 +44,7 @@ describe('RestoreService destination', () => {
 
   it('restores into existing source folders on a repeat run instead of failing', async () => {
     vi.mocked(harness.mock_restore.find_child_mail_folder).mockImplementation(
-      async (_t, _o, name, parent) => {
+      async (_mailbox, name, parent) => {
         if (parent === undefined && name === 'Recovered') return folder('rec', 'Recovered');
         if (parent === 'rec' && name === 'Inbox') return folder('rec-inbox', 'Inbox');
         return undefined;
@@ -61,7 +61,7 @@ describe('RestoreService destination', () => {
       'rec-inbox',
     ]);
     const created = vi.mocked(harness.mock_restore.create_mail_folder).mock.calls;
-    expect(created.map(([, , name]) => name)).toEqual(['Sent']);
+    expect(created.map(([, name]) => name)).toEqual(['Sent']);
   });
 
   it('restores a single message under the destination', async () => {

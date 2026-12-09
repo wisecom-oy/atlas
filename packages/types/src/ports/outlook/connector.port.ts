@@ -4,6 +4,7 @@ import type {
   MailAddress,
   MailboxPurpose,
 } from '@/domain/outlook/manifest';
+import type { MailboxRef } from '@/ports/shared/mailbox-ref.port';
 
 /**
  * Graph well-known mail folder names Atlas records on {@link MailFolder}.
@@ -153,24 +154,24 @@ export interface MessageAttachment {
   readonly content_id: string;
 }
 
+/**
+ * Graph reads of one mailbox's mail. Every method but `list_mailboxes` takes the mailbox as a
+ * {@link MailboxRef}, followed by the folder or message it reads.
+ */
 export interface MailboxConnector {
   list_mailboxes(tenant_id: string): Promise<string[]>;
 
   /** Returns true if the mailbox exists in the tenant, false otherwise. */
-  mailbox_exists(tenant_id: string, owner_id: string): Promise<boolean>;
+  mailbox_exists(mailbox: MailboxRef): Promise<boolean>;
 
   /**
    * Resolves the mailbox purpose (user/shared/...) via mailboxSettings.
    * Optional: absent or resolving undefined means unknown; callers must treat both the same.
    */
   // ponytail: optional method — keeps ~10 existing MailboxConnector test literals compiling; make it required if a second caller ever needs it guaranteed
-  get_mailbox_purpose?(tenant_id: string, owner_id: string): Promise<MailboxPurpose | undefined>;
+  get_mailbox_purpose?(mailbox: MailboxRef): Promise<MailboxPurpose | undefined>;
 
-  list_mail_folders(
-    tenant_id: string,
-    owner_id: string,
-    options?: MailFolderListOptions,
-  ): Promise<MailFolder[]>;
+  list_mail_folders(mailbox: MailboxRef, options?: MailFolderListOptions): Promise<MailFolder[]>;
 
   /**
    * Fetches messages changed since the previous delta link.
@@ -181,15 +182,14 @@ export interface MailboxConnector {
    * stay in `removed_ids`.
    */
   fetch_delta(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     folder_id: string,
     prev_delta_link?: string | undefined,
     on_page?: DeltaPageCallback | undefined,
     page_size?: number | undefined,
   ): Promise<DeltaSyncResult>;
 
-  fetch_message(tenant_id: string, owner_id: string, message_id: string): Promise<MailMessage>;
+  fetch_message(mailbox: MailboxRef, message_id: string): Promise<MailMessage>;
 
   /**
    * Fetches the message's RFC 5322 MIME via `GET /messages/{id}/$value` — the
@@ -205,7 +205,7 @@ export interface MailboxConnector {
    * that stayed empty. Never resolves an empty buffer (issue #848).
    */
   // ponytail: optional method — keeps existing MailboxConnector test literals compiling; make it required when a second caller needs it guaranteed
-  fetch_mime?(tenant_id: string, owner_id: string, message_id: string): Promise<Buffer | undefined>;
+  fetch_mime?(mailbox: MailboxRef, message_id: string): Promise<Buffer | undefined>;
 
   /**
    * Fetches the Outlook reaction and pin properties, which neither MIME nor the delta payload
@@ -215,15 +215,10 @@ export interface MailboxConnector {
    */
   // ponytail: optional for the same reason as fetch_mime
   fetch_extended_properties?(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     message_ids: readonly string[],
   ): Promise<Map<string, MessageExtendedProperties> | undefined>;
 
   /** Fetches file attachments for a message, decoding contentBytes from base64. */
-  fetch_attachments(
-    tenant_id: string,
-    owner_id: string,
-    message_id: string,
-  ): Promise<MessageAttachment[]>;
+  fetch_attachments(mailbox: MailboxRef, message_id: string): Promise<MessageAttachment[]>;
 }

@@ -5,7 +5,11 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
-import { UploadCommitUnknownError, type RestoreConnector } from '@wisecom/atlas-types';
+import {
+  UploadCommitUnknownError,
+  type MailboxRef,
+  type RestoreConnector,
+} from '@wisecom/atlas-types';
 import { restore_parsed_attachments } from '@/services/restore/restore-attachment-writer';
 import type { MimeAttachment } from '@/services/shared/mime-message-parser';
 
@@ -25,7 +29,7 @@ const ATTACHMENTS = ['a.pdf', 'b.pdf', 'c.pdf'].map((name): MimeAttachment => ({
 /** A connector whose `add_attachment` runs `add` for each attachment in turn. */
 function connector_adding(add: (name: string) => Promise<void>): RestoreConnector {
   return {
-    add_attachment: vi.fn((_t: string, _o: string, _m: string, att: { name: string }) =>
+    add_attachment: vi.fn((_mailbox: MailboxRef, _m: string, att: { name: string }) =>
       add(att.name),
     ),
   } as unknown as RestoreConnector;

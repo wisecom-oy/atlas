@@ -27,9 +27,9 @@ describe('RateLimitedGraphConnector.list_mail_folders', () => {
     const connector = wrap({ list_mail_folders } as unknown as MailboxConnector);
     const options = { exclude_junk: true, include_recoverable_items: true, on_excluded: vi.fn() };
 
-    await connector.list_mail_folders('t', 'o', options);
+    await connector.list_mail_folders({ tenant_id: 't', mailbox_id: 'o' }, options);
 
-    expect(list_mail_folders).toHaveBeenCalledWith('t', 'o', options);
+    expect(list_mail_folders).toHaveBeenCalledWith({ tenant_id: 't', mailbox_id: 'o' }, options);
     connector.shutdown();
   });
 });
@@ -43,8 +43,10 @@ describe('RateLimitedGraphConnector.fetch_extended_properties', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const connector = wrap({} as MailboxConnector);
 
-    await expect(connector.fetch_extended_properties('t', 'o', ['m1'])).resolves.toBeUndefined();
-    await connector.fetch_extended_properties('t', 'o', ['m2']);
+    await expect(
+      connector.fetch_extended_properties({ tenant_id: 't', mailbox_id: 'o' }, ['m1']),
+    ).resolves.toBeUndefined();
+    await connector.fetch_extended_properties({ tenant_id: 't', mailbox_id: 'o' }, ['m2']);
 
     expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('reactions'));

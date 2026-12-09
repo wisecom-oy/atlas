@@ -54,7 +54,9 @@ describe('GraphMailboxConnector.mailbox_exists', () => {
       return { id: OWNER };
     });
 
-    await expect(settle(connector.mailbox_exists('tenant-1', OWNER))).resolves.toBe(true);
+    await expect(
+      settle(connector.mailbox_exists({ tenant_id: 'tenant-1', mailbox_id: OWNER })),
+    ).resolves.toBe(true);
     expect(calls.map((call) => call.url)).toEqual([USER, USER]);
   });
 
@@ -63,7 +65,9 @@ describe('GraphMailboxConnector.mailbox_exists', () => {
       throw graph_error(404, 'Request_ResourceNotFound');
     });
 
-    await expect(settle(connector.mailbox_exists('tenant-1', OWNER))).resolves.toBe(false);
+    await expect(
+      settle(connector.mailbox_exists({ tenant_id: 'tenant-1', mailbox_id: OWNER })),
+    ).resolves.toBe(false);
     expect(calls).toHaveLength(3);
   });
 
@@ -72,7 +76,9 @@ describe('GraphMailboxConnector.mailbox_exists', () => {
       throw graph_error(404, 'Request_ResourceNotFound');
     });
 
-    const outcome = (await settle(assert_mailbox_exists(connector, 'tenant-1', OWNER))) as {
+    const outcome = (await settle(
+      assert_mailbox_exists(connector, { tenant_id: 'tenant-1', mailbox_id: OWNER }),
+    )) as {
       error: unknown;
     };
 
@@ -85,7 +91,9 @@ describe('GraphMailboxConnector.mailbox_exists', () => {
       throw graph_error(403, 'Authorization_RequestDenied');
     });
 
-    const outcome = (await settle(connector.mailbox_exists('tenant-1', OWNER))) as {
+    const outcome = (await settle(
+      connector.mailbox_exists({ tenant_id: 'tenant-1', mailbox_id: OWNER }),
+    )) as {
       error: unknown;
     };
 

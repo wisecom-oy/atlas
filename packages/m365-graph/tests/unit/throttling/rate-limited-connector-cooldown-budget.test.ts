@@ -45,7 +45,7 @@ function build(list: () => Promise<unknown>, window?: number): void {
 function list_and_time() {
   const started = Date.now();
   const state: { settled_after_ms?: number; error?: unknown } = {};
-  void connector.list_mail_folders('t', MAILBOX).then(
+  void connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX }).then(
     () => (state.settled_after_ms = Date.now() - started),
     (err: unknown) => Object.assign(state, { settled_after_ms: Date.now() - started, error: err }),
   );
@@ -105,7 +105,7 @@ describe('RateLimitedGraphConnector cooldown wait before the send (issue #884)',
     });
     throttle.raise('outlook', 30_000, SCOPE);
 
-    void connector.list_mail_folders('t', MAILBOX);
+    void connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX });
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(charged[0]).toBeGreaterThanOrEqual(30_000);
@@ -120,8 +120,8 @@ describe('RateLimitedGraphConnector cooldown wait before the send (issue #884)',
       return [];
     }, 1);
 
-    await connector.list_mail_folders('t', MAILBOX);
-    void connector.list_mail_folders('t', MAILBOX);
+    await connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX });
+    void connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX });
     await vi.advanceTimersByTimeAsync(WINDOW_MS + 1_000);
 
     expect(charged).toEqual([0, 0]);

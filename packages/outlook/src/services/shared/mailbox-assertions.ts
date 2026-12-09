@@ -1,16 +1,15 @@
-import type { MailboxConnector } from '@wisecom/atlas-types';
+import type { MailboxConnector, MailboxRef } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
 
 /** Fails fast if the mailbox does not exist in the tenant. */
 export async function assert_mailbox_exists(
   connector: MailboxConnector,
-  tenant_id: string,
-  owner_id: string,
+  mailbox: MailboxRef,
 ): Promise<void> {
-  const exists = await connector.mailbox_exists(tenant_id, owner_id);
+  const exists = await connector.mailbox_exists(mailbox);
   if (!exists) {
     throw new NotFoundError(
-      `Mailbox "${owner_id}" does not exist in the tenant. ` +
+      `Mailbox "${mailbox.mailbox_id}" does not exist in the tenant. ` +
         `Verify the email address and try again.`,
     );
   }

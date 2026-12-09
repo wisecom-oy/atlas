@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
+import type { MailboxRef } from '@wisecom/atlas-types/ports/shared/mailbox-ref.port';
 import { RateLimitedGraphConnector } from '@/throttling/rate-limited-graph-connector.adapter';
 import { with_graph_retry } from '@/retry/graph-request-error-handler';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
@@ -17,9 +18,9 @@ function throttled(): Error {
 function connector_throttling_only(owner_to_throttle: string): RateLimitedGraphConnector {
   let throttled_once = false;
   const inner = {
-    list_mail_folders: async (_tenant: string, owner: string) =>
+    list_mail_folders: async (mailbox: MailboxRef) =>
       with_graph_retry(async () => {
-        if (owner === owner_to_throttle && !throttled_once) {
+        if (mailbox.mailbox_id === owner_to_throttle && !throttled_once) {
           throttled_once = true;
           throw throttled();
         }
@@ -45,11 +46,13 @@ describe('RateLimitedGraphConnector per-mailbox throttle scope', () => {
   it('does not delay mailbox B while mailbox A waits out its 429', async () => {
     const connector = connector_throttling_only('Mailbox-A');
 
-    const a = connector.list_mail_folders('t', 'Mailbox-A');
+    const a = connector.list_mail_folders({ tenant_id: 't', mailbox_id: 'Mailbox-A' });
     await vi.advanceTimersByTimeAsync(0);
 
     let b_done = false;
-    void connector.list_mail_folders('t', 'mailbox-b').then(() => (b_done = true));
+    void connector
+      .list_mail_folders({ tenant_id: 't', mailbox_id: 'mailbox-b' })
+      .then(() => (b_done = true));
     await vi.advanceTimersByTimeAsync(0);
     expect(b_done).toBe(true);
 
@@ -85,7 +88,7 @@ describe('RateLimitedGraphConnector per-mailbox throttle scope', () => {
       throttle,
     );
 
-    const exists = connector.mailbox_exists('t', 'Mailbox-A');
+    const exists = connector.mailbox_exists({ tenant_id: 't', mailbox_id: 'Mailbox-A' });
     await vi.advanceTimersByTimeAsync(60_000);
 
     await expect(exists).resolves.toBe(true);

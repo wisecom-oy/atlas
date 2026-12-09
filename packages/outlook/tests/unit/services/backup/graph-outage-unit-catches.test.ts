@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GraphUnavailableError, ThrottledError } from '@wisecom/atlas-types';
-import type { MailboxConnector, ManifestEntry, TenantContext } from '@wisecom/atlas-types';
+import type {
+  MailboxConnector,
+  MailboxRef,
+  ManifestEntry,
+  TenantContext,
+} from '@wisecom/atlas-types';
 import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import {
   capture_mime_payload,
@@ -125,7 +130,7 @@ describe('flush_pending_attachments', () => {
   });
 
   it("still records an attachment failure of the message's own and finishes", async () => {
-    const fetch_attachments = vi.fn(async (_t: string, _o: string, message_id: string) => {
+    const fetch_attachments = vi.fn(async (_mailbox: MailboxRef, message_id: string) => {
       if (message_id === 'msg-1') throw NOT_FOUND;
       return [];
     });

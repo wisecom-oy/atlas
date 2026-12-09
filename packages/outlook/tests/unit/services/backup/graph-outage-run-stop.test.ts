@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GraphUnavailableError } from '@wisecom/atlas-types';
-import type { MailboxDeltaCursor, Manifest } from '@wisecom/atlas-types';
+import type { MailboxDeltaCursor, MailboxRef, Manifest } from '@wisecom/atlas-types';
 import {
   ATTEMPTS_PER_RETRY_CHAIN,
   GraphOutageFault,
@@ -95,12 +95,14 @@ describe('an Outlook backup under a whole-run Graph outage', () => {
   });
 
   it('spends one retry budget across every folder, commits the finished folder, and rejects', async () => {
-    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(async (_t, _o, folder_id) => {
-      if (folder_id === 'folder-1') {
-        return make_delta([make_message('msg-1', '{"id":"msg-1"}')], NEXT_LINK);
-      }
-      return with_graph_retry(graph.send);
-    });
+    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, folder_id) => {
+        if (folder_id === 'folder-1') {
+          return make_delta([make_message('msg-1', '{"id":"msg-1"}')], NEXT_LINK);
+        }
+        return with_graph_retry(graph.send);
+      },
+    );
 
     const outcome = await run_backup(harness);
 
@@ -113,13 +115,15 @@ describe('an Outlook backup under a whole-run Graph outage', () => {
   });
 
   it('fails the folder on an exhausted MIME read instead of storing JSON stand-ins', async () => {
-    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(async (_t, _o, folder_id) => {
-      if (folder_id !== 'folder-1') return with_graph_retry(graph.send);
-      const page = ['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5', 'msg-6'].map((id) =>
-        make_message(id, `{"id":"${id}"}`),
-      );
-      return make_delta(page, NEXT_LINK);
-    });
+    vi.mocked(harness.mock_connector.fetch_delta).mockImplementation(
+      async (_mailbox, folder_id) => {
+        if (folder_id !== 'folder-1') return with_graph_retry(graph.send);
+        const page = ['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5', 'msg-6'].map((id) =>
+          make_message(id, `{"id":"${id}"}`),
+        );
+        return make_delta(page, NEXT_LINK);
+      },
+    );
     harness.mock_connector.fetch_mime = vi.fn(async (): Promise<Buffer | undefined> =>
       with_graph_retry(graph.send),
     );
@@ -142,7 +146,7 @@ describe('an Outlook backup under a whole-run Graph outage', () => {
     vi.mocked(harness.mock_connector.fetch_delta).mockResolvedValue(
       make_delta([make_message('msg-1', '{}'), make_message('msg-2', '{}')], NEXT_LINK),
     );
-    harness.mock_connector.fetch_mime = vi.fn(async (_t: string, _o: string, id: string) => {
+    harness.mock_connector.fetch_mime = vi.fn(async (_mailbox: MailboxRef, id: string) => {
       if (id === 'msg-1') throw Object.assign(new Error('Not Found'), { statusCode: 404 });
       return MIME;
     });

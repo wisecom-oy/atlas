@@ -71,9 +71,11 @@ describe('Graph cooldown notice (issue #880)', () => {
   it('announces a mailbox cooldown once, with its cause and end, for ten parked requests', async () => {
     const connector = connector_listing_with(throttled_once('600'));
 
-    const first = connector.list_mail_folders('t', MAILBOX);
+    const first = connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX });
     await vi.advanceTimersByTimeAsync(1_000);
-    const parked = Array.from({ length: 9 }, () => connector.list_mail_folders('t', MAILBOX));
+    const parked = Array.from({ length: 9 }, () =>
+      connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX }),
+    );
     await vi.advanceTimersByTimeAsync(700_000);
     await Promise.all([first, ...parked]);
 
@@ -91,7 +93,7 @@ describe('Graph cooldown notice (issue #880)', () => {
   it('does not name a mailbox known only by its address', async () => {
     const connector = connector_listing_with(throttled_once('600'));
 
-    const listing = connector.list_mail_folders('t', ADDRESS);
+    const listing = connector.list_mail_folders({ tenant_id: 't', mailbox_id: ADDRESS });
     await vi.advanceTimersByTimeAsync(700_000);
     await listing;
 
@@ -105,7 +107,9 @@ describe('Graph cooldown notice (issue #880)', () => {
   it('names a Retry-After above the cap and the hour actually waited', async () => {
     const connector = connector_listing_with(throttled_once('4000'));
 
-    const listing = connector.list_mail_folders('t', MAILBOX).catch(() => undefined);
+    const listing = connector
+      .list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX })
+      .catch(() => undefined);
     await vi.advanceTimersByTimeAsync(0);
     await listing;
 
@@ -138,7 +142,7 @@ describe('Graph cooldown notice (issue #880)', () => {
       .mockResolvedValue([]);
     const connector = connector_listing_with(send);
 
-    const listing = connector.list_mail_folders('t', MAILBOX);
+    const listing = connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX });
     await vi.advanceTimersByTimeAsync(60_000);
     await listing;
 
@@ -167,7 +171,7 @@ describe('Graph cooldown notice (issue #880)', () => {
     const connector = connector_listing_with(throttled_once('600'));
 
     const listing = run_with_log_scope({ sink, fields: { tenant_id: 't' } }, () =>
-      connector.list_mail_folders('t', MAILBOX),
+      connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX }),
     );
     await vi.advanceTimersByTimeAsync(700_000);
     await listing;

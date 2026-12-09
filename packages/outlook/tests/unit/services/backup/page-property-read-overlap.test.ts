@@ -33,7 +33,7 @@ function connector_with_held_property_read(fetch_mime: MailboxConnector['fetch_m
   const property_read = deferred<Properties>();
   const connector: Partial<MailboxConnector> = {
     fetch_extended_properties: () => property_read.promise,
-    fetch_delta: async (_tenant, _owner, _folder, _link, on_page) => {
+    fetch_delta: async (_mailbox, _folder, _link, on_page) => {
       await on_page?.(1, PAGE.length, PAGE);
       return streamed_round();
     },
@@ -46,7 +46,7 @@ describe('reading a page reactions and pins beside its message captures', () => 
   it('stores the messages while the property read is still in flight', async () => {
     const { ctx, objects } = stub_tenant_context();
     const { connector, property_read } = connector_with_held_property_read(
-      async (_tenant, _owner, message_id) => mime_of(message_id),
+      async (_mailbox, message_id) => mime_of(message_id),
     );
     let finished = false;
     const syncing = sync_single_folder(folder_sync_params(ctx, connector)).finally(
@@ -95,7 +95,7 @@ describe('reading a page reactions and pins beside its message captures', () => 
     const full = new StorageFullError();
     ctx.storage.put = vi.fn().mockRejectedValue(full);
     const { connector, property_read } = connector_with_held_property_read(
-      async (_tenant, _owner, message_id) => mime_of(message_id),
+      async (_mailbox, message_id) => mime_of(message_id),
     );
     const outcome = sync_single_folder(folder_sync_params(ctx, connector)).catch(
       (err: unknown) => err,

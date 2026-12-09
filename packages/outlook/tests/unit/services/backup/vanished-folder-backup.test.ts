@@ -55,7 +55,7 @@ function harness_resuming_from_old_links(): MailboxSyncHarness {
 
 /** The connector's listing when "Example Folder" vanished between its parent and child listing. */
 function list_with_vanished_folder(harness: MailboxSyncHarness): void {
-  vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(async (_t, _o, opts) => {
+  vi.mocked(harness.mock_connector.list_mail_folders).mockImplementation(async (_mailbox, opts) => {
     opts?.on_excluded?.({ folder_path: 'Example Folder', reason: 'deleted-during-listing' });
     return [INBOX, SENT];
   });

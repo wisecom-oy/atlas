@@ -20,6 +20,7 @@ import {
   resolve_backup_folders,
   type ResolvedBackupFolders,
 } from '@/services/shared/folder-selector';
+import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
 /** The ports a mailbox backup reads its starting state through. */
 export interface MailboxSyncSources extends MailboxRunPersistence {
@@ -52,8 +53,9 @@ export async function resolve_mailbox_sync_plan(
   options: SyncOptions,
 ): Promise<MailboxSyncPlan> {
   const { tenant_id, owner_id } = mailbox;
-  await assert_mailbox_exists(sources.connector, tenant_id, owner_id);
-  const mailbox_purpose = await sources.connector.get_mailbox_purpose?.(tenant_id, owner_id);
+  const mailbox_ref = owner_mailbox_ref(mailbox);
+  await assert_mailbox_exists(sources.connector, mailbox_ref);
+  const mailbox_purpose = await sources.connector.get_mailbox_purpose?.(mailbox_ref);
   const folder_selection = await resolve_backup_folders(
     sources.connector,
     { tenant_id, owner_id },
