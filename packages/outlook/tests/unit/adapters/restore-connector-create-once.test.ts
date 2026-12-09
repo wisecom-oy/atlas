@@ -41,7 +41,7 @@ describe('GraphRestoreConnector create_message after an ambiguous failure', () =
     });
 
     const outcome = connector
-      .create_message('t', OWNER, 'folder-1', { subject: 'Marker' })
+      .create_message({ tenant_id: 't', mailbox_id: OWNER }, 'folder-1', { subject: 'Marker' })
       .catch((e: unknown) => e);
     await vi.advanceTimersByTimeAsync(600_000);
 
@@ -58,7 +58,7 @@ describe('GraphRestoreConnector create_message after an ambiguous failure', () =
     );
 
     const outcome = connector
-      .create_message('t', OWNER, 'folder-1', { subject: 'Marker' })
+      .create_message({ tenant_id: 't', mailbox_id: OWNER }, 'folder-1', { subject: 'Marker' })
       .catch((e: unknown) => e);
     await vi.advanceTimersByTimeAsync(600_000);
 
@@ -84,7 +84,9 @@ describe('GraphRestoreConnector create_message after an ambiguous failure', () =
     });
     const connector = new GraphRestoreConnector(graph.client as unknown as Client);
 
-    const outcome = connector.create_message('t', OWNER, 'folder-1', { subject: 'Marker' });
+    const outcome = connector.create_message({ tenant_id: 't', mailbox_id: OWNER }, 'folder-1', {
+      subject: 'Marker',
+    });
     await vi.advanceTimersByTimeAsync(5_000);
 
     await expect(outcome).resolves.toBe('msg-1');
@@ -97,7 +99,7 @@ describe('GraphRestoreConnector create_message after an ambiguous failure', () =
     });
 
     const outcome = connector
-      .add_attachment('t', OWNER, 'msg-1', {
+      .add_attachment({ tenant_id: 't', mailbox_id: OWNER }, 'msg-1', {
         name: 'note.txt',
         content_type: 'text/plain',
         content: Buffer.from('hello'),

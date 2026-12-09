@@ -54,7 +54,9 @@ describe('RateLimitedGraphConnector throttle warning', () => {
     const send = vi.fn(() => Promise.reject(throttled('3700')));
     wrap(() => with_graph_retry(send));
 
-    const failure = await connector.list_mail_folders('t', MAILBOX).catch((err: unknown) => err);
+    const failure = await connector
+      .list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX })
+      .catch((err: unknown) => err);
 
     expect(failure).toBeInstanceOf(ThrottledError);
     expect(is_retry_after_above_cap_error(failure)).toBe(true);
@@ -68,7 +70,9 @@ describe('RateLimitedGraphConnector throttle warning', () => {
     const exhausted = new ThrottledError('kept throttling after 12 retries', 30_000);
     wrap(() => Promise.reject(exhausted));
 
-    await expect(connector.list_mail_folders('t', MAILBOX)).rejects.toBe(exhausted);
+    await expect(connector.list_mail_folders({ tenant_id: 't', mailbox_id: MAILBOX })).rejects.toBe(
+      exhausted,
+    );
 
     expect(warn).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('through the retry budget'));

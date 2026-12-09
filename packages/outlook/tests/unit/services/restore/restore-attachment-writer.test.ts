@@ -100,8 +100,7 @@ describe('restore_entry_attachments', () => {
     expect(ctx.storage.get).toHaveBeenCalledWith('attachments/user/sha256hash');
     expect(ctx.decrypt).toHaveBeenCalled();
     expect(connector.add_attachment).toHaveBeenCalledWith(
-      'tenant',
-      'user@test.com',
+      { tenant_id: 'tenant', mailbox_id: 'user@test.com' },
       'new-msg-1',
       expect.objectContaining({ name: 'report.pdf', content_type: 'application/pdf' }),
     );
@@ -165,8 +164,7 @@ describe('restore_entry_attachments', () => {
     );
 
     expect(connector.add_attachment).toHaveBeenCalledWith(
-      'tenant',
-      'user@test.com',
+      { tenant_id: 'tenant', mailbox_id: 'user@test.com' },
       'msg-1',
       expect.objectContaining({ content_id: 'image001.png@01DA3B2F.5A7E8990' }),
     );

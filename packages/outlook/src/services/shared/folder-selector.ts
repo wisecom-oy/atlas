@@ -8,6 +8,7 @@ import { trim_slashes } from '@wisecom/atlas-core/services/shared/trim-slashes';
 import { NotFoundError } from '@wisecom/atlas-types';
 import type { ExcludedFolder, MailboxConnector, MailFolder } from '@wisecom/atlas-types';
 import type { SourceMailbox } from '@/services/shared/mailbox-entry-resolver';
+import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
 /** The fields a folder selector reads: the folder's path and its well-known role, if any. */
 export type SelectableFolder = Pick<MailFolder, 'folder_id' | 'folder_path' | 'well_known_name'>;
@@ -143,7 +144,7 @@ export async function resolve_backup_folders(
   },
 ): Promise<ResolvedBackupFolders> {
   const excluded: ExcludedFolder[] = [];
-  const all_folders = await connector.list_mail_folders(mailbox.tenant_id, mailbox.owner_id, {
+  const all_folders = await connector.list_mail_folders(owner_mailbox_ref(mailbox), {
     ...(options.exclude_junk === true ? { exclude_junk: true } : {}),
     ...(options.include_recoverable_items === true ? { include_recoverable_items: true } : {}),
     on_excluded: (folder) => excluded.push(folder),

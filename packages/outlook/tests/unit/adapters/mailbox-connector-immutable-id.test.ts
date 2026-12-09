@@ -31,7 +31,7 @@ describe('GraphMailboxConnector - immutable message IDs (issue #48)', () => {
       '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=next',
     });
 
-    await connector.fetch_delta('t', 'owner-1', 'folder-1');
+    await connector.fetch_delta({ tenant_id: 't', mailbox_id: 'owner-1' }, 'folder-1');
 
     const headers = prefer_headers_sent(mock_client);
     expect(headers).toHaveLength(1);
@@ -45,7 +45,11 @@ describe('GraphMailboxConnector - immutable message IDs (issue #48)', () => {
       '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=next',
     });
 
-    await connector.fetch_delta('t', 'owner-1', 'folder-1', 'https://saved-delta-link');
+    await connector.fetch_delta(
+      { tenant_id: 't', mailbox_id: 'owner-1' },
+      'folder-1',
+      'https://saved-delta-link',
+    );
 
     const headers = prefer_headers_sent(mock_client);
     expect(headers).toHaveLength(1);
@@ -55,7 +59,7 @@ describe('GraphMailboxConnector - immutable message IDs (issue #48)', () => {
   it('sends IdType=ImmutableId when fetching a single message by ID', async () => {
     mock_client._chain.get.mockResolvedValueOnce({ id: 'msg-1' });
 
-    await connector.fetch_message('t', 'owner-1', 'msg-1');
+    await connector.fetch_message({ tenant_id: 't', mailbox_id: 'owner-1' }, 'msg-1');
 
     const headers = prefer_headers_sent(mock_client);
     expect(headers).toHaveLength(1);
@@ -65,7 +69,7 @@ describe('GraphMailboxConnector - immutable message IDs (issue #48)', () => {
   it('sends IdType=ImmutableId when listing attachments for a message', async () => {
     mock_client._chain.get.mockResolvedValueOnce({ value: [] });
 
-    await connector.fetch_attachments('t', 'owner-1', 'msg-1');
+    await connector.fetch_attachments({ tenant_id: 't', mailbox_id: 'owner-1' }, 'msg-1');
 
     const headers = prefer_headers_sent(mock_client);
     expect(headers).toHaveLength(1);

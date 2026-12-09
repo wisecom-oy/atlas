@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthError, MailboxNotLicensedError, MimeUnavailableError } from '@wisecom/atlas-types';
-import type { MailboxDeltaCursor, Manifest, ManifestEntry, SyncResult } from '@wisecom/atlas-types';
+import type {
+  MailboxDeltaCursor,
+  MailboxRef,
+  Manifest,
+  ManifestEntry,
+  SyncResult,
+} from '@wisecom/atlas-types';
 import { create_mailbox_sync_harness, make_delta, make_message } from './mailbox-sync.fixtures';
 import type { MailboxSyncHarness } from './mailbox-sync.fixtures';
 import { latest_readable } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
@@ -64,7 +70,7 @@ function entry_for(result: SyncResult, message_id: string): ManifestEntry | unde
 }
 
 function prev_link_of_last_delta(harness: MailboxSyncHarness): string | undefined {
-  return vi.mocked(harness.mock_connector.fetch_delta).mock.lastCall![3];
+  return vi.mocked(harness.mock_connector.fetch_delta).mock.lastCall![2];
 }
 
 describe('a per-message failure withholds the folder delta link', () => {
@@ -86,7 +92,7 @@ describe('a per-message failure withholds the folder delta link', () => {
     });
 
     it('keeps the JSON payload, names the folder, and captures the MIME on the next run', async () => {
-      harness.mock_connector.fetch_mime = vi.fn(async (_t: string, _o: string, id: string) => {
+      harness.mock_connector.fetch_mime = vi.fn(async (_mailbox: MailboxRef, id: string) => {
         if (id === 'msg-1') throw service_unavailable();
         return MIME;
       });
@@ -108,7 +114,7 @@ describe('a per-message failure withholds the folder delta link', () => {
     });
 
     it('withholds the link when $value came back empty, and the next run stores the MIME (issue #848)', async () => {
-      harness.mock_connector.fetch_mime = vi.fn(async (_t: string, _o: string, id: string) =>
+      harness.mock_connector.fetch_mime = vi.fn(async (_mailbox: MailboxRef, id: string) =>
         id === 'msg-1' ? Buffer.alloc(0) : MIME,
       );
       const first = await harness.service.sync_mailbox('t', OWNER);
@@ -142,7 +148,7 @@ describe('a per-message failure withholds the folder delta link', () => {
     });
 
     it('reports a MIME Exchange refuses for good as an error, yet advances the link and resumes from it (issue #812)', async () => {
-      harness.mock_connector.fetch_mime = vi.fn(async (_t: string, _o: string, id: string) => {
+      harness.mock_connector.fetch_mime = vi.fn(async (_mailbox: MailboxRef, id: string) => {
         if (id !== 'msg-1') return MIME;
         throw new MimeUnavailableError(
           'HTTP 500 -- ErrorMimeContentConversionFailed',

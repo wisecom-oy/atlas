@@ -6,7 +6,7 @@
 
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MailboxConnector, MailMessage } from '@wisecom/atlas-types';
+import type { MailboxConnector, MailboxRef, MailMessage } from '@wisecom/atlas-types';
 import { RateLimitedGraphConnector } from '@wisecom/atlas-m365-graph';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
@@ -34,7 +34,7 @@ function harness_with_mime_parked_on_cooldown(): MailboxSyncHarness {
   ]);
   const page: MailMessage[] = [make_message('m1', 'body')];
   vi.mocked(h.mock_connector.fetch_delta).mockImplementation(
-    async (_tenant, _owner, folder_id, _link, on_page) => {
+    async (_mailbox, folder_id, _link, on_page) => {
       if (folder_id === 'folder-1') return make_delta([], 'link-1');
       // The mailbox was throttled for an hour just before this folder's first MIME read.
       throttle.raise('outlook', HOUR_MS, { ownerId: OWNER });
@@ -48,8 +48,8 @@ function harness_with_mime_parked_on_cooldown(): MailboxSyncHarness {
     throttle,
   );
   const connector = h.mock_connector as MailboxConnector & { fetch_mime: unknown };
-  connector.fetch_mime = (tenant: string, owner: string, message_id: string) =>
-    limited.fetch_mime(tenant, owner, message_id);
+  connector.fetch_mime = (mailbox: MailboxRef, message_id: string) =>
+    limited.fetch_mime(mailbox, message_id);
   return h;
 }
 

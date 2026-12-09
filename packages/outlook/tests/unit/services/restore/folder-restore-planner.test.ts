@@ -5,13 +5,15 @@ import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 function make_restore_connector(): RestoreConnector {
   let counter = 0;
   return {
-    create_mail_folder: vi.fn(async (_t, _o, display_name: string, parent_folder_id?: string) => ({
-      folder_id: `new-${++counter}`,
-      display_name,
-      folder_path: display_name,
-      parent_folder_id,
-      total_item_count: 0,
-    })),
+    create_mail_folder: vi.fn(
+      async (_mailbox, display_name: string, parent_folder_id?: string) => ({
+        folder_id: `new-${++counter}`,
+        display_name,
+        folder_path: display_name,
+        parent_folder_id,
+        total_item_count: 0,
+      }),
+    ),
     create_message: vi.fn(),
     add_attachment: vi.fn(),
     create_upload_session: vi.fn(),
@@ -39,7 +41,7 @@ describe('ensure_subfolder', () => {
     );
 
     const calls = vi.mocked(connector.create_mail_folder).mock.calls;
-    expect(calls.map((c) => [c[2], c[3]])).toEqual([
+    expect(calls.map((c) => [c[1], c[2]])).toEqual([
       ['Inbox', 'root'],
       ['Projects', 'new-1'],
       ['2026', 'new-2'],
@@ -78,7 +80,7 @@ describe('ensure_subfolder', () => {
       'b',
     );
 
-    const names = vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[2]);
+    const names = vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[1]);
     expect(names).toEqual(['Inbox', 'Projects', '2025', '2026']);
   });
 
@@ -129,7 +131,7 @@ describe('ensure_subfolder', () => {
       'gone',
     );
 
-    expect(vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[2])).toEqual([
+    expect(vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[1])).toEqual([
       'Unknown',
     ]);
   });
@@ -152,6 +154,6 @@ describe('ensure_subfolder for Drafts', () => {
       'f-drafts',
     );
 
-    expect(vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[2])).toEqual(['Drafts']);
+    expect(vi.mocked(connector.create_mail_folder).mock.calls.map((c) => c[1])).toEqual(['Drafts']);
   });
 });

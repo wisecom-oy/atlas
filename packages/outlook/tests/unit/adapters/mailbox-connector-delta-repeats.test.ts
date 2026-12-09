@@ -29,7 +29,12 @@ async function hand_over(connector: GraphMailboxConnector, prev_link?: string) {
     handed_over.push(...page_messages.map((message) => message.message_id));
     return true;
   };
-  const result = await connector.fetch_delta('t', 'u', 'f-inbox', prev_link, on_page);
+  const result = await connector.fetch_delta(
+    { tenant_id: 't', mailbox_id: 'u' },
+    'f-inbox',
+    prev_link,
+    on_page,
+  );
   return { handed_over, removed_ids: result.removed_ids };
 }
 
@@ -65,7 +70,7 @@ describe('GraphMailboxConnector - a message listed more than once in a round (is
       [{ id: 'msg-2' }, { id: 'msg-1' }],
     );
 
-    const result = await connector.fetch_delta('t', 'u', 'f-inbox');
+    const result = await connector.fetch_delta({ tenant_id: 't', mailbox_id: 'u' }, 'f-inbox');
 
     expect(result.messages.map((message) => message.message_id)).toEqual(['msg-1', 'msg-2']);
   });
@@ -99,7 +104,7 @@ describe('GraphMailboxConnector - a message listed more than once in a round (is
   it('leaves out a message removed after it was listed when no page callback is given', async () => {
     serve_round(mock_client, [{ id: 'msg-1' }, { id: 'msg-2' }], [gone('msg-1')]);
 
-    const result = await connector.fetch_delta('t', 'u', 'f-inbox');
+    const result = await connector.fetch_delta({ tenant_id: 't', mailbox_id: 'u' }, 'f-inbox');
 
     expect(result.messages.map((message) => message.message_id)).toEqual(['msg-2']);
     expect(result.removed_ids).toEqual(['msg-1']);

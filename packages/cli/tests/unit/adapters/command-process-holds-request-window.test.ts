@@ -69,9 +69,9 @@ describe('request windows once a CLI command has ended', () => {
       container_with_mailbox_connector(one_token_connector),
     );
     const connector = container.get<RateLimitedGraphConnector>(MAILBOX_CONNECTOR_TOKEN);
-    await connector.fetch_mime(TENANT, MAILBOX, 'm1');
+    await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'm1');
     let parked_read_done = false;
-    void connector.fetch_mime(TENANT, MAILBOX, 'm2').then(() => {
+    void connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'm2').then(() => {
       parked_read_done = true;
     });
     await vi.advanceTimersByTimeAsync(0);

@@ -10,7 +10,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import type { MailboxConnector } from '@wisecom/atlas-types/ports/outlook/connector.port';
-import type { GraphOperation } from '@wisecom/atlas-types';
+import type { GraphOperation, MailboxRef } from '@wisecom/atlas-types';
 import { RateLimitedGraphConnector } from '@/throttling/rate-limited-graph-connector.adapter';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
 import { DefaultOwnerRateLimiterFactory } from '@wisecom/atlas-core/services/shared/graph-traffic/owner-rate-limiter';
@@ -62,7 +62,10 @@ describe('RateLimitedGraphConnector — operation labelling', () => {
 
   it('labels mailbox_exists as an identity call carrying the get RU cost', async () => {
     const seen: GraphOperation[] = [];
-    await make_rate_limited(make_capturing_stub(seen)).mailbox_exists('tenant', 'user@example.com');
+    await make_rate_limited(make_capturing_stub(seen)).mailbox_exists({
+      tenant_id: 'tenant',
+      mailbox_id: 'user@example.com',
+    });
 
     expect(seen[0]?.pool).toBe('identity');
     expect(seen[0]?.request_type).toBe('mailbox_exists');
@@ -71,10 +74,10 @@ describe('RateLimitedGraphConnector — operation labelling', () => {
 
   it('labels get_mailbox_purpose as an identity call', async () => {
     const seen: GraphOperation[] = [];
-    await make_rate_limited(make_capturing_stub(seen)).get_mailbox_purpose!(
-      'tenant',
-      'user@example.com',
-    );
+    await make_rate_limited(make_capturing_stub(seen)).get_mailbox_purpose!({
+      tenant_id: 'tenant',
+      mailbox_id: 'user@example.com',
+    });
 
     expect(seen[0]?.pool).toBe('identity');
     expect(seen[0]?.request_type).toBe('get_mailbox_purpose');
@@ -89,11 +92,9 @@ describe('RateLimitedGraphConnector — operation labelling', () => {
     const seen: GraphOperation[] = [];
     const connector = make_rate_limited(make_capturing_stub(seen));
 
-    await (connector[method as 'fetch_message'] as (...a: string[]) => Promise<unknown>)(
-      'tenant',
-      'user@example.com',
-      'id',
-    );
+    await (
+      connector[method as 'fetch_message'] as (mailbox: MailboxRef, id: string) => Promise<unknown>
+    )({ tenant_id: 'tenant', mailbox_id: 'user@example.com' }, 'id');
 
     expect(seen[0]?.pool).toBe('outlook');
     expect(seen[0]?.request_type).toBe(expected_type);

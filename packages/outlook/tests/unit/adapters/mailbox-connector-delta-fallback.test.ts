@@ -50,7 +50,12 @@ describe('GraphMailboxConnector - invalid delta link rejected mid-paging (issue 
       return true;
     };
 
-    const result = await connector.fetch_delta('t', 'u', 'f-inbox', STALE_LINK, on_page);
+    const result = await connector.fetch_delta(
+      { tenant_id: 't', mailbox_id: 'u' },
+      'f-inbox',
+      STALE_LINK,
+      on_page,
+    );
 
     expect(handed_over).toEqual(['msg-1', 'msg-2', 'msg-old']);
     expect(result.delta_reset).toBe(true);
@@ -60,7 +65,12 @@ describe('GraphMailboxConnector - invalid delta link rejected mid-paging (issue 
   it('keeps the removals read before the delta link was rejected', async () => {
     reject_stale_link_after_first_page(mock_client);
 
-    const result = await connector.fetch_delta('t', 'u', 'f-inbox', STALE_LINK, () => true);
+    const result = await connector.fetch_delta(
+      { tenant_id: 't', mailbox_id: 'u' },
+      'f-inbox',
+      STALE_LINK,
+      () => true,
+    );
 
     expect(result.removed_ids).toEqual(['msg-gone']);
   });
@@ -68,7 +78,11 @@ describe('GraphMailboxConnector - invalid delta link rejected mid-paging (issue 
   it('returns the re-enumeration once when no page callback is given', async () => {
     reject_stale_link_after_first_page(mock_client);
 
-    const result = await connector.fetch_delta('t', 'u', 'f-inbox', STALE_LINK);
+    const result = await connector.fetch_delta(
+      { tenant_id: 't', mailbox_id: 'u' },
+      'f-inbox',
+      STALE_LINK,
+    );
 
     expect(result.messages.map((message) => message.message_id)).toEqual([
       'msg-1',

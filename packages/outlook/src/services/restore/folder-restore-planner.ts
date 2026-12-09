@@ -8,7 +8,11 @@ import {
   select_folders,
   type SelectableFolder,
 } from '@/services/shared/folder-selector';
-import type { RestoreFolderTree, RestoreTarget } from '@/services/restore/mailbox-restore-run';
+import {
+  target_mailbox_ref,
+  type RestoreFolderTree,
+  type RestoreTarget,
+} from '@/services/restore/mailbox-restore-run';
 
 const UNKNOWN_FOLDER_NAME = 'Unknown';
 
@@ -17,7 +21,7 @@ export async function create_restore_root(target: RestoreTarget): Promise<MailFo
   const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const name = `Restore-${ts}`;
   logger.info(`Creating restore folder: ${name}`);
-  return target.restore_connector.create_mail_folder(target.tenant_id, target.target_mailbox, name);
+  return target.restore_connector.create_mail_folder(target_mailbox_ref(target), name);
 }
 
 /**
@@ -31,7 +35,7 @@ export async function ensure_subfolder(
   tree: RestoreFolderTree,
   original_folder_id: string,
 ): Promise<string> {
-  const { restore_connector, tenant_id, target_mailbox, folder_map, created_folders } = tree;
+  const { restore_connector, folder_map, created_folders } = tree;
   const cached = created_folders.get(original_folder_id);
   if (cached) return cached;
 
@@ -47,8 +51,7 @@ export async function ensure_subfolder(
       continue;
     }
     const folder = await restore_connector.create_mail_folder(
-      tenant_id,
-      target_mailbox,
+      target_mailbox_ref(tree),
       segment,
       parent_id,
     );

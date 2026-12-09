@@ -40,7 +40,9 @@ describe('GraphMailboxConnector.get_mailbox_purpose', () => {
   it('still resolves undefined when Graph refuses the lookup with 403', async () => {
     const connector = new GraphMailboxConnector(client_failing_with(FORBIDDEN).client);
 
-    await expect(connector.get_mailbox_purpose('t', 'owner-1')).resolves.toBeUndefined();
+    await expect(
+      connector.get_mailbox_purpose({ tenant_id: 't', mailbox_id: 'owner-1' }),
+    ).resolves.toBeUndefined();
   });
 
   it.each([
@@ -49,7 +51,9 @@ describe('GraphMailboxConnector.get_mailbox_purpose', () => {
   ])('rethrows an exhausted budget (%s) instead of swallowing it', async (_, err) => {
     const connector = new GraphMailboxConnector(client_failing_with(err).client);
 
-    await expect(connector.get_mailbox_purpose('t', 'owner-1')).rejects.toBe(err);
+    await expect(
+      connector.get_mailbox_purpose({ tenant_id: 't', mailbox_id: 'owner-1' }),
+    ).rejects.toBe(err);
   });
 });
 

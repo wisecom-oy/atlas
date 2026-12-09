@@ -15,6 +15,7 @@ import type {
   DeltaPageCallback,
   DeltaSyncResult,
   MailboxConnector,
+  MailboxRef,
   Manifest,
   MailFolder,
   MailMessage,
@@ -81,8 +82,7 @@ function make_streaming_fetch_delta(
 ) {
   return vi.fn(
     async (
-      _tenant: string,
-      _owner: string,
+      _mailbox: MailboxRef,
       _folder: string,
       _prev?: string,
       on_page?: DeltaPageCallback,

@@ -94,7 +94,7 @@ describe('Outlook backup cancelled during a Graph retry wait (issue #673)', () =
     const connector = h.mock_connector as MailboxConnector & { fetch_mime: unknown };
     connector.fetch_mime = vi.fn(graph_call_parked_in_retry_wait);
     vi.mocked(h.mock_connector.fetch_delta).mockImplementation(
-      async (_tenant, _owner, _folder, _link, on_page) => {
+      async (_mailbox, _folder, _link, on_page) => {
         await on_page?.(1, page.length, page);
         return make_delta([], 'new-link');
       },

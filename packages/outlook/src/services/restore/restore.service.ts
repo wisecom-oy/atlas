@@ -28,7 +28,10 @@ import {
   restore_message_run,
 } from '@/services/restore/single-message-restore-run';
 import { execute_restore_loop } from '@/services/restore/restore-loop-executor';
-import type { MailboxRestoreScope } from '@/services/restore/mailbox-restore-run';
+import {
+  target_mailbox_ref,
+  type MailboxRestoreScope,
+} from '@/services/restore/mailbox-restore-run';
 import { NoopTransferProgressReporter } from '@/services/shared/noop-transfer-progress-reporter';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
@@ -130,7 +133,7 @@ export class RestoreService implements RestoreUseCase {
   ): Promise<RestoreResult> {
     const { snapshot_id, options } = restore;
 
-    await assert_mailbox_exists(this._connector, restore.tenant_id, restore.target_mailbox);
+    await assert_mailbox_exists(this._connector, target_mailbox_ref(restore));
 
     if (entries.length === 0) {
       logger.warn('No entries to restore');
@@ -198,7 +201,10 @@ export class RestoreService implements RestoreUseCase {
   ): Promise<RestoreResult> {
     const target = options.target_mailbox?.toLowerCase() ?? owner_id;
 
-    await assert_mailbox_exists(this._connector, tenant_id, target);
+    await assert_mailbox_exists(
+      this._connector,
+      target_mailbox_ref({ tenant_id, target_mailbox: target }),
+    );
 
     const {
       manifests,

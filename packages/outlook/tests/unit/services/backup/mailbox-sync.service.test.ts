@@ -159,19 +159,16 @@ describe('MailboxSyncService', () => {
   it('lists mail folders from connector, collecting what it excludes', async () => {
     await service.sync_mailbox('t', 'user@test.com');
     expect(mock_connector.list_mail_folders).toHaveBeenCalledWith(
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       expect.objectContaining({ on_excluded: expect.any(Function) }),
     );
   });
 
   it('records excluded folders in the manifest and the summary', async () => {
-    vi.mocked(mock_connector.list_mail_folders).mockImplementation(
-      async (_tenant_id, _owner_id, options) => {
-        options?.on_excluded?.({ folder_path: 'Junk Email', reason: 'junk-excluded' });
-        return [];
-      },
-    );
+    vi.mocked(mock_connector.list_mail_folders).mockImplementation(async (_mailbox, options) => {
+      options?.on_excluded?.({ folder_path: 'Junk Email', reason: 'junk-excluded' });
+      return [];
+    });
 
     const result = await service.sync_mailbox('t', 'user@test.com', { exclude_junk: true });
 
@@ -210,16 +207,14 @@ describe('MailboxSyncService', () => {
 
     expect(mock_connector.fetch_delta).toHaveBeenCalledTimes(2);
     expect(mock_connector.fetch_delta).toHaveBeenCalledWith(
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'f1',
       undefined,
       expect.any(Function),
       undefined,
     );
     expect(mock_connector.fetch_delta).toHaveBeenCalledWith(
-      't',
-      'user@test.com',
+      { tenant_id: 't', mailbox_id: 'user@test.com' },
       'f2',
       undefined,
       expect.any(Function),
@@ -331,7 +326,7 @@ describe('MailboxSyncService', () => {
     await service.sync_mailbox('t', 'user@test.com', { folder_filter: ['inbox', 'Archive'] });
 
     expect(mock_connector.fetch_delta).toHaveBeenCalledTimes(2);
-    const called_ids = vi.mocked(mock_connector.fetch_delta).mock.calls.map((c) => c[2]);
+    const called_ids = vi.mocked(mock_connector.fetch_delta).mock.calls.map((c) => c[1]);
     expect(called_ids).toEqual(['f1', 'f3']);
   });
 

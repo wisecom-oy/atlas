@@ -67,7 +67,7 @@ function recording_factory(window_capacity: number): OwnerRateLimiterFactory {
 
 /** A delta read of `pages` pages, each one request, handing every page to `on_page`. */
 function paged_delta(pages: number): MailboxConnector['fetch_delta'] {
-  return async (_tenant, _owner, _folder, _link, on_page?: DeltaPageCallback) => {
+  return async (_mailbox, _folder, _link, on_page?: DeltaPageCallback) => {
     for (let page = 1; page <= pages; page++) {
       await send(`delta page ${page}`);
       if ((await on_page?.(page, page, [])) === false) break;
@@ -101,7 +101,12 @@ describe('RateLimitedGraphConnector request-window accounting', () => {
   it('charges every delta page after the first, which the call itself paid for', async () => {
     const connector = connector_over({ fetch_delta: paged_delta(3) });
 
-    await connector.fetch_delta(TENANT, MAILBOX, 'inbox', 'https://delta/previous', () => true);
+    await connector.fetch_delta(
+      { tenant_id: TENANT, mailbox_id: MAILBOX },
+      'inbox',
+      'https://delta/previous',
+      () => true,
+    );
 
     expect(sent).toEqual(['delta page 1', 'delta page 2', 'delta page 3']);
     expect(taken).toEqual(['acquire 1', 'charge 1', 'charge 1']);
@@ -115,7 +120,7 @@ describe('RateLimitedGraphConnector request-window accounting', () => {
       },
     });
 
-    await connector.fetch_mime(TENANT, MAILBOX, 'msg-1');
+    await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'msg-1');
 
     expect(taken).toEqual(['acquire 1']);
   });
@@ -131,7 +136,7 @@ describe('RateLimitedGraphConnector request-window accounting', () => {
         }),
     });
 
-    const reading = connector.fetch_mime(TENANT, MAILBOX, 'msg-1');
+    const reading = connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'msg-1');
     await vi.advanceTimersByTimeAsync(60_000);
     await reading;
 
@@ -148,10 +153,15 @@ describe('RateLimitedGraphConnector request-window accounting', () => {
       },
     });
 
-    await connector.fetch_delta(TENANT, MAILBOX, 'inbox', 'https://delta/previous', async () => {
-      await connector.fetch_mime(TENANT, MAILBOX, 'msg-1');
-      return true;
-    });
+    await connector.fetch_delta(
+      { tenant_id: TENANT, mailbox_id: MAILBOX },
+      'inbox',
+      'https://delta/previous',
+      async () => {
+        await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'msg-1');
+        return true;
+      },
+    );
 
     expect(sent).toEqual(['delta page 1', 'mime', 'delta page 2', 'mime']);
     // One token per request: the delta's first page, a MIME read, the second page, a MIME read.
@@ -163,7 +173,12 @@ describe('RateLimitedGraphConnector request-window accounting', () => {
 
     let done = false;
     const reading = connector
-      .fetch_delta(TENANT, MAILBOX, 'inbox', 'https://delta/previous', () => true)
+      .fetch_delta(
+        { tenant_id: TENANT, mailbox_id: MAILBOX },
+        'inbox',
+        'https://delta/previous',
+        () => true,
+      )
       .then(() => (done = true));
     await vi.advanceTimersByTimeAsync(WINDOW_MS - 1_000);
     expect(sent).toEqual(['delta page 1']);
@@ -180,7 +195,12 @@ describe('RateLimitedGraphConnector request-window accounting', () => {
     const stopped = new Error('Run interrupted by Ctrl+C');
 
     const reading = run_with_abort_signal(run.signal, () =>
-      connector.fetch_delta(TENANT, MAILBOX, 'inbox', 'https://delta/previous', () => true),
+      connector.fetch_delta(
+        { tenant_id: TENANT, mailbox_id: MAILBOX },
+        'inbox',
+        'https://delta/previous',
+        () => true,
+      ),
     ).catch((err: unknown) => err);
     await vi.advanceTimersByTimeAsync(1_000);
     run.abort(stopped);

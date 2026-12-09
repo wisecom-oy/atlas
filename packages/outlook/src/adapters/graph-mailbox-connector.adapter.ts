@@ -3,6 +3,7 @@ import type { Client } from '@microsoft/microsoft-graph-client';
 import type {
   MailboxConnector,
   MailboxPurpose,
+  MailboxRef,
   MailFolder,
   MailFolderListOptions,
   MailMessage,
@@ -63,9 +64,9 @@ export class GraphMailboxConnector implements MailboxConnector {
    * Checks whether a mailbox exists in the tenant via GET /users/{id}. A 404 is read again before
    * it is believed, since Graph answers one for a user whose directory replica lags (issue #862).
    */
-  async mailbox_exists(_tenant_id: string, owner_id: string): Promise<boolean> {
+  async mailbox_exists(mailbox: MailboxRef): Promise<boolean> {
     try {
-      return await read_user_exists(this._client, owner_id);
+      return await read_user_exists(this._client, mailbox.mailbox_id);
     } catch (err) {
       rethrow_if_access_denied(err);
       throw err;
@@ -77,20 +78,21 @@ export class GraphMailboxConnector implements MailboxConnector {
    * never fail a backup. An exhausted retry budget is rethrown: the folder listing that follows
    * would otherwise spend a second budget on the same outage (issue #773).
    */
-  async get_mailbox_purpose(
-    _tenant_id: string,
-    owner_id: string,
-  ): Promise<MailboxPurpose | undefined> {
+  async get_mailbox_purpose(mailbox: MailboxRef): Promise<MailboxPurpose | undefined> {
     try {
       return parse_mailbox_settings_purpose(
         await with_graph_retry(() =>
-          this._client.api(`/users/${owner_id}/mailboxSettings?$select=userPurpose`).get(),
+          this._client
+            .api(`/users/${mailbox.mailbox_id}/mailboxSettings?$select=userPurpose`)
+            .get(),
         ),
       );
     } catch (err) {
       rethrow_if_retry_exhausted(err);
       // 403/404 on some shared/resource mailboxes is a known Graph quirk.
-      logger.debug(`mailboxSettings lookup failed for ${owner_id}: ${describe_graph_error(err)}`);
+      logger.debug(
+        `mailboxSettings lookup failed for ${mailbox.mailbox_id}: ${describe_graph_error(err)}`,
+      );
       return undefined;
     }
   }
@@ -101,14 +103,13 @@ export class GraphMailboxConnector implements MailboxConnector {
    * @throws ListingIncompleteError when one folder level holds fewer folders than Graph counted.
    */
   async list_mail_folders(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     options?: MailFolderListOptions,
   ): Promise<MailFolder[]> {
     try {
       return await list_mail_folder_tree(
         (url) => collect_counted_listing<GraphFolderRecord>(this._client, url, 'mail folders'),
-        owner_id,
+        mailbox.mailbox_id,
         options,
         create_folder_reader(
           // Folder reads resolve ids compared against the listing, so they need the same format.
@@ -116,7 +117,7 @@ export class GraphMailboxConnector implements MailboxConnector {
             with_graph_retry(() =>
               this._client.api(url).header('Prefer', IMMUTABLE_ID_PREFER).get(),
             ),
-          owner_id,
+          mailbox.mailbox_id,
         ),
       );
     } catch (err) {
@@ -134,8 +135,7 @@ export class GraphMailboxConnector implements MailboxConnector {
    * kept (issue #642).
    */
   async fetch_delta(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     folder_id: string,
     prev_delta_link?: string,
     on_page?: DeltaPageCallback,
@@ -146,7 +146,7 @@ export class GraphMailboxConnector implements MailboxConnector {
         ? `fetch_delta: resuming from saved delta link`
         : `fetch_delta: starting initial full sync`,
     );
-    const pass = { owner_id, folder_id, page_size: page_size ?? 10, on_page };
+    const pass = { owner_id: mailbox.mailbox_id, folder_id, page_size: page_size ?? 10, on_page };
     const handover = create_delta_handover();
 
     try {
@@ -174,16 +174,12 @@ export class GraphMailboxConnector implements MailboxConnector {
   }
 
   /** Fetches a single message by ID, returning its full JSON body as a Buffer. */
-  async fetch_message(
-    _tenant_id: string,
-    owner_id: string,
-    message_id: string,
-  ): Promise<MailMessage> {
+  async fetch_message(mailbox: MailboxRef, message_id: string): Promise<MailMessage> {
     try {
       const response = await with_graph_retry(
         () =>
           this._client
-            .api(`/users/${owner_id}/messages/${message_id}`)
+            .api(`/users/${mailbox.mailbox_id}/messages/${message_id}`)
             .header('Prefer', IMMUTABLE_ID_PREFER)
             .get() as Promise<GraphDeltaMessage>,
       );
@@ -197,19 +193,18 @@ export class GraphMailboxConnector implements MailboxConnector {
   }
 
   /** Fetches the message's original RFC 5322 MIME (issue #50). */
-  async fetch_mime(_tenant_id: string, owner_id: string, message_id: string): Promise<Buffer> {
-    return fetch_message_mime(this._client, owner_id, message_id, IMMUTABLE_ID_PREFER);
+  async fetch_mime(mailbox: MailboxRef, message_id: string): Promise<Buffer> {
+    return fetch_message_mime(this._client, mailbox.mailbox_id, message_id, IMMUTABLE_ID_PREFER);
   }
 
   /** Reads reaction and pin properties for a page of messages, 20 per `$batch` (issue #579). */
   async fetch_extended_properties(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     message_ids: readonly string[],
   ): Promise<Map<string, MessageExtendedProperties>> {
     return fetch_message_extended_properties(
       this._client,
-      owner_id,
+      mailbox.mailbox_id,
       message_ids,
       IMMUTABLE_ID_PREFER,
     );
@@ -225,13 +220,9 @@ export class GraphMailboxConnector implements MailboxConnector {
    * size ceiling. Reference attachments are links with no content to fetch;
    * Graph answers `405` for their `/$value`, so they are never downloaded.
    */
-  async fetch_attachments(
-    _tenant_id: string,
-    owner_id: string,
-    message_id: string,
-  ): Promise<MessageAttachment[]> {
+  async fetch_attachments(mailbox: MailboxRef, message_id: string): Promise<MessageAttachment[]> {
     try {
-      const url = `/users/${owner_id}/messages/${message_id}/attachments`;
+      const url = `/users/${mailbox.mailbox_id}/messages/${message_id}/attachments`;
       const records = await collect_all_pages<GraphAttachmentRecord>(this._client, url);
       const attachments = map_attachments(records);
 
@@ -240,7 +231,7 @@ export class GraphMailboxConnector implements MailboxConnector {
         if (att.content.length > 0 || att.size_bytes === 0 || !att.attachment_id) continue;
         const content = await fetch_attachment_content(
           this._client,
-          owner_id,
+          mailbox.mailbox_id,
           message_id,
           att.attachment_id,
           IMMUTABLE_ID_PREFER,

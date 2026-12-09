@@ -85,8 +85,7 @@ describe('an outlook backup that captured nothing', () => {
 
     // Resumed rather than re-enumerated: the link it was given is the one it asked Graph with.
     expect(harness.mock_connector.fetch_delta).toHaveBeenCalledWith(
-      'test-tenant',
-      'john.doe@example.com',
+      { tenant_id: 'test-tenant', mailbox_id: 'john.doe@example.com' },
       'folder-1',
       'https://delta/from-manifest',
       expect.anything(),

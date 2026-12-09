@@ -1,5 +1,5 @@
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import type { RestoreTarget } from '@/services/restore/mailbox-restore-run';
+import { target_mailbox_ref, type RestoreTarget } from '@/services/restore/mailbox-restore-run';
 
 /** Outcome of a post-restore folder message-count check. */
 export interface FolderVerifyResult {
@@ -19,8 +19,7 @@ export async function verify_folder_message_count(
 ): Promise<FolderVerifyResult> {
   try {
     const remote_count = await target.restore_connector.count_folder_messages(
-      target.tenant_id,
-      target.target_mailbox,
+      target_mailbox_ref(target),
       folder_id,
     );
     const missing = Math.max(attempted - remote_count, 0);

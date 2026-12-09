@@ -1,5 +1,6 @@
 import type {
   MailboxConnector,
+  MailboxRef,
   Manifest,
   ManifestEntry,
   OperationControlOptions,
@@ -14,6 +15,16 @@ export interface RestoreTarget<TConnector extends RestoreConnector = RestoreConn
   readonly restore_connector: TConnector;
   readonly tenant_id: string;
   readonly target_mailbox: string;
+}
+
+/**
+ * The connector reference for the mailbox a restore writes into. Every restore write takes its
+ * mailbox from here, so none can be pointed at the source mailbox the snapshot was read from.
+ */
+export function target_mailbox_ref(
+  target: Pick<RestoreTarget, 'tenant_id' | 'target_mailbox'>,
+): MailboxRef {
+  return { tenant_id: target.tenant_id, mailbox_id: target.target_mailbox };
 }
 
 /** A restore target that also reads the stored payloads it restores. */

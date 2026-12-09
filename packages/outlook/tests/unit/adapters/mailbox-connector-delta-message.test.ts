@@ -28,7 +28,10 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
         '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=abc123',
       });
 
-      const result = await connector.fetch_delta('tenant-1', 'user-1', 'f-inbox');
+      const result = await connector.fetch_delta(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'f-inbox',
+      );
 
       expect(result.messages).toHaveLength(1);
       expect(result.messages[0]?.message_id).toBe('msg-1');
@@ -54,7 +57,10 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
         '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=x',
       });
 
-      const result = await connector.fetch_delta('tenant-1', 'user-1', 'f-inbox');
+      const result = await connector.fetch_delta(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'f-inbox',
+      );
 
       expect(mock_client._chain.get).toHaveBeenCalledTimes(1);
 
@@ -75,7 +81,10 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
         '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=x',
       });
 
-      const { messages } = await connector.fetch_delta('tenant-1', 'user-1', 'f-drafts');
+      const { messages } = await connector.fetch_delta(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'f-drafts',
+      );
 
       expect(messages[0]).not.toHaveProperty('from');
       expect(messages[1]).not.toHaveProperty('from');
@@ -97,7 +106,11 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
         '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=new456',
       });
 
-      const result = await connector.fetch_delta('tenant-1', 'user-1', 'f-inbox', prev_link);
+      const result = await connector.fetch_delta(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'f-inbox',
+        prev_link,
+      );
 
       expect(mock_client.api).toHaveBeenCalledWith(prev_link);
       expect(result.messages).toHaveLength(1);
@@ -114,7 +127,10 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
         '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=after',
       });
 
-      const result = await connector.fetch_delta('tenant-1', 'user-1', 'f-inbox');
+      const result = await connector.fetch_delta(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'f-inbox',
+      );
 
       expect(result.messages).toHaveLength(1);
       expect(result.messages[0]?.message_id).toBe('msg-kept');
@@ -132,7 +148,10 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
           '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=final',
         });
 
-      const result = await connector.fetch_delta('tenant-1', 'user-1', 'f-inbox');
+      const result = await connector.fetch_delta(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'f-inbox',
+      );
 
       expect(result.messages).toHaveLength(2);
       expect(result.delta_link).toBe('https://graph.microsoft.com/delta?token=final');
@@ -163,8 +182,7 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
       };
 
       const result = await connector.fetch_delta(
-        'tenant-1',
-        'user-1',
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
         'f-inbox',
         undefined,
         on_page,
@@ -187,7 +205,11 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
           '@odata.deltaLink': 'https://graph.microsoft.com/delta?token=fresh',
         });
 
-      const result = await connector.fetch_delta('tenant-1', 'user-1', 'f-inbox', stale_link);
+      const result = await connector.fetch_delta(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'f-inbox',
+        stale_link,
+      );
 
       expect(result.delta_reset).toBe(true);
       expect(result.messages).toHaveLength(1);
@@ -197,9 +219,9 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
     it('rethrows non-delta errors without fallback', async () => {
       mock_client._chain.get.mockRejectedValueOnce(new Error('Network timeout'));
 
-      await expect(connector.fetch_delta('tenant-1', 'user-1', 'f-inbox')).rejects.toThrow(
-        'Network timeout',
-      );
+      await expect(
+        connector.fetch_delta({ tenant_id: 'tenant-1', mailbox_id: 'user-1' }, 'f-inbox'),
+      ).rejects.toThrow('Network timeout');
     });
   });
 
@@ -213,7 +235,10 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
         body: { content: 'single body' },
       });
 
-      const result = await connector.fetch_message('tenant-1', 'user-1', 'msg-single');
+      const result = await connector.fetch_message(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'msg-single',
+      );
 
       expect(result.message_id).toBe('msg-single');
       expect(result.subject).toBe('Single fetch');
@@ -231,7 +256,10 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
         hasAttachments: true,
       });
 
-      const result = await connector.fetch_message('tenant-1', 'user-1', 'msg-att');
+      const result = await connector.fetch_message(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'msg-att',
+      );
       expect(result.has_attachments).toBe(true);
     });
 
@@ -242,7 +270,10 @@ describe('GraphMailboxConnector - delta and message APIs', () => {
         receivedDateTime: '2025-04-01T08:00:00Z',
       });
 
-      const result = await connector.fetch_message('tenant-1', 'user-1', 'msg-no-att');
+      const result = await connector.fetch_message(
+        { tenant_id: 'tenant-1', mailbox_id: 'user-1' },
+        'msg-no-att',
+      );
       expect(result.has_attachments).toBe(false);
     });
   });

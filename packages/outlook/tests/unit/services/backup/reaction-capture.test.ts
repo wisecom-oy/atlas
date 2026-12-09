@@ -85,11 +85,10 @@ describe('reaction capture on backup (issues #481, #513)', () => {
     );
 
     expect(connector.fetch_extended_properties).toHaveBeenCalledOnce();
-    expect(connector.fetch_extended_properties).toHaveBeenCalledWith('t', 'owner', [
-      'msg-1',
-      'msg-2',
-      'msg-3',
-    ]);
+    expect(connector.fetch_extended_properties).toHaveBeenCalledWith(
+      { tenant_id: 't', mailbox_id: 'owner' },
+      ['msg-1', 'msg-2', 'msg-3'],
+    );
     expect(result.by_message.get('msg-1')?.reaction_properties).toEqual(REACTIONS);
     expect(result.failed).toBe(1);
   });

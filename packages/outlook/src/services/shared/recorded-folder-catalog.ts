@@ -9,6 +9,7 @@ import type { MailboxConnector, MailFolder, Manifest, ManifestEntry } from '@wis
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { folder_listing_for } from '@/services/restore/recoverable-items-filter';
 import { select_folders, type SelectableFolder } from '@/services/shared/folder-selector';
+import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
 /** The source mailbox, and the manifests whose recorded folders name its folders. */
 export interface SourceFolders {
@@ -150,8 +151,8 @@ async function list_source_folders(
 ): Promise<MailFolder[]> {
   const listing = folder_listing_for(entries);
   return listing
-    ? source.connector.list_mail_folders(source.tenant_id, source.owner_id, listing)
-    : source.connector.list_mail_folders(source.tenant_id, source.owner_id);
+    ? source.connector.list_mail_folders(owner_mailbox_ref(source), listing)
+    : source.connector.list_mail_folders(owner_mailbox_ref(source));
 }
 
 /** True when Graph does not serve the mailbox: a 404, or the error an adapter translated it into. */

@@ -44,7 +44,7 @@ function recorded_manifest(): Manifest {
 }
 
 function created_folder_names(harness: RestoreHarness): string[] {
-  return vi.mocked(harness.mock_restore.create_mail_folder).mock.calls.map((c) => String(c[2]));
+  return vi.mocked(harness.mock_restore.create_mail_folder).mock.calls.map((c) => String(c[1]));
 }
 
 describe('RestoreService when Graph does not serve the source mailbox (issue #713)', () => {
@@ -70,7 +70,10 @@ describe('RestoreService when Graph does not serve the source mailbox (issue #71
     );
     expect(created_folder_names(harness)).not.toContain('Unknown');
     expect(harness.mock_connector.list_mail_folders).not.toHaveBeenCalled();
-    expect(harness.mock_connector.mailbox_exists).toHaveBeenCalledWith('test-tenant', TARGET);
+    expect(harness.mock_connector.mailbox_exists).toHaveBeenCalledWith({
+      tenant_id: 'test-tenant',
+      mailbox_id: TARGET,
+    });
   });
 
   it('restores a mailbox by owner from the recorded folders', async () => {

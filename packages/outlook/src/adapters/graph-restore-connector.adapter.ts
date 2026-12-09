@@ -2,7 +2,7 @@ import { inject, injectable } from 'inversify';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
 import type { RestoreConnector, AttachmentUpload, UploadSession } from '@wisecom/atlas-types';
-import type { MailFolder, WellKnownMailFolder } from '@wisecom/atlas-types';
+import type { MailboxRef, MailFolder, WellKnownMailFolder } from '@wisecom/atlas-types';
 import {
   rethrow_if_access_denied,
   rethrow_if_mailbox_not_licensed,
@@ -52,14 +52,13 @@ export class GraphRestoreConnector implements RestoreConnector {
 
   /** Creates a mail folder at top-level or under a parent folder. */
   async create_mail_folder(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     display_name: string,
     parent_folder_id?: string,
   ): Promise<MailFolder> {
     const url = parent_folder_id
-      ? `/users/${owner_id}/mailFolders/${parent_folder_id}/childFolders`
-      : `/users/${owner_id}/mailFolders`;
+      ? `/users/${mailbox.mailbox_id}/mailFolders/${parent_folder_id}/childFolders`
+      : `/users/${mailbox.mailbox_id}/mailFolders`;
 
     try {
       const response = (await with_graph_retry(
@@ -87,15 +86,14 @@ export class GraphRestoreConnector implements RestoreConnector {
 
   /** Finds a visible folder by display name under a parent, compared case-insensitively. */
   async find_child_mail_folder(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     display_name: string,
     parent_folder_id?: string,
   ): Promise<MailFolder | undefined> {
     try {
       return await find_child_folder_by_name(
         (url) => this.get_with_retry(url),
-        owner_id,
+        mailbox.mailbox_id,
         display_name,
         parent_folder_id,
       );
@@ -108,22 +106,20 @@ export class GraphRestoreConnector implements RestoreConnector {
 
   /** Returns the well-known role of a folder, or undefined when it is an ordinary folder. */
   async find_well_known_folder_role(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     folder_id: string,
   ): Promise<WellKnownMailFolder | undefined> {
-    const read_folder = create_folder_reader((url) => this.get_with_retry(url), owner_id);
+    const read_folder = create_folder_reader((url) => this.get_with_retry(url), mailbox.mailbox_id);
     return find_well_known_role(read_folder, folder_id);
   }
 
   /** Creates a message in the target folder. Returns the new Graph message ID. */
   async create_message(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     folder_id: string,
     message_body: Record<string, unknown>,
   ): Promise<string> {
-    const url = `/users/${owner_id}/mailFolders/${folder_id}/messages`;
+    const url = `/users/${mailbox.mailbox_id}/mailFolders/${folder_id}/messages`;
 
     try {
       const response = (await with_graph_retry(
@@ -142,17 +138,16 @@ export class GraphRestoreConnector implements RestoreConnector {
 
   /** Uploads a small attachment inline (<3 MB) or delegates to upload session. */
   async add_attachment(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     message_id: string,
     attachment: AttachmentUpload,
   ): Promise<void> {
     if (attachment.content.length >= LARGE_ATTACHMENT_THRESHOLD) {
-      await this.upload_large_attachment(tenant_id, owner_id, message_id, attachment);
+      await this.upload_large_attachment(mailbox, message_id, attachment);
       return;
     }
 
-    const url = `/users/${owner_id}/messages/${message_id}/attachments`;
+    const url = `/users/${mailbox.mailbox_id}/messages/${message_id}/attachments`;
     const payload: Record<string, unknown> = {
       '@odata.type': '#microsoft.graph.fileAttachment',
       name: attachment.name,
@@ -179,13 +174,12 @@ export class GraphRestoreConnector implements RestoreConnector {
 
   /** Opens an upload session for a large attachment. */
   async create_upload_session(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     message_id: string,
     file_name: string,
     file_size: number,
   ): Promise<UploadSession> {
-    const url = `/users/${owner_id}/messages/${message_id}/attachments/createUploadSession`;
+    const url = `/users/${mailbox.mailbox_id}/messages/${message_id}/attachments/createUploadSession`;
     const payload = {
       AttachmentItem: {
         attachmentType: 'file',
@@ -236,12 +230,8 @@ export class GraphRestoreConnector implements RestoreConnector {
   }
 
   /** Returns the total message count in a folder via Graph. */
-  async count_folder_messages(
-    _tenant_id: string,
-    owner_id: string,
-    folder_id: string,
-  ): Promise<number> {
-    const url = `/users/${owner_id}/mailFolders/${folder_id}?$select=totalItemCount`;
+  async count_folder_messages(mailbox: MailboxRef, folder_id: string): Promise<number> {
+    const url = `/users/${mailbox.mailbox_id}/mailFolders/${folder_id}?$select=totalItemCount`;
     const response = (await with_graph_retry(() => this._client.api(url).get())) as {
       totalItemCount?: number;
     };
@@ -250,13 +240,12 @@ export class GraphRestoreConnector implements RestoreConnector {
 
   /** Lists messages in a folder with basic properties. */
   async list_folder_messages(
-    _tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     folder_id: string,
     top: number,
   ): Promise<Array<{ subject: string; is_draft: boolean }>> {
     const url =
-      `/users/${owner_id}/mailFolders/${folder_id}/messages` +
+      `/users/${mailbox.mailbox_id}/mailFolders/${folder_id}/messages` +
       `?$select=subject,isDraft&$top=${top}`;
     const response = (await with_graph_retry(() => this._client.api(url).get())) as {
       value?: Array<{ subject?: string; isDraft?: boolean }>;
@@ -277,8 +266,7 @@ export class GraphRestoreConnector implements RestoreConnector {
    * ambiguously is settled by reading the message's attachments before it is reported unknown.
    */
   private async upload_large_attachment(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     message_id: string,
     attachment: AttachmentUpload,
   ): Promise<void> {
@@ -287,25 +275,23 @@ export class GraphRestoreConnector implements RestoreConnector {
     );
     const target = message_attachment_commit_target(
       this._client,
-      owner_id,
+      mailbox.mailbox_id,
       message_id,
       attachment.name,
     );
     await upload_confirming_commit(target, () =>
-      this.send_attachment_session(tenant_id, owner_id, message_id, attachment),
+      this.send_attachment_session(mailbox, message_id, attachment),
     );
   }
 
   /** Opens an upload session for one attachment and sends its content chunk by chunk. */
   private async send_attachment_session(
-    tenant_id: string,
-    owner_id: string,
+    mailbox: MailboxRef,
     message_id: string,
     attachment: AttachmentUpload,
   ): Promise<void> {
     const session = await this.create_upload_session(
-      tenant_id,
-      owner_id,
+      mailbox,
       message_id,
       attachment.name,
       attachment.content.length,

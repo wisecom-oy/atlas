@@ -94,9 +94,12 @@ describe('resolve_folder_paths', () => {
 
     await resolve_folder_paths(src, [entry('f-purges', true)]);
 
-    expect(src.connector.list_mail_folders).toHaveBeenCalledWith('t', 'source-owner', {
-      include_recoverable_items: true,
-    });
+    expect(src.connector.list_mail_folders).toHaveBeenCalledWith(
+      { tenant_id: 't', mailbox_id: 'source-owner' },
+      {
+        include_recoverable_items: true,
+      },
+    );
   });
 
   it.each([

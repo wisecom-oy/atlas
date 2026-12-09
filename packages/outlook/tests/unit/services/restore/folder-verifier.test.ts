@@ -35,7 +35,10 @@ describe('verify_folder_message_count', () => {
     );
 
     expect(result).toEqual({ missing: 0, api_failed: false });
-    expect(connector.count_folder_messages).toHaveBeenCalledWith(tenant_id, mailbox_id, folder_id);
+    expect(connector.count_folder_messages).toHaveBeenCalledWith(
+      { tenant_id, mailbox_id },
+      folder_id,
+    );
   });
 
   it('returns missing N when remote count < attempted', async () => {

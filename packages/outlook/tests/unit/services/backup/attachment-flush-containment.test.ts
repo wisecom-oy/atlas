@@ -4,6 +4,7 @@ import type {
   BackupProgressReporter,
   MailMessage,
   MailboxConnector,
+  MailboxRef,
   TenantContext,
 } from '@wisecom/atlas-types';
 import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
@@ -65,11 +66,11 @@ function make_connector(
       delta_link: 'delta-2',
       delta_reset: false,
     }),
-    fetch_mime: vi.fn(async (_t: string, _o: string, message_id: string) => {
+    fetch_mime: vi.fn(async (_mailbox: MailboxRef, message_id: string) => {
       on_mime(message_id);
       return undefined;
     }),
-    fetch_attachments: vi.fn(async (_t: string, _o: string, message_id: string) => {
+    fetch_attachments: vi.fn(async (_mailbox: MailboxRef, message_id: string) => {
       const failure = fail_for(message_id);
       if (failure) throw failure;
       return [

@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { MailFolder, MailFolderListOptions, ManifestEntry } from '@wisecom/atlas-types';
+import type {
+  MailboxRef,
+  MailFolder,
+  MailFolderListOptions,
+  ManifestEntry,
+} from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import {
   make_restore_entry,
@@ -44,13 +49,13 @@ describe('Recoverable Items folder naming on restore (#700)', () => {
   beforeEach(() => {
     h = make_restore_harness();
     vi.mocked(h.mock_connector.list_mail_folders).mockImplementation(
-      async (_t: string, _o: string, options?: MailFolderListOptions) =>
+      async (_mailbox: MailboxRef, options?: MailFolderListOptions) =>
         options?.include_recoverable_items === true ? [...VISIBLE, ...RECOVERABLE] : VISIBLE,
     );
   });
 
   function created_folder_names(): string[] {
-    return vi.mocked(h.mock_restore.create_mail_folder).mock.calls.map((c) => c[2]);
+    return vi.mocked(h.mock_restore.create_mail_folder).mock.calls.map((c) => c[1]);
   }
 
   function use_snapshot(entries: ManifestEntry[]): void {
@@ -112,7 +117,7 @@ describe('Recoverable Items folder naming on restore (#700)', () => {
     await h.service.restore_snapshot('test-tenant', 'snap-1', { message_ref: '1' });
 
     for (const call of vi.mocked(h.mock_connector.list_mail_folders).mock.calls) {
-      expect(call).toEqual(['test-tenant', 'user@test.com']);
+      expect(call).toEqual([{ tenant_id: 'test-tenant', mailbox_id: 'user@test.com' }]);
     }
   });
 });

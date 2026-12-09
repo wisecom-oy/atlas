@@ -30,10 +30,11 @@ import { resolve_folder_paths } from '@/services/shared/recorded-folder-catalog'
 import type { RunFatalError } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { RestoreRoot } from '@/services/restore/restore-destination';
-import type {
-  RestoreFolderTree,
-  RestoreWriteScope,
-  SingleMessageRestore,
+import {
+  target_mailbox_ref,
+  type RestoreFolderTree,
+  type RestoreWriteScope,
+  type SingleMessageRestore,
 } from '@/services/restore/mailbox-restore-run';
 
 /** The folder_id of a legacy MIME entry, whose RFC 822 payload records no source folder. */
@@ -103,8 +104,7 @@ async function restore_json_entry(
   const json = await decrypt_and_parse_message(scope.ctx, entry);
   const sanitized = sanitize_message_for_restore(json, entry);
   const new_msg_id = await scope.restore_connector.create_message(
-    scope.tenant_id,
-    scope.target_mailbox,
+    target_mailbox_ref(scope),
     target_folder_id,
     sanitized,
   );
@@ -129,8 +129,7 @@ async function restore_mime_entry(
 ): Promise<EntryRestoreOutcome> {
   const parsed = await decrypt_and_parse_mime(scope.ctx, entry);
   const new_msg_id = await scope.restore_connector.create_message(
-    scope.tenant_id,
-    scope.target_mailbox,
+    target_mailbox_ref(scope),
     target_folder_id,
     build_restore_payload_from_mime(parsed, entry),
   );

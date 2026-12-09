@@ -16,6 +16,7 @@ import { run_one_upload_per_key } from '@/services/backup/content-upload-queue';
 import { parse_mime_envelope } from '@/services/shared/mime-message-parser';
 import type { MimeEnvelope } from '@/services/shared/mime-message-parser';
 import type { MailboxSource } from '@/services/backup/mailbox-sync-run';
+import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
 export interface StoredMessage {
   readonly manifest_entry: ManifestEntry;
@@ -56,10 +57,10 @@ export async function capture_mime_payload(
   source: MailboxSource,
   message: MailMessage,
 ): Promise<MimeCapture> {
-  const { connector, tenant_id, owner_id } = source;
+  const { connector } = source;
   if (!connector.fetch_mime) return { mime: undefined };
   try {
-    const mime = await connector.fetch_mime(tenant_id, owner_id, message.message_id);
+    const mime = await connector.fetch_mime(owner_mailbox_ref(source), message.message_id);
     return mime?.length === 0 ? empty_mime_failure(message.message_id) : { mime };
   } catch (err) {
     if (is_unrecordable_failure(err)) throw err;
@@ -127,11 +128,11 @@ export async function capture_page_extended_properties(
   source: MailboxSource,
   messages: readonly MailMessage[],
 ): Promise<PageExtendedProperties> {
-  const { connector, tenant_id, owner_id } = source;
+  const { connector } = source;
   if (!connector.fetch_extended_properties || messages.length === 0) return NO_PROPERTIES;
   const ids = messages.map((m) => m.message_id);
   try {
-    const by_message = await connector.fetch_extended_properties(tenant_id, owner_id, ids);
+    const by_message = await connector.fetch_extended_properties(owner_mailbox_ref(source), ids);
     if (!by_message) return NO_PROPERTIES;
     return { by_message, failed: ids.filter((id) => !by_message.has(id)).length };
   } catch (err) {

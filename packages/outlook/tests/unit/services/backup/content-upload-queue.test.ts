@@ -67,7 +67,7 @@ describe('a page holding two messages with identical content', () => {
     const page = [page_message('msg-1'), page_message('msg-2')];
     const connector: Partial<MailboxConnector> = {
       fetch_mime: async () => same_mime,
-      fetch_delta: async (_tenant, _owner, _folder, _link, on_page) => {
+      fetch_delta: async (_mailbox, _folder, _link, on_page) => {
         await on_page?.(1, page.length, page);
         return streamed_round();
       },

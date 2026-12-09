@@ -57,7 +57,7 @@ async function restore_and_read_properties(mime: Buffer): Promise<Map<string, st
     build_mime_entry(mime),
   );
 
-  const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![3];
+  const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![2];
   const properties = payload['singleValueExtendedProperties'] as { id: string; value: string }[];
   return new Map(properties.map((property) => [property.id, property.value]));
 }
@@ -99,7 +99,7 @@ describe('restore of a meeting response captured as MIME', () => {
 
     const uploaded = vi
       .mocked(restore_connector.add_attachment)
-      .mock.calls.map(([, , , attachment]) => `${attachment.name} (${attachment.content_type})`);
+      .mock.calls.map(([, , attachment]) => `${attachment.name} (${attachment.content_type})`);
     expect(uploaded).toEqual(['invite.ics (application/ics)']);
     expect(outcome.report.attachments_expected).toEqual({ file: 1, inline: 0 });
     expect(outcome.report.attachments_uploaded).toEqual({ file: 1, inline: 0 });
@@ -120,7 +120,7 @@ describe('restore of a meeting response captured as MIME', () => {
       MEETING_RESPONSE_ENTRY,
     );
 
-    const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![3];
+    const payload = vi.mocked(restore_connector.create_message).mock.calls[0]![2];
     expect(payload['body']).toEqual({
       contentType: 'html',
       content: expect.stringContaining('<p>Jane Roe has accepted this invitation.</p>'),

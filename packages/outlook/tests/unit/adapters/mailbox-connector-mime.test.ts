@@ -57,7 +57,10 @@ describe('GraphMailboxConnector.fetch_mime', () => {
   it('returns the original MIME bytes from /$value', async () => {
     const harness = create_harness(async () => new Response(MIME));
 
-    const result = await harness.connector.fetch_mime('t', 'owner-1', 'msg-1');
+    const result = await harness.connector.fetch_mime(
+      { tenant_id: 't', mailbox_id: 'owner-1' },
+      'msg-1',
+    );
 
     expect(result).toBeInstanceOf(Buffer);
     expect(Buffer.compare(result as Buffer, MIME)).toBe(0);
@@ -67,7 +70,7 @@ describe('GraphMailboxConnector.fetch_mime', () => {
   it('requests immutable IDs and raw bytes', async () => {
     const harness = create_harness(async () => new Response(MIME));
 
-    await harness.connector.fetch_mime('t', 'owner-1', 'msg-1');
+    await harness.connector.fetch_mime({ tenant_id: 't', mailbox_id: 'owner-1' }, 'msg-1');
 
     expect(harness.header).toHaveBeenCalledWith('Prefer', 'IdType="ImmutableId"');
     expect(harness.response_type).toHaveBeenCalledWith('raw');
@@ -79,7 +82,10 @@ describe('GraphMailboxConnector.fetch_mime', () => {
 
     vi.useFakeTimers();
     try {
-      const attempt = harness.connector.fetch_mime('t', 'owner-1', 'msg-1');
+      const attempt = harness.connector.fetch_mime(
+        { tenant_id: 't', mailbox_id: 'owner-1' },
+        'msg-1',
+      );
       await vi.advanceTimersByTimeAsync(2_000);
 
       expect(Buffer.compare((await attempt) as Buffer, MIME)).toBe(0);
@@ -94,7 +100,10 @@ describe('GraphMailboxConnector.fetch_mime', () => {
 
     vi.useFakeTimers();
     try {
-      const attempt = harness.connector.fetch_mime('t', 'owner-1', 'msg-1');
+      const attempt = harness.connector.fetch_mime(
+        { tenant_id: 't', mailbox_id: 'owner-1' },
+        'msg-1',
+      );
       const assertion = expect(attempt).rejects.toThrow(
         'Graph returned an empty MIME body on 3 attempts',
       );
@@ -120,7 +129,7 @@ describe('GraphMailboxConnector.fetch_mime', () => {
         const harness = create_harness(() => Promise.reject(refusal as unknown as Error));
 
         const outcome = harness.connector
-          .fetch_mime('t', 'owner-1', 'msg-1')
+          .fetch_mime({ tenant_id: 't', mailbox_id: 'owner-1' }, 'msg-1')
           .catch((e: unknown) => e);
         await vi.advanceTimersByTimeAsync(5_000);
 
@@ -137,7 +146,9 @@ describe('GraphMailboxConnector.fetch_mime', () => {
       Promise.reject(graph_error(403, 'ErrorAccessDenied') as unknown as Error),
     );
 
-    await expect(harness.connector.fetch_mime('t', 'owner-1', 'msg-1')).rejects.toThrow(AuthError);
+    await expect(
+      harness.connector.fetch_mime({ tenant_id: 't', mailbox_id: 'owner-1' }, 'msg-1'),
+    ).rejects.toThrow(AuthError);
   });
 
   // Issue #865: a 403 whose code is not a missing grant fails the one message, not the folder.
@@ -146,7 +157,10 @@ describe('GraphMailboxConnector.fetch_mime', () => {
       Promise.reject(graph_error(403, 'UnknownError') as unknown as Error),
     );
 
-    const attempt = harness.connector.fetch_mime('t', 'owner-1', 'msg-1');
+    const attempt = harness.connector.fetch_mime(
+      { tenant_id: 't', mailbox_id: 'owner-1' },
+      'msg-1',
+    );
 
     await expect(attempt).rejects.not.toBeInstanceOf(AuthError);
     await expect(attempt).rejects.toThrow('403 UnknownError');
@@ -157,7 +171,10 @@ describe('GraphMailboxConnector.fetch_mime', () => {
       Promise.reject(graph_error(500, 'ErrorMimeContentConversionFailed') as unknown as Error),
     );
 
-    const attempt = harness.connector.fetch_mime('t', 'owner-1', 'poisoned');
+    const attempt = harness.connector.fetch_mime(
+      { tenant_id: 't', mailbox_id: 'owner-1' },
+      'poisoned',
+    );
 
     await expect(attempt).rejects.toBeInstanceOf(MimeUnavailableError);
     await expect(attempt).rejects.toMatchObject({ graph_code: 'ErrorMimeContentConversionFailed' });
@@ -171,7 +188,10 @@ describe('GraphMailboxConnector.fetch_mime', () => {
 
     vi.useFakeTimers();
     try {
-      const attempt = harness.connector.fetch_mime('t', 'owner-1', 'msg-1');
+      const attempt = harness.connector.fetch_mime(
+        { tenant_id: 't', mailbox_id: 'owner-1' },
+        'msg-1',
+      );
       const assertion = expect(attempt).rejects.toBeTruthy();
       // 12 retries with exponential backoff capped at 300s; skip the wall clock.
       await vi.advanceTimersByTimeAsync(3_600_000);

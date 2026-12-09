@@ -68,7 +68,7 @@ async function add_attachment(
   ms = 600_000,
 ): Promise<unknown> {
   const outcome = connector
-    .add_attachment('t', OWNER, 'msg-1', {
+    .add_attachment({ tenant_id: 't', mailbox_id: OWNER }, 'msg-1', {
       name: 'Report.docx',
       content_type: 'application/octet-stream',
       content: Buffer.alloc(bytes, 1),

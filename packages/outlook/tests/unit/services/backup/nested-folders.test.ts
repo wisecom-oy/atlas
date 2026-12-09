@@ -57,7 +57,7 @@ function make_mock_context(): TenantContext {
 
 /** Folder ids passed to fetch_delta, in call order. */
 function synced_folder_ids(connector: MailboxConnector): unknown[] {
-  return vi.mocked(connector.fetch_delta).mock.calls.map((c) => c[2]);
+  return vi.mocked(connector.fetch_delta).mock.calls.map((c) => c[1]);
 }
 
 describe('MailboxSyncService - nested folders', () => {
