@@ -105,14 +105,14 @@ export function calendar_restore_target(
       manifests.find_by_snapshot(ctx, mailbox_id, snapshot_id),
     containers_of: (manifest) => manifest.calendars,
     containers_holding: calendars_holding,
-    map_containers: async (target, calendars): Promise<RestoreContainerMapping> => {
-      const mapping = await map_source_calendars(connector, target, calendars);
+    map_containers: async (target_mailbox, calendars): Promise<RestoreContainerMapping> => {
+      const mapping = await map_source_calendars(connector, target_mailbox, calendars);
       return {
         target_by_source: mapping.target_by_source,
         created: mapping.calendars_created,
         errors: mapping.errors,
       };
     },
-    entry_steps: (run) => event_restore_steps(connector, run),
+    build_entry_steps: (run) => event_restore_steps(connector, run),
   };
 }

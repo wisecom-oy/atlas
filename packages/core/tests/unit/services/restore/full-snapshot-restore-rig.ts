@@ -71,7 +71,7 @@ export function item_rig(manifest: ItemManifest | undefined): ItemRig {
   const containers_holding = vi.fn((boxes: readonly Box[], selected: readonly Item[]) =>
     boxes.filter((box) => selected.some((entry) => entry.box_id === box.box_id)),
   );
-  const map_containers = vi.fn((_target: unknown, boxes: readonly Box[]) =>
+  const map_containers = vi.fn((_target_mailbox: unknown, boxes: readonly Box[]) =>
     Promise.resolve(identity_mapping(boxes)),
   );
   const list_existing = vi.fn((_box_id: string) => Promise.resolve<BoxIndex>(new Set()));
@@ -101,7 +101,7 @@ export function item_rig(manifest: ItemManifest | undefined): ItemRig {
     containers_of: (found) => found.boxes,
     containers_holding,
     map_containers,
-    entry_steps: (run) => {
+    build_entry_steps: (run) => {
       runs.push(run);
       return steps;
     },

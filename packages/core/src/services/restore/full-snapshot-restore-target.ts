@@ -115,9 +115,11 @@ export interface FullSnapshotRestoreTarget<
   readonly containers_holding: (containers: readonly C[], selected: readonly E[]) => readonly C[];
   /** Maps source containers onto the target mailbox, creating the missing ones. */
   readonly map_containers: (
-    target: { readonly tenant_id: string; readonly mailbox_id: string },
+    target_mailbox: { readonly tenant_id: string; readonly mailbox_id: string },
     containers: readonly C[],
   ) => Promise<RestoreContainerMapping>;
   /** Builds the per-entry steps for one run. */
-  readonly entry_steps: (run: FullSnapshotRestoreRun<M>) => FullSnapshotRestoreEntrySteps<E, X, O>;
+  readonly build_entry_steps: (
+    run: FullSnapshotRestoreRun<M>,
+  ) => FullSnapshotRestoreEntrySteps<E, X, O>;
 }

@@ -78,7 +78,7 @@ async function run_restore<M extends EntryManifest<E>, E, C, X, O extends Restor
   );
   const loop = await restore_full_snapshot_entries(
     target.names,
-    target.entry_steps({ ctx, tenant_id, target_mailbox_id: target_id, manifest }),
+    target.build_entry_steps({ ctx, tenant_id, target_mailbox_id: target_id, manifest }),
     selection.entries,
     mapping.target_by_source,
     options,

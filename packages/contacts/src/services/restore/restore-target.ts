@@ -110,14 +110,14 @@ export function contacts_restore_target(
       manifests.find_by_snapshot(ctx, mailbox_id, snapshot_id),
     containers_of: (manifest) => manifest.folders,
     containers_holding: folders_holding,
-    map_containers: async (target, folders): Promise<RestoreContainerMapping> => {
-      const mapping = await map_source_folders(connector, target, folders);
+    map_containers: async (target_mailbox, folders): Promise<RestoreContainerMapping> => {
+      const mapping = await map_source_folders(connector, target_mailbox, folders);
       return {
         target_by_source: mapping.target_by_source,
         created: mapping.folders_created,
         errors: mapping.errors,
       };
     },
-    entry_steps: (run) => contact_restore_steps(connector, run),
+    build_entry_steps: (run) => contact_restore_steps(connector, run),
   };
 }
