@@ -1,7 +1,7 @@
 import type { DriveSharingWriteOutcome } from '@/ports/drive/drive-sharing.port';
-import type { DriveOwnerRef, DriveRef } from '@/ports/drive/drive-ref.port';
-import type { LargeFileContent } from '@/ports/drive/large-file-content.port';
-import type { DriveUploadTarget } from '@/ports/drive/upload-target.port';
+import type { DriveOwnerRef } from '@/ports/drive/drive-ref.port';
+import type { OneDriveConnector } from '@/ports/onedrive/connector.port';
+import type { SharePointSiteConnector } from '@/ports/sharepoint/connector.port';
 
 /** A drive or document library as both drive connectors list it. */
 export interface StubRestoreDrive {
@@ -11,21 +11,19 @@ export interface StubRestoreDrive {
 
 /**
  * The connector calls a drive restore makes: listing the target's drives or libraries, creating
- * folders, uploading files and reapplying sharing. Both `OneDriveConnector` and
- * `SharePointSiteConnector` have these methods with these signatures.
+ * folders, uploading files and reapplying sharing. `list_drives` is OneDrive's and
+ * `list_document_libraries` is SharePoint's; the rest are shared by both connectors.
  */
-export interface DriveRestoreConnector {
-  list_drives(owner: DriveOwnerRef): Promise<StubRestoreDrive[]>;
-  list_document_libraries(site: DriveOwnerRef): Promise<StubRestoreDrive[]>;
-  create_folder(drive: DriveRef, parent_id: string, folder_name: string): Promise<string>;
-  upload_small_file(target: DriveUploadTarget, content: Buffer): Promise<string | undefined>;
-  upload_large_file(
-    target: DriveUploadTarget,
-    content: LargeFileContent,
-  ): Promise<string | undefined>;
-  grant_item_access(drive_id: string, item_id: string): Promise<DriveSharingWriteOutcome>;
-  create_item_link(drive_id: string, item_id: string): Promise<DriveSharingWriteOutcome>;
-}
+export type DriveRestoreConnector = Pick<
+  OneDriveConnector,
+  | 'list_drives'
+  | 'create_folder'
+  | 'upload_small_file'
+  | 'upload_large_file'
+  | 'grant_item_access'
+  | 'create_item_link'
+> &
+  Pick<SharePointSiteConnector, 'list_document_libraries'>;
 
 /**
  * One restore call and where it was addressed. A call that takes a ref records its tenant, owner
@@ -40,6 +38,7 @@ export interface DriveRestoreCall {
   readonly item_id?: string;
 }
 
+/** A recording restore connector and the calls made to it so far. */
 export interface StubDriveRestoreConnector {
   readonly connector: DriveRestoreConnector;
   /** Every call in order, with where it was addressed. */
