@@ -1,22 +1,14 @@
 /**
- * Sliding window rate limiter for Microsoft Graph API Exchange Online.
- *
- * Outlook service limit: 10,000 API requests per 10-minute window per app per mailbox.
- * Default capacity is 9,600 (96%) to leave breathing room.
+ * Sliding window rate limiter: admits at most `capacity` tokens within any `window_ms`, reclaiming
+ * each interval's tokens as the window slides past it. The caller supplies all three values, so the
+ * limiter carries no workload's service limits; the Exchange mailbox limits live in the outlook
+ * package as `EXCHANGE_MAILBOX_RATE_LIMITS`.
  *
  * The slide timer holds the process open only while a caller is parked, since nothing else may be
  * left to wake it (issue #859). `release_process_hold()` ends that hold once the run has ended.
  *
  * Inspired by Corso's (alcionai/corso) sliding window implementation.
- *
- * @see https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits
  */
-
-import { GRAPH_SERVICE_LIMITS } from '@wisecom/atlas-types';
-
-const DEFAULT_WINDOW_MS = GRAPH_SERVICE_LIMITS.outlook.window_duration_ms;
-const DEFAULT_SLIDE_INTERVAL_MS = 1_000;
-const DEFAULT_CAPACITY = Math.floor(GRAPH_SERVICE_LIMITS.outlook.requests_per_window * 0.96);
 
 /** Where `acquire` took its tokens from, so `refund` can return them to the same interval. */
 export interface WindowGrant {
@@ -47,11 +39,7 @@ export class SlidingWindowLimiter {
   private _shut_down = false;
   private _holds_process = true;
 
-  constructor(
-    window_ms = DEFAULT_WINDOW_MS,
-    slide_interval_ms = DEFAULT_SLIDE_INTERVAL_MS,
-    capacity = DEFAULT_CAPACITY,
-  ) {
+  constructor(window_ms: number, slide_interval_ms: number, capacity: number) {
     if (window_ms <= 0 || slide_interval_ms <= 0 || capacity < 0) {
       throw new Error('SlidingWindowLimiter: invalid configuration');
     }
