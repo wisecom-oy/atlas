@@ -1,4 +1,3 @@
-export { DeletionService } from '@/services/deletion/deletion.service';
 export { DekRewrapService } from '@/services/keys/dek-rewrap.service';
 export {
   DekRewrapVerificationError,

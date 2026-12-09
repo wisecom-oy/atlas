@@ -1,6 +1,7 @@
 import { type Container } from 'inversify';
 import {
   CATALOG_USE_CASE_TOKEN,
+  DELETION_USE_CASE_TOKEN,
   OUTLOOK_QUARANTINE_USE_CASE_TOKEN,
   OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   MAILBOX_CONNECTOR_TOKEN,
@@ -36,11 +37,12 @@ import { OutlookQuarantineService } from '@/services/quarantine/quarantine.servi
 import { OutlookSnapshotPruneService } from '@/services/retention/prune.service';
 import { CatalogService } from '@/services/catalog/catalog.service';
 import { VerificationService } from '@/services/verification/verification.service';
+import { DeletionService } from '@/services/deletion/deletion.service';
 
 /**
  * Registers Outlook Graph adapters, S3 repositories and the backup, restore, save, status, catalog,
- * verification and prune use cases on the container. Requires TENANT_CONTEXT_FACTORY_TOKEN to be
- * bound first.
+ * verification, deletion and prune use cases on the container. Requires
+ * TENANT_CONTEXT_FACTORY_TOKEN to be bound first.
  */
 export function bind_outlook(container: Container): void {
   if (!container.isBound(TENANT_CONTEXT_FACTORY_TOKEN)) {
@@ -106,6 +108,8 @@ export function bind_outlook(container: Container): void {
   container.bind(CATALOG_USE_CASE_TOKEN).toService(CatalogService);
   container.bind(VerificationService).toSelf();
   container.bind(VERIFICATION_USE_CASE_TOKEN).toService(VerificationService);
+  container.bind(DeletionService).toSelf();
+  container.bind(DELETION_USE_CASE_TOKEN).toService(DeletionService);
   container.bind(DefaultTenantBackupOrchestrator).toSelf();
   container.bind(TENANT_ORCHESTRATOR_TOKEN).toService(DefaultTenantBackupOrchestrator);
   container.bind(OUTLOOK_QUARANTINE_USE_CASE_TOKEN).to(OutlookQuarantineService).inSingletonScope();

@@ -7,8 +7,8 @@ export interface DeletionResult {
   readonly failed_manifests: number;
 }
 
+/** Deletes an Outlook mailbox's backups, or one of its snapshots. */
 export interface DeletionUseCase {
   delete_mailbox_data(tenant_id: string, owner_id: string): Promise<DeletionResult>;
   delete_snapshot(tenant_id: string, snapshot_id: string): Promise<DeletionResult>;
-  purge_tenant(tenant_id: string): Promise<DeletionResult>;
 }

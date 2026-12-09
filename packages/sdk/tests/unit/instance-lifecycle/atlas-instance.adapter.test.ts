@@ -36,8 +36,8 @@ const mock_catalog = {
 const mock_deletion = {
   delete_mailbox_data: vi.fn(),
   delete_snapshot: vi.fn(),
-  purge_tenant: vi.fn(),
 };
+const mock_tenant_purge = { purge_tenant: vi.fn() };
 const mock_storage_check = { check_storage: vi.fn() };
 const mock_save = { save_snapshot: vi.fn(), save_mailbox: vi.fn() };
 const mock_stats = { get_bucket_stats: vi.fn(), get_mailbox_stats: vi.fn() };
@@ -82,6 +82,7 @@ vi.mock('@/container', () => ({
         RestoreUseCase: mock_restore,
         CatalogUseCase: mock_catalog,
         DeletionUseCase: mock_deletion,
+        TenantPurgeUseCase: mock_tenant_purge,
         StorageCheckUseCase: mock_storage_check,
         SaveUseCase: mock_save,
         StatsUseCase: mock_stats,

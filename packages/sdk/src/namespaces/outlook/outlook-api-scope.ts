@@ -9,6 +9,7 @@ import type {
   SnapshotPruneUseCase,
   StatsUseCase,
   StatusUseCase,
+  TenantPurgeUseCase,
   UserIdentityResolver,
   VerificationUseCase,
 } from '@wisecom/atlas-types';
@@ -22,6 +23,7 @@ import {
   SAVE_USE_CASE_TOKEN,
   STATS_USE_CASE_TOKEN,
   STATUS_USE_CASE_TOKEN,
+  TENANT_PURGE_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
   VERIFICATION_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
@@ -37,6 +39,7 @@ export interface OutlookApiScope {
   readonly verification: VerificationUseCase;
   readonly catalog: CatalogUseCase;
   readonly deletion: DeletionUseCase;
+  readonly tenant_purge: TenantPurgeUseCase;
   readonly prune: SnapshotPruneUseCase;
   readonly save: SaveUseCase;
   readonly stats: StatsUseCase;
@@ -59,6 +62,7 @@ export function resolve_outlook_api_scope(
   const verification = container.get<VerificationUseCase>(VERIFICATION_USE_CASE_TOKEN);
   const catalog = container.get<CatalogUseCase>(CATALOG_USE_CASE_TOKEN);
   const deletion = container.get<DeletionUseCase>(DELETION_USE_CASE_TOKEN);
+  const tenant_purge = container.get<TenantPurgeUseCase>(TENANT_PURGE_USE_CASE_TOKEN);
   const prune = container.get<SnapshotPruneUseCase>(OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
   const save = container.get<SaveUseCase>(SAVE_USE_CASE_TOKEN);
   const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
@@ -73,6 +77,7 @@ export function resolve_outlook_api_scope(
     verification,
     catalog,
     deletion,
+    tenant_purge,
     prune,
     save,
     stats,

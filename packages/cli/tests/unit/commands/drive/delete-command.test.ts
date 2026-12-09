@@ -7,6 +7,7 @@ import {
   SHAREPOINT_DELETION_USE_CASE_TOKEN,
   SHAREPOINT_CONNECTOR_TOKEN,
   DELETION_USE_CASE_TOKEN,
+  TENANT_PURGE_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
 } from '@wisecom/atlas-types';
 import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
@@ -42,7 +43,8 @@ interface Harness {
   program: Command;
   onedrive: { delete_owner_data: Mock; delete_snapshot: Mock };
   sharepoint: { delete_site_data: Mock; delete_snapshot: Mock };
-  outlook: { purge_tenant: Mock; delete_mailbox_data: Mock; delete_snapshot: Mock };
+  outlook: { delete_mailbox_data: Mock; delete_snapshot: Mock };
+  tenant: { purge_tenant: Mock };
   resolve_user: Mock;
   resolve_site: Mock;
 }
@@ -58,10 +60,10 @@ function harness(): Harness {
     delete_snapshot: vi.fn().mockResolvedValue(RESULT),
   };
   const outlook = {
-    purge_tenant: vi.fn().mockResolvedValue(RESULT),
     delete_mailbox_data: vi.fn().mockResolvedValue(RESULT),
     delete_snapshot: vi.fn().mockResolvedValue(RESULT),
   };
+  const tenant = { purge_tenant: vi.fn().mockResolvedValue(RESULT) };
   const resolve_user = vi.fn().mockResolvedValue({
     object_id: OWNER_OBJECT_ID,
     email: OWNER_EMAIL,
@@ -76,6 +78,7 @@ function harness(): Harness {
   container.bind(ONEDRIVE_DELETION_USE_CASE_TOKEN).toConstantValue(onedrive);
   container.bind(SHAREPOINT_DELETION_USE_CASE_TOKEN).toConstantValue(sharepoint);
   container.bind(DELETION_USE_CASE_TOKEN).toConstantValue(outlook);
+  container.bind(TENANT_PURGE_USE_CASE_TOKEN).toConstantValue(tenant);
   container.bind(USER_IDENTITY_RESOLVER_TOKEN).toConstantValue({ resolve_user });
   container.bind(SHAREPOINT_CONNECTOR_TOKEN).toConstantValue({ resolve_site });
   container.bind(ATLAS_CONFIG_TOKEN).toConstantValue({ tenant_id: TENANT_ID });
@@ -86,7 +89,7 @@ function harness(): Harness {
   register_sharepoint_command(program, () => container);
   register_tenant_delete_command(program, () => container);
   register_outlook_command(program, () => container);
-  return { program, onedrive, sharepoint, outlook, resolve_user, resolve_site };
+  return { program, onedrive, sharepoint, outlook, tenant, resolve_user, resolve_site };
 }
 
 describe('drive deletion commands (issue #163)', () => {
@@ -181,7 +184,7 @@ describe('drive deletion commands (issue #163)', () => {
 
     expect(h.onedrive.delete_owner_data).not.toHaveBeenCalled();
     expect(h.sharepoint.delete_site_data).not.toHaveBeenCalled();
-    expect(h.outlook.purge_tenant).not.toHaveBeenCalled();
+    expect(h.tenant.purge_tenant).not.toHaveBeenCalled();
   });
 
   it('asks for confirmation before deleting when -y is absent', async () => {
@@ -208,13 +211,13 @@ describe('tenant-wide purge moved out of the outlook group (issue #163)', () => 
   it('purges the whole tenant from the top-level delete command', async () => {
     await h.program.parseAsync(['delete', '--purge', '-y'], { from: 'user' });
 
-    expect(h.outlook.purge_tenant).toHaveBeenCalledWith(TENANT_ID);
+    expect(h.tenant.purge_tenant).toHaveBeenCalledWith(TENANT_ID);
   });
 
   it('refuses a bare delete rather than guessing a scope', async () => {
     await h.program.parseAsync(['delete'], { from: 'user' });
 
-    expect(h.outlook.purge_tenant).not.toHaveBeenCalled();
+    expect(h.tenant.purge_tenant).not.toHaveBeenCalled();
     expect(process.exitCode).toBe(1);
   });
 
@@ -222,7 +225,7 @@ describe('tenant-wide purge moved out of the outlook group (issue #163)', () => 
     await expect(
       h.program.parseAsync(['outlook', 'delete', '--purge', '-y'], { from: 'user' }),
     ).rejects.toThrow(/unknown option/);
-    expect(h.outlook.purge_tenant).not.toHaveBeenCalled();
+    expect(h.tenant.purge_tenant).not.toHaveBeenCalled();
   });
 
   it('still deletes a single mailbox through outlook delete', async () => {
@@ -234,13 +237,13 @@ describe('tenant-wide purge moved out of the outlook group (issue #163)', () => 
   it('purges only when the tenant ID is typed back exactly', async () => {
     vi.mocked(ask_exact_match).mockResolvedValue(false);
     await h.program.parseAsync(['delete', '--purge'], { from: 'user' });
-    expect(h.outlook.purge_tenant).not.toHaveBeenCalled();
+    expect(h.tenant.purge_tenant).not.toHaveBeenCalled();
 
     vi.mocked(ask_exact_match).mockResolvedValue(true);
     await h.program.parseAsync(['delete', '--purge'], { from: 'user' });
 
     expect(ask_exact_match).toHaveBeenLastCalledWith(expect.any(String), TENANT_ID);
-    expect(h.outlook.purge_tenant).toHaveBeenCalledWith(TENANT_ID);
+    expect(h.tenant.purge_tenant).toHaveBeenCalledWith(TENANT_ID);
   });
 
   it('never asks the operator to type anything when -y is given', async () => {
@@ -248,13 +251,13 @@ describe('tenant-wide purge moved out of the outlook group (issue #163)', () => 
 
     expect(ask_exact_match).not.toHaveBeenCalled();
     expect(ask_confirmation).not.toHaveBeenCalled();
-    expect(h.outlook.purge_tenant).toHaveBeenCalledWith(TENANT_ID);
+    expect(h.tenant.purge_tenant).toHaveBeenCalledWith(TENANT_ID);
   });
 
   it('asks for the tenant ID against --tenant, not the configured tenant', async () => {
     await h.program.parseAsync(['delete', '--purge', '-t', 'other-tenant'], { from: 'user' });
 
     expect(ask_exact_match).toHaveBeenLastCalledWith(expect.any(String), 'other-tenant');
-    expect(h.outlook.purge_tenant).toHaveBeenCalledWith('other-tenant');
+    expect(h.tenant.purge_tenant).toHaveBeenCalledWith('other-tenant');
   });
 });
