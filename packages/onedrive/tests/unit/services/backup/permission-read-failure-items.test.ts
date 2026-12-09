@@ -53,7 +53,7 @@ async function scan(
       delta_link: 'next-link',
       reset_detected: false,
     })),
-    fetch_item_by_id: vi.fn(async (_t: string, _o: string, _d: string, id: string) =>
+    fetch_item_by_id: vi.fn(async (_drive: unknown, id: string) =>
       [TEAM, PLAN].find((item) => item.item_id === id),
     ),
     fetch_item_permissions: vi.fn(

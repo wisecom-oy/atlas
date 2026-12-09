@@ -84,7 +84,10 @@ async function refetch_or_record(
 ): Promise<SharePointDeltaItem | undefined> {
   const { connector, tenant_id, site_id } = run;
   try {
-    const item = await connector.fetch_item_by_id(tenant_id, site_id, drive_id, record.item_id);
+    const item = await connector.fetch_item_by_id(
+      { tenant_id, owner_id: site_id, drive_id },
+      record.item_id,
+    );
     if (item) return item;
     library_state.failed_items = resolve_retry_read_not_found(library_state.failed_items, record);
     return undefined;

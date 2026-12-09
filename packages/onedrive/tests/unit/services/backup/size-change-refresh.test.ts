@@ -67,9 +67,7 @@ describe('OneDrive file that grows on its first download (issue #759)', () => {
     );
 
     expect(connector.fetch_item_by_id).toHaveBeenCalledWith(
-      'tenant-1',
-      'owner-1',
-      'drive-1',
+      { tenant_id: 'tenant-1', owner_id: 'owner-1', drive_id: 'drive-1' },
       'item-1',
     );
     expect(outcome.error).toBeUndefined();

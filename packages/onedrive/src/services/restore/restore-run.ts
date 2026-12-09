@@ -70,7 +70,7 @@ export async function resolve_restore_target(
   options: OneDriveRestoreOptions,
 ): Promise<OneDriveRestoreTarget> {
   const target_owner = options.target_owner_id ?? owner_id;
-  const drives = await connector.list_drives(tenant_id, target_owner);
+  const drives = await connector.list_drives({ tenant_id, owner_id: target_owner });
   if (!drives[0]) {
     throw new NotFoundError('No OneDrive drives found for target user');
   }

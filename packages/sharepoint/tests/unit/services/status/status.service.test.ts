@@ -241,7 +241,10 @@ describe('SharePointStatusService', () => {
     // The cursor and manifest prefixes are case-sensitive in S3 (issue #38).
     expect(result.site_id).toBe(SITE_ID);
     expect(mocks.cursors.load).toHaveBeenCalledWith(expect.anything(), SITE_ID);
-    expect(mocks.connector.list_document_libraries).toHaveBeenCalledWith(TENANT_ID, SITE_ID);
+    expect(mocks.connector.list_document_libraries).toHaveBeenCalledWith({
+      tenant_id: TENANT_ID,
+      owner_id: SITE_ID,
+    });
   });
 
   it('reports a site with no libraries as having nothing pending', async () => {

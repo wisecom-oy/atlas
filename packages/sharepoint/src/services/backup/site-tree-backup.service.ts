@@ -71,7 +71,7 @@ export class SharePointSiteTreeBackupService implements SharePointSiteTreeBackup
     root_site_id: string,
     options: SharePointBackupOptions,
   ): Promise<SharePointBackupResult[]> {
-    const tree = await this._connector.list_subsites(tenant_id, root_site_id);
+    const tree = await this._connector.list_subsites({ tenant_id, owner_id: root_site_id });
     const include_subsites = options.include_subsites === true;
 
     const root_findings = listing_findings(tree, include_subsites);

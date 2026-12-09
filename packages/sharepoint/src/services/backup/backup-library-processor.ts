@@ -90,9 +90,7 @@ export async function process_single_library(
       ? undefined
       : run.previous_cursor?.delta_link_by_drive[library.drive_id];
   const delta: SharePointDeltaResult = await run.connector.fetch_delta(
-    run.tenant_id,
-    run.site_id,
-    library.drive_id,
+    { tenant_id: run.tenant_id, owner_id: run.site_id, drive_id: library.drive_id },
     prev_delta,
   );
   // Before any tracking is touched: a library that throws here keeps its previous checkpoint.

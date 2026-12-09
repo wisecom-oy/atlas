@@ -135,15 +135,14 @@ describe('SharePointRestoreService cross-site routing', () => {
     });
 
     const [root_call, nested_call] = vi.mocked(connector.create_folder).mock.calls;
+    const target_library = { tenant_id: 'tenant', owner_id: TARGET_SITE, drive_id: 'target-drive' };
     expect(root_call).toEqual([
-      'tenant',
-      TARGET_SITE,
-      'target-drive',
+      target_library,
       'root',
       expect.stringMatching(/^Restore-\d{4}-\d{2}-\d{2}T/),
     ]);
     // The original nesting is recreated under that root, never at the drive root.
-    expect(nested_call).toEqual(['tenant', TARGET_SITE, 'target-drive', 'folder-id', 'Reports']);
+    expect(nested_call).toEqual([target_library, 'folder-id', 'Reports']);
   });
 
   it('routes by library name when the target has several libraries', async () => {

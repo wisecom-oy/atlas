@@ -60,7 +60,7 @@ function harness() {
   const connector = {
     list_drives: async () => [{ drive_id: drive.drive_id, drive_name: 'OneDrive' }],
     // A rejected link (410 resyncRequired) makes the real connector enumerate afresh and report it.
-    fetch_delta: async (_tenant: string, _owner: string, _drive: string, link?: string) =>
+    fetch_delta: async (_drive: unknown, link?: string) =>
       end_listing(
         next_run.resync === true
           ? { ...drive.delta(undefined), reset_detected: true }

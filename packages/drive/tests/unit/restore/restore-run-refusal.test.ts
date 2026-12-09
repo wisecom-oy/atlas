@@ -86,7 +86,12 @@ describe('ensure_drive_folder_path with a refused create', () => {
     const refusal = graph_error(403, 'accessDenied');
 
     await expect(
-      ensure_drive_folder_path(connector_failing_with(refusal), 't', 'o', 'd', '/A', new Map()),
+      ensure_drive_folder_path(
+        connector_failing_with(refusal),
+        { tenant_id: 't', owner_id: 'o', drive_id: 'd' },
+        '/A',
+        new Map(),
+      ),
     ).rejects.toBe(refusal);
   });
 
@@ -94,7 +99,12 @@ describe('ensure_drive_folder_path with a refused create', () => {
     const failure = graph_error(400, 'invalidRequest');
 
     await expect(
-      ensure_drive_folder_path(connector_failing_with(failure), 't', 'o', 'd', '/A', new Map()),
+      ensure_drive_folder_path(
+        connector_failing_with(failure),
+        { tenant_id: 't', owner_id: 'o', drive_id: 'd' },
+        '/A',
+        new Map(),
+      ),
     ).resolves.toBeUndefined();
   });
 });

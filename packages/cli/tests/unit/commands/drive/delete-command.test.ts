@@ -132,7 +132,7 @@ describe('drive deletion commands (issue #163)', () => {
       from: 'user',
     });
 
-    expect(h.resolve_site).toHaveBeenCalledWith(TENANT_ID, SITE_URL);
+    expect(h.resolve_site).toHaveBeenCalledWith({ tenant_id: TENANT_ID, site_url_or_id: SITE_URL });
     expect(h.sharepoint.delete_site_data).toHaveBeenCalledWith(TENANT_ID, SITE_ID);
   });
 

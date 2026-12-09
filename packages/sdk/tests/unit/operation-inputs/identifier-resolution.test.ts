@@ -162,7 +162,7 @@ describe('SharePoint site resolution (issue #181)', () => {
 
     await api.backup(SITE_URL);
 
-    expect(resolve_site).toHaveBeenCalledWith(TENANT_ID, SITE_URL);
+    expect(resolve_site).toHaveBeenCalledWith({ tenant_id: TENANT_ID, site_url_or_id: SITE_URL });
     expect(backup_site_tree.mock.calls[0]![1]).toBe(SITE_ID);
   });
 

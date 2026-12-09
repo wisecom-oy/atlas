@@ -49,9 +49,11 @@ export async function restore_onedrive_item_metadata(
         ensure_folder: (path) =>
           ensure_onedrive_folder_path(
             connector,
-            target.tenant_id,
-            target.target_owner,
-            routed.drive_id,
+            {
+              tenant_id: target.tenant_id,
+              owner_id: target.target_owner,
+              drive_id: routed.drive_id,
+            },
             path,
             target.folder_ids,
           ),

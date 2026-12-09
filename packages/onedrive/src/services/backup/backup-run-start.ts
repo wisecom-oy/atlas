@@ -100,7 +100,7 @@ export async function list_scan_targets(
   tenant_id: string,
   owner_id: string,
 ): Promise<OneDriveDrive[]> {
-  const drives = await connector.list_drives(tenant_id, owner_id);
+  const drives = await connector.list_drives({ tenant_id, owner_id });
   // An empty list is what Graph answers for an owner whose OneDrive was never provisioned.
   // A revoked grant is a 403, which `list_drives` has already turned into the permission
   // error, so reading empty as a permission fault sent the operator to check a consent grant

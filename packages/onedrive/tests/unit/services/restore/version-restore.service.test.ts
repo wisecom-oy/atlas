@@ -100,6 +100,12 @@ describe('OneDriveVersionRestoreService', () => {
     expect(call?.[0].owner_id).toBe(OWNER_ID);
     // 'fail' rather than 'replace': a copy must never overwrite a real file.
     expect(call?.[2]?.conflict_behavior).toBe('fail');
+    // Its folder is created in the same drive of the same owner (issue #1083).
+    expect(mocks.connector.create_folder).toHaveBeenCalledWith(
+      { tenant_id: TENANT_ID, owner_id: OWNER_ID, drive_id: 'drive-1' },
+      'root',
+      'Documents',
+    );
   });
 
   it('uploads over the original path only when in-place is asked for', async () => {

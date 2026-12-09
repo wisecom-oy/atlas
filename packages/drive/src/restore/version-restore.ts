@@ -12,6 +12,7 @@ import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   DriveRestoredVersion,
   DriveUploadOptions,
+  DriveRef,
   DriveUploadTarget,
   DriveVersionPlacement,
   DriveVersionRestoreOptions,
@@ -64,9 +65,7 @@ export interface DriveVersionRestoreDeps {
   ) => Promise<RestoreContentRead>;
   /** Resolves or creates the folder chain the restored file goes into, within one drive. */
   readonly ensure_folder_path: (
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
+    drive: DriveRef,
     parent_path: string,
     folder_ids: Map<string, string>,
   ) => Promise<string | undefined>;
@@ -250,20 +249,14 @@ async function restore_one_version(
 ): Promise<{ restored?: DriveRestoredVersion; error?: string; cancelled?: true }> {
   const { deps, ctx, tenant_id, owner_id, folder_ids, placement } = run;
   const { version, original_path } = candidate;
-  const drive_id = version.drive_id;
+  const drive: DriveRef = { tenant_id, owner_id, drive_id: version.drive_id };
   try {
     const read = await deps.download_blob(ctx, version);
     if (read.kind === 'unrestorable') return { error: `${original_path}: ${read.reason}` };
     const content = read.content;
 
     const { parent_path } = split_parent_path(original_path);
-    const parent_id = await deps.ensure_folder_path(
-      tenant_id,
-      owner_id,
-      drive_id,
-      parent_path,
-      folder_ids,
-    );
+    const parent_id = await deps.ensure_folder_path(drive, parent_path, folder_ids);
     if (!parent_id) {
       return { error: `${original_path}: could not resolve or create ${parent_path}` };
     }
@@ -280,7 +273,7 @@ async function restore_one_version(
       : undefined;
     // The blob reader decides buffered or streamed by the recorded size, so the shape it returns
     // is also the upload to use: a stream is only produced for a file past the small-file limit.
-    const target: DriveUploadTarget = { tenant_id, owner_id, drive_id, parent_id, file_name };
+    const target: DriveUploadTarget = { ...drive, parent_id, file_name };
     const upload_options: DriveUploadOptions = { conflict_behavior: conflict, file_system_info };
     if (Buffer.isBuffer(content)) {
       await deps.connector.upload_small_file(target, content, upload_options);

@@ -43,15 +43,8 @@ export class SharePointVersionRestoreService implements SharePointVersionRestore
         connector: this._connector,
         list_indexes: (ctx, id) => this._indexes.list_readable_by_site(ctx, id),
         download_blob: read_restore_content,
-        ensure_folder_path: (tenant, id, drive_id, parent_path, folder_ids) =>
-          ensure_sharepoint_folder_path(
-            this._connector,
-            tenant,
-            id,
-            drive_id,
-            parent_path,
-            folder_ids,
-          ),
+        ensure_folder_path: (library, parent_path, folder_ids) =>
+          ensure_sharepoint_folder_path(this._connector, library, parent_path, folder_ids),
       },
       tenant_id,
       site_id,

@@ -95,9 +95,7 @@ describe('SharePoint file that grows on its first download (issue #759)', () => 
     await promise;
 
     expect(connector.fetch_item_by_id).toHaveBeenCalledWith(
-      'tenant-1',
-      'site-1',
-      'drive-1',
+      { tenant_id: 'tenant-1', owner_id: 'site-1', drive_id: 'drive-1' },
       'item-1',
     );
     expect(library_state.library_entries).toHaveLength(1);

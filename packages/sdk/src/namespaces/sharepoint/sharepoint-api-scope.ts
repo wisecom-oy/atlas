@@ -77,7 +77,7 @@ export function resolve_sharepoint_api_scope(
    */
   async function resolve_site_id(site: string): Promise<string> {
     if (site.includes(',')) return canonical_site_id(site);
-    return (await connector.resolve_site(tenant_id, site)).site_id;
+    return (await connector.resolve_site({ tenant_id, site_url_or_id: site })).site_id;
   }
 
   return {

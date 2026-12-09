@@ -26,9 +26,11 @@ export async function restore_selected_files(
           run.ctx,
           entry,
           {
-            tenant_id: run.tenant_id,
-            target_site: run.target_site,
-            drive_id: destination_drive_id,
+            library: {
+              tenant_id: run.tenant_id,
+              owner_id: run.target_site,
+              drive_id: destination_drive_id,
+            },
             conflict: run.conflict,
             folder_ids: run.folder_ids,
             root: run.restore_root,

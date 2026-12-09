@@ -89,7 +89,7 @@ function build_sharepoint_catalog_api(
       return camelize(await connector.list_sites(tenant_id));
     },
     async resolveSite(url_or_id) {
-      return camelize(await connector.resolve_site(tenant_id, url_or_id));
+      return camelize(await connector.resolve_site({ tenant_id, site_url_or_id: url_or_id }));
     },
   };
 }

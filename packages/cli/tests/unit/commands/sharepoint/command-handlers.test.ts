@@ -182,10 +182,10 @@ describe('execute_sharepoint_restore', () => {
       restorePermissions: true,
     });
 
-    expect(connector.resolve_site).toHaveBeenCalledWith(
-      'tenant-1',
-      'https://contoso.sharepoint.com/sites/target',
-    );
+    expect(connector.resolve_site).toHaveBeenCalledWith({
+      tenant_id: 'tenant-1',
+      site_url_or_id: 'https://contoso.sharepoint.com/sites/target',
+    });
     expect(restore_sharepoint).toHaveBeenCalledWith(
       'tenant-1',
       SITE_ID,

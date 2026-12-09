@@ -126,7 +126,7 @@ describe('SharePoint backup determinism — error isolation', () => {
         { drive_id: 'drive-good', drive_name: 'Good Lib' },
         { drive_id: 'drive-bad', drive_name: 'Bad Lib' },
       ]),
-      fetch_delta: vi.fn().mockImplementation((_t: string, _s: string, drive_id: string) => {
+      fetch_delta: vi.fn().mockImplementation(({ drive_id }: { drive_id: string }) => {
         if (drive_id === 'drive-good') {
           return Promise.resolve({
             drive_id: 'drive-good',

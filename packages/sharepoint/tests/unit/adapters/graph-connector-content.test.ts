@@ -109,7 +109,11 @@ describe('GraphSharePointConnector restore writes', () => {
   it('creates a folder under the parent in the site library and returns its id', async () => {
     const { connector, calls } = connector_over(() => ({ id: 'folder-9' }));
 
-    const id = await connector.create_folder('tenant', SITE, DRIVE, 'root', 'Reports');
+    const id = await connector.create_folder(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      'root',
+      'Reports',
+    );
 
     expect(id).toBe('folder-9');
     expect(calls[0]).toMatchObject({

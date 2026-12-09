@@ -88,7 +88,7 @@ function make_service(entries: OneDriveManifestEntry[]): {
 
 /** Folder names created, in order, so a restore's shape can be read directly. */
 function created_folders(connector: OneDriveConnector): string[] {
-  return vi.mocked(connector.create_folder).mock.calls.map((call) => String(call[4]));
+  return vi.mocked(connector.create_folder).mock.calls.map((call) => String(call[2]));
 }
 
 describe('OneDrive restore destination (issue #217)', () => {

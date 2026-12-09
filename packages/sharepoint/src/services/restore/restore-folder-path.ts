@@ -1,4 +1,4 @@
-import type { SharePointSiteConnector } from '@wisecom/atlas-types';
+import type { DriveRef, SharePointSiteConnector } from '@wisecom/atlas-types';
 import { ensure_drive_folder_path } from '@wisecom/atlas-drive/restore/folder-path';
 
 /**
@@ -9,11 +9,9 @@ import { ensure_drive_folder_path } from '@wisecom/atlas-drive/restore/folder-pa
  */
 export async function ensure_sharepoint_folder_path(
   connector: SharePointSiteConnector,
-  tenant_id: string,
-  site_id: string,
-  drive_id: string,
+  library: DriveRef,
   path: string,
   folder_ids: Map<string, string>,
 ): Promise<string | undefined> {
-  return ensure_drive_folder_path(connector, tenant_id, site_id, drive_id, path, folder_ids);
+  return ensure_drive_folder_path(connector, library, path, folder_ids);
 }

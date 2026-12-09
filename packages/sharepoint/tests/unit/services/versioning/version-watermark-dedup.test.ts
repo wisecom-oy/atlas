@@ -75,7 +75,7 @@ function make_harness(
           items: [make_file_item('f1')],
           reset_detected: false,
         }),
-    fetch_item_by_id: vi.fn((_t: string, _s: string, _d: string, item_id: string) =>
+    fetch_item_by_id: vi.fn((_drive: unknown, item_id: string) =>
       Promise.resolve(make_file_item(item_id)),
     ),
     list_file_versions: vi.fn().mockResolvedValue(VERSIONS),

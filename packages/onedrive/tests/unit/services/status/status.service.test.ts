@@ -236,7 +236,10 @@ describe('OneDriveStatusService', () => {
     // The cursor and manifest prefixes are case-sensitive in S3 (issue #38).
     expect(result.owner_id).toBe(OWNER_ID);
     expect(mocks.cursors.load).toHaveBeenCalledWith(expect.anything(), OWNER_ID);
-    expect(mocks.connector.list_drives).toHaveBeenCalledWith(TENANT_ID, OWNER_ID);
+    expect(mocks.connector.list_drives).toHaveBeenCalledWith({
+      tenant_id: TENANT_ID,
+      owner_id: OWNER_ID,
+    });
   });
 
   it('reports an owner with no drives as having nothing pending', async () => {

@@ -89,7 +89,7 @@ export async function list_scan_targets(
   tenant_id: string,
   site_id: string,
 ): Promise<SharePointDocumentLibrary[]> {
-  const libraries = await connector.list_document_libraries(tenant_id, site_id);
+  const libraries = await connector.list_document_libraries({ tenant_id, owner_id: site_id });
   // Same reasoning as the OneDrive twin: a revoked grant is a 403 that
   // `list_document_libraries` has already named, so an empty list is a site with no document
   // library rather than a permission fault (issue #369).

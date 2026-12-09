@@ -16,7 +16,7 @@ export async function resolve_site_id(
 ): Promise<string> {
   if (site_input.includes(',')) return canonical_site_id(site_input);
   const connector = container.get<SharePointSiteConnector>(SHAREPOINT_CONNECTOR_TOKEN);
-  const site = await connector.resolve_site(tenant_id, site_input);
+  const site = await connector.resolve_site({ tenant_id, site_url_or_id: site_input });
   logger.info(`Resolved site: ${site.display_name} (${site.site_id})`);
   return site.site_id;
 }

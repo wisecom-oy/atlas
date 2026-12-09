@@ -24,6 +24,7 @@ export type {
   SharePointSiteConnector,
   SharePointSite,
   SharePointSiteKind,
+  SharePointSiteLookup,
   SharePointSubsiteTree,
   SharePointDocumentLibrary,
   SharePointDeltaItem,
