@@ -25,41 +25,60 @@ export const USAGE = `usage: teams-scale-rig <${SCENARIO_NAMES.join('|')}> [opti
   --store DIR            store root (default <tmp>/atlas-teams-rig-<seed>)
   --json                 also print the raw result as JSON`;
 
-/**
- * Parses `<scenario> [--flag value ...]` into options. Throws on unknown flags or bad numbers.
- * @param {string[]} argv arguments after the script path
- */
-// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
-export function parse_args(argv) {
-  const [scenario, ...rest] = argv;
-  if (!scenario || !SCENARIO_NAMES.includes(scenario))
-    throw new Error(`unknown scenario: ${scenario ?? '(none)'}`);
-  const opts = { ...DEFAULTS, scenario };
-  for (let i = 0; i < rest.length; i += 1) {
-    const flag = rest[i];
+/** Flags that take a value, and the option each one sets. `--json` is the only bare flag. */
+const VALUE_FLAGS = {
+  '--teams': 'teams',
+  '--channels-per-team': 'channels_per_team',
+  '--time-scale': 'time_scale',
+  '--seed': 'seed',
+  '--concurrency': 'concurrency',
+  '--parallel-teams': 'parallel_teams',
+  '--store': 'store',
+};
+
+/** Reads a flag's value: the store path as given, any other value as a finite number. */
+function parse_flag_value(flag, key, value) {
+  if (value === undefined) throw new Error(`${flag} needs a value`);
+  if (key === 'store') return value;
+  const number = Number(value);
+  if (!Number.isFinite(number)) throw new Error(`${flag} must be a number`);
+  return number;
+}
+
+/** Applies the flags that follow the scenario name to `opts`, in order. */
+function apply_flags(opts, flags) {
+  for (let i = 0; i < flags.length; i += 1) {
+    const flag = flags[i];
     if (flag === '--json') {
       opts.json = true;
       continue;
     }
-    const key = {
-      '--teams': 'teams',
-      '--channels-per-team': 'channels_per_team',
-      '--time-scale': 'time_scale',
-      '--seed': 'seed',
-      '--concurrency': 'concurrency',
-      '--parallel-teams': 'parallel_teams',
-      '--store': 'store',
-    }[flag];
+    const key = VALUE_FLAGS[flag];
     if (!key) throw new Error(`unknown option: ${flag}`);
-    const value = rest[++i];
-    if (value === undefined) throw new Error(`${flag} needs a value`);
-    opts[key] = key === 'store' ? value : Number(value);
-    if (key !== 'store' && !Number.isFinite(opts[key])) throw new Error(`${flag} must be a number`);
+    i += 1;
+    opts[key] = parse_flag_value(flag, key, flags[i]);
   }
+}
+
+/** Rejects a time scale, channel concurrency or team parallelism outside its range. */
+function check_ranges(opts) {
   if (!(opts.time_scale > 0)) throw new Error('--time-scale must be > 0');
   if (!(opts.concurrency >= 1 && opts.concurrency <= 16))
     throw new Error('--concurrency must be 1..16');
   if (!Number.isInteger(opts.parallel_teams) || opts.parallel_teams < 1 || opts.parallel_teams > 64)
     throw new Error('--parallel-teams must be 1..64');
+}
+
+/**
+ * Parses `<scenario> [--flag value ...]` into options. Throws on unknown flags or bad numbers.
+ * @param {string[]} argv arguments after the script path
+ */
+export function parse_args(argv) {
+  const [scenario, ...rest] = argv;
+  if (!scenario || !SCENARIO_NAMES.includes(scenario))
+    throw new Error(`unknown scenario: ${scenario ?? '(none)'}`);
+  const opts = { ...DEFAULTS, scenario };
+  apply_flags(opts, rest);
+  check_ranges(opts);
   return opts;
 }

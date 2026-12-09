@@ -105,28 +105,46 @@ function parse_upstream(text) {
   return url.href.replace(/\/$/, '');
 }
 
+/** Splits `--name` or `--name=value` into the name and the inline value, if any. */
+function split_option(arg) {
+  const eq = arg.indexOf('=');
+  if (eq === -1) return { name: arg.slice(2), inline: undefined };
+  return { name: arg.slice(2, eq), inline: arg.slice(eq + 1) };
+}
+
+/** Stores one option value, appending to --outage and rejecting any other repeat. */
+function store_option_value(raw, name, value) {
+  if (value === undefined || value === '') throw new Error(`--${name} needs a value`);
+  if (name === 'outage') raw.outage.push(value);
+  else if (name in raw) throw new Error(`--${name} given twice`);
+  else raw[name] = value;
+}
+
+/**
+ * Reads the option at `argv[i]` into `raw` and returns the index of the last argument it used,
+ * which is `i + 1` when the value is the next argument.
+ */
+function collect_option(raw, argv, i) {
+  const arg = argv[i];
+  if (!arg.startsWith('--')) throw new Error(`unexpected '${arg}' (put -- before the command)`);
+  const { name, inline } = split_option(arg);
+  if (FLAG_OPTIONS.has(name) && inline === undefined) {
+    raw[name] = true;
+    return i;
+  }
+  if (!VALUE_OPTIONS.has(name))
+    throw new Error(`unknown option '--${name}' (see: outagesoft-365 help)`);
+  const last = inline === undefined ? i + 1 : i;
+  store_option_value(raw, name, inline === undefined ? argv[last] : inline);
+  return last;
+}
+
 /** Collects raw `--name value` pairs up to `--`, rejecting unknown options. */
-// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 function collect_run_options(argv) {
   const raw = { outage: [] };
-  let i = 0;
-  for (; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === '--') return { raw, command: argv.slice(i + 1) };
-    if (!arg.startsWith('--')) throw new Error(`unexpected '${arg}' (put -- before the command)`);
-    const eq = arg.indexOf('=');
-    const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
-    if (FLAG_OPTIONS.has(name) && eq === -1) {
-      raw[name] = true;
-      continue;
-    }
-    if (!VALUE_OPTIONS.has(name))
-      throw new Error(`unknown option '--${name}' (see: outagesoft-365 help)`);
-    const value = eq === -1 ? argv[(i += 1)] : arg.slice(eq + 1);
-    if (value === undefined || value === '') throw new Error(`--${name} needs a value`);
-    if (name === 'outage') raw.outage.push(value);
-    else if (name in raw) throw new Error(`--${name} given twice`);
-    else raw[name] = value;
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--') return { raw, command: argv.slice(i + 1) };
+    i = collect_option(raw, argv, i);
   }
   return { raw, command: [] };
 }
@@ -148,51 +166,76 @@ function check_combinations(raw) {
   }
 }
 
+/** Rejects a --profile name that no built-in profile has. */
+function check_profile_name(profile) {
+  if (profile && !get_profile(profile)) {
+    throw new Error(`unknown profile '${profile}' (see: outagesoft-365 profiles)`);
+  }
+}
+
+/** Parses --intensity, 1 when absent, and rejects anything outside 0 to 100. */
+function parse_intensity(text) {
+  const intensity = text === undefined ? 1 : Number(text);
+  if (!Number.isFinite(intensity) || intensity < 0 || intensity > 100) {
+    throw new Error(`--intensity '${text}' must be a number between 0 and 100`);
+  }
+  return intensity;
+}
+
+/** Rejects a --service that names no service or selector. */
+function check_service_selector(service) {
+  if (service !== undefined && !expand_service_selector(service)) {
+    throw new Error(`--service: unknown service '${service}'`);
+  }
+}
+
+/** Rejects a --seed that is not 1 to 64 safe characters. */
+function check_seed(seed) {
+  if (seed !== undefined && !/^[\w.-]{1,64}$/.test(seed)) {
+    throw new Error(`--seed '${seed}' must be 1 to 64 letters, digits, '.', '_' or '-'`);
+  }
+}
+
+/** Parses --max-hold, the default when absent, and rejects a zero or negative hold. */
+function parse_max_hold(text) {
+  const max_hold_ms = text === undefined ? DEFAULT_MAX_HOLD_MS : parse_duration(text);
+  if (max_hold_ms <= 0) throw new Error('--max-hold must be greater than 0');
+  return max_hold_ms;
+}
+
+/** Builds the run options from validated raw values, parsing the list options as it goes. */
+function build_run_options(raw, intensity, max_hold_ms) {
+  return {
+    profile: raw.profile ?? (raw['profile-file'] || raw.replay ? null : 'flaky'),
+    profile_file: raw['profile-file'] ?? null,
+    seed: raw.seed ?? null,
+    intensity,
+    outages: raw.outage.map(parse_outage_spec),
+    service: raw.service ?? null,
+    services_filter: raw.services ? parse_service_list(raw.services) : null,
+    only_faults: raw.faults ? parse_fault_list('faults', raw.faults) : null,
+    exclude_faults: raw['exclude-faults']
+      ? parse_fault_list('exclude-faults', raw['exclude-faults'])
+      : null,
+    upstream: raw.upstream ? parse_upstream(raw.upstream) : null,
+    max_hold_ms,
+    out: raw.out ?? null,
+    quiet: Boolean(raw.quiet),
+    replay: raw.replay ?? null,
+    verify_cmd: raw['verify-cmd'] ?? null,
+  };
+}
+
 /** Parses and validates `run` arguments into options plus the child command. */
-// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 export function parse_run_args(argv) {
   const { raw, command } = collect_run_options(argv);
   if (!command.length)
     throw new Error('no command given; use: outagesoft-365 run [options] -- <command...>');
   check_combinations(raw);
-
-  if (raw.profile && !get_profile(raw.profile)) {
-    throw new Error(`unknown profile '${raw.profile}' (see: outagesoft-365 profiles)`);
-  }
-  const intensity = raw.intensity === undefined ? 1 : Number(raw.intensity);
-  if (!Number.isFinite(intensity) || intensity < 0 || intensity > 100) {
-    throw new Error(`--intensity '${raw.intensity}' must be a number between 0 and 100`);
-  }
-  if (raw.service !== undefined && !expand_service_selector(raw.service)) {
-    throw new Error(`--service: unknown service '${raw.service}'`);
-  }
-  if (raw.seed !== undefined && !/^[\w.-]{1,64}$/.test(raw.seed)) {
-    throw new Error(`--seed '${raw.seed}' must be 1 to 64 letters, digits, '.', '_' or '-'`);
-  }
-  const max_hold_ms =
-    raw['max-hold'] === undefined ? DEFAULT_MAX_HOLD_MS : parse_duration(raw['max-hold']);
-  if (max_hold_ms <= 0) throw new Error('--max-hold must be greater than 0');
-
-  return {
-    command,
-    options: {
-      profile: raw.profile ?? (raw['profile-file'] || raw.replay ? null : 'flaky'),
-      profile_file: raw['profile-file'] ?? null,
-      seed: raw.seed ?? null,
-      intensity,
-      outages: raw.outage.map(parse_outage_spec),
-      service: raw.service ?? null,
-      services_filter: raw.services ? parse_service_list(raw.services) : null,
-      only_faults: raw.faults ? parse_fault_list('faults', raw.faults) : null,
-      exclude_faults: raw['exclude-faults']
-        ? parse_fault_list('exclude-faults', raw['exclude-faults'])
-        : null,
-      upstream: raw.upstream ? parse_upstream(raw.upstream) : null,
-      max_hold_ms,
-      out: raw.out ?? null,
-      quiet: Boolean(raw.quiet),
-      replay: raw.replay ?? null,
-      verify_cmd: raw['verify-cmd'] ?? null,
-    },
-  };
+  check_profile_name(raw.profile);
+  const intensity = parse_intensity(raw.intensity);
+  check_service_selector(raw.service);
+  check_seed(raw.seed);
+  const max_hold_ms = parse_max_hold(raw['max-hold']);
+  return { command, options: build_run_options(raw, intensity, max_hold_ms) };
 }

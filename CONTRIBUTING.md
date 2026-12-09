@@ -142,9 +142,7 @@ Scripts under `tools/` are linted too, as plain ESM and TypeScript without type
 information. The complexity and size limits are errors there, including the
 80-line function limit that also applies to `packages/*/src`. `graph-tap`
 decides what tenant data reaches a capture that may be pasted into a public
-issue, so it is held to the same review bar as the packages. The remaining hits
-in `outagesoft-365` and `teams-scale-rig` are suppressed in place and tracked in
-#1065.
+issue, so it is held to the same review bar as the packages.
 
 **SDK exception:** Files under `src/sdk.ts`, `src/ports/atlas/`, and `src/adapters/sdk/` use standard ES6 `camelCase` naming to provide a familiar interface for external consumers. This is configured as an ESLint override.
 

@@ -55,31 +55,40 @@ function create_reader_stats() {
   };
 }
 
-// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
+/** Counts a `relay_error` line, keeping the first few messages as samples. */
+function count_relay_error(stats, parsed) {
+  stats.relay_errors += 1;
+  if (stats.relay_error_samples.length < RELAY_ERROR_SAMPLES) {
+    stats.relay_error_samples.push(parsed.message);
+  }
+}
+
+/** Counts an unusable line under its reason. */
+function count_malformed(stats, parsed) {
+  stats.malformed += 1;
+  stats.malformed_reasons[parsed.reason] = (stats.malformed_reasons[parsed.reason] ?? 0) + 1;
+}
+
+/** Counts a valid attempt and which optional fields its record carries. */
+function count_attempt(stats, a) {
+  stats.attempts += 1;
+  if (!a.has_url_key) stats.missing_url_key += 1;
+  if (a.identity_key) stats.with_identity_key += 1;
+  if (a.cursor !== undefined) stats.with_cursor += 1;
+  if (a.idempotent !== null) stats.with_idempotent += 1;
+  if (a.base_key) stats.with_base_key += 1;
+  if (a.listing_key) stats.with_listing_key += 1;
+  if (a.method !== 'GET') stats.non_get += 1;
+  if (a.method !== 'GET' && a.body_key !== undefined) stats.non_get_with_body_key += 1;
+}
+
+/** Counts one parsed line under its kind; anything not blank, relay_error or malformed is an attempt. */
 function count_line(stats, parsed) {
   stats.lines += 1;
-  if (parsed.kind === 'blank') {
-    stats.blank += 1;
-  } else if (parsed.kind === 'relay_error') {
-    stats.relay_errors += 1;
-    if (stats.relay_error_samples.length < RELAY_ERROR_SAMPLES) {
-      stats.relay_error_samples.push(parsed.message);
-    }
-  } else if (parsed.kind === 'malformed') {
-    stats.malformed += 1;
-    stats.malformed_reasons[parsed.reason] = (stats.malformed_reasons[parsed.reason] ?? 0) + 1;
-  } else {
-    const a = parsed.attempt;
-    stats.attempts += 1;
-    if (!a.has_url_key) stats.missing_url_key += 1;
-    if (a.identity_key) stats.with_identity_key += 1;
-    if (a.cursor !== undefined) stats.with_cursor += 1;
-    if (a.idempotent !== null) stats.with_idempotent += 1;
-    if (a.base_key) stats.with_base_key += 1;
-    if (a.listing_key) stats.with_listing_key += 1;
-    if (a.method !== 'GET') stats.non_get += 1;
-    if (a.method !== 'GET' && a.body_key !== undefined) stats.non_get_with_body_key += 1;
-  }
+  if (parsed.kind === 'blank') stats.blank += 1;
+  else if (parsed.kind === 'relay_error') count_relay_error(stats, parsed);
+  else if (parsed.kind === 'malformed') count_malformed(stats, parsed);
+  else count_attempt(stats, parsed.attempt);
 }
 
 /**
