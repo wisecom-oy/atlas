@@ -8,6 +8,7 @@ import { error_message } from '@/services/shared/error-message';
 import { is_record } from '@/services/shared/json-record';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { restore_tags_for, source_tag_property } from '@/services/shared/source-tag';
+import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
 export interface RestoreWriteDeps {
   readonly ctx: TenantContext;
@@ -75,18 +76,13 @@ async function restore_attachments(
     try {
       const content = await read_content(deps.ctx, attachment.storage_key);
       assert_checksum(deps.ctx, content, attachment.checksum, 'Attachment');
-      await deps.connector.upload_event_attachment(
-        deps.tenant_id,
-        deps.target_mailbox_id,
-        event_id,
-        {
-          name: attachment.name,
-          content_type: attachment.content_type,
-          is_inline: attachment.is_inline,
-          content_id: attachment.content_id,
-          content,
-        },
-      );
+      await deps.connector.upload_event_attachment(full_snapshot_target_ref(deps), event_id, {
+        name: attachment.name,
+        content_type: attachment.content_type,
+        is_inline: attachment.is_inline,
+        content_id: attachment.content_id,
+        content,
+      });
     } catch (err) {
       if (is_full_snapshot_run_fatal(err)) throw err;
       failures.push(describe_attachment_failure(attachment.name, err));
@@ -111,7 +107,7 @@ async function mark_restore_complete(
   event_id: string,
 ): Promise<string[]> {
   try {
-    await deps.connector.update_event(deps.tenant_id, deps.target_mailbox_id, event_id, {
+    await deps.connector.update_event(full_snapshot_target_ref(deps), event_id, {
       singleValueExtendedProperties: [source_tag_property(source_event_id)],
     });
     return [];
@@ -149,7 +145,7 @@ async function delete_incomplete_restore(
 ): Promise<void> {
   const incomplete_id = existing.incomplete.get(source_event_id);
   if (incomplete_id === undefined) return;
-  await deps.connector.delete_event(deps.tenant_id, deps.target_mailbox_id, incomplete_id);
+  await deps.connector.delete_event(full_snapshot_target_ref(deps), incomplete_id);
   existing.incomplete.delete(source_event_id);
 }
 
@@ -184,8 +180,7 @@ export async function restore_entry(
   const follow_up = has_follow_up_writes(entry, event);
   const tags = restore_tags_for(entry.event_id, ical_uid, follow_up ? 'pending' : 'complete');
   const event_id = await deps.connector.create_event(
-    deps.tenant_id,
-    deps.target_mailbox_id,
+    full_snapshot_target_ref(deps),
     calendar_id,
     build_create_payload(event, tags),
   );

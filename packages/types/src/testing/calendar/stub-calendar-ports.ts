@@ -1,4 +1,5 @@
 import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
+import type { MailboxRef } from '@/ports/shared/mailbox-ref.port';
 import type {
   CalendarConnector,
   CalendarEventDelta,
@@ -73,6 +74,14 @@ export interface CalendarCalls {
   readonly deleted_occurrences: string[];
   readonly deleted_events: string[];
   readonly uploads: { readonly event_id: string; readonly attachment: EventAttachmentUpload }[];
+  /** The mailbox every connector call named, with the method, in call order (issue #1083). */
+  readonly mailboxes: CalendarMailboxCall[];
+}
+
+/** One connector call and the mailbox it was addressed to. */
+export interface CalendarMailboxCall {
+  readonly method: keyof CalendarConnector;
+  readonly mailbox: MailboxRef;
 }
 
 export interface InstanceWindow {
@@ -175,11 +184,28 @@ export function fake_calendar_connector(): FakeCalendarConnector {
     calls: empty_calendar_calls(),
     next_id: 0,
   };
-  const connector: CalendarConnector = {
+  const connector = recording_mailboxes(state.calls, {
     ...build_backup_read_methods(state),
     ...build_restore_methods(state),
-  };
+  });
   return { connector, script: state.script, calls: state.calls };
+}
+
+/** A connector method as the recording wrapper sees it: the mailbox first, anything after. */
+type MailboxMethod = (mailbox: MailboxRef, ...rest: unknown[]) => unknown;
+
+/** Wraps every method so its call records the mailbox it named before it runs. */
+function recording_mailboxes(calls: CalendarCalls, inner: CalendarConnector): CalendarConnector {
+  const recorded: Record<string, MailboxMethod> = {};
+  const methods = Object.entries(inner) as [keyof CalendarConnector, MailboxMethod][];
+  for (const [method, fn] of methods) {
+    recorded[method] = (mailbox, ...rest): unknown => {
+      calls.mailboxes.push({ method, mailbox });
+      return fn(mailbox, ...rest);
+    };
+  }
+  // Safe: `recorded` holds a wrapper for every method `inner` has, each with the same signature.
+  return recorded as unknown as CalendarConnector;
 }
 
 /** A script with the default calendars and nothing else scripted. */
@@ -209,6 +235,7 @@ function empty_calendar_calls(): CalendarCalls {
     deleted_occurrences: [],
     deleted_events: [],
     uploads: [],
+    mailboxes: [],
   };
 }
 
@@ -225,19 +252,18 @@ function throw_hooked_error<A extends unknown[]>(
 function build_backup_read_methods({ script, calls }: FakeCalendarState): BackupReadMethods {
   const methods: BackupReadMethods = {
     list_calendars: async () => script.calendars,
-    fetch_event_delta: async (_tenant, _mailbox, calendar_id, delta_link, limit) => {
+    fetch_event_delta: async (_mailbox, calendar_id, delta_link, limit) => {
       calls.delta.push({ calendar_id, delta_link, ...(limit === undefined ? {} : { limit }) });
       throw_hooked_error(script.hooks.delta, calendar_id, delta_link);
       return script.deltas[calendar_id] ?? no_script(`delta for ${calendar_id}`);
     },
-    fetch_series_master: async (_tenant, _mailbox, event_id, time_zone) => {
+    fetch_series_master: async (_mailbox, event_id, time_zone) => {
       calls.series_master.push({ event_id, time_zone });
       throw_hooked_error(script.hooks.series_master, event_id, time_zone);
       return script.series_masters[event_id] ?? no_script(`series master ${event_id}`);
     },
-    list_event_attachments: async (_tenant, _mailbox, event_id) =>
-      script.attachments[event_id] ?? [],
-    fetch_attachment_content: async (_tenant, _mailbox, _event_id, attachment_id) => {
+    list_event_attachments: async (_mailbox, event_id) => script.attachments[event_id] ?? [],
+    fetch_attachment_content: async (_mailbox, _event_id, attachment_id) => {
       throw_hooked_error(script.hooks.attachment_content, attachment_id);
       return script.attachment_bytes[attachment_id] ?? no_script(`attachment ${attachment_id}`);
     },
@@ -249,41 +275,41 @@ function build_backup_read_methods({ script, calls }: FakeCalendarState): Backup
 function build_restore_methods(state: FakeCalendarState): RestoreMethods {
   const { script, calls } = state;
   const methods: RestoreMethods = {
-    list_calendar_events: async (_tenant, _mailbox, calendar_id) => {
+    list_calendar_events: async (_mailbox, calendar_id) => {
       calls.listed_events.push(calendar_id);
       throw_hooked_error(script.hooks.list_events, calendar_id);
       return script.target_events[calendar_id] ?? [];
     },
-    create_calendar: async (_tenant, _mailbox, name) => {
+    create_calendar: async (_mailbox, name) => {
       throw_hooked_error(script.hooks.create_calendar, name);
       calls.created_calendars.push(name);
       const created = calendar(`cal-new-${++state.next_id}`, name);
       script.calendars = [...script.calendars, created];
       return created;
     },
-    create_event: async (_tenant, _mailbox, calendar_id, payload) => {
+    create_event: async (_mailbox, calendar_id, payload) => {
       throw_hooked_error(script.hooks.create_event, payload);
       const event_id = `evt-new-${++state.next_id}`;
       calls.created_events.push({ event_id, calendar_id, payload });
       return event_id;
     },
-    list_series_instances: async (_tenant, _mailbox, series_id, window) => {
+    list_series_instances: async (_mailbox, series_id, window) => {
       calls.instance_queries.push({ series_id, window });
       return script.instances[series_id] ?? [];
     },
-    update_event: async (_tenant, _mailbox, event_id, patch) => {
+    update_event: async (_mailbox, event_id, patch) => {
       throw_hooked_error(script.hooks.update_event, event_id, patch);
       calls.patches.push({ event_id, patch });
     },
-    delete_occurrence: async (_tenant, _mailbox, occurrence_id) => {
+    delete_occurrence: async (_mailbox, occurrence_id) => {
       throw_hooked_error(script.hooks.delete_occurrence, occurrence_id);
       calls.deleted_occurrences.push(occurrence_id);
     },
-    delete_event: async (_tenant, _mailbox, event_id) => {
+    delete_event: async (_mailbox, event_id) => {
       throw_hooked_error(script.hooks.delete_event, event_id);
       calls.deleted_events.push(event_id);
     },
-    upload_event_attachment: async (_tenant, _mailbox, event_id, attachment) => {
+    upload_event_attachment: async (_mailbox, event_id, attachment) => {
       throw_hooked_error(script.hooks.upload_attachment, attachment);
       calls.uploads.push({ event_id, attachment });
     },

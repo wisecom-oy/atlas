@@ -24,6 +24,7 @@ import {
   type RestoreWriteDeps,
 } from '@/services/restore/restore-event-writer';
 import { pending_tag_of, source_ical_uid_of, source_tag_of } from '@/services/shared/source-tag';
+import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
 /** How the shared full-snapshot restore reads, maps and writes a calendar snapshot. */
 export type CalendarRestoreTarget = FullSnapshotRestoreTarget<
@@ -81,7 +82,7 @@ function event_restore_steps(
     container_of: (entry) => entry.calendar_id,
     list_existing: async (calendar_id) =>
       index_existing_events(
-        await connector.list_calendar_events(run.tenant_id, run.target_mailbox_id, calendar_id),
+        await connector.list_calendar_events(full_snapshot_target_ref(run), calendar_id),
       ),
     restore_entry: (entry, calendar_id, existing) =>
       restore_entry(deps, entry, calendar_id, existing),

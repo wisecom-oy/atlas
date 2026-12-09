@@ -64,7 +64,7 @@ describe('Calendar backup and a "not found" answer (issue #864)', () => {
     const h = harness();
     const read_delta = h.connector.fetch_event_delta.bind(h.connector);
     vi.spyOn(h.connector, 'fetch_event_delta').mockImplementation((...args) =>
-      args[2] === 'cal-work'
+      args[1] === 'cal-work'
         ? Promise.reject(graph_error(404, 'ErrorItemNotFound'))
         : read_delta(...args),
     );

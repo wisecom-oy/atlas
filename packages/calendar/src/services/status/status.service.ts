@@ -22,6 +22,7 @@ import {
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
 import { is_backed_up_calendar } from '@/services/shared/backed-up-calendar';
+import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
 /**
  * Reports whether a mailbox's calendar backup is current by reading each calendar's delta from the
@@ -50,12 +51,13 @@ export class CalendarStatusService implements CalendarStatusUseCase {
     mailbox_id: string,
   ): Promise<CalendarStatusResult> {
     const owner_id = normalize_owner_id(mailbox_id);
+    const mailbox = full_snapshot_owner_ref({ tenant_id, mailbox_id: owner_id });
     const ctx = await this._tenant_factory.create_readonly(tenant_id);
     try {
       const cursor = await this._cursors.load(ctx, owner_id);
       // A damaged head manifest is named in the result instead of failing the mailbox (#631).
       const latest = await this._manifests.find_latest_readable(ctx, owner_id);
-      const listed = await this._connector.list_calendars(tenant_id, owner_id);
+      const listed = await this._connector.list_calendars(mailbox);
       const calendars = listed.filter(is_backed_up_calendar);
       const peeks = await peek_delta_containers({
         containers: calendars.map((calendar) => ({ id: calendar.id, name: calendar.display_name })),
@@ -65,7 +67,7 @@ export class CalendarStatusService implements CalendarStatusUseCase {
           latest,
         ),
         fetch_delta: (calendar_id, delta_link, limit) =>
-          this._connector.fetch_event_delta(tenant_id, owner_id, calendar_id, delta_link, limit),
+          this._connector.fetch_event_delta(mailbox, calendar_id, delta_link, limit),
         item_label: 'calendar',
       });
       const previous = latest.manifest;

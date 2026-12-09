@@ -1,4 +1,5 @@
 import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
+import type { MailboxRef } from '@/ports/shared/mailbox-ref.port';
 
 /** Raw Graph event JSON. Kept untyped past `id` so a backup preserves every property Graph returns. */
 export type GraphEventPayload = Readonly<Record<string, unknown>> & { readonly id: string };
@@ -49,15 +50,18 @@ export interface EventAttachmentUpload {
   readonly content: Uint8Array;
 }
 
-/** Graph access for a mailbox's calendars. Every method takes `(tenant_id, mailbox_id, ...)`. */
+/**
+ * Graph access for a mailbox's calendars. Every method takes the mailbox as a {@link MailboxRef},
+ * followed by the calendar or event it reads or writes. A restore builds the ref from its target
+ * mailbox, never from the mailbox the snapshot was read from.
+ */
 export interface CalendarConnector {
   /** Lists the mailbox's calendars, default calendar first. */
-  list_calendars(tenant_id: string, mailbox_id: string): Promise<GraphCalendar[]>;
+  list_calendars(mailbox: MailboxRef): Promise<GraphCalendar[]>;
 
   /** Reads one calendar's event changes since `delta_link`, or the full calendar when absent. */
   fetch_event_delta(
-    tenant_id: string,
-    mailbox_id: string,
+    mailbox: MailboxRef,
     calendar_id: string,
     delta_link?: string,
     limit?: DeltaPageLimit,
@@ -68,71 +72,57 @@ export interface CalendarConnector {
    * in `time_zone` (a Windows or IANA zone name Exchange accepts).
    */
   fetch_series_master(
-    tenant_id: string,
-    mailbox_id: string,
+    mailbox: MailboxRef,
     event_id: string,
     time_zone: string,
   ): Promise<GraphEventPayload>;
 
   /** Lists an event's attachments without their content. */
-  list_event_attachments(
-    tenant_id: string,
-    mailbox_id: string,
-    event_id: string,
-  ): Promise<GraphEventAttachment[]>;
+  list_event_attachments(mailbox: MailboxRef, event_id: string): Promise<GraphEventAttachment[]>;
 
   /** Returns one file attachment's bytes. */
   fetch_attachment_content(
-    tenant_id: string,
-    mailbox_id: string,
+    mailbox: MailboxRef,
     event_id: string,
     attachment_id: string,
   ): Promise<Uint8Array>;
 
   /** Lists a calendar's single instances and series masters, used by restore to detect existing events. */
-  list_calendar_events(
-    tenant_id: string,
-    mailbox_id: string,
-    calendar_id: string,
-  ): Promise<GraphEventPayload[]>;
+  list_calendar_events(mailbox: MailboxRef, calendar_id: string): Promise<GraphEventPayload[]>;
 
   /** Creates a calendar and returns it. */
-  create_calendar(tenant_id: string, mailbox_id: string, name: string): Promise<GraphCalendar>;
+  create_calendar(mailbox: MailboxRef, name: string): Promise<GraphCalendar>;
 
   /** Creates an event in a calendar and returns its new ID. */
   create_event(
-    tenant_id: string,
-    mailbox_id: string,
+    mailbox: MailboxRef,
     calendar_id: string,
     payload: Readonly<Record<string, unknown>>,
   ): Promise<string>;
 
   /** Lists a series' occurrences and exceptions between two ISO instants, start and end in `time_zone`. */
   list_series_instances(
-    tenant_id: string,
-    mailbox_id: string,
+    mailbox: MailboxRef,
     series_master_id: string,
     window: { readonly start: string; readonly end: string; readonly time_zone: string },
   ): Promise<GraphEventPayload[]>;
 
   /** Applies a partial update to an event or occurrence. */
   update_event(
-    tenant_id: string,
-    mailbox_id: string,
+    mailbox: MailboxRef,
     event_id: string,
     patch: Readonly<Record<string, unknown>>,
   ): Promise<void>;
 
   /** Removes one occurrence of a series that this restore created, to replay a cancelled occurrence. */
-  delete_occurrence(tenant_id: string, mailbox_id: string, occurrence_id: string): Promise<void>;
+  delete_occurrence(mailbox: MailboxRef, occurrence_id: string): Promise<void>;
 
   /** Deletes an event or whole series an earlier restore created but left incomplete, to recreate it. */
-  delete_event(tenant_id: string, mailbox_id: string, event_id: string): Promise<void>;
+  delete_event(mailbox: MailboxRef, event_id: string): Promise<void>;
 
   /** Adds a file attachment to an event, using an upload session for large files. */
   upload_event_attachment(
-    tenant_id: string,
-    mailbox_id: string,
+    mailbox: MailboxRef,
     event_id: string,
     attachment: EventAttachmentUpload,
   ): Promise<void>;

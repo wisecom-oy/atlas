@@ -2,6 +2,7 @@ import type {
   CalendarConnector,
   CalendarEventEntry,
   CalendarRecord,
+  MailboxRef,
   GraphCalendar,
 } from '@wisecom/atlas-types';
 
@@ -52,10 +53,10 @@ export function calendars_holding(
  */
 export async function map_source_calendars(
   connector: CalendarConnector,
-  target: { readonly tenant_id: string; readonly mailbox_id: string },
+  target: MailboxRef,
   source_calendars: readonly CalendarRecord[],
 ): Promise<CalendarMapping> {
-  const existing = await connector.list_calendars(target.tenant_id, target.mailbox_id);
+  const existing = await connector.list_calendars(target);
   const default_id = existing.find((calendar) => calendar.is_default)?.id;
   const by_name = writable_by_name(existing);
   const target_by_source = new Map<string, string>();
@@ -73,11 +74,7 @@ export async function map_source_calendars(
       continue;
     }
     try {
-      const created = await connector.create_calendar(
-        target.tenant_id,
-        target.mailbox_id,
-        calendar.display_name,
-      );
+      const created = await connector.create_calendar(target, calendar.display_name);
       by_name.set(name_key(calendar.display_name), created.id);
       target_by_source.set(calendar.calendar_id, created.id);
       calendars_created += 1;
