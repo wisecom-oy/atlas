@@ -50,11 +50,49 @@ function build_fault(fault, params) {
   return { id: fault, source: 'profile', params };
 }
 
+/** Optional record fields copied whenever the caller names them, even as undefined or null. */
+const PASSTHROUGH_FIELDS = ['cursor', 'idempotent', 'body_key', 'page', 'base_key', 'listing_key'];
+
+/** The fault params: explicit `params`, else the Retry-After a 429 fixture asks for. */
+function fault_params(o) {
+  return o.params ?? (o.retry_after ? { retry_after_s: o.retry_after } : {});
+}
+
+/** The upstream answer for a forwarded request, or null when the relay answered itself. */
+function build_upstream(o, status, forwarded) {
+  if (!forwarded) return null;
+  return {
+    status: o.upstream_status ?? status ?? 200,
+    first_byte_ms: 10,
+    total_ms: 15,
+    bytes: 1024,
+  };
+}
+
+/** What the client received. */
+function build_delivered(o, status) {
+  return {
+    status,
+    outcome: o.outcome ?? 'complete',
+    bytes: o.bytes ?? 1024,
+    total_ms: o.total ?? 20,
+    ...(o.retry_after ? { retry_after_s: o.retry_after } : {}),
+    ...(o.error ? { error: o.error } : {}),
+  };
+}
+
+/** Adds the identity key and the optional fields an engine version may or may not write. */
+function add_optional_fields(record, o) {
+  if (o.identity !== null) record.identity_key = o.identity ?? record.url_key;
+  if (o.occurrence) record.occurrence = o.occurrence;
+  for (const field of PASSTHROUGH_FIELDS) if (field in o) record[field] = o[field];
+  if (record.fault && o.category) record.fault.category = o.category;
+}
+
 /**
  * One journal record. `key` sets url_key and, unless `identity` is given, identity_key too.
  * Pass `identity: null` to omit identity_key, as an older engine would.
  */
-// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
 export function rec(o) {
   const status = o.status === undefined ? 200 : o.status;
   const forwarded = o.forwarded ?? !o.fault;
@@ -67,33 +105,13 @@ export function rec(o) {
     service: o.service ?? 'outlook',
     kind: o.kind ?? 'read',
     req_bytes: o.req_bytes ?? 0,
-    fault: build_fault(
-      o.fault,
-      o.params ?? (o.retry_after ? { retry_after_s: o.retry_after } : {}),
-    ),
+    fault: build_fault(o.fault, fault_params(o)),
     forwarded,
-    upstream: forwarded
-      ? { status: o.upstream_status ?? status ?? 200, first_byte_ms: 10, total_ms: 15, bytes: 1024 }
-      : null,
-    delivered: {
-      status,
-      outcome: o.outcome ?? 'complete',
-      bytes: o.bytes ?? 1024,
-      total_ms: o.total ?? 20,
-      ...(o.retry_after ? { retry_after_s: o.retry_after } : {}),
-      ...(o.error ? { error: o.error } : {}),
-    },
+    upstream: build_upstream(o, status, forwarded),
+    delivered: build_delivered(o, status),
     ...(o.graph_error ? { graph_error: o.graph_error } : {}),
   };
-  if (o.identity !== null) record.identity_key = o.identity ?? record.url_key;
-  if (o.occurrence) record.occurrence = o.occurrence;
-  if ('cursor' in o) record.cursor = o.cursor;
-  if ('idempotent' in o) record.idempotent = o.idempotent;
-  if ('body_key' in o) record.body_key = o.body_key;
-  if ('page' in o) record.page = o.page;
-  if ('base_key' in o) record.base_key = o.base_key;
-  if ('listing_key' in o) record.listing_key = o.listing_key;
-  if (record.fault && o.category) record.fault.category = o.category;
+  add_optional_fields(record, o);
   return record;
 }
 

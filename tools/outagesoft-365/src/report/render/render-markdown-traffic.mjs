@@ -106,50 +106,85 @@ export function render_requested_section(model) {
   ].join('\n');
 }
 
-// eslint-disable-next-line sonarjs/cognitive-complexity -- #1065
-function compare_block_lines(model) {
+/** The summary header: totals, bytes and the status mix. */
+function compare_header_lines(model) {
   const c = model.compare;
   const t = model.requested.totals;
-  const lines = [
+  return [
     'GRAPH TAP SUMMARY  (outagesoft-365 journal)',
     `${t.requests} requests over ${(t.span_ms / 1000).toFixed(1)}s · tx ${format_bytes(t.req_bytes)} · rx ${format_bytes(t.bytes)}`,
     `status: ${format_mix(c.by_status, 20)}`,
     '',
-    `REQUEST SHAPES (${c.shapes.length})`,
   ];
-  for (const s of c.shapes.slice(0, COMPARE_SHAPE_LIMIT)) {
+}
+
+/** The detail line under a shape: statuses, latency, and bytes when there were any. */
+function shape_detail_line(s) {
+  const rx = s.rx ? ` · rx ${format_bytes(s.rx)}` : '';
+  const tx = s.tx ? ` · tx ${format_bytes(s.tx)}` : '';
+  return `         ${format_mix(s.statuses, 20)} · p50 ${s.ms.p50}ms p95 ${s.ms.p95}ms max ${s.ms.max}ms${rx}${tx}`;
+}
+
+/** The request shapes, two lines each, with a note when some are left out. */
+function compare_shape_lines(shapes) {
+  const lines = [`REQUEST SHAPES (${shapes.length})`];
+  for (const s of shapes.slice(0, COMPARE_SHAPE_LIMIT)) {
     lines.push(`${String(s.count).padStart(5)}  ${s.method.padEnd(6)} ${s.url}`);
-    lines.push(
-      `         ${format_mix(s.statuses, 20)} · p50 ${s.ms.p50}ms p95 ${s.ms.p95}ms max ${s.ms.max}ms${s.rx ? ` · rx ${format_bytes(s.rx)}` : ''}${s.tx ? ` · tx ${format_bytes(s.tx)}` : ''}`,
-    );
+    lines.push(shape_detail_line(s));
   }
-  if (c.shapes.length > COMPARE_SHAPE_LIMIT)
-    lines.push(`  (+${c.shapes.length - COMPARE_SHAPE_LIMIT} more shapes in report.json)`);
-  if (c.throttling.length) {
-    lines.push('', 'THROTTLING');
-    for (const th of c.throttling.slice(0, COMPARE_LIST_LIMIT)) {
-      const ra = th.retry_after_s;
-      lines.push(
-        `${String(th.count).padStart(5)}  ${th.key}${ra.length ? `\n         retry-after ${ra.join(',')}s (max ${ra[ra.length - 1]}s)` : ''}`,
-      );
-    }
-  }
-  if (c.errors.length) {
-    lines.push('', 'ERRORS');
-    for (const e of c.errors.slice(0, COMPARE_LIST_LIMIT)) {
-      const shown = e.urls.slice(0, 2);
-      lines.push(
-        `${String(e.count).padStart(5)}  ${e.code}`,
-        `         on ${shown.join(' | ')}${e.urls.length > 2 ? ` (+${e.urls.length - 2} more)` : ''}`,
-      );
-    }
-  }
-  if (c.slowest.length && c.slowest[0].ms > 1000) {
-    lines.push('', 'SLOWEST');
-    for (const s of c.slowest)
-      lines.push(`${String(s.ms).padStart(5)}ms  ${s.status} ${s.method} ${s.url}`);
-  }
+  if (shapes.length > COMPARE_SHAPE_LIMIT)
+    lines.push(`  (+${shapes.length - COMPARE_SHAPE_LIMIT} more shapes in report.json)`);
   return lines;
+}
+
+/** One throttled key, with its Retry-After values on a second line when it had any. */
+function throttle_entry(th) {
+  const ra = th.retry_after_s;
+  const advised = ra.length
+    ? `\n         retry-after ${ra.join(',')}s (max ${ra[ra.length - 1]}s)`
+    : '';
+  return `${String(th.count).padStart(5)}  ${th.key}${advised}`;
+}
+
+/** The throttling section, or nothing when no request was throttled. */
+function compare_throttling_lines(throttling) {
+  if (!throttling.length) return [];
+  return ['', 'THROTTLING', ...throttling.slice(0, COMPARE_LIST_LIMIT).map(throttle_entry)];
+}
+
+/** One error code and up to two of the URLs it came from. */
+function error_entry_lines(e) {
+  const shown = e.urls.slice(0, 2);
+  const more = e.urls.length > 2 ? ` (+${e.urls.length - 2} more)` : '';
+  return [`${String(e.count).padStart(5)}  ${e.code}`, `         on ${shown.join(' | ')}${more}`];
+}
+
+/** The error section, or nothing when no request failed. */
+function compare_error_lines(errors) {
+  if (!errors.length) return [];
+  return ['', 'ERRORS', ...errors.slice(0, COMPARE_LIST_LIMIT).flatMap(error_entry_lines)];
+}
+
+/** The slowest requests, shown only when the slowest took over a second. */
+function compare_slowest_lines(slowest) {
+  if (!(slowest.length && slowest[0].ms > 1000)) return [];
+  return [
+    '',
+    'SLOWEST',
+    ...slowest.map((s) => `${String(s.ms).padStart(5)}ms  ${s.status} ${s.method} ${s.url}`),
+  ];
+}
+
+/** The lines of the graph-tap compatible block, section by section. */
+function compare_block_lines(model) {
+  const c = model.compare;
+  return [
+    ...compare_header_lines(model),
+    ...compare_shape_lines(c.shapes),
+    ...compare_throttling_lines(c.throttling),
+    ...compare_error_lines(c.errors),
+    ...compare_slowest_lines(c.slowest),
+  ];
 }
 
 /** The graph-tap compatible block for laying a simulated run beside a real capture. */
