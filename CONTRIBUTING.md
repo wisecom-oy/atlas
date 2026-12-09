@@ -147,9 +147,9 @@ issue, so it is held to the same review bar as the packages.
 Nothing type-checks the `.mjs`, `.cjs` and `.js` scripts, so `no-undef` is an
 error for them. ESM scripts get only Node's built-in globals, without
 `__dirname`, `__filename` and `require`, which are undefined there. `.cjs`
-scripts also get the CommonJS names. A call to a name that is no longer defined or imported fails lint instead
-of failing at run time. The TypeScript under `tools/perf` is left to its own
-`tsc --noEmit` typecheck.
+scripts also get the CommonJS names. A call to a name that is no longer defined
+or imported fails lint instead of failing at run time. The TypeScript under
+`tools/perf` is left to its own `tsc --noEmit` typecheck.
 
 **SDK exception:** Files under `src/sdk.ts`, `src/ports/atlas/`, and `src/adapters/sdk/` use standard ES6 `camelCase` naming to provide a familiar interface for external consumers. This is configured as an ESLint override.
 
