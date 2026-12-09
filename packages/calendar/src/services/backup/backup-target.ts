@@ -33,7 +33,7 @@ export type CalendarBackupTarget = FullSnapshotBackupTarget<
 >;
 
 /** The summary of a run cancelled before it read anything. */
-export function empty_summary(): CalendarBackupSummary {
+function empty_summary(): CalendarBackupSummary {
   return {
     calendars_scanned: 0,
     calendars_skipped: 0,

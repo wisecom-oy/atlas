@@ -33,7 +33,7 @@ export type ContactsBackupTarget = FullSnapshotBackupTarget<
 >;
 
 /** The summary of a run cancelled before it read anything. */
-export function empty_summary(): ContactsBackupSummary {
+function empty_summary(): ContactsBackupSummary {
   return {
     folders_scanned: 0,
     contacts_changed: 0,
