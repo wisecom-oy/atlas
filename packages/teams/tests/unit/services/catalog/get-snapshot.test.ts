@@ -145,12 +145,26 @@ describe('TeamsCatalogService.get_teams_snapshot (#1098)', () => {
     await expect(read).rejects.toMatchObject({ unreadable_keys: [key] });
   });
 
-  it('names a damaged index the same way when a channel read reaches it', async () => {
+  it.each<[string, (service: TeamsCatalogService, snapshot: string) => Promise<unknown>]>([
+    [
+      'read_channel_page',
+      (service, snapshot) => service.read_channel_page('tenant-1', TEAM, snapshot, 'channel-3000'),
+    ],
+    [
+      'read_hosted_content',
+      (service, snapshot) =>
+        service.read_hosted_content('tenant-1', TEAM, snapshot, 'channel-3000', 'm1', 'h1'),
+    ],
+    [
+      'list_snapshot_threads',
+      (service, snapshot) => service.list_snapshot_threads('tenant-1', TEAM, snapshot),
+    ],
+  ])('names a damaged index by its key when %s reaches it', async (_name, read_with) => {
     const { harness, service } = await rig();
     const key = index_key(3000);
     harness.set_raw(key, harness.ctx.encrypt(Buffer.from('{"format_version":1}'), key));
 
-    const read = service.read_channel_page('tenant-1', TEAM, snapshot_id(3000), 'channel-3000');
+    const read = read_with(service, snapshot_id(3000));
 
     await expect(read).rejects.toThrow(UnreadableObjectsError);
     await expect(read).rejects.toMatchObject({ unreadable_keys: [key] });
