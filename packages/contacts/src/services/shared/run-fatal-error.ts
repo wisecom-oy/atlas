@@ -1,11 +1,2 @@
-import { AuthError, MailboxNotLicensedError } from '@wisecom/atlas-types';
-import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
-
-/** Errors that prevent the backup of any further item. */
-export function is_run_fatal(err: unknown): boolean {
-  return (
-    err instanceof AuthError ||
-    err instanceof MailboxNotLicensedError ||
-    find_storage_full_error(err) !== undefined
-  );
-}
+/** Errors that prevent the backup or restore of any further item: auth, licence, a full bucket. */
+export { is_full_snapshot_run_fatal as is_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
