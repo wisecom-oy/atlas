@@ -128,7 +128,7 @@ export function build_snapshot_manifest(
  */
 export function build_delta_cursor(
   run: Pick<DriveBackupRun, 'owner_id' | 'delta_link_by_drive' | 'versions' | 'folder_scope'>,
-  tracking: DriveCursorTracking,
+  tracking: Required<DriveCursorTracking>,
   failed_items: NonNullable<OneDriveDeltaCursor['failed_items']>,
   snapshot_id: string | null,
 ): OneDriveDeltaCursor {

@@ -8,14 +8,18 @@ import type { DriveVersionWatermark } from '@/drive-ports';
 import type { DriveOwnerSegment } from '@/backup/snapshot-build/owner-segment';
 import type { RunVersionCollector } from '@/versioning/run-version-collector';
 
-/** The change-tracking maps a cursor carries from one run to the next. */
+/**
+ * The change-tracking maps a cursor carries from one run to the next. The two sharing maps are
+ * optional here because SharePoint's tracking type declares them so; a provider that guarantees
+ * them takes `Required<DriveCursorTracking>`, which leaves no way to pass either map as undefined.
+ */
 export interface DriveCursorTracking {
   readonly previous_path_by_file_id: Record<string, string>;
   readonly previous_name_by_file_id: Record<string, string>;
   readonly previous_etag_by_file_id: Record<string, string>;
   readonly previous_kind_by_file_id: Record<string, DriveEntryKind>;
-  readonly permission_digest_by_item_id?: Record<string, string> | undefined;
-  readonly folder_color_by_item_id?: Record<string, DriveFolderColor> | undefined;
+  readonly permission_digest_by_item_id?: Record<string, string>;
+  readonly folder_color_by_item_id?: Record<string, DriveFolderColor>;
 }
 
 /** What the run advanced that its cursor records: the delta links and the version bookkeeping. */

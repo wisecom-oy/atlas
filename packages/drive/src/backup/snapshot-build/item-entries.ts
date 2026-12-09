@@ -29,7 +29,7 @@ function lay_out_entry<TPlacement extends object>(
   item: DriveDeltaItem,
   change_type: DriveChangeType,
   placement: TPlacement,
-  content: Partial<StoredContent>,
+  content: StoredContent | Record<string, never>,
 ): DriveManifestEntry & TPlacement {
   return {
     file_id: item.item_id,
