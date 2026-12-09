@@ -229,33 +229,6 @@ export class GraphRestoreConnector implements RestoreConnector {
     );
   }
 
-  /** Returns the total message count in a folder via Graph. */
-  async count_folder_messages(mailbox: MailboxRef, folder_id: string): Promise<number> {
-    const url = `/users/${mailbox.mailbox_id}/mailFolders/${folder_id}?$select=totalItemCount`;
-    const response = (await with_graph_retry(() => this._client.api(url).get())) as {
-      totalItemCount?: number;
-    };
-    return response.totalItemCount ?? 0;
-  }
-
-  /** Lists messages in a folder with basic properties. */
-  async list_folder_messages(
-    mailbox: MailboxRef,
-    folder_id: string,
-    top: number,
-  ): Promise<Array<{ subject: string; is_draft: boolean }>> {
-    const url =
-      `/users/${mailbox.mailbox_id}/mailFolders/${folder_id}/messages` +
-      `?$select=subject,isDraft&$top=${top}`;
-    const response = (await with_graph_retry(() => this._client.api(url).get())) as {
-      value?: Array<{ subject?: string; isDraft?: boolean }>;
-    };
-    return (response.value ?? []).map((m) => ({
-      subject: m.subject ?? '(no subject)',
-      is_draft: m.isDraft ?? true,
-    }));
-  }
-
   /** One idempotent Graph GET under the default retry policy. */
   private get_with_retry(url: string): Promise<unknown> {
     return with_graph_retry((signal) => this._client.api(url).option('signal', signal).get());

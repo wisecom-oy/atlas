@@ -54,8 +54,6 @@ function make_restore_connector(): RestoreConnector {
     add_attachment: vi.fn(),
     create_upload_session: vi.fn(),
     upload_attachment_chunk: vi.fn(),
-    count_folder_messages: vi.fn(),
-    list_folder_messages: vi.fn(),
   };
 }
 

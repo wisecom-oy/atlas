@@ -27,8 +27,6 @@ function make_capturing_stub(seen: GraphOperation[]): RestoreConnector {
     add_attachment: vi.fn(capture(undefined)),
     create_upload_session: vi.fn(capture({ upload_url: 'https://upload', expires_at: '' })),
     upload_attachment_chunk: vi.fn(capture(undefined)),
-    count_folder_messages: vi.fn(capture(0)),
-    list_folder_messages: vi.fn(capture([])),
   } as unknown as RestoreConnector;
 }
 
@@ -63,12 +61,6 @@ describe('CostTrackingRestoreConnector — operation labelling', () => {
       1024,
     );
     await connector.upload_attachment_chunk('https://upload', Buffer.alloc(4), 0, 4);
-    await connector.count_folder_messages({ tenant_id: 't', mailbox_id: 'user@example.com' }, 'f1');
-    await connector.list_folder_messages(
-      { tenant_id: 't', mailbox_id: 'user@example.com' },
-      'f1',
-      10,
-    );
 
     expect(seen.map((op) => op.request_type)).toEqual([
       'create_folder',
@@ -78,8 +70,6 @@ describe('CostTrackingRestoreConnector — operation labelling', () => {
       'add_attachment',
       'create_upload_session',
       'upload_chunk',
-      'count_folder_messages',
-      'list_folder_messages',
     ]);
     expect(seen.every((op) => op.pool === 'outlook')).toBe(true);
   });

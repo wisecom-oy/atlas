@@ -90,7 +90,6 @@ function make_connector(fail_on?: string, failure?: () => unknown): RestoreConne
     add_attachment: vi.fn().mockResolvedValue(undefined),
     create_upload_session: vi.fn(),
     upload_attachment_chunk: vi.fn(),
-    count_folder_messages: vi.fn(),
   } as unknown as RestoreConnector;
 }
 

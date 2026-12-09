@@ -81,8 +81,6 @@ describe('restore of MIME and legacy JSON entries', () => {
       add_attachment: vi.fn(),
       create_upload_session: vi.fn(),
       upload_attachment_chunk: vi.fn(),
-      count_folder_messages: vi.fn().mockResolvedValue(0),
-      list_folder_messages: vi.fn().mockResolvedValue([]),
     };
 
     connector = {

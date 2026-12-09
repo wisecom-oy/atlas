@@ -142,8 +142,6 @@ A call that sends several requests takes a unit of the window for each one befor
 | `add_attachment` | `POST /users/{id}/messages/{id}/attachments` | 1, plus upload bytes |
 | `create_upload_session` | `POST /users/{id}/messages/{id}/attachments/createUploadSession` | 1 |
 | `upload_chunk` | `PUT {upload_url}` | 1, plus upload bytes |
-| `count_folder_messages` | `GET /users/{id}/mailFolders/{id}?$select=totalItemCount` | 1 |
-| `list_folder_messages` | `GET /users/{id}/mailFolders/{id}/messages` | 1 |
 
 Restore also records `find_child_folder` and `read_well_known_folder` for its folder lookups.
 

@@ -72,14 +72,4 @@ export interface RestoreConnector {
     range_start: number,
     total_size: number,
   ): Promise<void>;
-
-  /** Returns the total message count in a folder (for verification). */
-  count_folder_messages(mailbox: MailboxRef, folder_id: string): Promise<number>;
-
-  /** Lists messages in a folder with basic properties (for verification). */
-  list_folder_messages(
-    mailbox: MailboxRef,
-    folder_id: string,
-    top: number,
-  ): Promise<Array<{ subject: string; is_draft: boolean }>>;
 }

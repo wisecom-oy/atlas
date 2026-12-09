@@ -114,18 +114,4 @@ export class FolderReusingRestoreConnector implements RestoreConnector {
   ): Promise<void> {
     return this._inner.upload_attachment_chunk(upload_url, chunk, range_start, total_size);
   }
-
-  /** Passes through to the wrapped connector. */
-  count_folder_messages(mailbox: MailboxRef, folder_id: string): Promise<number> {
-    return this._inner.count_folder_messages(mailbox, folder_id);
-  }
-
-  /** Passes through to the wrapped connector. */
-  list_folder_messages(
-    mailbox: MailboxRef,
-    folder_id: string,
-    top: number,
-  ): Promise<Array<{ subject: string; is_draft: boolean }>> {
-    return this._inner.list_folder_messages(mailbox, folder_id, top);
-  }
 }

@@ -59,7 +59,6 @@ function make_connector(refused: string): RestoreConnector {
     add_attachment: vi.fn(),
     create_upload_session: vi.fn(),
     upload_attachment_chunk: vi.fn(),
-    count_folder_messages: vi.fn(),
   } as unknown as RestoreConnector;
 }
 

@@ -26,8 +26,6 @@ const MAILBOX_SCOPED_METHODS = [
   'create_message',
   'add_attachment',
   'create_upload_session',
-  'count_folder_messages',
-  'list_folder_messages',
 ] as const satisfies readonly (keyof RestoreConnector)[];
 
 /** The mailbox each call to the restore connector named, in no particular order. */
