@@ -122,23 +122,31 @@ function record_replay_attempt(relay, ex) {
   if (ex.fault?.source === 'replay' && !ex.fault.skipped) relay.replay.applied.add(key);
 }
 
-/** Journals a finished exchange, updates the replay and reorder state, and prints its line. */
+/** Identifies an exchange that has no identity yet, and writes its journal entry. */
 function journal_exchange(relay, ex) {
-  const { identity_secret, journal, quiet } = relay.settings;
+  const { identity_secret, journal } = relay.settings;
   // The client left while its body was being pre-read: identify it without the body.
   if (!ex.identity_key) assign_identity(ex, identity_secret, relay.ordinals);
   adopt_upstream_graph_error(ex);
   journal.write_entry(build_journal_entry(ex));
-  record_replay_attempt(relay, ex);
-  if (ex.delivered.outcome === 'complete') relay.deps.reorder_gate.note_delivered();
-  if (!quiet) process.stderr.write(`${format_exchange_line(ex)}\n`);
 }
 
-/** Journals a finished exchange and prints its line; never throws. */
+/** Prints the exchange's one-line summary to stderr unless the run is quiet. */
+function print_exchange_line(relay, ex) {
+  if (!relay.settings.quiet) process.stderr.write(`${format_exchange_line(ex)}\n`);
+}
+
+/**
+ * Journals a finished exchange, counts it against the replay schedule, lets a held response go
+ * once it was delivered, and prints its line; never throws.
+ */
 function on_exchange_finished(relay, ex) {
   relay.open_exchanges -= 1;
   try {
     journal_exchange(relay, ex);
+    record_replay_attempt(relay, ex);
+    if (ex.delivered.outcome === 'complete') relay.deps.reorder_gate.note_delivered();
+    print_exchange_line(relay, ex);
   } catch (error) {
     relay.stats.relay_errors += 1;
     relay.settings.journal.write_relay_error(`journaling failed: ${describe_error(error)}`);
@@ -308,9 +316,7 @@ export async function start_relay(config) {
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     stats: relay.stats,
-    /** Divergence counters for a replay run, or null for a fresh run. */
     replay_stats: () => replay_stats(relay),
-    /** Stops listening, drops every connection (held ones included) and waits for journaling. */
     close: () => close_relay(relay, server),
   };
 }
