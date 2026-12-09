@@ -49,6 +49,25 @@ export async function run_unit_checks(check) {
     assert.equal(parse_duration('1.5s'), 1500);
     assert.equal(parse_outage_spec('outlook:30s:2m:no_response').duration_ms, 120000);
   });
+  await check('run options take a value inline or next, and a repeat is refused', () => {
+    const inline = RUN('--seed=s1', '--max-hold=2s', '--outage=outlook:0s:1m:server_500');
+    assert.deepEqual(
+      inline.options,
+      RUN('--seed', 's1', '--max-hold', '2s', ...['--outage', 'outlook:0s:1m:server_500']).options,
+    );
+    assert.equal(RUN('--quiet', '--quiet').options.quiet, true);
+    assert.equal(RUN().options.profile, 'flaky');
+    assert.equal(
+      RUN('--outage', 'outlook:0s:1m:server_500', '--outage', 'teams:0s:1m:server_500').options
+        .outages.length,
+      2,
+    );
+    assert.throws(() => RUN('--seed', 's1', '--seed=s2'), /--seed given twice/);
+    assert.throws(() => RUN('--quiet=yes'), /unknown option '--quiet'/);
+    assert.throws(() => RUN('--seed='), /--seed needs a value/);
+    assert.throws(() => parse_run_args(['--seed']), /--seed needs a value/);
+    assert.throws(() => parse_run_args(['node', 'x.mjs']), /put -- before the command/);
+  });
   await check('relay path encoding round-trips and refuses smuggled origins', () => {
     const path = encode_relay_path('tok', 'https://graph.microsoft.com', '/v1.0/me?$top=1');
     assert.deepEqual(decode_relay_path(path), {
