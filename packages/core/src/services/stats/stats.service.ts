@@ -19,7 +19,7 @@ import {
 import {
   aggregate_bucket_stats_from_summaries,
   aggregate_mailbox_stats_from_summaries,
-} from '@/services/stats/stats-summary-aggregator';
+} from '@/services/stats/outlook-summary-aggregator';
 import { require_every_summary } from '@/services/stats/require-every-summary';
 import {
   aggregate_drive_stats,

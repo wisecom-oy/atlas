@@ -1,3 +1,9 @@
+/**
+ * Outlook statistics from the Outlook snapshot summary rows. Outlook-only, but kept in core: the
+ * multi-workload `StatsService` and `StorageUsageService` read these totals, and core cannot depend
+ * on the outlook package.
+ */
+
 import type {
   BucketStats,
   MailboxStats,
