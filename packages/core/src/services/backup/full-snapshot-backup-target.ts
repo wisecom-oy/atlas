@@ -6,9 +6,7 @@ import type {
   NoSnapshotReason,
   ObjectLockRequest,
   OperationControlOptions,
-  OwnerLeasePort,
   TenantContext,
-  TenantContextFactory,
 } from '@wisecom/atlas-types';
 import type {
   BackupContainer,
@@ -21,12 +19,6 @@ import type { EntryChangeRules } from '@/services/backup/full-snapshot-entry-cha
 export interface FullSnapshotManifestShape<E> {
   readonly snapshot_id: string;
   readonly entries: readonly E[];
-}
-
-/** The ports every full-snapshot backup runs on: tenant contexts and the mailbox lease. */
-export interface FullSnapshotBackupPorts {
-  readonly tenant_factory: TenantContextFactory;
-  readonly leases: OwnerLeasePort;
 }
 
 /** The options a Contacts or Calendar backup shares. */

@@ -1,5 +1,5 @@
 import { backup_full_snapshot } from '@wisecom/atlas-core/services/backup/full-snapshot-backup';
-import type { FullSnapshotBackupPorts } from '@wisecom/atlas-core/services/backup/full-snapshot-backup-target';
+import type { FullSnapshotPorts } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-ports';
 import { inject, injectable } from 'inversify';
 import type {
   CalendarBackupOptions,
@@ -28,7 +28,7 @@ import { calendar_backup_target, type CalendarBackupTarget } from '@/services/ba
  */
 @injectable()
 export class CalendarBackupService implements CalendarBackupUseCase {
-  private readonly _ports: FullSnapshotBackupPorts;
+  private readonly _ports: FullSnapshotPorts;
   private readonly _target: CalendarBackupTarget;
 
   constructor(

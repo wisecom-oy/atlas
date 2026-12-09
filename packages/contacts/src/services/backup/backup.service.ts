@@ -1,5 +1,5 @@
 import { backup_full_snapshot } from '@wisecom/atlas-core/services/backup/full-snapshot-backup';
-import type { FullSnapshotBackupPorts } from '@wisecom/atlas-core/services/backup/full-snapshot-backup-target';
+import type { FullSnapshotPorts } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-ports';
 import { inject, injectable } from 'inversify';
 import type {
   ContactsBackupOptions,
@@ -27,7 +27,7 @@ import { contacts_backup_target, type ContactsBackupTarget } from '@/services/ba
  */
 @injectable()
 export class ContactsBackupService implements ContactsBackupUseCase {
-  private readonly _ports: FullSnapshotBackupPorts;
+  private readonly _ports: FullSnapshotPorts;
   private readonly _target: ContactsBackupTarget;
 
   constructor(

@@ -9,7 +9,6 @@ import { run_with_owner_lease } from '@/services/lease/run-with-owner-lease';
 import { commit_full_snapshot } from '@/services/backup/full-snapshot-backup-commit';
 import type {
   FullSnapshotBackupOptions,
-  FullSnapshotBackupPorts,
   FullSnapshotBackupResult,
   FullSnapshotBackupTarget,
   FullSnapshotManifestShape,
@@ -19,6 +18,7 @@ import {
   type BackupContainer,
   type ContainerLoopState,
 } from '@/services/backup/full-snapshot-container-loop';
+import type { FullSnapshotPorts } from '@/services/shared/full-snapshot/full-snapshot-ports';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';
 import { with_run_object_lock } from '@/services/shared/object-lock/manifest-object-lock';
 import { apply_run_retention } from '@/services/shared/object-lock/run-object-lock';
@@ -149,7 +149,7 @@ export async function backup_full_snapshot<
   K,
   S,
 >(
-  ports: FullSnapshotBackupPorts,
+  ports: FullSnapshotPorts,
   target: FullSnapshotBackupTarget<M, E, G, R, K, S>,
   tenant_id: string,
   mailbox_id: string,
