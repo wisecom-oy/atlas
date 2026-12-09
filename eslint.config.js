@@ -287,9 +287,10 @@ export default tseslint.config(
     },
   },
   {
-    // Developer tooling outside the workspace packages. Not type-aware, since the scripts are plain
-    // ESM; the complexity and size limits match packages/, because graph-tap's redactor decides
-    // what tenant data reaches a public issue and deserves the same review bar (#1048).
+    // Developer tooling outside the workspace packages. Not type-aware, since the scripts are
+    // plain JavaScript; the complexity and size limits match packages/, because graph-tap's
+    // redactor decides what tenant data reaches a public issue and deserves the same review bar
+    // (#1048).
     files: ['tools/**/*.{mjs,cjs,js,ts}'],
     plugins: { sonarjs },
     rules: {
@@ -314,7 +315,11 @@ export default tseslint.config(
   {
     files: ['tools/**/*.cjs'],
     languageOptions: {
+      sourceType: 'commonjs',
       globals: globals.node,
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
     },
   },
   prettierConfig,
