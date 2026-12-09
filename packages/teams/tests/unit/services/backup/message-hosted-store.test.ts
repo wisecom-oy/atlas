@@ -11,7 +11,12 @@ import {
   type ThreadHarness,
 } from './thread-store-harness';
 
-const ROOT_LOCATOR = { team_id: TEAM_ID, channel_id: CHANNEL_ID, root_id: 'root-1' };
+const ROOT_LOCATOR = {
+  tenant_id: 'tenant-1',
+  team_id: TEAM_ID,
+  channel_id: CHANNEL_ID,
+  root_id: 'root-1',
+};
 
 function root_with_image(hosted_id = 'h1'): TeamsGraphResource {
   return message('root-1', {
@@ -34,7 +39,7 @@ describe('store_thread hosted contents', () => {
     const result = await store_root(harness, undefined, root_with_image());
 
     expect(harness.list_hosted_contents).not.toHaveBeenCalled();
-    expect(harness.download_hosted_content).toHaveBeenCalledWith('tenant-1', ROOT_LOCATOR, 'h1');
+    expect(harness.download_hosted_content).toHaveBeenCalledWith(ROOT_LOCATOR, 'h1');
     const hosted = result.thread.root.hosted.h1;
     expect(hosted).toBeDefined();
     expect(harness.objects[hosted?.storage_key ?? '']?.toString()).toBe('image-bytes');
@@ -50,7 +55,6 @@ describe('store_thread hosted contents', () => {
     await store_thread(harness.scope, CHANNEL_ID, undefined, message('root-1'), [reply]);
 
     expect(harness.download_hosted_content).toHaveBeenCalledWith(
-      'tenant-1',
       { ...ROOT_LOCATOR, reply_id: 'reply-1' },
       'h2',
     );
@@ -128,7 +132,7 @@ describe('store_thread hosted contents', () => {
 
     const second = await store_root(harness, first, root_with_image());
 
-    expect(harness.list_hosted_contents).toHaveBeenCalledWith('tenant-1', ROOT_LOCATOR);
+    expect(harness.list_hosted_contents).toHaveBeenCalledWith(ROOT_LOCATOR);
     expect(second.thread.root.hosted.h1?.content_type).toBe('image/png');
     expect(second.thread.root.hosted_missing).toBeUndefined();
     expect(second.warnings).toEqual([]);

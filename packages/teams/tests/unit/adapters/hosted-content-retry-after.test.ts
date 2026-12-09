@@ -18,7 +18,12 @@ import { download_hosted_content } from '@/adapters/graph-teams-thread-fetch';
  * real Graph client runs over a stubbed transport.
  */
 
-const LOCATOR = { team_id: 'team-1', channel_id: 'channel-1', root_id: 'root-1' };
+const LOCATOR = {
+  tenant_id: 'tenant-1',
+  team_id: 'team-1',
+  channel_id: 'channel-1',
+  root_id: 'root-1',
+};
 const IMAGE = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 
 let coordinator: RecordingThrottleCoordinator;

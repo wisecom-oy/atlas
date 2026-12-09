@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scope_connector_throttling, with_graph_retry } from '@wisecom/atlas-m365-graph';
 import { InProcessThrottleCoordinator } from '@wisecom/atlas-core/services/shared/graph-traffic/in-process-throttle-coordinator';
+import type { TeamRef } from '@wisecom/atlas-types';
 import { team_id_of_call } from '@/adapters/teams-call-target';
 
 /** A Graph 429 as the SDK delivers it, asking for a 10 second pause. */
@@ -18,7 +19,7 @@ function connector_over(
   answer: (team: string) => Promise<string>,
 ) {
   const inner = {
-    get_team: (_tenant: string, team_id: string) => with_graph_retry(() => answer(team_id)),
+    get_team: (team: TeamRef) => with_graph_retry(() => answer(team.team_id)),
     list_teams: (_tenant: string) => with_graph_retry(() => answer('')),
   };
   return scope_connector_throttling(inner, coordinator, 'teams', { owner_of: team_id_of_call });
@@ -48,10 +49,10 @@ describe('Teams throttle scope', () => {
     const process_2 = connector_over(shared, async (team) => team);
 
     const start = Date.now();
-    const a_retry = settled_at(process_1.get_team('tenant', 'team-a'));
+    const a_retry = settled_at(process_1.get_team({ tenant_id: 'tenant', team_id: 'team-a' }));
     await vi.advanceTimersByTimeAsync(0);
-    const b_elsewhere = settled_at(process_2.get_team('tenant', 'team-b'));
-    const a_elsewhere = settled_at(process_2.get_team('tenant', 'team-a'));
+    const b_elsewhere = settled_at(process_2.get_team({ tenant_id: 'tenant', team_id: 'team-b' }));
+    const a_elsewhere = settled_at(process_2.get_team({ tenant_id: 'tenant', team_id: 'team-a' }));
     await vi.advanceTimersByTimeAsync(11_000);
 
     expect((await b_elsewhere) - start).toBeLessThan(1_000);
@@ -74,7 +75,7 @@ describe('Teams throttle scope', () => {
     const start = Date.now();
     const listing = settled_at(connector.list_teams('tenant'));
     await vi.advanceTimersByTimeAsync(0);
-    const team_b = settled_at(connector.get_team('tenant', 'team-b'));
+    const team_b = settled_at(connector.get_team({ tenant_id: 'tenant', team_id: 'team-b' }));
     await vi.advanceTimersByTimeAsync(11_000);
 
     expect((await team_b) - start).toBeGreaterThanOrEqual(10_000);

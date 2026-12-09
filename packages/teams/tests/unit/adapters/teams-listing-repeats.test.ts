@@ -76,7 +76,7 @@ describe('GraphTeamsConnector.list_channels with a channel Graph lists twice (#9
       ],
     );
 
-    const channels = await connector.list_channels(TENANT, TEAM);
+    const channels = await connector.list_channels({ tenant_id: TENANT, team_id: TEAM });
 
     expect(channels).toEqual([
       { id: 'channel-1', displayName: 'General' },
@@ -91,8 +91,10 @@ describe('GraphTeamsConnector.list_channels with a channel Graph lists twice (#9
     }));
 
     const channels = await new GraphTeamsConnector(graph.client as unknown as Client).list_channels(
-      TENANT,
-      TEAM,
+      {
+        tenant_id: TENANT,
+        team_id: TEAM,
+      },
     );
 
     expect(channels).toEqual([{ id: 'channel-1' }]);

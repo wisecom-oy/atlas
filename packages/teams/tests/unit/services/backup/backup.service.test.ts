@@ -78,7 +78,10 @@ describe('TeamsBackupService.backup_team', () => {
 
     const result = await ports.service.backup_team(TENANT_ID, TEAM_ID.toUpperCase(), {});
 
-    expect(ports.connector.get_team).toHaveBeenCalledWith(TENANT_ID, TEAM_ID);
+    expect(ports.connector.get_team).toHaveBeenCalledWith({
+      tenant_id: TENANT_ID,
+      team_id: TEAM_ID,
+    });
     expect(ports.cursors.save).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ team_id: TEAM_ID }),

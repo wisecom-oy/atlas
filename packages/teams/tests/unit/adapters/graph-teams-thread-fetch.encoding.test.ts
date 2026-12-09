@@ -35,7 +35,12 @@ describe('list_hosted_contents path encoding', () => {
   it('encodes the root message ids when the locator names no reply', async () => {
     const { client, calls } = empty_client();
 
-    await list_hosted_contents(client, { team_id: TEAM, channel_id: CHANNEL, root_id: ROOT });
+    await list_hosted_contents(client, {
+      tenant_id: 'tenant-1',
+      team_id: TEAM,
+      channel_id: CHANNEL,
+      root_id: ROOT,
+    });
 
     expect(calls.map((call) => call.url)).toEqual([`${ROOT_PATH}/hostedContents`]);
   });
@@ -44,6 +49,7 @@ describe('list_hosted_contents path encoding', () => {
     const { client, calls } = empty_client();
 
     await list_hosted_contents(client, {
+      tenant_id: 'tenant-1',
       team_id: TEAM,
       channel_id: CHANNEL,
       root_id: ROOT,
@@ -70,7 +76,7 @@ describe('download_hosted_content path encoding', () => {
       },
     } as unknown as Client;
 
-    const locator = { team_id: TEAM, channel_id: CHANNEL, root_id: ROOT };
+    const locator = { tenant_id: 'tenant-1', team_id: TEAM, channel_id: CHANNEL, root_id: ROOT };
     await download_hosted_content(client, locator, HOSTED);
 
     expect(urls).toEqual([`${ROOT_PATH}/hostedContents/hosted%2B1/$value`]);

@@ -2,6 +2,7 @@ import { rethrow_if_retry_exhausted } from '@wisecom/atlas-m365-graph';
 import type { TeamsChannelShard, TeamsFilesFolderRef } from '@wisecom/atlas-types';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import { error_message } from '@/services/shared/error-message';
+import { channel_ref_of } from '@/services/backup/team-ref-builder';
 
 /**
  * Most runs between two lookups of a files folder Graph refused. The gap doubles from one run to
@@ -74,11 +75,7 @@ async function look_up_files_folder(
   warnings: string[],
 ): Promise<FilesFolderState> {
   try {
-    const found = await scope.connector.get_channel_files_folder(
-      scope.tenant_id,
-      scope.team_id,
-      channel_id,
-    );
+    const found = await scope.connector.get_channel_files_folder(channel_ref_of(scope, channel_id));
     if (found !== 'unavailable') return folder_found(found);
     if (shard?.files_folder !== undefined) {
       // Only a --full run looks up a known folder. One refusal does not discard it.

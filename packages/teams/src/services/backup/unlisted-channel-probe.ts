@@ -1,4 +1,5 @@
 import type { TeamsConnector, TeamsGraphResource, TeamsSnapshotIndex } from '@wisecom/atlas-types';
+import { channel_ref_of } from '@/services/backup/team-ref-builder';
 
 /** Where the probe reads channels from. */
 export interface UnlistedChannelSource {
@@ -38,7 +39,7 @@ export async function probe_unlisted_channels(
   for (const id of previous_ids) {
     const entry = previous_channels.get(id);
     if (entry?.deleted_at !== undefined || listed_ids.has(id)) continue;
-    const exists = await source.connector.channel_exists(source.tenant_id, source.team_id, id);
+    const exists = await source.connector.channel_exists(channel_ref_of(source, id));
     if (!exists) continue;
     present_ids.add(id);
     const disposition = entry

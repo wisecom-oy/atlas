@@ -36,7 +36,7 @@ describe('the hosted journal and the team lease (issue #623)', () => {
     const run = await open_channel_run(scope, CHANNEL.id, BASELINE, 'delta', false);
     const journal = channel_hosted_journal(scope, run);
     const ref = { content_name: 'blob-1', size_bytes: 1 } as never;
-    const at = { team_id: 'team', channel_id: CHANNEL.id, root_id: 'm1' };
+    const at = { tenant_id: 'tenant-1', team_id: 'team', channel_id: CHANNEL.id, root_id: 'm1' };
     await journal.record(at, 'h1', ref);
     expect(save_hosted_entry).toHaveBeenCalledTimes(1);
     lost = true;
