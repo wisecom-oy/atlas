@@ -1,7 +1,7 @@
 import type { EnvelopeKeyService } from '@wisecom/atlas-core';
 import { logger } from '@wisecom/atlas-core';
 import type { ObjectStorage } from '@wisecom/atlas-types';
-import { PreconditionFailedError } from '@/adapters/object-lock/object-lock.errors';
+import { PreconditionFailedError } from '@/adapters/conditional-writes/conditional-write.errors';
 
 export const DEK_META_KEY = '_meta/dek.enc';
 

@@ -6,7 +6,7 @@ import {
   REGISTRY_UPDATE_ATTEMPTS,
   S3IdentityRegistryRepository,
 } from '@/adapters/s3-identity-registry-repository.adapter';
-import { PreconditionFailedError } from '@/adapters/object-lock/object-lock.errors';
+import { PreconditionFailedError } from '@/adapters/conditional-writes/conditional-write.errors';
 
 function make_ctx(body: string | undefined, get_error?: Error): TenantContext {
   return {

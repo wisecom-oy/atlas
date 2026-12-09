@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
 import { PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
 import type { StorageObjectLockPolicy } from '@wisecom/atlas-types';
-import {
-  ObjectLockModeRejectedError,
-  PreconditionFailedError,
-} from '@/adapters/object-lock/object-lock.errors';
+import { ObjectLockModeRejectedError } from '@/adapters/object-lock/object-lock.errors';
+import { PreconditionFailedError } from '@/adapters/conditional-writes/conditional-write.errors';
 import {
   is_backend_mode_rejection,
   is_precondition_failed,
