@@ -14,6 +14,7 @@
  * request until delta lists it again.
  */
 
+import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import {
   describe_not_found_streak,
@@ -56,8 +57,7 @@ export async function capture_contact_photo(
   now: Date = new Date(),
 ): Promise<PhotoCapture> {
   const photo = await scope.connector.fetch_contact_photo(
-    scope.tenant_id,
-    scope.mailbox_id,
+    full_snapshot_owner_ref(scope),
     entry.folder_id,
     entry.contact_id,
   );

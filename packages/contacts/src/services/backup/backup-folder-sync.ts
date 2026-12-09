@@ -1,3 +1,4 @@
+import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import type {
   ContactFolderDelta,
   ContactManifestEntry,
@@ -163,11 +164,7 @@ async function read_ids_with_attachments(
   delta: ContactFolderDelta,
 ): Promise<ReadonlySet<string>> {
   if (delta.upserted.length === 0) return new Set();
-  return deps.connector.list_contact_ids_with_attachments(
-    deps.tenant_id,
-    deps.mailbox_id,
-    folder.id,
-  );
+  return deps.connector.list_contact_ids_with_attachments(full_snapshot_owner_ref(deps), folder.id);
 }
 
 /**
@@ -187,8 +184,7 @@ export async function sync_folder(
   delta_link: string | undefined,
 ): Promise<FolderSyncResult> {
   const delta = await deps.connector.fetch_contact_delta(
-    deps.tenant_id,
-    deps.mailbox_id,
+    full_snapshot_owner_ref(deps),
     folder.id,
     delta_link,
   );

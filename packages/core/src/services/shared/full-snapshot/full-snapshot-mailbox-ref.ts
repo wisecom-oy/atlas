@@ -19,7 +19,8 @@ export function full_snapshot_owner_ref(owner: FullSnapshotOwner): MailboxRef {
 
 /**
  * The connector reference for the mailbox a restore writes into (issue #1083). The shared restore
- * maps containers through it, and Calendar builds every restore write's mailbox with it.
+ * maps containers through it, and Calendar and Contacts build the mailbox of every restore write
+ * and target read with it.
  */
 export function full_snapshot_target_ref(destination: FullSnapshotRestoreDestination): MailboxRef {
   return { tenant_id: destination.tenant_id, mailbox_id: destination.target_mailbox_id };

@@ -1,3 +1,4 @@
+import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import type {
   FullSnapshotBackupTally,
   FullSnapshotBackupTarget,
@@ -89,7 +90,8 @@ export function contacts_backup_target(
       save_manifest: (ctx, manifest, lease) => manifests.save(ctx, manifest, lease),
     },
     containers: {
-      list: (tenant_id, mailbox_id) => connector.list_contact_folders(tenant_id, mailbox_id),
+      list: (tenant_id, mailbox_id) =>
+        connector.list_contact_folders(full_snapshot_owner_ref({ tenant_id, mailbox_id })),
       progress_label: folder_label,
       record_of,
       container_records_of: (manifest) => manifest.folders,

@@ -1,3 +1,4 @@
+import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import type {
   FullSnapshotRestoreEntrySteps,
   FullSnapshotRestoreRun,
@@ -85,7 +86,7 @@ function contact_restore_steps(
     container_of: (entry) => entry.folder_id,
     list_existing: async (folder_id) =>
       index_target_contacts(
-        await connector.list_folder_contacts(run.tenant_id, run.target_mailbox_id, folder_id),
+        await connector.list_folder_contacts(full_snapshot_target_ref(run), folder_id),
         snapshot_ids,
       ),
     restore_entry: (entry, folder_id, existing) =>

@@ -1,3 +1,4 @@
+import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import type { ContactManifestEntry, ContactsConnector, TenantContext } from '@wisecom/atlas-types';
 
 import {
@@ -89,8 +90,7 @@ export async function restore_entry(
 
   const payload = restore_payload(contact, entry.contact_id);
   const contact_id = await deps.connector.create_contact(
-    deps.tenant_id,
-    deps.target_mailbox_id,
+    full_snapshot_target_ref(deps),
     folder_id,
     payload,
   );
@@ -98,8 +98,7 @@ export async function restore_entry(
   if (photo.photo === undefined) return { status: 'restored' };
   try {
     await deps.connector.upload_contact_photo(
-      deps.tenant_id,
-      deps.target_mailbox_id,
+      full_snapshot_target_ref(deps),
       folder_id,
       contact_id,
       photo.photo,

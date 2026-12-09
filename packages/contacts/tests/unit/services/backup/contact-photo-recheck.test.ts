@@ -57,7 +57,7 @@ describe('the repeated photo request after a "not found" (issue #854)', () => {
     };
     fake.script.attachment_ids_by_folder['f1'] = new Set();
     const requested: string[] = [];
-    fake.connector.fetch_contact_photo = async (_t, _m, _f, contact_id) => {
+    fake.connector.fetch_contact_photo = async (_m, _f, contact_id) => {
       requested.push(contact_id);
       return undefined;
     };

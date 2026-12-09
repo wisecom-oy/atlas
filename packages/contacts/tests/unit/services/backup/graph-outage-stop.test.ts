@@ -94,7 +94,7 @@ describe('Contacts backup under a whole-run Graph outage (issue #881)', () => {
     const graph = new GraphOutageFault();
     const read_delta = h.connector.fetch_contact_delta.bind(h.connector);
     vi.spyOn(h.connector, 'fetch_contact_delta').mockImplementation((...args) =>
-      args[2] === 'f-default' ? read_delta(...args) : with_graph_retry(graph.send),
+      args[1] === 'f-default' ? read_delta(...args) : with_graph_retry(graph.send),
     );
 
     const run = h.run().catch((err: unknown) => err);
@@ -123,7 +123,7 @@ describe('Contacts failures and the outage (issue #881)', () => {
     h.script.attachment_ids_by_folder['f-sub'] = new Set(['c-outage']);
     const read_photo = h.connector.fetch_contact_photo.bind(h.connector);
     vi.spyOn(h.connector, 'fetch_contact_photo').mockImplementation(async (...args) => {
-      if (args[3] !== 'c-outage') return read_photo(...args);
+      if (args[2] !== 'c-outage') return read_photo(...args);
       throw new GraphUnavailableError('Microsoft Graph was unavailable after 12 retries', {
         retries: 12,
         elapsed_ms: 1_411_000,
@@ -148,7 +148,7 @@ describe('Contacts failures and the outage (issue #881)', () => {
     h.script.attachment_ids_by_folder['f-sub'] = new Set(['c-broken']);
     const read_photo = h.connector.fetch_contact_photo.bind(h.connector);
     vi.spyOn(h.connector, 'fetch_contact_photo').mockImplementation(async (...args) => {
-      if (args[3] === 'c-broken') throw make_error();
+      if (args[2] === 'c-broken') throw make_error();
       return read_photo(...args);
     });
 

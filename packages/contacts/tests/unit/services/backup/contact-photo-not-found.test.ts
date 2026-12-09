@@ -30,7 +30,7 @@ const F1 = folder('f1', 'Contacts');
 /** Answers each photo request from `photos`, a 404 (`undefined`) for any contact not in it. */
 function answer_photos(fake: FakeConnector, photos: Map<string, Uint8Array>): string[] {
   const requested: string[] = [];
-  fake.connector.fetch_contact_photo = async (_tenant, _mailbox, _folder, contact_id) => {
+  fake.connector.fetch_contact_photo = async (_mailbox, _folder, contact_id) => {
     requested.push(contact_id);
     return photos.get(contact_id);
   };

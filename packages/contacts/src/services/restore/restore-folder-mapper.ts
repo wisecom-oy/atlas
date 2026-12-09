@@ -2,6 +2,7 @@ import type {
   ContactFolderRecord,
   ContactManifestEntry,
   ContactsConnector,
+  MailboxRef,
 } from '@wisecom/atlas-types';
 
 import { error_message } from '@/services/shared/error-message';
@@ -51,10 +52,10 @@ export function folders_holding(
  */
 export async function map_source_folders(
   connector: ContactsConnector,
-  target: { readonly tenant_id: string; readonly mailbox_id: string },
+  target: MailboxRef,
   source_folders: readonly ContactFolderRecord[],
 ): Promise<FolderMapping> {
-  const existing = await connector.list_contact_folders(target.tenant_id, target.mailbox_id);
+  const existing = await connector.list_contact_folders(target);
   const path_ids = new Map<string, string>(
     existing.map((folder) => [path_key(folder.path), folder.id]),
   );
@@ -75,12 +76,7 @@ export async function map_source_folders(
       continue;
     }
     try {
-      const created = await connector.create_contact_folder(
-        target.tenant_id,
-        target.mailbox_id,
-        parent_id,
-        folder.display_name,
-      );
+      const created = await connector.create_contact_folder(target, parent_id, folder.display_name);
       path_ids.set(path_key(folder.path), created.id);
       target_by_source.set(folder.folder_id, created.id);
       folders_created += 1;
