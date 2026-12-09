@@ -89,7 +89,7 @@ export class GraphTeamsConnector implements TeamsConnector {
   /** Fetches one team with its settings. */
   async get_team(team: TeamRef): Promise<TeamsGraphResource> {
     return graph_teams_call(
-      () => this._client.api(`${team_path(team)}`).get() as Promise<TeamsGraphResource>,
+      () => this._client.api(team_path(team)).get() as Promise<TeamsGraphResource>,
     );
   }
 

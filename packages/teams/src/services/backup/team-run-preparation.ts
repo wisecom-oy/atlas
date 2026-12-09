@@ -16,9 +16,10 @@ import { team_ref_of } from '@/services/backup/team-ref-builder';
  */
 export async function list_team(run: TeamBackupRun): Promise<TeamListing> {
   const { connector } = run.ports;
-  const team = await connector.get_team(team_ref_of(run));
-  const members = await connector.list_team_members(team_ref_of(run));
-  const all_channels = await connector.list_channels(team_ref_of(run));
+  const team_ref = team_ref_of(run);
+  const team = await connector.get_team(team_ref);
+  const members = await connector.list_team_members(team_ref);
+  const all_channels = await connector.list_channels(team_ref);
   const team_tenant = typeof team.tenantId === 'string' ? team.tenantId : run.tenant_id;
   const { owned, warnings: ownership_warnings } = split_owned_channels(all_channels, team_tenant);
   return { team, members, all_channels, owned, ownership_warnings };
