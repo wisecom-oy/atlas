@@ -4,7 +4,6 @@
  */
 import { performance } from 'node:perf_hooks';
 import { TENANT_ID } from '../fixture/generate-tenant.mjs';
-import { open_session } from '../runner/rig-session.mjs';
 import { backup_teams } from '../runner/backup-run.mjs';
 import { start_process_sampler } from '../runner/process-sampler.mjs';
 import {
@@ -12,6 +11,7 @@ import {
   check,
   fresh_dir,
   measured_run,
+  open_store_session,
   race_unrouted,
   start_server,
 } from './shared.mjs';
@@ -20,20 +20,11 @@ const A_BUDGET_FRACTION = 0.5;
 const SLOWDOWN_FACTOR = 1.5;
 const SLOWDOWN_SLACK_MS = 2000;
 
-/** Opens a backup session on a fresh store directory against the fake server. */
-function open_fresh_store(server, store, name, { passphrase, args }) {
-  return open_session({
-    url: server.url,
-    store_root: fresh_dir(store, name),
-    passphrase,
-    time_scale: args.time_scale,
-  });
-}
-
 /** Backs up team B on its own, for the baseline wall time. */
 function run_b_alone({ server, store, passphrase, args, team_b, options }) {
   return measured_run({
-    container: open_fresh_store(server, store, 'throttle-solo', { passphrase, args }).container,
+    container: open_store_session(server, fresh_dir(store, 'throttle-solo'), passphrase, args)
+      .container,
     server,
     team_ids: [team_b],
     options,
@@ -72,10 +63,8 @@ async function back_up_both_timing_b({ server, container, team_a, team_b, option
 async function run_a_throttled_with_b(context) {
   const { server, store, passphrase, args, team_a } = context;
   server.limiter.set_team_rate(team_a, A_BUDGET_FRACTION * args.time_scale);
-  const { container } = open_fresh_store(server, store, 'throttle-concurrent', {
-    passphrase,
-    args,
-  });
+  const concurrent_dir = fresh_dir(store, 'throttle-concurrent');
+  const { container } = open_store_session(server, concurrent_dir, passphrase, args);
   server.stats.reset();
   const sampler = start_process_sampler();
   const started = performance.now();

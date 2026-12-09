@@ -9,12 +9,12 @@
 import { expected_hosted_downloads } from '../fixture/generate-tenant.mjs';
 import { mutate_for_sync } from '../fixture/mutate-tenant.mjs';
 import { diff_live_content } from '../runner/live-content-diff.mjs';
-import { open_session } from '../runner/rig-session.mjs';
 import {
   build_tenant,
   check,
   fresh_dir,
   measured_run,
+  open_store_session,
   read_store_snapshot,
   start_server,
 } from './shared.mjs';
@@ -22,11 +22,6 @@ import {
 /** Requests served under one route name during a measured run. */
 function route_count(run, name) {
   return run.server.routes.get(name) ?? 0;
-}
-
-/** Opens a backup session on a store directory against the fake server. */
-function open_store_session(server, store_root, passphrase, args) {
-  return open_session({ url: server.url, store_root, passphrase, time_scale: args.time_scale });
 }
 
 /**

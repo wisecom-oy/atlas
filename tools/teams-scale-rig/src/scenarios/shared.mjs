@@ -13,18 +13,22 @@ import { open_session } from '../runner/rig-session.mjs';
 import { read_converged_snapshot } from '../runner/convergence.mjs';
 
 /**
+ * Opens a backup session on a store directory against the fake server.
+ * @param {{url: string}} server running fake server
+ * @param {{time_scale: number}} args
+ */
+export function open_store_session(server, store_root, passphrase, args) {
+  return open_session({ url: server.url, store_root, passphrase, time_scale: args.time_scale });
+}
+
+/**
  * Opens a store read-only and reads the converged snapshot of every team.
  * @param {{time_scale: number}} args
  * @param {{url: string}} server running fake server
  * @returns {Promise<object>} canonical teams plus hosted keys, from read_converged_snapshot
  */
 export function read_store_snapshot(args, server, store_dir, passphrase, team_ids) {
-  const { container, tenant_factory } = open_session({
-    url: server.url,
-    store_root: store_dir,
-    passphrase,
-    time_scale: args.time_scale,
-  });
+  const { container, tenant_factory } = open_store_session(server, store_dir, passphrase, args);
   return read_converged_snapshot({ container, tenant_factory, tenant_id: TENANT_ID, team_ids });
 }
 
