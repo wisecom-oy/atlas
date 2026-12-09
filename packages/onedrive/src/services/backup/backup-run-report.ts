@@ -4,6 +4,7 @@ import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run
 import { with_summary_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import { merge_damaged_manifest_keys } from '@wisecom/atlas-drive/backup/run-outcome/damaged-manifest-report';
+import { build_package_warnings } from '@wisecom/atlas-drive/backup/run-outcome/package-item-reporter';
 import { build_version_errors } from '@wisecom/atlas-drive/backup/run-outcome/version-failure-errors';
 import type { OneDriveBackupOptions, OneDriveBackupResult } from '@wisecom/atlas-types';
 import type { DriveRunFigures } from '@/services/backup/backup-builders';
@@ -11,7 +12,6 @@ import type { DriveScanAccumulators } from '@/services/backup/backup-drive-proce
 import type { DriveBackupResume } from '@/services/backup/backup-run-start';
 import type { DriveBackupScan } from '@/services/backup/backup-run-scan';
 import type { VersionStats } from '@/services/backup/delta-item-processor';
-import { build_package_warnings } from '@/services/backup/package-report';
 
 /** The counts, errors, warnings and health verdict the run reports from its scan. */
 export function summarize_run_figures(
