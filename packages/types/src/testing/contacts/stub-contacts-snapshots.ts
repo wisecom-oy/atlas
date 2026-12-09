@@ -89,7 +89,10 @@ export interface ContactsTarget {
   readonly created: CreatedContact[];
   readonly photos: { contact_id: string; bytes: Uint8Array }[];
   readonly created_folders: { parent: string; name: string }[];
-  /** Every connector call in order, with the mailbox it named. */
+  /**
+   * Every connector call in order, with the mailbox it named. A replacement method is recorded only
+   * if it delegates to the original or is wrapped with `recording_mailboxes`.
+   */
   readonly mailboxes: ContactsMailboxCall[];
 }
 

@@ -46,7 +46,10 @@ export interface FakeConnector {
   readonly connector: ContactsConnector;
   readonly script: ConnectorScript;
   readonly delta_calls: DeltaCall[];
-  /** Every connector call in order, with the mailbox it named. */
+  /**
+   * Every connector call in order, with the mailbox it named. A replacement method is recorded only
+   * if it delegates to the original or is wrapped with `recording_mailboxes`.
+   */
   readonly mailboxes: ContactsMailboxCall[];
 }
 

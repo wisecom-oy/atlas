@@ -1,6 +1,6 @@
-import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import 'reflect-metadata';
 
+import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import type { ContactFolderRecord, ContactsConnector, MailboxRef } from '@wisecom/atlas-types';
 import {
   contact,

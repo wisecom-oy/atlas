@@ -74,7 +74,10 @@ export interface CalendarCalls {
   readonly deleted_occurrences: string[];
   readonly deleted_events: string[];
   readonly uploads: { readonly event_id: string; readonly attachment: EventAttachmentUpload }[];
-  /** The mailbox every connector call named, with the method, in call order (issue #1083). */
+  /**
+   * The mailbox every connector call named, with the method, in call order (issue #1083). A
+   * replacement method is recorded only if it delegates to the original method.
+   */
   readonly mailboxes: CalendarMailboxCall[];
 }
 

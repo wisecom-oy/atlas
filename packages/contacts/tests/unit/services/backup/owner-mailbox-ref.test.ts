@@ -71,12 +71,12 @@ describe('contacts reads name the owner mailbox (issue #1083)', () => {
     expect(mailboxes).toEqual(mailboxes.map(() => OWNER));
   });
 
-  it('sends every status peek read to the checked mailbox', async () => {
+  it('sends every status peek read to the checked mailbox, normalised', async () => {
     const h = harness();
     await h.backup.backup_contacts(TENANT, MAILBOX);
     h.fake.mailboxes.length = 0;
 
-    await h.status.check_contacts_status(TENANT, MAILBOX);
+    await h.status.check_contacts_status(TENANT, MAILBOX.toUpperCase());
 
     const { mailboxes, methods } = mailbox_calls(h);
     expect([...methods].sort()).toEqual(['fetch_contact_delta', 'list_contact_folders']);
