@@ -53,7 +53,10 @@ export async function resolve_retry_items(
     if (delta_item_ids.has(record.item_id)) continue;
 
     try {
-      const item = await connector.fetch_item_by_id(tenant_id, owner_id, drive_id, record.item_id);
+      const item = await connector.fetch_item_by_id(
+        { tenant_id, owner_id, drive_id },
+        record.item_id,
+      );
       if (item) {
         items.push(item);
         continue;

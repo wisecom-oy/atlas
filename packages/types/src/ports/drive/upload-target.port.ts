@@ -1,14 +1,11 @@
 import type { DriveFileSystemInfo } from '@/domain/drive/item-metadata';
+import type { DriveRef } from '@/ports/drive/drive-ref.port';
 
 /**
  * Where an upload writes a file: the tenant, the drive of the owning segment, the parent folder
  * and the file's name.
  */
-export interface DriveUploadTarget {
-  readonly tenant_id: string;
-  /** The drive owner for OneDrive, the site for SharePoint. */
-  readonly owner_id: string;
-  readonly drive_id: string;
+export interface DriveUploadTarget extends DriveRef {
   /** Item id of the parent folder, or `root`. */
   readonly parent_id: string;
   readonly file_name: string;

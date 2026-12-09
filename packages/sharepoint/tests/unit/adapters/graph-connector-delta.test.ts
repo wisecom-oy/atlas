@@ -41,7 +41,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
         : { value: [file('b', 'b.txt')], '@odata.deltaLink': NEXT_CURSOR },
     );
 
-    const result = await connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      CURRENT_CURSOR,
+    );
 
     expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, PAGE_2]);
     expect(result.items.map((item) => item.item_id)).toEqual(['a', 'b']);
@@ -56,18 +59,21 @@ describe('GraphSharePointConnector.fetch_delta', () => {
         : { value: [file('b', 'b.txt')] },
     );
 
-    await expect(connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR)).rejects.toThrow(
-      `Graph ended the delta listing of library ${DRIVE} without a delta link`,
-    );
+    await expect(
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
+    ).rejects.toThrow(`Graph ended the delta listing of library ${DRIVE} without a delta link`);
     expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, PAGE_2]);
   });
 
   it('refuses a full enumeration that ends without a deltaLink, rather than re-reading (#852)', async () => {
     const { connector, calls } = connector_over(() => ({ value: [file('a', 'a.txt')] }));
 
-    await expect(connector.fetch_delta('tenant', SITE, DRIVE)).rejects.toThrow(
-      /without a delta link/,
-    );
+    await expect(
+      connector.fetch_delta({ tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE }),
+    ).rejects.toThrow(/without a delta link/);
     expect(calls.map((call) => call.url)).toEqual([ROOT_DELTA]);
   });
 
@@ -79,7 +85,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
         : { value: [{ ...file('', 'empty id') }], '@odata.deltaLink': NEXT_CURSOR },
     );
 
-    const result = await connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      CURRENT_CURSOR,
+    );
 
     expect(result.items.map((item) => item.item_id)).toEqual(['a']);
     expect(warn).toHaveBeenCalledWith(
@@ -94,7 +103,11 @@ describe('GraphSharePointConnector.fetch_delta', () => {
       '@odata.deltaLink': NEXT_CURSOR,
     }));
 
-    const result = await connector.fetch_delta('tenant', SITE, DRIVE);
+    const result = await connector.fetch_delta({
+      tenant_id: 'tenant',
+      owner_id: SITE,
+      drive_id: DRIVE,
+    });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(ROOT_DELTA);
@@ -108,7 +121,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
       return { value: [file('a', 'a.txt')], '@odata.deltaLink': NEXT_CURSOR };
     });
 
-    const result = await connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      CURRENT_CURSOR,
+    );
 
     expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, ROOT_DELTA]);
     expect(result.reset_detected).toBe(true);
@@ -122,7 +138,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
       '@odata.deltaLink': NEXT_CURSOR,
     }));
 
-    const result = await connector.fetch_delta('tenant', SITE, DRIVE, stale);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      stale,
+    );
 
     expect(calls.map((call) => call.url)).toEqual([ROOT_DELTA]);
     expect(result.reset_detected).toBe(true);
@@ -136,7 +155,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
       '@odata.deltaLink': NEXT_CURSOR,
     }));
 
-    const result = await connector.fetch_delta('tenant', SITE, DRIVE, before_sharing);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      before_sharing,
+    );
 
     expect(calls.map((call) => call.url)).toEqual([ROOT_DELTA]);
     expect(result.reset_detected).toBe(false);
@@ -152,7 +174,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
     });
 
     await expect(
-      connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR),
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
     ).rejects.toMatchObject({
       name: 'MissingGraphPermissionsError',
       code: 'ATLAS_AUTH_DENIED',
@@ -167,7 +192,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
     });
 
     await expect(
-      connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR),
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
     ).rejects.toMatchObject({
       name: 'GraphAccessRefusedError',
       code: 'ATLAS_ACCESS_REFUSED',
@@ -185,7 +213,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
     });
 
     await expect(
-      connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR),
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
     ).rejects.toMatchObject({ name: 'GraphAccessRefusedError', site_id: SITE, drive_id: DRIVE });
     expect(calls.map((call) => call.url)).toEqual([
       CURRENT_CURSOR,
@@ -201,9 +232,12 @@ describe('GraphSharePointConnector.fetch_delta', () => {
       throw failure;
     });
 
-    await expect(connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR)).rejects.toBe(
-      failure,
-    );
+    await expect(
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
+    ).rejects.toBe(failure);
     expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, ROOT_DELTA]);
   });
 
@@ -213,7 +247,10 @@ describe('GraphSharePointConnector.fetch_delta', () => {
     });
 
     await expect(
-      connector.fetch_delta('tenant', SITE, DRIVE, CURRENT_CURSOR),
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
     ).rejects.toMatchObject({
       statusCode: 400,
     });
@@ -229,10 +266,10 @@ describe('GraphSharePointConnector.resolve_site', () => {
       displayName: 'Example',
     }));
 
-    const site = await connector.resolve_site(
-      'tenant',
-      'https://contoso.sharepoint.com/sites/Example',
-    );
+    const site = await connector.resolve_site({
+      tenant_id: 'tenant',
+      site_url_or_id: 'https://contoso.sharepoint.com/sites/Example',
+    });
 
     expect(calls[0]?.url).toBe(
       '/sites/contoso.sharepoint.com:/sites/Example?$select=id,webUrl,displayName',
@@ -248,8 +285,8 @@ describe('GraphSharePointConnector.resolve_site', () => {
   it('fails rather than returning a site without an id', async () => {
     const { connector } = connector_over(() => ({ webUrl: 'https://contoso.sharepoint.com' }));
 
-    await expect(connector.resolve_site('tenant', 'contoso.sharepoint.com')).rejects.toThrow(
-      'Failed to resolve SharePoint site: contoso.sharepoint.com',
-    );
+    await expect(
+      connector.resolve_site({ tenant_id: 'tenant', site_url_or_id: 'contoso.sharepoint.com' }),
+    ).rejects.toThrow('Failed to resolve SharePoint site: contoso.sharepoint.com');
   });
 });

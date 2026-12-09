@@ -54,9 +54,9 @@ describe('GraphOneDriveConnector.list_drives for an unprovisioned drive', () => 
       [DRIVES_PATH]: () => Promise.reject(no_onedrive_answer()),
     });
 
-    await expect(connector.list_drives('tenant-1', 'owner-1')).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(
+      connector.list_drives({ tenant_id: 'tenant-1', owner_id: 'owner-1' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('carries the permanent Atlas code and says it is not a permissions problem', async () => {
@@ -64,7 +64,9 @@ describe('GraphOneDriveConnector.list_drives for an unprovisioned drive', () => 
       [DRIVES_PATH]: () => Promise.reject(no_onedrive_answer()),
     });
 
-    const err = await connector.list_drives('tenant-1', 'owner-1').catch((e: unknown) => e);
+    const err = await connector
+      .list_drives({ tenant_id: 'tenant-1', owner_id: 'owner-1' })
+      .catch((e: unknown) => e);
 
     expect((err as NotFoundError).code).toBe('ATLAS_NOT_FOUND');
     expect((err as Error).message).toContain('owner-1');
@@ -78,9 +80,9 @@ describe('GraphOneDriveConnector.list_drives for an unprovisioned drive', () => 
       [DEFAULT_DRIVE_PATH]: () => Promise.reject(no_onedrive_answer()),
     });
 
-    await expect(connector.list_drives('tenant-1', 'owner-1')).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(
+      connector.list_drives({ tenant_id: 'tenant-1', owner_id: 'owner-1' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('types a default drive with no id as NotFoundError', async () => {
@@ -89,9 +91,9 @@ describe('GraphOneDriveConnector.list_drives for an unprovisioned drive', () => 
       [DEFAULT_DRIVE_PATH]: () => Promise.resolve({ name: 'OneDrive' }),
     });
 
-    await expect(connector.list_drives('tenant-1', 'owner-1')).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
+    await expect(
+      connector.list_drives({ tenant_id: 'tenant-1', owner_id: 'owner-1' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('still reports a 403 as a missing Graph grant', async () => {
@@ -99,9 +101,9 @@ describe('GraphOneDriveConnector.list_drives for an unprovisioned drive', () => 
       [DRIVES_PATH]: () => Promise.reject(graph_error(403, 'Access denied', 'accessDenied')),
     });
 
-    await expect(connector.list_drives('tenant-1', 'owner-1')).rejects.toBeInstanceOf(
-      MissingGraphPermissionsError,
-    );
+    await expect(
+      connector.list_drives({ tenant_id: 'tenant-1', owner_id: 'owner-1' }),
+    ).rejects.toBeInstanceOf(MissingGraphPermissionsError);
   });
 
   it('leaves a provisioned drive alone', async () => {
@@ -109,8 +111,8 @@ describe('GraphOneDriveConnector.list_drives for an unprovisioned drive', () => 
       [DRIVES_PATH]: () => Promise.resolve({ value: [{ id: 'drive-1', name: 'OneDrive' }] }),
     });
 
-    await expect(connector.list_drives('tenant-1', 'owner-1')).resolves.toEqual([
-      { drive_id: 'drive-1', drive_name: 'OneDrive' },
-    ]);
+    await expect(
+      connector.list_drives({ tenant_id: 'tenant-1', owner_id: 'owner-1' }),
+    ).resolves.toEqual([{ drive_id: 'drive-1', drive_name: 'OneDrive' }]);
   });
 });

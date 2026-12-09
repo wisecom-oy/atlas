@@ -2,6 +2,7 @@ import type { DriveFileSystemInfo, DriveItemIdentity } from '@/domain/drive/item
 import type { DriveSharingConnector } from '@/ports/drive/drive-sharing.port';
 import type { DriveFolderColorConnector } from '@/ports/drive/folder-color.port';
 import type { LargeFileContent } from '@/ports/drive/large-file-content.port';
+import type { DriveOwnerRef, DriveRef } from '@/ports/drive/drive-ref.port';
 import type { DriveUploadOptions, DriveUploadTarget } from '@/ports/drive/upload-target.port';
 /**
  * What a listed site is. `file_storage_container` is a SharePoint Embedded container (web URL under
@@ -90,38 +91,40 @@ export interface SharePointFileVersion {
   readonly last_modified_by?: DriveItemIdentity;
 }
 
+/** A site to resolve: the tenant, and the site's URL path or ID as the operator gave it. */
+export interface SharePointSiteLookup {
+  readonly tenant_id: string;
+  readonly site_url_or_id: string;
+}
+
+/**
+ * Graph access for SharePoint sites and their document libraries. A method that lists a site's
+ * libraries or subsites takes the site as a {@link DriveOwnerRef}, whose `owner_id` is the site ID,
+ * and a method that works inside one library takes a {@link DriveRef}, the way uploads take a
+ * `DriveUploadTarget`.
+ */
 export interface SharePointSiteConnector extends DriveSharingConnector, DriveFolderColorConnector {
   /** Lists all SharePoint sites in the tenant. */
   list_sites(tenant_id: string): Promise<SharePointSite[]>;
 
   /** Resolves a single site by URL path or site ID. */
-  resolve_site(tenant_id: string, site_url_or_id: string): Promise<SharePointSite>;
+  resolve_site(lookup: SharePointSiteLookup): Promise<SharePointSite>;
 
   /** Recursively lists every subsite beneath a site (`GET /sites/{id}/sites`). */
-  list_subsites(tenant_id: string, site_id: string): Promise<SharePointSubsiteTree>;
+  list_subsites(site: DriveOwnerRef): Promise<SharePointSubsiteTree>;
 
   /** Lists document libraries (drives) within a site. */
-  list_document_libraries(tenant_id: string, site_id: string): Promise<SharePointDocumentLibrary[]>;
+  list_document_libraries(site: DriveOwnerRef): Promise<SharePointDocumentLibrary[]>;
 
   /** Fetches delta changes since the last sync for a document library. */
-  fetch_delta(
-    tenant_id: string,
-    site_id: string,
-    drive_id: string,
-    prev_delta_link?: string,
-  ): Promise<SharePointDeltaResult>;
+  fetch_delta(drive: DriveRef, prev_delta_link?: string): Promise<SharePointDeltaResult>;
 
   /**
    * Fetches one item by id, for retrying a previously failed item that delta
    * will not re-present. Resolves undefined when Graph answers "not found"; one
    * such answer is not proof of deletion (issue #850).
    */
-  fetch_item_by_id(
-    tenant_id: string,
-    site_id: string,
-    drive_id: string,
-    item_id: string,
-  ): Promise<SharePointDeltaItem | undefined>;
+  fetch_item_by_id(drive: DriveRef, item_id: string): Promise<SharePointDeltaItem | undefined>;
 
   /** Downloads full file content for small/medium files; `abort_signal` ends the transfer. */
   download_file_content(item: SharePointDeltaItem, abort_signal?: AbortSignal): Promise<Buffer>;
@@ -156,13 +159,7 @@ export interface SharePointSiteConnector extends DriveSharingConnector, DriveFol
   ): Promise<AsyncIterable<Buffer>>;
 
   /** Creates a folder in a document library. Returns the folder's item ID. */
-  create_folder(
-    tenant_id: string,
-    site_id: string,
-    drive_id: string,
-    parent_id: string,
-    folder_name: string,
-  ): Promise<string>;
+  create_folder(drive: DriveRef, parent_id: string, folder_name: string): Promise<string>;
 
   /** Uploads a small file (< 4 MiB) to a document library. */
   upload_small_file(

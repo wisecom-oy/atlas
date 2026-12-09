@@ -99,7 +99,7 @@ function run_backup(deltas: Record<string, DriveDelta>, options: RunOptions = {}
   const downloaded: string[] = [];
   const connector = {
     list_drives: async () => Object.keys(deltas).map((id) => ({ drive_id: id, drive_name: id })),
-    fetch_delta: async (_tenant: string, _owner: string, drive_id: string) => ({
+    fetch_delta: async ({ drive_id }: { drive_id: string }) => ({
       drive_id,
       delta_link: `next-${drive_id}`,
       items: deltas[drive_id]!.items,

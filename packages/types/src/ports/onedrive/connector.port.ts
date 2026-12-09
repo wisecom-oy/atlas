@@ -2,6 +2,7 @@ import type { DriveFileSystemInfo, DriveItemIdentity } from '@/domain/drive/item
 import type { DriveSharingConnector } from '@/ports/drive/drive-sharing.port';
 import type { DriveFolderColorConnector } from '@/ports/drive/folder-color.port';
 import type { LargeFileContent } from '@/ports/drive/large-file-content.port';
+import type { DriveOwnerRef, DriveRef } from '@/ports/drive/drive-ref.port';
 import type { DriveUploadOptions, DriveUploadTarget } from '@/ports/drive/upload-target.port';
 export interface OneDriveDrive {
   readonly drive_id: string;
@@ -64,29 +65,24 @@ export interface OneDriveFileVersion {
   readonly last_modified_by?: DriveItemIdentity;
 }
 
+/**
+ * Graph access for a user's OneDrive. A method that lists the owner's drives takes a
+ * {@link DriveOwnerRef}, and a method that works inside one drive takes a {@link DriveRef}, the way
+ * uploads take a `DriveUploadTarget`.
+ */
 export interface OneDriveConnector extends DriveSharingConnector, DriveFolderColorConnector {
   /** Lists all OneDrive drives for a user. */
-  list_drives(tenant_id: string, owner_id: string): Promise<OneDriveDrive[]>;
+  list_drives(owner: DriveOwnerRef): Promise<OneDriveDrive[]>;
 
   /** Fetches delta changes since the last sync. */
-  fetch_delta(
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    prev_delta_link?: string,
-  ): Promise<OneDriveDeltaResult>;
+  fetch_delta(drive: DriveRef, prev_delta_link?: string): Promise<OneDriveDeltaResult>;
 
   /**
    * Fetches one item by id, for retrying a previously failed item that delta
    * will not re-present. Resolves undefined when Graph answers "not found"; one
    * such answer is not proof of deletion (issue #850).
    */
-  fetch_item_by_id(
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    item_id: string,
-  ): Promise<OneDriveDeltaItem | undefined>;
+  fetch_item_by_id(drive: DriveRef, item_id: string): Promise<OneDriveDeltaItem | undefined>;
 
   /** Downloads full file content for small files; `abort_signal` ends the transfer. */
   download_file_content(item: OneDriveDeltaItem, abort_signal?: AbortSignal): Promise<Buffer>;
@@ -121,13 +117,7 @@ export interface OneDriveConnector extends DriveSharingConnector, DriveFolderCol
   ): Promise<AsyncIterable<Buffer>>;
 
   /** Creates a folder in the user's drive. Returns the folder's item ID. */
-  create_folder(
-    tenant_id: string,
-    owner_id: string,
-    drive_id: string,
-    parent_id: string,
-    folder_name: string,
-  ): Promise<string>;
+  create_folder(drive: DriveRef, parent_id: string, folder_name: string): Promise<string>;
 
   /**
    * Uploads a small file (< 4MB) to OneDrive.

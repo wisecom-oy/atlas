@@ -39,9 +39,7 @@ function harness() {
   );
   const connector = {
     list_drives: async () => [{ drive_id: drive.drive_id, drive_name: 'OneDrive' }],
-    fetch_delta: vi.fn(async (_tenant: string, _owner: string, _drive: string, link?: string) =>
-      drive.delta(link),
-    ),
+    fetch_delta: vi.fn(async (_drive: unknown, link?: string) => drive.delta(link)),
     fetch_item_by_id: async () => undefined,
     download_file_content: async (item: { item_id: string; etag?: string }) =>
       Buffer.from(`${item.item_id}:${item.etag}`),
@@ -106,7 +104,7 @@ describe('OneDrive backup run orchestration (issue #1088)', () => {
     const h = harness();
     h.drive.put_file('Report.docx');
     let stop_requested = false;
-    h.connector.fetch_delta.mockImplementation(async (_t, _o, _d, link) => {
+    h.connector.fetch_delta.mockImplementation(async (_drive: unknown, link) => {
       stop_requested = true;
       return h.drive.delta(link);
     });

@@ -21,7 +21,10 @@ export async function process_backup_file(
 ): Promise<FileProcessResult | undefined> {
   return process_drive_backup_file(SHAREPOINT_LARGE_FILE_DEPS, connector, item, site_id, ctx, {
     refetch_item: (current) =>
-      connector.fetch_item_by_id(ctx.tenant_id, site_id, current.drive_id, current.item_id),
+      connector.fetch_item_by_id(
+        { tenant_id: ctx.tenant_id, owner_id: site_id, drive_id: current.drive_id },
+        current.item_id,
+      ),
     abort_signal,
   });
 }

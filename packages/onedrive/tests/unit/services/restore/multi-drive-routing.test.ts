@@ -75,7 +75,7 @@ function make_harness(entries: OneDriveManifestEntry[], target_drives: string[])
     create_folder: vi
       .fn()
       .mockImplementation(
-        async (_t: string, _o: string, drive_id: string, _p: string, name: string) =>
+        async ({ drive_id }: { drive_id: string }, _p: string, name: string) =>
           `${drive_id}/${String(name)}`,
       ),
     upload_small_file: vi.fn().mockResolvedValue(undefined),

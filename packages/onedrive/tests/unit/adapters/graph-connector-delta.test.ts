@@ -41,7 +41,10 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
         : { value: [file('b', 'b.txt')], '@odata.deltaLink': NEXT_CURSOR },
     );
 
-    const result = await connector.fetch_delta('tenant', OWNER, DRIVE, CURRENT_CURSOR);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+      CURRENT_CURSOR,
+    );
 
     expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, PAGE_2]);
     expect(result.items.map((item) => item.item_id)).toEqual(['a', 'b']);
@@ -56,18 +59,21 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
         : { value: [file('b', 'b.txt')] },
     );
 
-    await expect(connector.fetch_delta('tenant', OWNER, DRIVE, CURRENT_CURSOR)).rejects.toThrow(
-      `Graph ended the delta listing of drive ${DRIVE} without a delta link`,
-    );
+    await expect(
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
+    ).rejects.toThrow(`Graph ended the delta listing of drive ${DRIVE} without a delta link`);
     expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, PAGE_2]);
   });
 
   it('refuses a full enumeration that ends without a deltaLink, rather than re-reading (#852)', async () => {
     const { connector, calls } = connector_over(() => ({ value: [file('a', 'a.txt')] }));
 
-    await expect(connector.fetch_delta('tenant', OWNER, DRIVE)).rejects.toThrow(
-      /without a delta link/,
-    );
+    await expect(
+      connector.fetch_delta({ tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE }),
+    ).rejects.toThrow(/without a delta link/);
     expect(calls.map((call) => call.url)).toEqual([ROOT_DELTA]);
   });
 
@@ -79,7 +85,10 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
         : { value: [{ ...file('', 'empty id') }], '@odata.deltaLink': NEXT_CURSOR },
     );
 
-    const result = await connector.fetch_delta('tenant', OWNER, DRIVE, CURRENT_CURSOR);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+      CURRENT_CURSOR,
+    );
 
     expect(result.items.map((item) => item.item_id)).toEqual(['a']);
     expect(warn).toHaveBeenCalledWith(
@@ -94,7 +103,11 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
       '@odata.deltaLink': NEXT_CURSOR,
     }));
 
-    const result = await connector.fetch_delta('tenant', OWNER, DRIVE);
+    const result = await connector.fetch_delta({
+      tenant_id: 'tenant',
+      owner_id: OWNER,
+      drive_id: DRIVE,
+    });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(ROOT_DELTA);
@@ -108,7 +121,10 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
       return { value: [file('a', 'a.txt')], '@odata.deltaLink': NEXT_CURSOR };
     });
 
-    const result = await connector.fetch_delta('tenant', OWNER, DRIVE, CURRENT_CURSOR);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+      CURRENT_CURSOR,
+    );
 
     expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, ROOT_DELTA]);
     expect(result.reset_detected).toBe(true);
@@ -123,7 +139,10 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
       '@odata.deltaLink': NEXT_CURSOR,
     }));
 
-    const result = await connector.fetch_delta('tenant', OWNER, DRIVE, stale);
+    const result = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+      stale,
+    );
 
     expect(calls.map((call) => call.url)).toEqual([ROOT_DELTA]);
     expect(result.reset_detected).toBe(true);
@@ -135,7 +154,10 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
     });
 
     await expect(
-      connector.fetch_delta('tenant', OWNER, DRIVE, CURRENT_CURSOR),
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
     ).rejects.toMatchObject({
       name: 'MissingGraphPermissionsError',
     });
@@ -149,7 +171,10 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
     });
 
     await expect(
-      connector.fetch_delta('tenant', OWNER, DRIVE, CURRENT_CURSOR),
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
     ).rejects.toMatchObject({ name: 'MissingGraphPermissionsError', code: 'ATLAS_AUTH_DENIED' });
     expect(calls.map((call) => call.url)).toEqual([CURRENT_CURSOR, ROOT_DELTA]);
   });
@@ -160,7 +185,10 @@ describe('GraphOneDriveConnector.fetch_delta', () => {
     });
 
     await expect(
-      connector.fetch_delta('tenant', OWNER, DRIVE, CURRENT_CURSOR),
+      connector.fetch_delta(
+        { tenant_id: 'tenant', owner_id: OWNER, drive_id: DRIVE },
+        CURRENT_CURSOR,
+      ),
     ).rejects.toMatchObject({
       statusCode: 400,
     });

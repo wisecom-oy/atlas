@@ -31,9 +31,7 @@ export async function restore_selected_files(run: OneDriveRestoreRun): Promise<R
       run.ctx,
       entry,
       {
-        tenant_id: run.tenant_id,
-        target_owner: run.target_owner,
-        drive_id: routed.drive_id,
+        drive: { tenant_id: run.tenant_id, owner_id: run.target_owner, drive_id: routed.drive_id },
         folder_ids: run.folder_ids,
         conflict: run.conflict,
         root: run.restore_root,

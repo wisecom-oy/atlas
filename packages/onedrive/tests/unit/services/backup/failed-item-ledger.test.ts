@@ -87,8 +87,8 @@ function make_harness(options: {
   const saved_cursors: OneDriveDeltaCursor[] = [];
   const save_order: string[] = [];
 
-  const fetch_item_by_id = vi.fn(async (..._args: string[]) => {
-    calls.push(`fetch:${_args[3]}`);
+  const fetch_item_by_id = vi.fn(async (_drive: unknown, item_id: string) => {
+    calls.push(`fetch:${item_id}`);
     return options.retry_item;
   });
 
@@ -243,7 +243,10 @@ describe('OneDrive persistent item failure (issue #34)', () => {
 
     const result = await harness.service.backup_onedrive('t', OWNER_ID);
 
-    expect(harness.fetch_item_by_id).toHaveBeenCalledWith('t', OWNER_ID, DRIVE_ID, 'p1');
+    expect(harness.fetch_item_by_id).toHaveBeenCalledWith(
+      { tenant_id: 't', owner_id: OWNER_ID, drive_id: DRIVE_ID },
+      'p1',
+    );
     expect(harness.calls).toEqual(['fetch:p1', 'download:p1', 'download:n2']);
     expect(drive_cursor(harness).failed_items).toEqual({});
     expect(result.summary.healthy).toBe(true);

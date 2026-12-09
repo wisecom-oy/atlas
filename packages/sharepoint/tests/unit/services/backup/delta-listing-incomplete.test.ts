@@ -74,7 +74,7 @@ function harness() {
         drive_id: library.drive_id,
         drive_name: library.drive_id,
       })),
-    fetch_delta: async (_tenant: string, _site: string, drive_id: string, link?: string) =>
+    fetch_delta: async ({ drive_id }: { drive_id: string }, link?: string) =>
       read_library(drive_id, link),
     fetch_item_by_id: async () => undefined,
     download_file_content: async (item: { item_id: string; etag?: string }) =>

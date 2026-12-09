@@ -46,7 +46,7 @@ export async function resolve_sharepoint_restore_target(
   if (!needs_lookup(target, options)) return options;
   const connector = side.container.get<SharePointSiteConnector>(SHAREPOINT_CONNECTOR_TOKEN);
   const site = await rethrow_target_not_found(target, 'site', () =>
-    connector.resolve_site(tenant_id, target),
+    connector.resolve_site({ tenant_id, site_url_or_id: target }),
   );
   return { ...options, target_site_id: site.site_id };
 }

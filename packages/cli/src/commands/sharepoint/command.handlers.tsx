@@ -143,7 +143,7 @@ export async function execute_sharepoint_backup(
   );
   const results = await run_interruptible(container, BACKUP_INTERRUPT_MESSAGE, async (gate) => {
     const site = await resolve_under_gate(gate, () =>
-      connector.resolve_site(tenant_id, options.site),
+      connector.resolve_site({ tenant_id, site_url_or_id: options.site }),
     );
     logger.info(`Resolved site: ${site.display_name} (${site.site_id})`);
     return backup.backup_site_tree(tenant_id, site.site_id, {
@@ -245,7 +245,7 @@ export async function execute_sharepoint_restore(
   let target_site_id: string | undefined;
   if (options.targetSite) {
     const connector = restore_container.get<SharePointSiteConnector>(SHAREPOINT_CONNECTOR_TOKEN);
-    const target = await connector.resolve_site(tenant_id, options.targetSite);
+    const target = await connector.resolve_site({ tenant_id, site_url_or_id: options.targetSite });
     logger.info(`Target site: ${target.display_name} (${target.site_id})`);
     target_site_id = target.site_id;
   }

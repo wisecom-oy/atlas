@@ -76,7 +76,7 @@ export async function resolve_restore_target(
   // re-point every upload at a library of the target site.
   const cross_site = target_site !== site_id;
   const target_libraries = cross_site
-    ? await connector.list_document_libraries(tenant_id, target_site)
+    ? await connector.list_document_libraries({ tenant_id, owner_id: target_site })
     : [];
   if (cross_site && target_libraries.length === 0) {
     throw new Error(

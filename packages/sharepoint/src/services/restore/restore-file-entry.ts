@@ -3,6 +3,7 @@ import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/gra
 import { restore_parent_path } from '@wisecom/atlas-drive/restore/restore-destination';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
+  DriveRef,
   DriveUploadOptions,
   DriveUploadTarget,
   LargeFileContent,
@@ -22,9 +23,8 @@ import { ensure_sharepoint_folder_path } from '@/services/restore/restore-folder
 
 /** Where one file is restored. */
 export interface FileRestoreTarget {
-  readonly tenant_id: string;
-  readonly target_site: string;
-  readonly drive_id: string;
+  /** The target site's library the entry was routed to; `owner_id` is the target site. */
+  readonly library: DriveRef;
   readonly conflict: string;
   readonly folder_ids: Map<string, string>;
   readonly root: string;
@@ -57,15 +57,15 @@ export async function restore_sharepoint_file_entry(
   try {
     const parent_id = await ensure_sharepoint_folder_path(
       connector,
-      target.tenant_id,
-      target.target_site,
-      target.drive_id,
+      target.library,
       target_path,
       target.folder_ids,
     );
 
     if (parent_id === undefined) {
-      errors.push(`Could not create folder path: ${target_path} in drive ${target.drive_id}`);
+      errors.push(
+        `Could not create folder path: ${target_path} in drive ${target.library.drive_id}`,
+      );
       return 'skipped';
     }
 
@@ -77,8 +77,8 @@ export async function restore_sharepoint_file_entry(
       return 'skipped';
     }
     const item_id = await upload_content(connector, entry, target, parent_id, read.content);
-    logger.info(`Restored: ${target_path}/${target.file_name} (drive: ${target.drive_id})`);
-    await apply_restored_file_permissions(sharing, target.drive_id, item_id, entry);
+    logger.info(`Restored: ${target_path}/${target.file_name} (drive: ${target.library.drive_id})`);
+    await apply_restored_file_permissions(sharing, target.library.drive_id, item_id, entry);
     return 'restored';
   } catch (err) {
     // An upload cut short by Ctrl+C is the run stopping, not a failed file (issue #682), unless the
@@ -109,9 +109,7 @@ async function upload_content(
   content: LargeFileContent,
 ): Promise<string | undefined> {
   const upload_target: DriveUploadTarget = {
-    tenant_id: target.tenant_id,
-    owner_id: target.target_site,
-    drive_id: target.drive_id,
+    ...target.library,
     parent_id,
     file_name: target.file_name,
   };

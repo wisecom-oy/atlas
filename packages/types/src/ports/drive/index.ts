@@ -5,6 +5,7 @@ export type {
   DriveVersionRestoreResult,
 } from '@/ports/drive/version-restore.port';
 export type { LargeFileContent, StreamedFileContent } from '@/ports/drive/large-file-content.port';
+export type { DriveOwnerRef, DriveRef } from '@/ports/drive/drive-ref.port';
 export type { DriveUploadOptions, DriveUploadTarget } from '@/ports/drive/upload-target.port';
 export type {
   DriveAccessGrantRequest,

@@ -38,7 +38,7 @@ function make_ctx(): TenantContext {
 
 async function run(failure: Error): Promise<FailedItemLedger> {
   const connector = {
-    fetch_item_by_id: vi.fn(async (_t: string, _s: string, _d: string, item_id: string) => {
+    fetch_item_by_id: vi.fn(async (_drive: unknown, item_id: string) => {
       if (item_id === 'item-1') throw failure;
       return undefined;
     }),

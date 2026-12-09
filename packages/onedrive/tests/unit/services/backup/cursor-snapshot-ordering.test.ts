@@ -55,7 +55,7 @@ function make_harness(options: {
     list_drives: vi.fn().mockResolvedValue(drives),
     // Cursor-sensitive on purpose: a link this run already advanced past returns nothing, which is
     // what Graph does. A run resuming an advanced link therefore cannot see the missed file.
-    fetch_delta: vi.fn((_t: string, _o: string, drive_id: string, prev_delta?: string) =>
+    fetch_delta: vi.fn(({ drive_id }: { drive_id: string }, prev_delta?: string) =>
       Promise.resolve({
         drive_id,
         delta_link: `delta-${drive_id}`,

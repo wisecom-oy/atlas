@@ -118,10 +118,10 @@ describe('atlas stats service selection', () => {
   it('resolves a --site URL through the SharePoint connector', async () => {
     await run('--site', 'https://contoso.sharepoint.com/sites/example');
 
-    expect(resolve_site).toHaveBeenCalledWith(
-      'tenant-1',
-      'https://contoso.sharepoint.com/sites/example',
-    );
+    expect(resolve_site).toHaveBeenCalledWith({
+      tenant_id: 'tenant-1',
+      site_url_or_id: 'https://contoso.sharepoint.com/sites/example',
+    });
     expect(stats.get_sharepoint_stats).toHaveBeenCalledWith('tenant-1', SITE_ID);
   });
 

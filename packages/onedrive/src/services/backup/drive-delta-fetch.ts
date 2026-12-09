@@ -18,9 +18,7 @@ export async function fetch_scoped_drive_delta(
   // drive-wide. Enumeration still pages the whole drive; nothing outside the scope is
   // downloaded, hashed, version-synced or written, which is where the time goes.
   const fetched = await run.connector.fetch_delta(
-    run.tenant_id,
-    run.owner_id,
-    drive.drive_id,
+    { tenant_id: run.tenant_id, owner_id: run.owner_id, drive_id: drive.drive_id },
     prev_delta,
   );
   assert_delta_listing_complete(fetched, `drive ${drive.drive_id}`);

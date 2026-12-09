@@ -1,4 +1,4 @@
-import type { OneDriveConnector } from '@wisecom/atlas-types';
+import type { DriveRef, OneDriveConnector } from '@wisecom/atlas-types';
 import { ensure_drive_folder_path } from '@wisecom/atlas-drive/restore/folder-path';
 
 /**
@@ -9,11 +9,9 @@ import { ensure_drive_folder_path } from '@wisecom/atlas-drive/restore/folder-pa
  */
 export async function ensure_onedrive_folder_path(
   connector: OneDriveConnector,
-  tenant_id: string,
-  owner_id: string,
-  drive_id: string,
+  drive: DriveRef,
   path: string,
   folder_ids: Map<string, string>,
 ): Promise<string | undefined> {
-  return ensure_drive_folder_path(connector, tenant_id, owner_id, drive_id, path, folder_ids);
+  return ensure_drive_folder_path(connector, drive, path, folder_ids);
 }

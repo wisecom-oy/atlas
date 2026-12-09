@@ -42,7 +42,7 @@ function harness() {
     outage.from_drive !== undefined && drive_id >= outage.from_drive;
   const connector = {
     list_drives: async () => drives.map((d) => ({ drive_id: d.drive_id, drive_name: d.drive_id })),
-    fetch_delta: async (_tenant: string, _owner: string, drive_id: string, link?: string) =>
+    fetch_delta: async ({ drive_id }: { drive_id: string }, link?: string) =>
       reached_outage(drive_id) ? with_graph_retry(graph.send) : by_id.get(drive_id)!.delta(link),
     fetch_item_by_id: async () => undefined,
     download_file_content: async (item: { item_id: string; etag?: string }) =>

@@ -59,17 +59,20 @@ describe('sharepoint.restore() target resolution (issue #1053)', () => {
   it('resolves a targetSiteId given as a URL to its site ID', async () => {
     await restore_into(TARGET_URL);
 
-    expect(source_connector.resolve_site).toHaveBeenCalledWith(TENANT_ID, TARGET_URL);
+    expect(source_connector.resolve_site).toHaveBeenCalledWith({
+      tenant_id: TENANT_ID,
+      site_url_or_id: TARGET_URL,
+    });
     expect(forwarded_target(source_restore)).toBe(TARGET_SITE);
   });
 
   it('looks a composite site ID up too, since the target is a live site', async () => {
     await restore_into(`contoso.sharepoint.com,${TARGET_SITE}`);
 
-    expect(source_connector.resolve_site).toHaveBeenCalledWith(
-      TENANT_ID,
-      `contoso.sharepoint.com,${TARGET_SITE}`,
-    );
+    expect(source_connector.resolve_site).toHaveBeenCalledWith({
+      tenant_id: TENANT_ID,
+      site_url_or_id: `contoso.sharepoint.com,${TARGET_SITE}`,
+    });
     expect(forwarded_target(source_restore)).toBe(TARGET_SITE);
   });
 
@@ -104,7 +107,10 @@ describe('sharepoint.restore() target resolution (issue #1053)', () => {
 
       await restore_into(target, { targetTenant: create_tenant(DESTINATION) });
 
-      expect(target_connector.resolve_site).toHaveBeenCalledWith(TENANT_ID, target);
+      expect(target_connector.resolve_site).toHaveBeenCalledWith({
+        tenant_id: TENANT_ID,
+        site_url_or_id: target,
+      });
       expect(source_connector.resolve_site).not.toHaveBeenCalled();
       expect(forwarded_target(target_restore)).toBe(TARGET_SITE);
     },

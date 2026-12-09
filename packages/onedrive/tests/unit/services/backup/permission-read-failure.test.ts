@@ -48,9 +48,8 @@ function harness() {
   });
   const connector = {
     list_drives: async () => [{ drive_id: drive.drive_id, drive_name: 'OneDrive' }],
-    fetch_delta: async (_tenant: string, _owner: string, _drive: string, link?: string) =>
-      drive.delta(link),
-    fetch_item_by_id: async (_t: string, _o: string, _d: string, item_id: string) =>
+    fetch_delta: async (_drive: unknown, link?: string) => drive.delta(link),
+    fetch_item_by_id: async (_drive: unknown, item_id: string) =>
       fault.reread_not_found
         ? undefined
         : drive.delta().items.find((item) => item.item_id === item_id),

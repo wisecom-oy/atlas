@@ -44,7 +44,9 @@ function connector_for(route: (url: string, count: number) => unknown) {
 
 /** Lists the owner's drives, advancing fake time through the confirmation waits. */
 async function list_drives(connector: GraphOneDriveConnector): Promise<unknown> {
-  const outcome = connector.list_drives('tenant-1', OWNER).catch((error: unknown) => ({ error }));
+  const outcome = connector
+    .list_drives({ tenant_id: 'tenant-1', owner_id: OWNER })
+    .catch((error: unknown) => ({ error }));
   await vi.runAllTimersAsync();
   return outcome;
 }

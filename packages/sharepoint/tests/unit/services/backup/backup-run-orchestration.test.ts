@@ -22,8 +22,7 @@ function harness() {
   );
   const connector = {
     list_document_libraries: async () => [{ drive_id: drive.drive_id, drive_name: 'Documents' }],
-    fetch_delta: async (_tenant: string, _site: string, _drive: string, link?: string) =>
-      drive.delta(link),
+    fetch_delta: async (_drive: unknown, link?: string) => drive.delta(link),
     fetch_item_by_id: async () => undefined,
     download_file_content: async (item: { item_id: string; etag?: string }) =>
       Buffer.from(`${item.item_id}:${item.etag}`),

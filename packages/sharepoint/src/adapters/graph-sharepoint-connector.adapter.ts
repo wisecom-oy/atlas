@@ -10,6 +10,8 @@ import type {
   DriveAccessGrantRequest,
   DriveFolderColor,
   DriveUploadOptions,
+  DriveOwnerRef,
+  DriveRef,
   DriveUploadTarget,
   DriveLinkRequest,
   DrivePermission,
@@ -18,6 +20,7 @@ import type {
   LargeFileContent,
   SharePointSiteConnector,
   SharePointSite,
+  SharePointSiteLookup,
   SharePointDocumentLibrary,
   SharePointDeltaItem,
   SharePointDeltaResult,
@@ -69,13 +72,13 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
   }
 
   /** Resolves a single site by URL path (hostname:/path), full URL, or site ID. */
-  async resolve_site(_tenant_id: string, site_url_or_id: string): Promise<SharePointSite> {
-    return await resolve_site_reference(this._client, site_url_or_id);
+  async resolve_site(lookup: SharePointSiteLookup): Promise<SharePointSite> {
+    return await resolve_site_reference(this._client, lookup.site_url_or_id);
   }
 
   /** Recursively lists every subsite beneath a site. */
-  async list_subsites(_tenant_id: string, site_id: string): Promise<SharePointSubsiteTree> {
-    return enumerate_subsite_tree(site_id, (parent_site_id) =>
+  async list_subsites(site: DriveOwnerRef): Promise<SharePointSubsiteTree> {
+    return enumerate_subsite_tree(site.owner_id, (parent_site_id) =>
       fetch_direct_subsites(this._client, parent_site_id),
     );
   }
@@ -85,10 +88,8 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
    * links: restore routing treats this list as the complete set of destinations,
    * so a truncated page would send files to the wrong library.
    */
-  async list_document_libraries(
-    _tenant_id: string,
-    site_id: string,
-  ): Promise<SharePointDocumentLibrary[]> {
+  async list_document_libraries(site: DriveOwnerRef): Promise<SharePointDocumentLibrary[]> {
+    const site_id = site.owner_id;
     const libraries: SharePointDocumentLibrary[] = [];
     let next_url: string | undefined = `/sites/${site_id}/drives?$select=id,name`;
 
@@ -117,12 +118,8 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
   }
 
   /** Fetches delta changes since the last sync, with automatic reset handling. */
-  async fetch_delta(
-    _tenant_id: string,
-    site_id: string,
-    drive_id: string,
-    prev_delta_link?: string,
-  ): Promise<SharePointDeltaResult> {
+  async fetch_delta(drive: DriveRef, prev_delta_link?: string): Promise<SharePointDeltaResult> {
+    const { owner_id: site_id, drive_id } = drive;
     const library = { label: `library ${drive_id} of site ${site_id}`, site_id, drive_id };
     try {
       return await execute_sharepoint_delta(this._client, drive_id, prev_delta_link, false);
@@ -141,11 +138,10 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
 
   /** Re-fetches one item by id for failed-item retry; undefined once it is gone. */
   async fetch_item_by_id(
-    _tenant_id: string,
-    site_id: string,
-    drive_id: string,
+    drive: DriveRef,
     item_id: string,
   ): Promise<SharePointDeltaItem | undefined> {
+    const { owner_id: site_id, drive_id } = drive;
     try {
       const raw = await fetch_drive_item_by_id(this._client, drive_id, item_id);
       if (!raw || !has_item_id(raw)) return undefined;
@@ -219,13 +215,8 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
   }
 
   /** Creates a folder in a document library and returns its item ID. */
-  async create_folder(
-    _tenant_id: string,
-    site_id: string,
-    drive_id: string,
-    parent_id: string,
-    folder_name: string,
-  ): Promise<string> {
+  async create_folder(drive: DriveRef, parent_id: string, folder_name: string): Promise<string> {
+    const { owner_id: site_id, drive_id } = drive;
     return graph_sharepoint_create_folder(this._client, site_id, drive_id, parent_id, folder_name);
   }
 

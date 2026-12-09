@@ -83,7 +83,7 @@ describe('GraphSharePointConnector.list_subsites', () => {
       return {};
     });
 
-    const tree = await connector.list_subsites('tenant', SITE);
+    const tree = await connector.list_subsites({ tenant_id: 'tenant', owner_id: SITE });
 
     expect(tree.sites.map((site) => site.display_name)).toEqual([
       'Parent/A',
@@ -102,7 +102,7 @@ describe('GraphSharePointConnector.list_subsites', () => {
       throw graph_error(403, 'accessDenied', 'Access denied');
     });
 
-    const tree = await connector.list_subsites('tenant', SITE);
+    const tree = await connector.list_subsites({ tenant_id: 'tenant', owner_id: SITE });
 
     expect(tree.sites.map((site) => site.display_name)).toEqual(['Parent/Locked']);
     expect(tree.errors).toHaveLength(1);
@@ -122,7 +122,10 @@ describe('GraphSharePointConnector.list_document_libraries', () => {
         : { value: [{ id: 'd-2' }] },
     );
 
-    const libraries = await connector.list_document_libraries('tenant', SITE);
+    const libraries = await connector.list_document_libraries({
+      tenant_id: 'tenant',
+      owner_id: SITE,
+    });
 
     expect(calls.map((call) => call.url)).toEqual([LIBRARIES, LIBRARIES_PAGE_2]);
     expect(libraries).toEqual([
@@ -134,7 +137,9 @@ describe('GraphSharePointConnector.list_document_libraries', () => {
   it('returns no libraries for a page without a value', async () => {
     const { connector } = connector_over(() => ({}));
 
-    expect(await connector.list_document_libraries('tenant', SITE)).toEqual([]);
+    expect(
+      await connector.list_document_libraries({ tenant_id: 'tenant', owner_id: SITE }),
+    ).toEqual([]);
   });
 
   it('reports a 403 as a refused site when the root site is readable', async () => {
@@ -143,7 +148,9 @@ describe('GraphSharePointConnector.list_document_libraries', () => {
       throw graph_error(403, 'accessDenied', 'Access denied');
     });
 
-    await expect(connector.list_document_libraries('tenant', SITE)).rejects.toMatchObject({
+    await expect(
+      connector.list_document_libraries({ tenant_id: 'tenant', owner_id: SITE }),
+    ).rejects.toMatchObject({
       name: 'GraphAccessRefusedError',
       code: 'ATLAS_ACCESS_REFUSED',
       site_id: SITE,
@@ -155,7 +162,9 @@ describe('GraphSharePointConnector.list_document_libraries', () => {
       throw graph_error(403, 'accessDenied', 'Access denied');
     });
 
-    await expect(connector.list_document_libraries('tenant', SITE)).rejects.toMatchObject({
+    await expect(
+      connector.list_document_libraries({ tenant_id: 'tenant', owner_id: SITE }),
+    ).rejects.toMatchObject({
       name: 'MissingGraphPermissionsError',
       code: 'ATLAS_AUTH_DENIED',
     });
@@ -168,7 +177,9 @@ describe('GraphSharePointConnector.list_document_libraries', () => {
       throw failure;
     });
 
-    await expect(connector.list_document_libraries('tenant', SITE)).rejects.toBe(failure);
+    await expect(
+      connector.list_document_libraries({ tenant_id: 'tenant', owner_id: SITE }),
+    ).rejects.toBe(failure);
     expect(calls).toHaveLength(1);
   });
 });
@@ -185,7 +196,10 @@ describe('GraphSharePointConnector.fetch_item_by_id', () => {
       parentReference: { path: `/drives/${DRIVE}/root:/Reports` },
     }));
 
-    const item = await connector.fetch_item_by_id('tenant', SITE, DRIVE, 'item-1');
+    const item = await connector.fetch_item_by_id(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      'item-1',
+    );
 
     expect(calls[0]?.url).toBe(ITEM_URL);
     expect(calls[0]?.select).toContain('package');
@@ -203,7 +217,12 @@ describe('GraphSharePointConnector.fetch_item_by_id', () => {
       throw graph_error(404, 'itemNotFound', 'The resource could not be found.');
     });
 
-    expect(await connector.fetch_item_by_id('tenant', SITE, DRIVE, 'item-1')).toBeUndefined();
+    expect(
+      await connector.fetch_item_by_id(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        'item-1',
+      ),
+    ).toBeUndefined();
   });
 
   it('resolves undefined for an itemNotFound code carried without a 404 status', async () => {
@@ -211,13 +230,23 @@ describe('GraphSharePointConnector.fetch_item_by_id', () => {
       throw Object.assign(new Error('gone'), { code: 'itemNotFound' });
     });
 
-    expect(await connector.fetch_item_by_id('tenant', SITE, DRIVE, 'item-1')).toBeUndefined();
+    expect(
+      await connector.fetch_item_by_id(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        'item-1',
+      ),
+    ).toBeUndefined();
   });
 
   it('resolves undefined when Graph returns a record without an id', async () => {
     const { connector } = connector_over(() => ({ name: 'Report.docx' }));
 
-    expect(await connector.fetch_item_by_id('tenant', SITE, DRIVE, 'item-1')).toBeUndefined();
+    expect(
+      await connector.fetch_item_by_id(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        'item-1',
+      ),
+    ).toBeUndefined();
   });
 
   it('reports a 403 as a refused library when the root site is readable', async () => {
@@ -226,9 +255,12 @@ describe('GraphSharePointConnector.fetch_item_by_id', () => {
       throw graph_error(403, 'accessDenied', 'Access denied');
     });
 
-    await expect(connector.fetch_item_by_id('tenant', SITE, DRIVE, 'item-1')).rejects.toMatchObject(
-      { name: 'GraphAccessRefusedError', site_id: SITE, drive_id: DRIVE },
-    );
+    await expect(
+      connector.fetch_item_by_id(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        'item-1',
+      ),
+    ).rejects.toMatchObject({ name: 'GraphAccessRefusedError', site_id: SITE, drive_id: DRIVE });
   });
 
   it('propagates a failure that is neither not-found nor an access refusal', async () => {
@@ -237,6 +269,11 @@ describe('GraphSharePointConnector.fetch_item_by_id', () => {
       throw failure;
     });
 
-    await expect(connector.fetch_item_by_id('tenant', SITE, DRIVE, 'item-1')).rejects.toBe(failure);
+    await expect(
+      connector.fetch_item_by_id(
+        { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+        'item-1',
+      ),
+    ).rejects.toBe(failure);
   });
 });
