@@ -79,7 +79,7 @@ describe('Calendar backup under a whole-run Graph outage (issue #881)', () => {
     const graph = new GraphOutageFault();
     const read_delta = h.connector.fetch_event_delta.bind(h.connector);
     vi.spyOn(h.connector, 'fetch_event_delta').mockImplementation((...args) =>
-      args[2] === 'cal-default' ? read_delta(...args) : with_graph_retry(graph.send),
+      args[1] === 'cal-default' ? read_delta(...args) : with_graph_retry(graph.send),
     );
 
     const run = h.service.backup_calendar('tenant-1', MAILBOX).catch((err: unknown) => err);

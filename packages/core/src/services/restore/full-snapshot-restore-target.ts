@@ -1,4 +1,4 @@
-import type { OperationControlOptions, TenantContext } from '@wisecom/atlas-types';
+import type { MailboxRef, OperationControlOptions, TenantContext } from '@wisecom/atlas-types';
 import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
 import type { EntryIdSelector } from '@/services/shared/snapshot-manifests/entry-id-selection';
 
@@ -104,7 +104,7 @@ export interface FullSnapshotRestoreTarget<
   readonly containers_holding: (containers: readonly C[], selected: readonly E[]) => readonly C[];
   /** Maps source containers onto the target mailbox, creating the missing ones. */
   readonly map_containers: (
-    target_mailbox: { readonly tenant_id: string; readonly mailbox_id: string },
+    target_mailbox: MailboxRef,
     containers: readonly C[],
   ) => Promise<RestoreContainerMapping>;
   /** Builds the per-entry steps for one run. */

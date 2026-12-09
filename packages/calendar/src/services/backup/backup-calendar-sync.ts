@@ -3,6 +3,7 @@ import { type EventStoreDeps, store_event_entry } from '@/services/backup/backup
 import { error_message } from '@/services/shared/error-message';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
 /** Exchange allows four concurrent requests per mailbox; more only queue in the limiter. */
 const EVENT_CONCURRENCY = 4;
@@ -89,8 +90,7 @@ export async function sync_calendar(
   delta_link: string | undefined,
 ): Promise<CalendarSyncResult> {
   const delta = await deps.connector.fetch_event_delta(
-    deps.tenant_id,
-    deps.mailbox_id,
+    full_snapshot_owner_ref(deps),
     calendar.id,
     delta_link,
   );

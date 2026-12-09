@@ -16,6 +16,7 @@ import {
 } from '@/services/shared/run-lifecycle/operation-progress';
 import { run_cancellable } from '@/services/shared/run-lifecycle/cancellable-run';
 import { select_entries_by_id } from '@/services/shared/snapshot-manifests/entry-id-selection';
+import { full_snapshot_target_ref } from '@/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
 /** The manifest shape a full-snapshot restore reads: its entries, in snapshot order. */
 type EntryManifest<E> = { readonly entries: readonly E[] };
@@ -73,7 +74,7 @@ async function run_restore<M extends EntryManifest<E>, E, C, X, O extends Restor
   const selection = select_entries_by_id(manifest.entries, request.entry_ids, target.selector);
 
   const mapping = await target.map_containers(
-    { tenant_id, mailbox_id: target_id },
+    full_snapshot_target_ref({ tenant_id, target_mailbox_id: target_id }),
     containers_to_map(target, manifest, request, selection.entries),
   );
   const loop = await restore_full_snapshot_entries(

@@ -39,9 +39,14 @@ describe('fetch_event_delta page limit', () => {
   it('stops after max_pages pages and reports the read as capped, with no delta link', async () => {
     const { connector, calls } = paged_delta(8);
 
-    const result = await connector.fetch_event_delta('t', MAILBOX, CALENDAR, undefined, {
-      max_pages: 3,
-    });
+    const result = await connector.fetch_event_delta(
+      { tenant_id: 't', mailbox_id: MAILBOX },
+      CALENDAR,
+      undefined,
+      {
+        max_pages: 3,
+      },
+    );
 
     expect(calls).toHaveLength(3);
     expect(result.upserted.map((e) => e.id)).toEqual(['e1', 'e2', 'e3']);
@@ -52,9 +57,14 @@ describe('fetch_event_delta page limit', () => {
   it('is not capped when the limit lands on the final page', async () => {
     const { connector, calls } = paged_delta(3);
 
-    const result = await connector.fetch_event_delta('t', MAILBOX, CALENDAR, undefined, {
-      max_pages: 3,
-    });
+    const result = await connector.fetch_event_delta(
+      { tenant_id: 't', mailbox_id: MAILBOX },
+      CALENDAR,
+      undefined,
+      {
+        max_pages: 3,
+      },
+    );
 
     expect(calls).toHaveLength(3);
     expect(result.capped).toBeUndefined();
@@ -64,7 +74,10 @@ describe('fetch_event_delta page limit', () => {
   it('reads every page without a limit, the way a backup calls it', async () => {
     const { connector, calls } = paged_delta(12);
 
-    const result = await connector.fetch_event_delta('t', MAILBOX, CALENDAR);
+    const result = await connector.fetch_event_delta(
+      { tenant_id: 't', mailbox_id: MAILBOX },
+      CALENDAR,
+    );
 
     expect(calls).toHaveLength(12);
     expect(result.upserted).toHaveLength(12);
@@ -77,9 +90,14 @@ describe('fetch_event_delta page limit', () => {
       throw graph_error(410, 'SyncStateNotFound', 'The sync state was not found.');
     });
 
-    const result = await connector.fetch_event_delta('t', MAILBOX, CALENDAR, STORED_LINK, {
-      max_pages: 2,
-    });
+    const result = await connector.fetch_event_delta(
+      { tenant_id: 't', mailbox_id: MAILBOX },
+      CALENDAR,
+      STORED_LINK,
+      {
+        max_pages: 2,
+      },
+    );
 
     // One rejected request for the stored link, then two pages of the full read.
     expect(calls).toHaveLength(3);
