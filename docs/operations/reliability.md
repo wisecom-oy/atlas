@@ -368,7 +368,7 @@ A failure that belongs to one item is recorded against that item and the run con
 
 | Scope of the failure | Recorded as |
 | --- | --- |
-| One Outlook message (MIME or attachments) | A message error. The folder keeps its entries but not its new checkpoint, unless Exchange refused the MIME for good, which keeps the checkpoint |
+| One Outlook message (MIME or attachments) | A message error. The folder keeps its entries but not its new checkpoint, unless Exchange refused the MIME for good or an attachment's content cannot be read, which keeps the checkpoint ([attachments without a stored object](/reference/cli#attachments-without-a-stored-object)) |
 | One Outlook folder | A folder error. The other folders run |
 | One OneDrive or SharePoint file | A failed file, retried by the next run up to 5 times |
 | The sharing permissions of one OneDrive or SharePoint file or folder | A failed item. Content that changed is still stored, and the next run reads the permissions again |

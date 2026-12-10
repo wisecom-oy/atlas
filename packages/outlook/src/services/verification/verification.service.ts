@@ -11,6 +11,7 @@ import type {
 import { TENANT_CONTEXT_FACTORY_TOKEN, MANIFEST_REPOSITORY_TOKEN } from '@wisecom/atlas-types';
 import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
 import { load_snapshot_chain } from '@/services/shared/manifest-chain';
+import { attachment_content_state } from '@/services/shared/attachment-content-state';
 import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/concurrency-semaphore';
 import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import {
@@ -44,8 +45,9 @@ export class VerificationService implements VerificationUseCase {
    *      (same routine restore uses, so the two views cannot drift).
    *   2. Checks every referenced object -- message blobs and attachments.
    * Full mode downloads, decrypts, and re-hashes each object; fast mode only
-   * checks existence. Entries without a stored blob (empty storage_key, e.g.
-   * attachments skipped by pre-fix backups) are reported as unverifiable.
+   * checks existence. Entries whose content was not stored (a message with
+   * no storage_key, or an attachment whose content is missing) are reported
+   * as unverifiable; an empty attachment passes.
    */
   async verify_snapshot_integrity(
     tenant_id: string,
@@ -174,7 +176,8 @@ export class VerificationService implements VerificationUseCase {
 
 /**
  * Flattens manifest entries into verifiable objects (message blob plus each
- * attachment), separating out entries that have no stored blob at all.
+ * attachment), separating out entries whose content was never stored. An
+ * empty attachment is neither: it has no blob and needs none.
  */
 function collect_check_items(entries: ManifestEntry[]): {
   items: CheckItem[];
@@ -192,9 +195,10 @@ function collect_check_items(entries: ManifestEntry[]): {
 
     for (const att of entry.attachments ?? []) {
       const att_id = `${entry.object_id}/${att.attachment_id}`;
-      if (att.storage_key === '') {
-        unverifiable.push(att_id);
-      } else {
+      const state = attachment_content_state(att);
+      // An empty attachment has nothing to check and is complete as recorded (issue #1073).
+      if (state === 'missing') unverifiable.push(att_id);
+      if (state === 'stored') {
         items.push({ id: att_id, storage_key: att.storage_key, checksum: att.checksum });
       }
     }

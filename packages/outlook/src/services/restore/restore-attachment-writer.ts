@@ -9,6 +9,7 @@ import {
 } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
+import { attachment_content_state } from '@/services/shared/attachment-content-state';
 import {
   target_mailbox_ref,
   type RestoreTarget,
@@ -42,8 +43,9 @@ interface UploadFailures {
 
 /**
  * Restores all attachments for a message by decrypting from storage
- * and uploading to the newly created Graph message.
- * Attachments without a storage_key (never backed up) are skipped with a warning.
+ * and uploading to the newly created Graph message. An empty attachment is
+ * uploaded with no bytes; one whose content the backup did not capture is
+ * skipped with a warning (issue #1073).
  */
 export async function restore_entry_attachments(
   scope: RestoreWriteScope,
@@ -59,14 +61,17 @@ export async function restore_entry_attachments(
   let refusal: RunFatalError | undefined;
 
   for (const [index, att] of attachments.entries()) {
-    if (!att.storage_key) {
-      logger.warn(`Attachment "${att.name}" was not backed up (too large) -- skipping restore`);
+    const state = attachment_content_state(att);
+    if (state === 'missing') {
+      logger.warn(
+        `Attachment "${att.name}" was not restored: its content was not captured by the backup`,
+      );
       skipped++;
       continue;
     }
 
     try {
-      const content = await decrypt_attachment(ctx, att);
+      const content = state === 'empty' ? Buffer.alloc(0) : await decrypt_attachment(ctx, att);
 
       await restore_connector.add_attachment(mailbox, new_message_id, {
         name: att.name,

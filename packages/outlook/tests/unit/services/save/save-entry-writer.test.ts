@@ -137,7 +137,7 @@ describe('save_json_entry attachment failures', () => {
     expect(ctx.storage.get).not.toHaveBeenCalled();
   });
 
-  it('does not flag a zero-byte attachment that has no stored key', async () => {
+  it('saves a zero-byte attachment that has no stored key as an empty MIME part (#1073)', async () => {
     const ctx = make_context({});
     const entry = make_entry([make_attachment('att-empty', 'empty.txt', '', { size_bytes: 0 })]);
 
@@ -145,6 +145,21 @@ describe('save_json_entry attachment failures', () => {
 
     expect(result.integrity_failures).toEqual([]);
     expect(result.integrity_fail).toBe(0);
+    expect(result.attachment_count).toBe(1);
+    expect(ctx.storage.get).not.toHaveBeenCalled();
+    expect(appended[0]!.content.toString('utf-8')).toContain('filename="empty.txt"');
+  });
+
+  it('records a zero-size attachment marked content_missing as not saved intact (#1073)', async () => {
+    const ctx = make_context({});
+    const entry = make_entry([
+      make_attachment('att-unknown', 'mystery', '', { size_bytes: 0, content_missing: true }),
+    ]);
+
+    const result = await write_entry(ctx, entry);
+
+    expect(result.integrity_failures).toEqual(['message:msg-json attachment:att-unknown']);
+    expect(result.attachment_count).toBe(0);
   });
 
   it('names the message and attachment when a checksum does not match', async () => {

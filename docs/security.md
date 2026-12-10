@@ -657,7 +657,7 @@ On the JSON path, attachments are separate objects, and all three Graph types ar
 | `itemAttachment` | The item's bytes from `/$value`: MIME for a message, iCal for an invite, vCard for a contact |
 | `referenceAttachment` | The link as a one-line `text/uri-list`. Microsoft Graph returns `405` for a fetch, so there are no bytes |
 
-The content type comes from the bytes that arrive, not the attachment's name, so an invite mislabeled as mail does not open as broken mail. A reference attachment points at a file in OneDrive or SharePoint, which those workloads back up separately. Unrecognized attachment types are recorded with their metadata and a warning.
+The content type comes from the bytes that arrive, not the attachment's name, so an invite mislabeled as mail does not open as broken mail. A reference attachment points at a file in OneDrive or SharePoint, which those workloads back up separately. An unrecognized attachment type is recorded with its metadata and marked as missing content, and the backup reports it as an error. See [Attachments without a stored object](/reference/cli#attachments-without-a-stored-object).
 
 ::: warning Older JSON snapshots may lack attachment content
 Before MIME storage, Atlas kept only `fileAttachment` on the JSON path and discarded the other types silently, while still setting `has_attachments`. Snapshots from that period can claim attachments whose content was never captured. Treat them with suspicion.

@@ -85,6 +85,13 @@ export interface AttachmentEntry {
   readonly checksum: string;
   readonly is_inline: boolean;
   readonly content_id?: string;
+  /**
+   * True when the backup recorded the attachment but could not capture its content, such as an
+   * attachment type Graph added after this version (issue #1073). Absent on every other entry and
+   * on manifests written before the field; an older entry with no `storage_key` and a
+   * `size_bytes` above 0 reads as missing content too.
+   */
+  readonly content_missing?: boolean | undefined;
 }
 
 /** A MAPI single-value extended property in Graph's `{ id, value }` shape. */

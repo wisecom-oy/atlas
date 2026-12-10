@@ -3,6 +3,7 @@ import { is_unrecordable_failure } from '@/services/backup/message-payload-store
 import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import type { ManifestEntry, MessageAttachment } from '@wisecom/atlas-types';
 import type { AttachmentEntry } from '@wisecom/atlas-types';
 import type { ObjectLockPolicy } from '@wisecom/atlas-types';
@@ -33,7 +34,13 @@ export async function fetch_and_store_attachments(
   return entries;
 }
 
-/** Content-addressed storage for a single attachment, same dedup pattern as messages. */
+/**
+ * Content-addressed storage for a single attachment, same dedup pattern as messages.
+ *
+ * An attachment with no bytes stores nothing. It is recorded as empty when it really has none, and
+ * as `content_missing` when the connector could not read its content or Graph reported a size the
+ * empty content does not match (issue #1073).
+ */
 async function store_single_attachment(
   ctx: TenantContext,
   att: MessageAttachment,
@@ -62,7 +69,21 @@ async function store_single_attachment(
     checksum,
     is_inline: att.is_inline,
     ...(att.content_id ? { content_id: att.content_id } : {}),
+    ...(is_content_not_captured(att) ? { content_missing: true } : {}),
   };
+}
+
+/** True when the attachment came back without bytes it should have had. */
+function is_content_not_captured(att: MessageAttachment): boolean {
+  if (att.content.length > 0) return false;
+  return att.content_missing === true || att.size_bytes > 0;
+}
+
+/** One loss line per attachment whose content the backup recorded as missing. */
+function missing_content_losses(message_id: string, attachments: AttachmentEntry[]): string[] {
+  return attachments
+    .filter((att) => att.content_missing === true)
+    .map((att) => `message ${message_id}: attachment "${att.name}" content not backed up`);
 }
 
 const DEFAULT_ATTACHMENT_CONCURRENCY = 3;
@@ -79,6 +100,8 @@ export interface AttachmentFlushState {
   readonly stats: { stored: number; deduplicated: number; att_stored: number };
   readonly pending_attachments: PendingAttachment[];
   readonly message_errors: string[];
+  /** Attachments recorded without their content; errors that do not withhold the delta link. */
+  readonly message_losses: string[];
 }
 
 /**
@@ -94,6 +117,10 @@ export interface AttachmentFlushState {
  * `message_errors`, which leaves the folder incomplete so the next run fetches the message again
  * instead of a delta link moving past it for good (issue #615).
  *
+ * An attachment stored without its content, such as one of a type this version cannot read, is
+ * recorded in `message_losses`: the run reports it as an error, but a later run could capture no
+ * more, so the delta link still moves on (issue #1073).
+ *
  * Returns false when an interrupt left attachments unfetched. Those messages are already in
  * `entries` without attachments, so the folder must not count as complete or its delta link
  * would skip them for good (issue #434).
@@ -104,7 +131,7 @@ export async function flush_pending_attachments(
   is_interrupted: () => boolean,
   concurrency = DEFAULT_ATTACHMENT_CONCURRENCY,
 ): Promise<boolean> {
-  const { entries, stats, pending_attachments: pending, message_errors } = state;
+  const { entries, stats, pending_attachments: pending, message_errors, message_losses } = state;
   while (pending.length > 0) {
     // An interrupted run stops scheduling; what is already in flight finishes.
     if (is_interrupted()) {
@@ -116,7 +143,9 @@ export async function flush_pending_attachments(
       try {
         const att = await fetch_and_store_attachments(scope, p.message_id);
         if (att && att.length > 0) {
-          stats.att_stored += att.length;
+          const losses = missing_content_losses(p.message_id, att);
+          stats.att_stored += att.length - losses.length;
+          append_all(message_losses, losses);
           entries[p.entry_index] = { ...entries[p.entry_index]!, attachments: att };
         }
       } catch (err) {

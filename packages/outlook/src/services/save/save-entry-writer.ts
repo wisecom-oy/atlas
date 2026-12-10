@@ -5,6 +5,7 @@ import { verify_checksum } from '@/services/save/save-integrity-validator';
 import type { SaveArchive } from '@/services/save/save-zip-writer';
 import { add_eml_to_archive } from '@/services/save/save-zip-writer';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import { attachment_content_state } from '@/services/shared/attachment-content-state';
 
 interface DecryptedAttachment {
   readonly name: string;
@@ -82,22 +83,17 @@ async function decrypt_entry_attachments(
   const decrypted: DecryptedAttachment[] = [];
 
   for (const att of entry.attachments) {
-    if (!att.storage_key) {
-      // A zero-byte attachment has no stored blob; any other one lost its content.
-      if (att.size_bytes > 0) {
-        record_attachment_failure(result, entry.object_id, att, 'no stored content');
-      }
+    const state = attachment_content_state(att);
+    if (state === 'missing') {
+      record_attachment_failure(result, entry.object_id, att, 'content not captured by the backup');
       continue;
     }
 
     try {
-      const content = await decrypt_and_verify_attachment(
-        ctx,
-        entry.object_id,
-        att,
-        skip_integrity,
-        result,
-      );
+      const content =
+        state === 'empty'
+          ? Buffer.alloc(0)
+          : await decrypt_and_verify_attachment(ctx, entry.object_id, att, skip_integrity, result);
       decrypted.push({
         name: att.name,
         content_type: att.content_type,
