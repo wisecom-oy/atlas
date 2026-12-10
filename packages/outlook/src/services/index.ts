@@ -8,3 +8,7 @@ export {
 } from '@/services/shared/message-ref-guard';
 export { MailboxStatusService } from '@/services/status/mailbox-status.service';
 export { parse_mime_message, type ParsedMimeMessage } from '@/services/shared/mime-message-parser';
+export {
+  attachment_content_state,
+  type AttachmentContentState,
+} from '@/services/shared/attachment-content-state';

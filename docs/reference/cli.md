@@ -356,7 +356,7 @@ A message stored through the JSON fallback keeps each attachment as its own encr
 | No storage key, size `0` | Empty attachment, such as a zero-byte file or a reference attachment with no link | Stored | Passes | Restored with no bytes | Written as an empty MIME part |
 | No storage key, and `content_missing` set or a size above `0` | Content not captured, such as an attachment type Atlas does not recognize, or a large attachment skipped before v2.1.0 | Error `attachment "<name>" content not backed up`, exit `2` | Unverifiable, exit `1` | Skipped with a warning that the backup did not capture its content | Integrity failure, exit `2` |
 
-A run that records missing content still saves the folder's sync checkpoint, as it does for MIME that Exchange refused for good: a later run cannot capture more. An entry written before `content_missing` existed is read by its size.
+A run that records missing content still saves the folder's sync checkpoint, as it does for MIME that Exchange refused for good: a later run cannot capture more. An entry written before `content_missing` existed is read by its size. Backups before this rule recorded an attachment type Atlas did not recognize with size `0`, so such an older entry reads as empty and restores as a zero-byte file, because the manifest holds nothing that tells it apart from a genuine empty attachment.
 
 ### atlas outlook verify
 
