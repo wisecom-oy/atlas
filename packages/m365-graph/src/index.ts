@@ -15,7 +15,7 @@ export {
   with_graph_retry,
 } from '@/retry/graph-request-error-handler';
 export { read_owner_listing, read_user_exists } from '@/listing/graph-owner-listing';
-export { graph_status_of } from '@/listing/graph-not-found-confirmation';
+export { graph_status_of, read_confirming_not_found } from '@/listing/graph-not-found-confirmation';
 export type { OwnerListing } from '@/listing/graph-owner-listing';
 export { is_network_error } from '@/error-classification/graph-network-error';
 export {

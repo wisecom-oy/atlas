@@ -16,7 +16,11 @@ import {
   list_event_attachments,
   upload_event_attachment,
 } from '@/adapters/graph-calendar-attachments';
-import { create_calendar, list_calendars } from '@/adapters/graph-calendar-calendars';
+import {
+  create_calendar,
+  find_calendar,
+  list_calendars,
+} from '@/adapters/graph-calendar-calendars';
 import { fetch_calendar_delta } from '@/adapters/graph-calendar-delta';
 import {
   create_event,
@@ -35,6 +39,14 @@ export class GraphCalendarConnector implements CalendarConnector {
   /** Lists the mailbox's calendars, default calendar first. */
   async list_calendars(mailbox: MailboxRef): Promise<GraphCalendar[]> {
     return list_calendars(this._client, mailbox.mailbox_id);
+  }
+
+  /** Reads one calendar by id; undefined when Graph confirmed it gone with a 404 on every read. */
+  async find_calendar(
+    mailbox: MailboxRef,
+    calendar_id: string,
+  ): Promise<GraphCalendar | undefined> {
+    return find_calendar(this._client, mailbox.mailbox_id, calendar_id);
   }
 
   /** Reads one calendar's event changes since `delta_link`, or the full calendar when absent. */
