@@ -130,7 +130,7 @@ export async function execute_contacts_backup(
 
   report_backup_verdict(summary.healthy, (summary.unreadable_keys?.length ?? 0) > 0);
   report_run_outcome(
-    { errors: summary.errors, warnings: [], interrupted: result.interrupted },
+    { errors: summary.errors, warnings: summary.warnings, interrupted: result.interrupted },
     'contact',
   );
   report_unreadable_keys(summary.unreadable_keys);

@@ -11,6 +11,7 @@ import type {
 import { inject, injectable } from 'inversify';
 import { fetch_folder_delta } from '@/adapters/graph-contacts-delta';
 import { create_contact_folder, list_contact_folders } from '@/adapters/graph-contacts-folders';
+import { find_contact_folder } from '@/adapters/graph-contacts-folder-lookup';
 import {
   create_contact,
   fetch_contact_photo,
@@ -27,6 +28,14 @@ export class GraphContactsConnector implements ContactsConnector {
   /** Lists the default Contacts folder first, then every descendant folder. */
   async list_contact_folders(mailbox: MailboxRef): Promise<GraphContactFolder[]> {
     return list_contact_folders(this._client, mailbox.mailbox_id);
+  }
+
+  /** Reads one folder by id with its path; undefined when Graph confirmed it gone with a 404. */
+  async find_contact_folder(
+    mailbox: MailboxRef,
+    folder_id: string,
+  ): Promise<GraphContactFolder | undefined> {
+    return find_contact_folder(this._client, mailbox.mailbox_id, folder_id);
   }
 
   /** Reads one folder's contact changes since `delta_link`, or the full folder when absent. */
