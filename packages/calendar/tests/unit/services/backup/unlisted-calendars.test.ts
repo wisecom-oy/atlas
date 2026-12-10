@@ -110,7 +110,11 @@ describe('calendar backup when the listing leaves out a backed-up calendar (#107
 
     const result = await h.service.backup_calendar('tenant-1', MAILBOX);
 
-    expect(result.snapshot?.entries.map((e) => e.event_id).sort()).toEqual(['e-default', 'e-work']);
+    expect(result.snapshot).toBeUndefined();
+    expect(h.manifests.saved.at(-1)?.calendars.map((c) => c.calendar_id)).toEqual([
+      'cal-default',
+      'cal-work',
+    ]);
     expect(result.summary).toMatchObject({ events_removed: 0, healthy: false });
     expect(result.summary.errors).toEqual([
       "Calendar cal-work was missing from Microsoft Graph's listing and a direct read failed, " +
@@ -137,6 +141,7 @@ describe('calendar backup when the listing leaves out a backed-up calendar (#107
       'e-default-2',
       'e-work',
     ]);
+    expect(kept.snapshot?.calendars.map((c) => c.calendar_id)).toEqual(['cal-default', 'cal-work']);
     expect(kept.summary.healthy).toBe(false);
     expect(confirmed.snapshot?.entries.map((e) => e.event_id).sort()).toEqual([
       'e-default',

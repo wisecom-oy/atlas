@@ -176,6 +176,7 @@ export function item_target(
       progress_label: (candidate) => candidate.display_name,
       record_of: (candidate) => ({ box_id: candidate.id, display_name: candidate.display_name }),
       container_records_of: (manifest) => manifest.boxes,
+      record_id_of: (record) => record.box_id,
     },
     entry_changes: ITEM_RULES,
     build_loop_steps: () => steps,

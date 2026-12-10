@@ -34,6 +34,8 @@ export interface ConfirmedContainers<E, G> {
   readonly containers: readonly G[];
   readonly warnings: readonly string[];
   readonly kept_entries: readonly E[];
+  /** The left-out containers whose read failed, whose previous records the snapshot keeps. */
+  readonly kept_container_ids: readonly string[];
   readonly errors: readonly string[];
 }
 
@@ -57,7 +59,7 @@ export function unlisted_container_ids<E>(
  * each, before its items can be recorded as removed (issue #1075). A container Graph confirms
  * gone stays out, so its items are removed as before. One that still exists joins the listing,
  * with a warning, and the run treats it like any listed container. When the read fails, the
- * container's previous entries are kept and the run is partial: stopping the run instead would
+ * container's previous entries and record are kept and the run is partial: stopping the run instead would
  * repeat on every later run while the read keeps failing, and no snapshot would ever replace the
  * one that holds the container. Auth, licence and storage-full failures still end the run, as
  * they do for a listed container. Without `find`, the listing is believed, as before.
@@ -67,7 +69,15 @@ export async function confirm_unlisted_containers<E, G extends BackupContainer>(
   listed: readonly G[],
 ): Promise<ConfirmedContainers<E, G>> {
   const { find } = check;
-  if (find === undefined) return { containers: listed, warnings: [], kept_entries: [], errors: [] };
+  if (find === undefined) {
+    return {
+      containers: listed,
+      warnings: [],
+      kept_entries: [],
+      kept_container_ids: [],
+      errors: [],
+    };
+  }
   const unlisted = unlisted_container_ids(check.entry_keys, check.previous_entries, listed);
   const found: G[] = [];
   const unconfirmed: string[] = [];
@@ -86,6 +96,7 @@ export async function confirm_unlisted_containers<E, G extends BackupContainer>(
     containers: [...listed, ...found],
     warnings: found.map((container) => unlisted_container_warning(check.names, container)),
     kept_entries: entries_in_containers(check.entry_keys, check.previous_entries, unconfirmed),
+    kept_container_ids: unconfirmed,
     errors,
   };
 }

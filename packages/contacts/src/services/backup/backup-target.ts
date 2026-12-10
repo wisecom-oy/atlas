@@ -95,6 +95,7 @@ export function contacts_backup_target(
       progress_label: folder_label,
       record_of,
       container_records_of: (manifest) => manifest.folders,
+      record_id_of: (record) => record.folder_id,
     },
     entry_changes: CONTACT_CHANGE_RULES,
     build_loop_steps: (run) => folder_loop_steps({ ...run, connector }),

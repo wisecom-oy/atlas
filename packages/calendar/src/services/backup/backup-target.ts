@@ -115,6 +115,7 @@ export function calendar_backup_target(
       progress_label: (calendar) => calendar.display_name,
       record_of,
       container_records_of: (manifest) => manifest.calendars,
+      record_id_of: (record) => record.calendar_id,
     },
     entry_changes: EVENT_CHANGE_RULES,
     build_loop_steps: (run) => calendar_loop_steps({ ...run, connector }),

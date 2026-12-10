@@ -138,6 +138,7 @@ async function run_backup<
     mailbox_id,
     containers: read,
     skipped,
+    kept_container_ids: listed.kept_container_ids,
     previous: latest.manifest,
     unreadable_keys: latest.unreadable_keys,
     loop: {

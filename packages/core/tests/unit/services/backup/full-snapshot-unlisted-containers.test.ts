@@ -51,6 +51,7 @@ describe('confirm_unlisted_containers (#1075)', () => {
       containers: [DEFAULT],
       warnings: [],
       kept_entries: [],
+      kept_container_ids: [],
       errors: [],
     });
   });
@@ -82,6 +83,7 @@ describe('confirm_unlisted_containers (#1075)', () => {
 
     expect(confirmed.containers).toEqual([DEFAULT]);
     expect(confirmed.kept_entries.map((e) => e.id)).toEqual(['e-2', 'e-3']);
+    expect(confirmed.kept_container_ids).toEqual(['c-work']);
     expect(confirmed.errors).toEqual([
       "Calendar c-work was missing from Microsoft Graph's listing and a direct read failed, " +
         'so its previous events were kept: Graph kept answering 400',
