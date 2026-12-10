@@ -83,6 +83,8 @@ To check a passphrase without writing anything, use the SDK's `validate()` metho
 
 ::: details Derivation cost and memory
 Derivation runs on Node's libuv threadpool, so it does not block the host process's event loop. Each derivation uses roughly 64 MiB and takes about 90 to 110 ms. With Node's default pool of 4 threads, peak scrypt memory is about 256 MiB. Raising `UV_THREADPOOL_SIZE` raises that ceiling. The derived key is zeroed as soon as the wrap or unwrap completes.
+
+Opening a tenant copies the passphrase into a buffer that is zeroed when the tenant context is destroyed. When the open fails, for example on a wrong passphrase or a failed key write, that copy is zeroed before the error is returned, so an SDK host that retries a failing open does not accumulate copies. The configured passphrase string itself stays in memory for the life of the process, because JavaScript strings cannot be zeroed.
 :::
 
 ## Rewrapping the passphrase
