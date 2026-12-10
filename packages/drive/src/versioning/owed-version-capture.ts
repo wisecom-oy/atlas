@@ -1,6 +1,10 @@
 import type { DriveDeltaItem } from '@/drive-ports';
 import type { VersionCaptureScope } from '@/versioning/version-capture-scope';
-import { collect_run_versions, type RunVersionCollector } from '@/versioning/run-version-collector';
+import {
+  collect_run_versions,
+  mark_capture_attempted,
+  type RunVersionCollector,
+} from '@/versioning/run-version-collector';
 import { sync_file_versions, type VersionSyncOutcome } from '@/versioning/version-sync';
 
 /**
@@ -37,11 +41,17 @@ export async function capture_owed_file_versions(
 ): Promise<VersionSyncOutcome | undefined> {
   if (!owes_version_capture(versions, item.item_id, content_deduplicated)) return undefined;
   const pending = versions.pending[item.item_id];
-  versions.pending[item.item_id] = pending ?? {};
+  mark_capture_attempted(versions, item.item_id);
+  // Recorded with its drive, so a run that delta does not present the file to can read it by id.
+  // The file answered, so any "not found" streak of its own read ends here.
+  versions.pending[item.item_id] = {
+    drive_id: item.drive_id,
+    ...(pending?.not_found && { not_found: pending.not_found }),
+  };
   const outcome = await sync_file_versions(scope, item, {
     watermark: versions.watermarks[item.item_id],
     not_found: pending?.not_found,
   });
-  collect_run_versions(versions, item.item_id, outcome);
+  collect_run_versions(versions, item, outcome);
   return outcome;
 }

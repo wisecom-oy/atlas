@@ -21,6 +21,7 @@ import {
   record_unread_item_permissions,
 } from '@/services/backup/drive-item-outcome';
 import { resolve_retry_items } from '@/services/backup/failed-item-retry';
+import { finish_drive_pending_versions } from '@/services/backup/pending-version-revisit';
 import { fetch_scoped_drive_delta } from '@/services/backup/drive-delta-fetch';
 import {
   make_item_processed_callback,
@@ -186,8 +187,9 @@ async function scan_single_drive(
  * Processes delta changes for a single OneDrive drive.
  *
  * Outstanding failures are re-fetched and processed first, then the new delta
- * batch. A failing item never costs the run its successful entries or its delta
- * link -- it is recorded in the returned ledger and retried on the next run.
+ * batch, then the pending files with uncaptured versions neither of them
+ * presented. A failing item never costs the run its successful entries or its
+ * delta link -- it is recorded in the returned ledger and retried on the next run.
  */
 export async function process_single_drive(
   run: DriveBackupRun,
@@ -262,6 +264,9 @@ export async function process_single_drive(
     apply_item_outcome(result, item, outcome);
     record_unread_item_permissions(result, drive.drive_id, item, capture);
   }
+
+  // Delta never presents an unchanged file again, so a failed version would wait for its next edit.
+  await finish_drive_pending_versions(run, drive.drive_id, result);
 
   result.package_report = summarize_processed_package_items(
     delta.items,
