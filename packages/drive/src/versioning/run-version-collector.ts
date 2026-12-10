@@ -1,6 +1,6 @@
 import type { PendingVersionCapture } from '@wisecom/atlas-types';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
-import type { DriveFileVersionRecord, DriveVersionWatermark } from '@/drive-ports';
+import type { DriveDeltaItem, DriveFileVersionRecord, DriveVersionWatermark } from '@/drive-ports';
 import type { VersionSyncOutcome } from '@/versioning/version-sync';
 
 /**
@@ -13,7 +13,16 @@ export interface RunVersionCollector {
   /** Files whose version capture has not finished, carried through the delta cursor (issue #858). */
   pending: Record<string, PendingVersionCapture>;
   rows: Map<string, DriveFileVersionRecord[]>;
+  /**
+   * Files whose owed versions this run already tried to capture. A pending file outside this set
+   * was not presented by delta or the failed-item ledger, so the run reads it by id (issue #1071).
+   * Created on the first capture.
+   */
+  attempted?: Set<string>;
 }
+
+/** The ids that place a file: which drive it lives in, and its id there. */
+export type DriveFileRef = Pick<DriveDeltaItem, 'item_id' | 'drive_id'>;
 
 /**
  * Records what one file's sync captured: the index rows for this run, the advanced watermark, and
@@ -25,9 +34,10 @@ export interface RunVersionCollector {
  */
 export function collect_run_versions(
   versions: RunVersionCollector,
-  file_id: string,
+  file: DriveFileRef,
   outcome: VersionSyncOutcome,
 ): void {
+  const file_id = file.item_id;
   if (outcome.records.length > 0) {
     const rows = versions.rows.get(file_id);
     if (rows) append_all(rows, outcome.records);
@@ -39,8 +49,17 @@ export function collect_run_versions(
   if (outcome.versions_failed === 0) {
     delete versions.pending[file_id];
   } else {
-    versions.pending[file_id] = outcome.not_found ? { not_found: outcome.not_found } : {};
+    versions.pending[file_id] = {
+      drive_id: file.drive_id,
+      ...(outcome.not_found && { not_found: outcome.not_found }),
+    };
   }
+}
+
+/** Marks the file as one whose capture this run started, so the pending revisit skips it. */
+export function mark_capture_attempted(versions: RunVersionCollector, file_id: string): void {
+  versions.attempted ??= new Set<string>();
+  versions.attempted.add(file_id);
 }
 
 /** Drops a deleted file's unfinished capture: Graph has no history left to read for it. */

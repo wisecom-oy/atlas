@@ -29,6 +29,8 @@ export interface ContactsBackupSummary {
   /** Set only when a clean run created no snapshot. */
   readonly no_snapshot_reason?: NoSnapshotReason | undefined;
   readonly errors: string[];
+  /** Conditions that did not fail the run, such as a folder the listing left out that still exists. */
+  readonly warnings: string[];
   readonly healthy: boolean;
   /**
    * Newer manifests that could not be read, by key. The run then read every folder in full and

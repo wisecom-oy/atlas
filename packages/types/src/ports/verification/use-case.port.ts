@@ -16,10 +16,10 @@ export interface VerificationResult {
   readonly failed: string[];
   readonly interrupted: boolean;
   /**
-   * Objects that can never be verified because no blob was stored for them
-   * (e.g. attachments skipped by pre-fix backups with an empty storage_key).
-   * These count against restorability but are reported separately from
-   * corruption.
+   * Objects that can never be verified because their content was not stored,
+   * such as an attachment the backup could not capture. These count against
+   * restorability but are reported separately from corruption. An Outlook
+   * attachment that is genuinely empty is not listed.
    */
   readonly unverifiable: string[];
   /** Number of delta manifests in the merged chain this verification covered. */

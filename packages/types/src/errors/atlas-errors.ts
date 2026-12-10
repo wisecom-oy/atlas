@@ -390,7 +390,8 @@ export class GraphUnavailableError extends AtlasError {
 /**
  * A Graph listing of a run's units (calendars, contact folders, mail folders, teams) ended with
  * fewer items than the `@odata.count` Graph reported for the collection, or carried no count at all
- * (issue #853). The listing cannot be shown complete, so a unit missing from it may still exist. The
+ * (issue #853), or left out a unit every owner has, such as the mailbox's default calendar (issue
+ * #1075). The listing cannot be shown complete, so a unit missing from it may still exist. The
  * run stops before it reads or writes anything: a unit left off the listing must never be recorded
  * as deleted, and every unit keeps its previous checkpoint.
  */
@@ -401,18 +402,39 @@ export class ListingIncompleteError extends AtlasError {
   readonly listed_count: number;
   /** The collection size Graph reported, or undefined when no page carried `@odata.count`. */
   readonly reported_count: number | undefined;
+  /** The unit every owner has that the listing left out, or undefined when the count fell short. */
+  readonly missing: string | undefined;
 
-  constructor(listing: string, listed_count: number, reported_count: number | undefined) {
+  constructor(
+    listing: string,
+    listed_count: number,
+    reported_count: number | undefined,
+    missing?: string,
+  ) {
     super(
       'ATLAS_LISTING_INCOMPLETE',
-      reported_count === undefined
-        ? `Microsoft Graph listed ${listed_count} ${listing} without reporting how many exist, so the listing cannot be shown complete`
-        : `Microsoft Graph listed ${listed_count} of ${reported_count} ${listing}: the listing ended before its last page`,
+      listing_incomplete_message(listing, listed_count, reported_count, missing),
     );
     this.listing = listing;
     this.listed_count = listed_count;
     this.reported_count = reported_count;
+    this.missing = missing;
   }
+}
+
+/** The message for a listing that fell short of its count, carried none, or left out `missing`. */
+function listing_incomplete_message(
+  listing: string,
+  listed_count: number,
+  reported_count: number | undefined,
+  missing: string | undefined,
+): string {
+  if (missing !== undefined) {
+    return `Microsoft Graph listed ${listed_count} ${listing} without ${missing}, so the listing cannot be shown complete`;
+  }
+  return reported_count === undefined
+    ? `Microsoft Graph listed ${listed_count} ${listing} without reporting how many exist, so the listing cannot be shown complete`
+    : `Microsoft Graph listed ${listed_count} of ${reported_count} ${listing}: the listing ended before its last page`;
 }
 
 /**

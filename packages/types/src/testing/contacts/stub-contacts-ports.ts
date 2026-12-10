@@ -26,6 +26,8 @@ export interface ConnectorScript {
    * every contact its scripted delta upserts, so the photo path runs for each of them.
    */
   attachment_ids_by_folder: Record<string, Set<string>>;
+  /** Folders that exist but the listing leaves out; `find_contact_folder` still returns them. */
+  unlisted_folders: GraphContactFolder[];
 }
 
 /** One recorded delta read: which folder, and the link it was asked to resume from. */
@@ -51,6 +53,8 @@ export interface FakeConnector {
    * if it delegates to the original or is wrapped with `recording_mailboxes`.
    */
   readonly mailboxes: ContactsMailboxCall[];
+  /** The folder ids `find_contact_folder` was asked for. */
+  readonly found_folders: string[];
 }
 
 /** A connector method as the recording wrapper sees it: the mailbox first, anything after. */
@@ -99,11 +103,17 @@ export function fake_connector(): FakeConnector {
     failing_delta_folders: new Set(),
     failing_photo_contacts: new Set(),
     attachment_ids_by_folder: {},
+    unlisted_folders: [],
   };
   const delta_calls: DeltaCall[] = [];
   const mailboxes: ContactsMailboxCall[] = [];
+  const found_folders: string[] = [];
   const connector = recording_mailboxes<ContactsConnector>(mailboxes, {
     list_contact_folders: async () => script.folders,
+    find_contact_folder: async (_mailbox, folder_id) => {
+      found_folders.push(folder_id);
+      return [...script.folders, ...script.unlisted_folders].find((f) => f.id === folder_id);
+    },
     fetch_contact_delta: async (_mailbox, folder_id, delta_link, limit) => {
       delta_calls.push({ folder_id, delta_link, ...(limit === undefined ? {} : { limit }) });
       if (script.failing_delta_folders.has(folder_id)) throw new Error('delta unavailable');
@@ -129,7 +139,7 @@ export function fake_connector(): FakeConnector {
       throw new Error('upload_contact_photo not scripted');
     },
   });
-  return { connector, script, delta_calls, mailboxes };
+  return { connector, script, delta_calls, mailboxes, found_folders };
 }
 
 /** Manifest repository that keeps every saved manifest in memory; latest is the last one saved. */

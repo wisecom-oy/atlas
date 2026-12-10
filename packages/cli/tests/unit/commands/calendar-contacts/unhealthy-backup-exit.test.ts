@@ -65,6 +65,7 @@ const workloads = [
             contacts_changed: 0,
             contacts_removed: 0,
             objects_stored: 0,
+            warnings: [],
             ...findings,
           },
         }),

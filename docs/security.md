@@ -83,6 +83,8 @@ To check a passphrase without writing anything, use the SDK's `validate()` metho
 
 ::: details Derivation cost and memory
 Derivation runs on Node's libuv threadpool, so it does not block the host process's event loop. Each derivation uses roughly 64 MiB and takes about 90 to 110 ms. With Node's default pool of 4 threads, peak scrypt memory is about 256 MiB. Raising `UV_THREADPOOL_SIZE` raises that ceiling. The derived key is zeroed as soon as the wrap or unwrap completes.
+
+Opening a tenant copies the passphrase into a buffer that is zeroed when the tenant context is destroyed. When the open fails, for example on a wrong passphrase or a failed key write, that copy is zeroed before the error is returned, so an SDK host that retries a failing open does not accumulate copies. The configured passphrase string itself stays in memory for the life of the process, because JavaScript strings cannot be zeroed.
 :::
 
 ## Rewrapping the passphrase
@@ -655,7 +657,7 @@ On the JSON path, attachments are separate objects, and all three Graph types ar
 | `itemAttachment` | The item's bytes from `/$value`: MIME for a message, iCal for an invite, vCard for a contact |
 | `referenceAttachment` | The link as a one-line `text/uri-list`. Microsoft Graph returns `405` for a fetch, so there are no bytes |
 
-The content type comes from the bytes that arrive, not the attachment's name, so an invite mislabeled as mail does not open as broken mail. A reference attachment points at a file in OneDrive or SharePoint, which those workloads back up separately. Unrecognized attachment types are recorded with their metadata and a warning.
+The content type comes from the bytes that arrive, not the attachment's name, so an invite mislabeled as mail does not open as broken mail. A reference attachment points at a file in OneDrive or SharePoint, which those workloads back up separately. An unrecognized attachment type is recorded with its metadata and marked as missing content, and the backup reports it as an error. See [Attachments without a stored object](/reference/cli#attachments-without-a-stored-object).
 
 ::: warning Older JSON snapshots may lack attachment content
 Before MIME storage, Atlas kept only `fileAttachment` on the JSON path and discarded the other types silently, while still setting `has_attachments`. Snapshots from that period can claim attachments whose content was never captured. Treat them with suspicion.

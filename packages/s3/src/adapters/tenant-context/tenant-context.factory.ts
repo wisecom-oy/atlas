@@ -78,9 +78,14 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
     const storage = new S3ObjectStorage(this._s3, bucket, this._buckets, this._policy);
 
     const key_service = new EnvelopeKeyService(this._config.encryption_passphrase);
-    const dek = await this.load_or_create_dek(storage, key_service, tenant_id);
-
-    return build_context(tenant_id, storage, key_service, dek);
+    return open_context_or_destroy_key_service(key_service, async () =>
+      build_context(
+        tenant_id,
+        storage,
+        key_service,
+        await this.load_or_create_dek(storage, key_service, tenant_id),
+      ),
+    );
   }
 
   /**
@@ -94,22 +99,29 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
     const bucket = this._bucket_names.resolve(tenant_id);
     const storage = new S3ObjectStorage(this._s3, bucket.name, this._buckets, this._policy);
     const key_service = new EnvelopeKeyService(this._config.encryption_passphrase);
+    return open_context_or_destroy_key_service(key_service, async () => {
+      const wrapped = await this.read_wrapped_dek(storage, bucket, tenant_id);
+      return build_context(
+        tenant_id,
+        storage,
+        key_service,
+        await key_service.unwrap_dek(wrapped, tenant_id),
+      );
+    });
+  }
 
-    let wrapped: Buffer;
+  /** Reads `_meta/dek.enc`, explaining a missing one instead of surfacing the storage error. */
+  private async read_wrapped_dek(
+    storage: S3ObjectStorage,
+    bucket: ResolvedBucket,
+    tenant_id: string,
+  ): Promise<Buffer> {
     try {
-      wrapped = await storage.get(DEK_META_KEY);
+      return await storage.get(DEK_META_KEY);
     } catch (err) {
-      key_service.destroy();
       if (is_absent_object_error(err)) throw await this.describe_absent_key(bucket, tenant_id, err);
       throw err;
     }
-
-    return build_context(
-      tenant_id,
-      storage,
-      key_service,
-      await key_service.unwrap_dek(wrapped, tenant_id),
-    );
   }
 
   /**
@@ -178,6 +190,24 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
       throw new Error('An owner exclusion must be bound to create a data key in this mode');
     }
     return this._leases;
+  }
+}
+
+/**
+ * Runs the steps that turn a key service into a tenant context, and zeroes the service's
+ * passphrase copy when they fail, since no context will exist to destroy it later. Every step is
+ * awaited before its rejection arrives, so no key derivation is still reading the passphrase when
+ * it is zeroed (see {@link EnvelopeKeyService.destroy}).
+ */
+async function open_context_or_destroy_key_service(
+  key_service: EnvelopeKeyService,
+  open_context: () => Promise<TenantContext>,
+): Promise<TenantContext> {
+  try {
+    return await open_context();
+  } catch (err) {
+    key_service.destroy();
+    throw err;
   }
 }
 

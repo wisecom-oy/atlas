@@ -174,7 +174,7 @@ function report_verification_result(result: VerificationResult): void {
   logger.info(`Verified merged state across ${result.manifests_in_chain} manifest(s) in the chain`);
 
   for (const id of result.unverifiable) {
-    logger.warn(`  unverifiable (no stored blob): ${id}`);
+    logger.warn(`  unverifiable (content not backed up): ${id}`);
   }
 
   if (result.failed.length === 0 && result.unverifiable.length === 0) {
@@ -190,7 +190,7 @@ function report_verification_result(result: VerificationResult): void {
   }
   if (result.unverifiable.length > 0) {
     logger.error(
-      `${result.unverifiable.length} object(s) have no stored blob and cannot be verified`,
+      `${result.unverifiable.length} object(s) have no backed-up content and cannot be verified`,
     );
   }
   process.exitCode = 1;

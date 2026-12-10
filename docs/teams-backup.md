@@ -187,7 +187,7 @@ If `--output` names an existing file, Atlas asks `Overwrite? [Y/n]` before it re
 The archive layout:
 
 ```text
-team.json                                                 saved channels and the team's members
+team.json                                                 saved channels, the team's members, incomplete channels
 channels/<channel>/messages.json                          channel, members, tabs, files folder, shared-with teams, threads
 channels/<channel>/index.html                             the messages as a page
 channels/<channel>/hosted/<message-id>/<content-id>.<ext> hosted content files
@@ -197,6 +197,7 @@ channels/<channel>/hosted/<message-id>/<content-id>.<ext> hosted content files
 
 | Field                          | Content                                                                                                    |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `incomplete`                   | `true` when the backup failed or only partly captured the channel                                          |
 | `members`                      | The channel's own members. Empty when `members_from_team` is `true`; the team's members are in `team.json` |
 | `tabs`                         | The channel's tabs                                                                                         |
 | `files_folder`                 | Drive ID, item ID, and web URL of the Files folder, or `null` when none was stored                         |
@@ -223,8 +224,11 @@ A deleted message shows its last kept version, marked as deleted, or a tombstone
 | A message, reply, or hosted file could not be read or failed its checksum. It is left out of the archive              | `1`  |
 | Hosted content the backup never captured (`hosted_missing`). The `<img>` keeps its Graph URL and the summary lists it | `2`  |
 | Ctrl+C. The archive is still written with the channels finished so far                                                | `2`  |
+| A channel the snapshot marks incomplete. Its `messages.json` has `incomplete: true` and `team.json` lists it          | `2`  |
 
-The archive holds everything else in each case. An error takes precedence over the `2` for uncaptured content.
+The archive holds everything else in each case. An error takes precedence over a `2`.
+
+A channel is incomplete when a backup run failed on it or captured only part of it, and no later run has completed it. `atlas teams list-snapshots` shows such a snapshot as `Incomplete`. The archive holds the channel's last stored shard, which can be partial or from an earlier run, so messages can be missing. `team.json` lists these channels in `incomplete_channel_ids`, and the summary names them. An incomplete channel with no stored shard cannot be exported and exits `1`.
 
 ### read
 

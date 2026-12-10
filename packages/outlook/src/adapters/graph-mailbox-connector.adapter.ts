@@ -13,7 +13,11 @@ import type {
   MessageExtendedProperties,
 } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { map_attachments, resolve_downloaded_attachment } from '@/adapters/graph-attachment-mapper';
+import {
+  map_attachments,
+  needs_content_download,
+  resolve_downloaded_attachment,
+} from '@/adapters/graph-attachment-mapper';
 import {
   describe_graph_error,
   GRAPH_CLIENT_TOKEN,
@@ -228,7 +232,7 @@ export class GraphMailboxConnector implements MailboxConnector {
 
       for (let i = 0; i < attachments.length; i++) {
         const att = attachments[i]!;
-        if (att.content.length > 0 || att.size_bytes === 0 || !att.attachment_id) continue;
+        if (!needs_content_download(att)) continue;
         const content = await fetch_attachment_content(
           this._client,
           mailbox.mailbox_id,

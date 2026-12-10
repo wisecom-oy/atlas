@@ -169,10 +169,16 @@ Atlas keeps a watermark per file in the cursor, so it knows which versions it al
 | --- | --- | --- |
 | Stored, or already stored as a deduplicated object | Advances past it | Skips it |
 | `404` or `410`, and the version has left the file's version list | Advances past it | Skips it. The library's version policy removed it and it can never be retrieved |
-| `404` or `410`, and the version is still listed | Stops before it, until the answer repeats on 3 runs in a row spanning at least 24 hours | Retries it and every newer version |
-| Any other error, such as `403` or `500` | Stops before it | Retries it and every newer version |
+| `404` or `410`, and the version is still listed | Stops before it, until the answer repeats on 3 runs in a row spanning at least 24 hours | Retries it and every newer version, whether or not the file changed |
+| Any other error, such as `403` or `500` | Stops before it | Retries it and every newer version, whether or not the file changed |
 
-A file with a failed version, or whose capture was cut short after its content was stored, is kept in the cursor's `pending_versions_by_file_id` map, with the `404` streak of each still-listed version. Content that is already stored does not mean the change was fully processed, so the next run that sees a pending file lists its versions again even when the content deduplicates. A file leaves the map when a capture finishes with no failed version, or when it is deleted.
+A failed version is a run error, so the run exits `2` until the version is captured or confirmed gone.
+
+A file with a failed version, or whose capture was cut short after its content was stored, is kept in the cursor's `pending_versions_by_file_id` map with its drive ID and the `404` streak of each still-listed version. Content that is already stored does not mean the change was fully processed, so a pending file has its versions listed again even when the content deduplicates.
+
+Delta never reports an unchanged file again. After each drive or library's delta pass, Atlas therefore reads every pending file that delta and the failed-item retries did not present, with `GET /drives/{drive-id}/items/{item-id}`, and captures the versions it still owes. A run with no pending file sends no extra request. A file outside the `--folder` scope of a OneDrive run stays pending.
+
+A file leaves the map when a capture finishes with no failed version, or when delta reports it deleted. A read by ID that answers `404` keeps the file pending and the run partial, and drops it only once the answer repeats on 3 runs in a row spanning at least 24 hours, as for the failed-items list. A record written before Atlas stored the drive ID is looked up in each drive or library the run scans until one of them returns the file.
 
 Nothing is dropped silently. A version with a missing or unparseable `lastModifiedDateTime` is never treated as captured: Atlas fetches it again when the file changes, and deduplication prevents a second stored copy.
 

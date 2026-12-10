@@ -152,6 +152,11 @@ export interface MessageAttachment {
   readonly is_inline: boolean;
   readonly content: Buffer;
   readonly content_id: string;
+  /**
+   * True when the connector could not read the attachment's content, so the empty `content` is not
+   * the attachment's own (issue #1073). Absent for an attachment that is genuinely empty.
+   */
+  readonly content_missing?: boolean | undefined;
 }
 
 /**

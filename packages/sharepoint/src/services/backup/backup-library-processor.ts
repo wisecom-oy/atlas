@@ -6,6 +6,7 @@ import type {
 } from '@wisecom/atlas-types';
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
 import { retry_failed_items } from '@/services/backup/library-item-retry';
+import { finish_library_pending_versions } from '@/services/backup/pending-version-revisit';
 import {
   process_item_guarded,
   type FileTrackingState,
@@ -68,7 +69,9 @@ export function clear_file_tracking_on_reset(
 }
 
 /**
- * Processes one document library delta and accumulates its manifest entries.
+ * Processes one document library delta and accumulates its manifest entries: the failed-item
+ * retries first, then the delta batch, then the pending files with uncaptured versions neither of
+ * them presented.
  *
  * The delta link advances even when individual items fail: successful entries are kept and each
  * failure is recorded in the ledger for retry on the next run, so a single unreadable file can no
@@ -142,6 +145,8 @@ export async function process_single_library(
     on_item_processed?.(item);
   }
   interrupted ||= options.should_interrupt?.() === true;
+  // Delta never presents an unchanged file again, so a failed version would wait for its next edit.
+  interrupted = await finish_library_pending_versions(run, library.drive_id, interrupted);
 
   const incomplete_item_ids = new Set(library_state.failed_item_ids);
   if (interrupted) {

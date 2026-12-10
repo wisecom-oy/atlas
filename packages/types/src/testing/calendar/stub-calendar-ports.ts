@@ -32,6 +32,8 @@ export interface CalendarHooks {
 /** Mutable script for the fake connector: calendars, deltas, and the data each read returns. */
 export interface CalendarScript {
   calendars: GraphCalendar[];
+  /** Calendars that exist but the listing leaves out; `find_calendar` still returns them. */
+  unlisted_calendars: GraphCalendar[];
   /** Delta responses keyed by calendar id. An unscripted calendar's delta call throws. */
   deltas: Record<string, CalendarEventDelta>;
   /** Series master payloads keyed by event id, as returned by `fetch_series_master`. */
@@ -58,6 +60,8 @@ export interface DeltaCall {
 /** Every write and read the restore and backup paths made, in call order. */
 export interface CalendarCalls {
   readonly delta: DeltaCall[];
+  /** The calendar ids `find_calendar` was asked for. */
+  readonly found_calendars: string[];
   readonly series_master: { readonly event_id: string; readonly time_zone: string }[];
   readonly listed_events: string[];
   readonly created_calendars: string[];
@@ -161,6 +165,7 @@ interface FakeCalendarState {
 type BackupReadMethods = Pick<
   CalendarConnector,
   | 'list_calendars'
+  | 'find_calendar'
   | 'fetch_event_delta'
   | 'fetch_series_master'
   | 'list_event_attachments'
@@ -215,6 +220,7 @@ function recording_mailboxes(calls: CalendarCalls, inner: CalendarConnector): Ca
 function default_calendar_script(): CalendarScript {
   return {
     calendars: default_calendars(),
+    unlisted_calendars: [],
     deltas: {},
     series_masters: {},
     attachments: {},
@@ -229,6 +235,7 @@ function default_calendar_script(): CalendarScript {
 function empty_calendar_calls(): CalendarCalls {
   return {
     delta: [],
+    found_calendars: [],
     series_master: [],
     listed_events: [],
     created_calendars: [],
@@ -255,6 +262,10 @@ function throw_hooked_error<A extends unknown[]>(
 function build_backup_read_methods({ script, calls }: FakeCalendarState): BackupReadMethods {
   const methods: BackupReadMethods = {
     list_calendars: async () => script.calendars,
+    find_calendar: async (_mailbox, calendar_id) => {
+      calls.found_calendars.push(calendar_id);
+      return [...script.calendars, ...script.unlisted_calendars].find((c) => c.id === calendar_id);
+    },
     fetch_event_delta: async (_mailbox, calendar_id, delta_link, limit) => {
       calls.delta.push({ calendar_id, delta_link, ...(limit === undefined ? {} : { limit }) });
       throw_hooked_error(script.hooks.delta, calendar_id, delta_link);

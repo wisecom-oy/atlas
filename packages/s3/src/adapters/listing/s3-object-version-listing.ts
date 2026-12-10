@@ -4,6 +4,7 @@ import {
   type S3Client,
 } from '@aws-sdk/client-s3';
 import type { StorageObjectVersion } from '@wisecom/atlas-types';
+import { require_continuation_marker } from '@/adapters/listing/listing-continuation';
 
 /** Lists every object version and delete marker under a prefix, following the listing's pages. */
 export async function list_object_versions(
@@ -30,7 +31,7 @@ export async function* list_object_version_pages(
   let key_marker: string | undefined;
   let version_id_marker: string | undefined;
 
-  do {
+  for (;;) {
     const response = await client.send(
       new ListObjectVersionsCommand({
         Bucket: bucket,
@@ -39,12 +40,15 @@ export async function* list_object_version_pages(
         VersionIdMarker: version_id_marker,
       }),
     );
-    yield versions_of(response);
+    if (!response.IsTruncated) {
+      yield versions_of(response);
+      return;
+    }
 
-    key_marker = response.NextKeyMarker;
+    key_marker = require_continuation_marker(response.NextKeyMarker);
     version_id_marker = response.NextVersionIdMarker;
-    if (!response.IsTruncated) break;
-  } while (true);
+    yield versions_of(response);
+  }
 }
 
 function versions_of(response: ListObjectVersionsCommandOutput): StorageObjectVersion[] {

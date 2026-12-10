@@ -79,7 +79,23 @@ describe('capture_owed_file_versions', () => {
 
     await expect(capture(connector, versions, false)).rejects.toThrow('503');
 
-    expect(versions.pending).toEqual({ [ITEM.item_id]: {} });
+    // With its drive, so a run that delta does not present the file to can read it (issue #1071).
+    expect(versions.pending).toEqual({ [ITEM.item_id]: { drive_id: ITEM.drive_id } });
+    expect(versions.attempted?.has(ITEM.item_id)).toBe(true);
+  });
+
+  it('ends the "not found" streak of the file\'s own read once it is captured', async () => {
+    const since = new Date().toISOString();
+    const versions = make_versions({
+      pending: { [ITEM.item_id]: { item_not_found: { reads: 1, since } } },
+    });
+    const connector = make_connector({
+      list_file_versions: vi.fn().mockRejectedValue(new Error('503 Service Unavailable')),
+    });
+
+    await expect(capture(connector, versions, true)).rejects.toThrow('503');
+
+    expect(versions.pending).toEqual({ [ITEM.item_id]: { drive_id: ITEM.drive_id } });
   });
 
   it('captures a pending file even though its content deduplicates', async () => {

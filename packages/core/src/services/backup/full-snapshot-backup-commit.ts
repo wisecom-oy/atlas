@@ -30,6 +30,11 @@ export interface FullSnapshotCommitInput<M, E, G> {
   readonly containers: readonly G[];
   /** Listed containers the workload does not back up. */
   readonly skipped: readonly G[];
+  /**
+   * Containers the listing left out whose direct read failed. The snapshot keeps their records
+   * from `previous`, as it keeps their entries, so a restore can still place those entries.
+   */
+  readonly kept_container_ids: readonly string[];
   readonly previous: M | undefined;
   /** Manifests newer than `previous` that could not be read; they force a full read and a snapshot. */
   readonly unreadable_keys: readonly string[];
@@ -57,14 +62,17 @@ function plan_commit<M extends FullSnapshotManifestShape<E>, E, G extends Backup
   created_at: Date,
 ): CommitPlan<M> {
   const { previous, unreadable_keys, loop } = run;
-  const records = run.containers.map((container) => target.containers.record_of(container));
+  const previous_records =
+    previous === undefined ? undefined : target.containers.container_records_of(previous);
+  const records = [
+    ...run.containers.map((container) => target.containers.record_of(container)),
+    ...kept_records_of(target.containers.record_id_of, previous_records, run.kept_container_ids),
+  ];
   const counts = compare_full_snapshot_entries(
     target.entry_changes,
     previous?.entries ?? [],
     loop.entries,
   );
-  const previous_records =
-    previous === undefined ? undefined : target.containers.container_records_of(previous);
   const changed =
     counts.changed + counts.removed + counts.refreshed > 0 ||
     full_snapshot_containers_differ(previous_records, records) ||
@@ -85,6 +93,17 @@ function plan_commit<M extends FullSnapshotManifestShape<E>, E, G extends Backup
         })
       : undefined;
   return { snapshot, writable, counts };
+}
+
+/** The previous snapshot's records of the containers the run kept without reading them. */
+function kept_records_of<R>(
+  record_id_of: (record: R) => string,
+  previous_records: readonly R[] | undefined,
+  kept_container_ids: readonly string[],
+): R[] {
+  if (previous_records === undefined || kept_container_ids.length === 0) return [];
+  const kept = new Set(kept_container_ids);
+  return previous_records.filter((record) => kept.has(record_id_of(record)));
 }
 
 /** Why a clean run wrote no snapshot; undefined when it wrote one, failed, or was interrupted. */

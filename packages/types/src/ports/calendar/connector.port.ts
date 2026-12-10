@@ -59,6 +59,12 @@ export interface CalendarConnector {
   /** Lists the mailbox's calendars, default calendar first. */
   list_calendars(mailbox: MailboxRef): Promise<GraphCalendar[]>;
 
+  /**
+   * Reads one calendar by id, for a calendar the previous snapshot holds that the listing left
+   * out. Undefined only when Graph answered 404 on every read of the in-run confirmation rule.
+   */
+  find_calendar(mailbox: MailboxRef, calendar_id: string): Promise<GraphCalendar | undefined>;
+
   /** Reads one calendar's event changes since `delta_link`, or the full calendar when absent. */
   fetch_event_delta(
     mailbox: MailboxRef,

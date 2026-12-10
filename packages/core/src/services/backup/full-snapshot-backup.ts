@@ -29,6 +29,10 @@ import {
 } from '@/services/shared/run-lifecycle/operation-progress';
 import { resumable_container_links } from '@/services/shared/snapshot-manifests/delta-cursor-binding';
 import { resolve_full_snapshot_progress } from '@/services/backup/full-snapshot-backup-progress';
+import {
+  confirm_unlisted_containers,
+  merge_kept_entries,
+} from '@/services/backup/full-snapshot-unlisted-containers';
 
 /** One backup run: the mailbox, its lease, and the retention the run applied. */
 interface BackupRun {
@@ -96,8 +100,18 @@ async function run_backup<
   // stop the run that replaces it (#991).
   const cursor = options.force_full === true ? undefined : await store.load_cursor(ctx, mailbox_id);
   const latest = await store.find_latest(ctx, mailbox_id);
-  const listed = await containers.list(tenant_id, mailbox_id);
-  const { read, skipped } = partition_containers(listed, containers.is_backed_up);
+  const listed = await confirm_unlisted_containers(
+    {
+      tenant_id,
+      mailbox_id,
+      names: target.names,
+      entry_keys: target.entry_changes,
+      previous_entries: latest.manifest?.entries ?? [],
+      find: containers.find_unlisted,
+    },
+    await containers.list(tenant_id, mailbox_id),
+  );
+  const { read, skipped } = partition_containers(listed.containers, containers.is_backed_up);
   const reporter: BackupProgressReporter = resolve_full_snapshot_progress(
     options,
     read,
@@ -124,9 +138,15 @@ async function run_backup<
     mailbox_id,
     containers: read,
     skipped,
+    kept_container_ids: listed.kept_container_ids,
     previous: latest.manifest,
     unreadable_keys: latest.unreadable_keys,
-    loop,
+    loop: {
+      ...loop,
+      entries: merge_kept_entries(target.entry_changes, loop.entries, listed.kept_entries),
+      errors: [...listed.errors, ...loop.errors],
+      warnings: [...listed.warnings, ...loop.warnings],
+    },
     options,
     object_lock: run.object_lock,
   });

@@ -4,6 +4,7 @@ import { restore_entry_attachments } from '@/services/restore/restore-attachment
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { RestoreConnector } from '@wisecom/atlas-types';
 import type { AttachmentEntry } from '@wisecom/atlas-types';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import { stub_tenant_create_cipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-cipher';
 import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
 import { stub_tenant_create_decipher } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-decipher';
@@ -104,7 +105,8 @@ describe('restore_entry_attachments', () => {
     );
   });
 
-  it('skips attachments without storage_key', async () => {
+  it('skips an attachment with a size and no storage_key, naming the content as not captured', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     const att = make_attachment({ storage_key: '', checksum: '' });
     const result = await restore_entry_attachments(
       {
@@ -120,6 +122,56 @@ describe('restore_entry_attachments', () => {
     expect(result.restored).toBe(0);
     expect(result.skipped).toBe(1);
     expect(ctx.storage.get).not.toHaveBeenCalled();
+    expect(connector.add_attachment).not.toHaveBeenCalled();
+    const warned = warn.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(warned).toContain('not captured by the backup');
+    expect(warned).not.toContain('too large');
+    warn.mockRestore();
+  });
+
+  it('restores a zero-byte attachment with no bytes instead of skipping it (#1073)', async () => {
+    const att = make_attachment({ storage_key: '', checksum: '', size_bytes: 0 });
+    const result = await restore_entry_attachments(
+      {
+        ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant',
+        target_mailbox: 'user@test.com',
+      },
+      'new-msg-1',
+      [att],
+    );
+
+    expect(result.restored).toBe(1);
+    expect(result.skipped).toBe(0);
+    expect(ctx.storage.get).not.toHaveBeenCalled();
+    expect(connector.add_attachment).toHaveBeenCalledWith(
+      { tenant_id: 'tenant', mailbox_id: 'user@test.com' },
+      'new-msg-1',
+      expect.objectContaining({ name: 'report.pdf', content: Buffer.alloc(0) }),
+    );
+  });
+
+  it('skips a zero-size attachment marked content_missing (#1073)', async () => {
+    const att = make_attachment({
+      storage_key: '',
+      checksum: '',
+      size_bytes: 0,
+      content_missing: true,
+    });
+    const result = await restore_entry_attachments(
+      {
+        ctx,
+        restore_connector: connector,
+        tenant_id: 'tenant',
+        target_mailbox: 'user@test.com',
+      },
+      'new-msg-1',
+      [att],
+    );
+
+    expect(result.restored).toBe(0);
+    expect(result.skipped).toBe(1);
     expect(connector.add_attachment).not.toHaveBeenCalled();
   });
 

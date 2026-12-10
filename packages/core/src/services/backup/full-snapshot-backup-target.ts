@@ -14,6 +14,7 @@ import type {
   ContainerLoopSteps,
 } from '@/services/backup/full-snapshot-container-loop';
 import type { EntryChangeRules } from '@/services/backup/full-snapshot-entry-changes';
+import type { FindUnlistedContainer } from '@/services/backup/full-snapshot-unlisted-containers';
 
 /** The manifest fields the shared backup reads. */
 export interface FullSnapshotManifestShape<E> {
@@ -98,12 +99,19 @@ export interface FullSnapshotManifestInput<E, R> {
 /** How a workload lists its containers and records them in a manifest. */
 export interface FullSnapshotContainers<M, G, R> {
   readonly list: (tenant_id: string, mailbox_id: string) => Promise<readonly G[]>;
+  /**
+   * Reads a container the previous snapshot holds that the listing left out, so its items are
+   * only recorded as removed once Graph confirms it gone. Omitted, the listing is believed.
+   */
+  readonly find_unlisted?: FindUnlistedContainer<G> | undefined;
   /** Whether the run reads a listed container. Omitted, every listed container is read. */
   readonly is_backed_up?: ((container: G) => boolean) | undefined;
   /** The container's name in the progress rows. */
   readonly progress_label: (container: G) => string;
   readonly record_of: (container: G) => R;
   readonly container_records_of: (manifest: M) => readonly R[];
+  /** The container id a manifest record describes. */
+  readonly record_id_of: (record: R) => string;
 }
 
 /** The run-scoped values a workload's container sync needs. */

@@ -6,6 +6,7 @@ import {
   type S3Client,
 } from '@aws-sdk/client-s3';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import { require_continuation_marker } from '@/adapters/listing/listing-continuation';
 
 /** What a sweep did, so a caller can report the uploads it deliberately left behind. */
 export interface MultipartSweepResult {
@@ -52,6 +53,9 @@ export async function abort_incomplete_multipart_uploads(
         UploadIdMarker: upload_id_marker,
       }),
     );
+    const next_key_marker = response.IsTruncated
+      ? require_continuation_marker(response.NextKeyMarker)
+      : undefined;
 
     for (const upload of response.Uploads ?? []) {
       const verdict = await classify_upload(client, bucket, upload, older_than);
@@ -68,8 +72,8 @@ export async function abort_incomplete_multipart_uploads(
       aborted += 1;
     }
 
-    if (!response.IsTruncated) break;
-    key_marker = response.NextKeyMarker;
+    if (next_key_marker === undefined) break;
+    key_marker = next_key_marker;
     upload_id_marker = response.NextUploadIdMarker;
   }
 
@@ -98,7 +102,11 @@ async function classify_upload(
   return recent ? 'live' : 'abandoned';
 }
 
-/** True when any part was written on or after the cutoff, which means someone is still uploading. */
+/**
+ * True when any part was written on or after the cutoff, which means someone is still uploading.
+ * A part listing that cannot be finished throws rather than answering false, because false is the
+ * verdict that aborts the upload.
+ */
 async function has_recent_part(
   client: S3Client,
   bucket: string,
@@ -122,7 +130,7 @@ async function has_recent_part(
       if (part.LastModified && part.LastModified >= older_than) return true;
     }
 
-    if (!response.IsTruncated || response.NextPartNumberMarker === undefined) return false;
-    part_marker = Number(response.NextPartNumberMarker);
+    if (!response.IsTruncated) return false;
+    part_marker = Number(require_continuation_marker(response.NextPartNumberMarker));
   }
 }

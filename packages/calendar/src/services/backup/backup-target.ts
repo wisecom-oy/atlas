@@ -82,7 +82,8 @@ function record_of(calendar: GraphCalendar): CalendarRecord {
 
 /**
  * The calendar backup target. Read-only calendars (Birthdays, read-only shares) are skipped:
- * restore could not write them back.
+ * restore could not write them back. A calendar the previous snapshot holds that the listing
+ * leaves out is read directly before its events are recorded as removed (#1075).
  */
 export function calendar_backup_target(
   connector: CalendarConnector,
@@ -108,10 +109,13 @@ export function calendar_backup_target(
     containers: {
       list: (tenant_id, mailbox_id) =>
         connector.list_calendars(full_snapshot_owner_ref({ tenant_id, mailbox_id })),
+      find_unlisted: (tenant_id, mailbox_id, calendar_id) =>
+        connector.find_calendar(full_snapshot_owner_ref({ tenant_id, mailbox_id }), calendar_id),
       is_backed_up: is_backed_up_calendar,
       progress_label: (calendar) => calendar.display_name,
       record_of,
       container_records_of: (manifest) => manifest.calendars,
+      record_id_of: (record) => record.calendar_id,
     },
     entry_changes: EVENT_CHANGE_RULES,
     build_loop_steps: (run) => calendar_loop_steps({ ...run, connector }),

@@ -37,6 +37,15 @@ export interface ContactsConnector {
   /** Lists the default Contacts folder first, then every descendant folder. */
   list_contact_folders(mailbox: MailboxRef): Promise<GraphContactFolder[]>;
 
+  /**
+   * Reads one folder by id, with its display-name path below the default Contacts folder.
+   * Undefined when Graph confirmed it gone with a 404 on every read.
+   */
+  find_contact_folder(
+    mailbox: MailboxRef,
+    folder_id: string,
+  ): Promise<GraphContactFolder | undefined>;
+
   /** Reads one folder's contact changes since `delta_link`, or the full folder when absent. */
   fetch_contact_delta(
     mailbox: MailboxRef,
