@@ -26,7 +26,7 @@ export async function export_channel(
   tally: ExportTally,
   write: ArchiveEntrySink,
 ): Promise<boolean> {
-  const { entry, folder } = exported;
+  const { entry, folder, incomplete } = exported;
   let shard: TeamsChannelShard;
   try {
     // ponytail: the whole channel shard is held in memory. Stream one thread at a time if channels
@@ -41,7 +41,7 @@ export async function export_channel(
   const title = shard.channel.displayName ?? entry.display_name ?? entry.channel_id;
   await write(
     `${directory}/messages.json`,
-    Buffer.from(channel_document(team_id, shard, threads), 'utf8'),
+    Buffer.from(channel_document(team_id, shard, threads, incomplete), 'utf8'),
   );
   await write(`${directory}/index.html`, Buffer.from(render_channel_page(title, threads), 'utf8'));
   return true;

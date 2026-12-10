@@ -54,6 +54,7 @@ describe('team_document', () => {
     const saved: ExportedChannel[] = [
       {
         folder: 'General-c1',
+        incomplete: false,
         entry: {
           channel_id: 'c1',
           display_name: 'General',
@@ -80,6 +81,24 @@ describe('team_document', () => {
         deleted_at: undefined,
       },
     ]);
+    expect(document.incomplete_channel_ids).toEqual([]);
+  });
+
+  it('lists the saved channels the snapshot index marks incomplete', () => {
+    const entry = (channel_id: string) => ({
+      channel_id,
+      shard_key: 'k',
+      shard_checksum: 'x',
+      thread_count: 0,
+      message_count: 0,
+      size_bytes: 0,
+    });
+    const saved: ExportedChannel[] = [
+      { folder: 'a', incomplete: false, entry: entry('c1') },
+      { folder: 'b', incomplete: true, entry: entry('c2') },
+    ];
+
+    expect(JSON.parse(team_document(INDEX, saved)).incomplete_channel_ids).toEqual(['c2']);
   });
 });
 
@@ -128,7 +147,7 @@ const THREADS = [
 
 describe('channel_document', () => {
   it('nests replies under their root and keeps the kept-version marker', () => {
-    const document = JSON.parse(channel_document('team-1', SHARD, THREADS));
+    const document = JSON.parse(channel_document('team-1', SHARD, THREADS, false));
 
     expect(document.channel).toEqual({ id: 'c1', displayName: 'General' });
     expect(document.threads).toHaveLength(1);
@@ -140,7 +159,7 @@ describe('channel_document', () => {
   });
 
   it('carries the channel members, tabs, files folder and shared-with teams from the shard', () => {
-    const document = JSON.parse(channel_document('team-1', SHARD, []));
+    const document = JSON.parse(channel_document('team-1', SHARD, [], false));
 
     expect(document.channel_id).toBe('c1');
     expect(document.members_from_team).toBe(false);
@@ -153,6 +172,11 @@ describe('channel_document', () => {
       web_url: 'https://contoso.example/files',
     });
     expect(document.files_folder_unavailable).toBe(false);
+    expect(document.incomplete).toBe(false);
+  });
+
+  it('marks a channel the backup captured incompletely', () => {
+    expect(JSON.parse(channel_document('team-1', SHARD, [], true)).incomplete).toBe(true);
   });
 
   it('marks a standard channel whose members come from the team, and a missing files folder', () => {
@@ -165,7 +189,7 @@ describe('channel_document', () => {
       files_folder_unavailable: true,
     } as unknown as TeamsChannelShard;
 
-    const document = JSON.parse(channel_document('team-1', shard, []));
+    const document = JSON.parse(channel_document('team-1', shard, [], false));
 
     expect(document.members_from_team).toBe(true);
     expect(document.members).toEqual([]);
@@ -175,7 +199,7 @@ describe('channel_document', () => {
   });
 
   it('lists each message hosted file by archive path, and the hosted content still missing', () => {
-    const document = JSON.parse(channel_document('team-1', SHARD, THREADS));
+    const document = JSON.parse(channel_document('team-1', SHARD, THREADS, false));
 
     expect(document.threads[0].root.hosted).toEqual([
       { id: 'h1', content_type: 'image/png', path: 'channels/General-c1/hosted/r1/h1.png' },

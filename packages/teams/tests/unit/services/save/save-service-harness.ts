@@ -11,6 +11,7 @@ import type {
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import {
+  NotFoundError,
   TEAMS_CHANNEL_SHARD_REPOSITORY_TOKEN,
   TEAMS_INDEX_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
@@ -93,7 +94,12 @@ export function build_service(
     find_by_snapshot: vi.fn(async () => index),
   } as unknown as TeamsIndexRepository);
   container.bind(TEAMS_CHANNEL_SHARD_REPOSITORY_TOKEN).toConstantValue({
-    load: vi.fn(async (_ctx: unknown, key: string) => shards.get(key)),
+    // A missing shard throws, as the storage adapter does.
+    load: vi.fn(async (_ctx: unknown, key: string) => {
+      const shard = shards.get(key);
+      if (shard === undefined) throw new NotFoundError(`Teams channel shard ${key} not found`);
+      return shard;
+    }),
   } as unknown as TeamsChannelShardRepository);
   container.bind(TeamsSaveService).toSelf();
   return container.get(TeamsSaveService);

@@ -1657,7 +1657,8 @@ atlas teams save --team <team-id> -s <snapshot-id> --channel <channel-id> --outp
 | `-t, --tenant <id>`   | Override the tenant ID from config                                                        |
 
 - The command reads storage only and makes no Graph calls. See [Teams backup](../teams-backup.md#save) for the archive layout.
-- It exits `1` when a message or hosted file could not be read, and `2` when hosted content the backup never captured is missing from the archive, or Ctrl+C stopped the export. The summary lists each missing item.
+- It exits `1` when a channel, message, or hosted file could not be read. It exits `2` when hosted content the backup never captured is missing from the archive, when the archive holds a channel the snapshot marks incomplete, or when Ctrl+C stopped the export. The summary lists each missing item and incomplete channel.
+- An incomplete channel is one the backup failed on or captured only partly, so its messages can be missing or stale. Its `messages.json` carries `incomplete: true`, and `team.json` lists it in `incomplete_channel_ids`. See [Teams backup](../teams-backup.md#save).
 - If `--output` names an existing file, Atlas asks `Overwrite? [Y/n]` before it reads storage. Answering `n` exits `0` and leaves the file as it was. With stdin at EOF the question gets no answer, so the command exits `1` and the file is untouched. `-y` overwrites without asking, for scheduled jobs.
 
 ### atlas teams read

@@ -1034,7 +1034,7 @@ The instance `tenantId` must be a GUID, not a domain, or `backup` throws `Config
 - `outcome` is `completed`, `incomplete`, `interrupted`, `failed`, or `not_started`. `readMode` is `full` or `delta`.
 - Each `processing` progress event of a Teams backup carries `etaMs`, the estimated time left.
 - `verify` takes `fast` to check existence only. Its result has `snapshotId`, `totalChecked`, `passed`, `failedStorageKeys`, `missingStorageKeys`, `unsupportedStorageKeys`, and `interrupted`.
-- `save` takes `snapshotId` (required), `channelId` to export one channel, and `outputPath` or `output`. Its result has `channelsSaved`, `messagesSaved`, `imagesInlined`, `hostedFiles`, `hostedMissing` (hosted contents the backup never captured), `errors`, `outputPath`, `totalBytes`, and `interrupted`.
+- `save` takes `snapshotId` (required), `channelId` to export one channel, and `outputPath` or `output`. Its result has `channelsSaved`, `messagesSaved`, `imagesInlined`, `hostedFiles`, `hostedMissing` (hosted contents the backup never captured), `incompleteChannelIds` (channels in the archive that the snapshot marks failed or partly captured), `errors`, `outputPath`, `totalBytes`, and `interrupted`.
 - `status()` returns per team `teamId`, `teamDisplayName`, `lastBackupAt`, `lastSnapshotId`, `totalChannels`, `failedRootCount` and `pendingRecheckCount` (the `Failed roots` and `Pending rechecks` columns of `atlas teams status`), and the damaged-object lists described in [Damaged stored objects](#damaged-stored-objects).
 
 See [Teams backup](../teams-backup.md#backup) for what each counter means and [Pacing](../teams-backup.md#pacing) for running many teams.

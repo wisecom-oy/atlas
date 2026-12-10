@@ -23,6 +23,11 @@ export interface TeamsSaveResult {
    * the run exits 2 (see the Teams backup docs).
    */
   readonly hosted_missing: string[];
+  /**
+   * Channels in the archive that the snapshot index marks incomplete: the backup failed or only
+   * partly captured them, so their messages may be missing or stale. The run exits 2.
+   */
+  readonly incomplete_channel_ids: string[];
   /** Non-fatal problems: missing, unreadable, or checksum-mismatched blobs that were skipped. */
   readonly errors: string[];
   /** The path the archive landed on, or an empty string when it was written to a stream. */
