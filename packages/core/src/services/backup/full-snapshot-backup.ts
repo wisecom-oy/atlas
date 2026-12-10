@@ -29,7 +29,10 @@ import {
 } from '@/services/shared/run-lifecycle/operation-progress';
 import { resumable_container_links } from '@/services/shared/snapshot-manifests/delta-cursor-binding';
 import { resolve_full_snapshot_progress } from '@/services/backup/full-snapshot-backup-progress';
-import { confirm_unlisted_containers } from '@/services/backup/full-snapshot-unlisted-containers';
+import {
+  confirm_unlisted_containers,
+  merge_kept_entries,
+} from '@/services/backup/full-snapshot-unlisted-containers';
 
 /** One backup run: the mailbox, its lease, and the retention the run applied. */
 interface BackupRun {
@@ -137,7 +140,12 @@ async function run_backup<
     skipped,
     previous: latest.manifest,
     unreadable_keys: latest.unreadable_keys,
-    loop: { ...loop, warnings: [...listed.warnings, ...loop.warnings] },
+    loop: {
+      ...loop,
+      entries: merge_kept_entries(target.entry_changes, loop.entries, listed.kept_entries),
+      errors: [...listed.errors, ...loop.errors],
+      warnings: [...listed.warnings, ...loop.warnings],
+    },
     options,
     object_lock: run.object_lock,
   });

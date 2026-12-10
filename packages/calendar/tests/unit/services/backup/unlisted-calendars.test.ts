@@ -101,22 +101,48 @@ describe('calendar backup when the listing leaves out a backed-up calendar (#107
     expect(first_snapshot?.entries).toHaveLength(2);
   });
 
-  it('fails the run, keeping snapshot and cursor, when the direct read fails', async () => {
+  it('keeps its events and reports the run partial when the direct read fails', async () => {
     const h = await backed_up_twice_ready();
-    const [first_cursor] = h.cursors.saved;
     h.script.calendars = [calendar('cal-default', 'Calendar', { is_default: true })];
-    const unavailable = new GraphUnavailableError('kept answering 400', {
-      retries: 2,
-      elapsed_ms: 6_000,
-    });
     h.connector.find_calendar = async () => {
-      throw unavailable;
+      throw new GraphUnavailableError('kept answering 400', { retries: 2, elapsed_ms: 6_000 });
     };
 
-    await expect(h.service.backup_calendar('tenant-1', MAILBOX)).rejects.toBe(unavailable);
+    const result = await h.service.backup_calendar('tenant-1', MAILBOX);
 
-    expect(h.manifests.saved).toHaveLength(1);
-    expect(h.cursors.saved).toEqual([first_cursor]);
+    expect(result.snapshot?.entries.map((e) => e.event_id).sort()).toEqual(['e-default', 'e-work']);
+    expect(result.summary).toMatchObject({ events_removed: 0, healthy: false });
+    expect(result.summary.errors).toEqual([
+      "Calendar cal-work was missing from Microsoft Graph's listing and a direct read failed, " +
+        'so its previous events were kept: kept answering 400',
+    ]);
+  });
+
+  it('keeps the events on every run while the read keeps failing, then removes them once it is gone', async () => {
+    const h = await backed_up_twice_ready();
+    h.script.calendars = [calendar('cal-default', 'Calendar', { is_default: true })];
+    const real_find = h.connector.find_calendar;
+    h.connector.find_calendar = async () => {
+      throw new GraphUnavailableError('kept answering 400', { retries: 2, elapsed_ms: 6_000 });
+    };
+    h.script.deltas['cal-default'] = delta_of('default-3', [calendar_event('e-default-2')]);
+
+    const kept = await h.service.backup_calendar('tenant-1', MAILBOX);
+    h.connector.find_calendar = real_find;
+    h.script.deltas['cal-default'] = delta_of('default-4');
+    const confirmed = await h.service.backup_calendar('tenant-1', MAILBOX);
+
+    expect(kept.snapshot?.entries.map((e) => e.event_id).sort()).toEqual([
+      'e-default',
+      'e-default-2',
+      'e-work',
+    ]);
+    expect(kept.summary.healthy).toBe(false);
+    expect(confirmed.snapshot?.entries.map((e) => e.event_id).sort()).toEqual([
+      'e-default',
+      'e-default-2',
+    ]);
+    expect(confirmed.summary).toMatchObject({ events_removed: 1, healthy: true });
   });
 
   it('reads no calendar directly while the listing holds every backed-up calendar', async () => {
