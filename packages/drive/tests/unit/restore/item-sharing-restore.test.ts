@@ -56,6 +56,20 @@ describe('apply_restored_file_permissions (#580)', () => {
     expect(sharing.tally.summary()).toEqual({ permissions_not_requested: 1 });
   });
 
+  it('does not count an existingAccess link as left out (#1147)', async () => {
+    const sharing = deps(false);
+    const existing_access = { roles: ['read'], link: { type: 'unknown', scope: 'existingAccess' } };
+
+    await apply_restored_file_permissions(
+      sharing,
+      'drive-1',
+      'item-1',
+      entry({ permissions: [GRANT, existing_access] }),
+    );
+
+    expect(sharing.tally.summary()).toEqual({ permissions_not_requested: 1 });
+  });
+
   it('grants on the uploaded item when the flag is set', async () => {
     const sharing = deps(true);
 

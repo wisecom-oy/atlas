@@ -836,6 +836,7 @@ With the flag, every grant and link is applied to the restored copy, wherever it
 | Password-protected link | Not recreated. The password cannot be read back, and a link without it would be more open than the original |
 | Expired link | Not recreated |
 | Owner grant, SharePoint site group grant | Recorded, never reapplied |
+| "People with existing access" link (scope `existingAccess`) | Recorded, never reapplied. It opens the item to nobody new, SharePoint adds one to every new item, and `createLink` refuses the scope |
 
 Permission restore needs the same write permission as file restore, `Files.ReadWrite.All` for OneDrive and `Sites.ReadWrite.All` for SharePoint. Reading permissions during backup needs nothing beyond the existing read permissions.
 

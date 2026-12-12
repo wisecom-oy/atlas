@@ -31,6 +31,9 @@ LARGE_FIXTURE_BYTES = 5 * 1024 * 1024
 # enumerate the account's real content. Nested per run: `E2E/atlas-e2e-<run-id>/...`.
 FIXTURE_ROOT = "E2E"
 
+# Graph `link.scope` of the "people with existing access" link SharePoint adds to every new item.
+EXISTING_ACCESS_SCOPE = "existingAccess"
+
 
 @dataclass(frozen=True)
 class SeededFile:
@@ -220,6 +223,9 @@ def sharing_links(graph: Graph, drive_id: str, path: str) -> list[dict[str, Any]
 
     Only the type and scope are returned to the caller's assertions. The URL stays out of every
     message: it is a working address for the tenant's content.
+
+    The `existingAccess` link is left out. SharePoint adds one to every new item, it grants nothing
+    beyond the access people already hold, and Atlas never recreates it (issue #1147).
     """
     try:
         permissions = list(graph.paged(f"/drives/{drive_id}/root:{path}:/permissions"))
@@ -229,7 +235,7 @@ def sharing_links(graph: Graph, drive_id: str, path: str) -> list[dict[str, Any]
     return [
         {"type": p["link"].get("type"), "scope": p["link"].get("scope")}
         for p in permissions
-        if isinstance(p.get("link"), dict)
+        if isinstance(p.get("link"), dict) and p["link"].get("scope") != EXISTING_ACCESS_SCOPE
     ]
 
 
