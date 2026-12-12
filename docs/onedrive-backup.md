@@ -279,6 +279,7 @@ With the flag, Atlas reapplies each permission to the restored item:
 | Organization or anonymous link  | A new link with the same type and scope, and the expiry when it is still in the future. The URL is new |
 | Specific-people link            | A new link with the same type and scope, shared with the recorded people                |
 | Owner grant                     | Not reapplied. The target drive's owner already holds it                                |
+| "People with existing access" link | Not reapplied. It grants nothing beyond existing access, and SharePoint adds one to every new item |
 
 A permission that cannot be reapplied is listed with its reason. It does not fail the restore or change the exit code. Typical reasons:
 

@@ -35,7 +35,8 @@ type PlannedOutcome =
  * Reapplies an item's captured grants and links. Grants go through `invite` with no invitation
  * email and sign-in required; links are created anew with the stored type and scope, so they get
  * new URLs. Each permission that cannot be reapplied is recorded with its reason and the restore
- * carries on. `owner` grants are never sent (see {@link is_reapplicable_permission}).
+ * carries on. `owner` grants and `existingAccess` links are never sent (see
+ * {@link is_reapplicable_permission}).
  */
 export async function restore_item_permissions(
   writer: PermissionWriter,
