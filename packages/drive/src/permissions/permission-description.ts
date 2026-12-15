@@ -14,11 +14,21 @@ export function describe_permission(permission: DrivePermission): string {
   return `grant ${roles} to ${describe_grantee(permission.granted_to)}`;
 }
 
+/** Graph `link.scope` of the "people with existing access" link SharePoint adds to new items. */
+const EXISTING_ACCESS_SCOPE = 'existingAccess';
+
 /**
- * Whether a restore reapplies this permission. `owner` grants are not: `invite` cannot grant the
- * owner role, and the restore target's owner already holds it. They stay in the backup so "who had
- * access" is complete, and are left out of the applied and skipped counts.
+ * Whether a restore reapplies this permission. Two kinds are not, and both stay in the backup so
+ * "who had access" is complete and are left out of the applied and skipped counts:
+ *
+ * - `owner` grants: `invite` cannot grant the owner role, and the restore target's owner already
+ *   holds it.
+ * - `existingAccess` links: they grant nothing beyond the access people already hold, Graph adds
+ *   one to every new item, and `createLink` refuses the scope (`500 generalException` for the
+ *   stored `unknown` type, `400 invalidRequest` for any other), so a 500 would be retried for the
+ *   whole retry budget (issue #1147).
  */
 export function is_reapplicable_permission(permission: DrivePermission): boolean {
+  if (permission.link?.scope === EXISTING_ACCESS_SCOPE) return false;
   return !permission.roles.includes('owner');
 }

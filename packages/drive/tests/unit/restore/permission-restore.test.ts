@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DrivePermission, DriveSharingWriteOutcome } from '@wisecom/atlas-types';
-import { restore_item_permissions, type PermissionWriter } from '@/restore/permission-restore';
+import {
+  count_reapplicable_permissions,
+  restore_item_permissions,
+  type PermissionWriter,
+} from '@/restore/permission-restore';
 import { SharingRestoreTally } from '@/restore/sharing-restore-tally';
 
 const TARGET = { drive_id: 'drive-1', item_id: 'item-1', path: '/Projects/plan.docx' };
@@ -91,6 +95,25 @@ describe('restore_item_permissions (#580)', () => {
 
     expect(graph.grant_item_access).not.toHaveBeenCalled();
     expect(tally.summary()).toEqual({});
+  });
+
+  it('never sends an existingAccess link and leaves it out of every count (#1147)', async () => {
+    const graph = writer();
+    const tally = new SharingRestoreTally();
+    const permissions: DrivePermission[] = [
+      { roles: ['read'], link: { type: 'unknown', scope: 'existingAccess' } },
+      { roles: ['read'], link: { type: 'view', scope: 'organization' } },
+    ];
+
+    await restore_item_permissions(graph, TARGET, permissions, tally, NOW);
+
+    expect(graph.create_item_link).toHaveBeenCalledTimes(1);
+    expect(graph.create_item_link).toHaveBeenCalledWith('drive-1', 'item-1', {
+      type: 'view',
+      scope: 'organization',
+    });
+    expect(tally.summary()).toEqual({ permissions_applied: 1 });
+    expect(count_reapplicable_permissions(permissions)).toBe(1);
   });
 
   it('skips expired and password-protected links instead of reopening them', async () => {
