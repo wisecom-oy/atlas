@@ -10,7 +10,6 @@
  */
 
 import type { OneDriveDeltaCursor, OneDriveDeltaItem } from '@wisecom/atlas-types';
-import type { OneDriveDeltaResult } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 
 /**
@@ -70,24 +69,4 @@ export function is_within_folder_scope(
 /** True when a `parent_path` is the scope folder itself or lies beneath it. */
 export function is_path_within_folder_scope(path: string, scope: string): boolean {
   return path === scope || path.startsWith(`${scope}/`);
-}
-
-/**
- * Narrows a delta result to the scoped subtree, or returns it untouched when there is no scope.
- *
- * Kept out of the drive scan loop so the scan reads as one flow: the loop asks for the items it
- * should process and does not branch on whether a scope exists.
- */
-export function scoped_delta(
-  delta: OneDriveDeltaResult,
-  scope: string | undefined,
-  previous_path_by_file_id: Record<string, string>,
-): OneDriveDeltaResult {
-  if (scope === undefined) return delta;
-  return {
-    ...delta,
-    items: delta.items.filter((item) =>
-      is_within_folder_scope(item, scope, previous_path_by_file_id),
-    ),
-  };
 }

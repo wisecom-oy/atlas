@@ -7,6 +7,7 @@ import {
 } from '@/services/backup/backup-drive-processor';
 import type { DriveBackupRun } from '@/services/backup/drive-backup-run';
 import { is_path_within_folder_scope } from '@/services/backup/folder-scope';
+import { is_scope_folder_missing } from '@/services/backup/folder-scope-crossing';
 
 /** A finished scan, and the damaged manifests its re-crawl comparison left out. */
 export interface DriveBackupScan {
@@ -25,6 +26,7 @@ export async function scan_backup_run(
 ): Promise<DriveBackupScan> {
   const { ctx, owner_id, folder_scope, control } = run;
   const scan_result = await scan_all_drives(run, drives);
+  report_unmatched_folder_scope(run, drives, scan_result);
   const skipped_manifests = await append_recrawl_tombstones(
     scan_result,
     () => manifests.list_readable_snapshots_by_owner(ctx, owner_id),
@@ -40,4 +42,28 @@ export async function scan_backup_run(
   });
   scan_result.interrupted ||= control.should_interrupt?.() === true;
   return { result: scan_result, skipped_manifests };
+}
+
+/**
+ * Adds an error to the scan when the run's folder scope names no folder of any drive, which the
+ * run would otherwise report as a healthy backup with no changes (issue #1166). Says nothing when a
+ * drive was not read to its end, because its folders are then not all known.
+ */
+function report_unmatched_folder_scope(
+  run: DriveBackupRun,
+  drives: readonly OneDriveDrive[],
+  scan_result: DriveScanAccumulators,
+): void {
+  const { folder_scope, tracking_state } = run;
+  if (folder_scope === undefined || drives.length === 0) return;
+  if (scan_result.interrupted || scan_result.errors.length > 0) return;
+  const index = tracking_state.folder_by_item_id ?? {};
+  if (!drives.every(({ drive_id }) => is_scope_folder_missing(index, drive_id, folder_scope))) {
+    return;
+  }
+  scan_result.errors.push(
+    `Folder scope "${folder_scope}" matches no folder in this OneDrive, so nothing new is backed ` +
+      'up. The folder may have been renamed, moved or deleted, or the path is spelled differently ' +
+      '(upper and lower case count)',
+  );
 }
