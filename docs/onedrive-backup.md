@@ -356,6 +356,7 @@ atlas onedrive restore-version -o user@example.com \
 - Content comes from the verified backup, not from the live file.
 - By default Atlas writes `report (restored <timestamp>).docx` beside the original and leaves the live file untouched. `--in-place` overwrites the original.
 - A file with no version before the cutoff is reported as skipped.
+- `--path` ignores case, so `/projects` and `/Projects` select the same files, also after a rename that only changed case.
 - Version restore works only within the same tenant and drive. To put files into another user's drive, use `restore --target-owner`, which restores snapshot state, not history.
 
 ### When two files have had the same path

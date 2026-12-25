@@ -139,6 +139,29 @@ describe('OneDriveVersionRestoreService', () => {
     expect(result.errors).toEqual([expect.stringContaining('skipped file old-id')]);
   });
 
+  it('takes both spellings of a folder renamed only in case for --path (issue #1231)', async () => {
+    given_versions({
+      file_id: 'file-1',
+      owner_id: OWNER_ID,
+      versions: [
+        version({ parent_path: '/docs', version_id: '1.0' }),
+        version({
+          parent_path: '/Docs',
+          version_id: '2.0',
+          last_modified_at: '2026-03-04T08:15:00.000Z',
+        }),
+      ],
+    });
+
+    for (const path_prefix of ['/docs', '/Docs']) {
+      const result = await restore({ before: CUTOFF, path_prefix, placement: 'in-place' });
+
+      expect(result.restored).toEqual([
+        expect.objectContaining({ version_id: '2.0', restored_to: '/Docs/Report.docx' }),
+      ]);
+    }
+  });
+
   it('uploads over the original path only when in-place is asked for', async () => {
     given_versions({ file_id: 'file-1', owner_id: OWNER_ID, versions: [version()] });
 

@@ -2,6 +2,7 @@ import type { DriveVersionRestoreOptions } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
 import { trim_trailing_slashes } from '@wisecom/atlas-core/services/shared/trim-slashes';
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
+import { rooted_path_key } from '@/shared/manifest-entries/drive-path-key';
 import { resolve_file_id, version_logical_path } from '@/versioning/version-reference';
 
 export interface SelectedVersion {
@@ -116,12 +117,12 @@ function select_before_cutoff(
   options: DriveVersionRestoreOptions,
 ): VersionSelection {
   const cutoff = options.before!;
-  const prefix = normalize_prefix(options.path_prefix);
+  const scope = scope_key(options.path_prefix);
   const selected: SelectedVersion[] = [];
   const skipped: string[] = [];
 
   for (const idx of indexes) {
-    const in_scope = idx.versions.filter((v) => path_in_scope(version_logical_path(v), prefix));
+    const in_scope = idx.versions.filter((v) => path_in_scope(version_logical_path(v), scope));
     if (in_scope.length === 0) continue;
 
     const newest = newest_before(in_scope, cutoff);
@@ -165,19 +166,14 @@ function newest_before(
   return best;
 }
 
-/** Rooted, NFC-normalized prefix with no trailing slash; undefined means the whole drive. */
-function normalize_prefix(raw: string | undefined): string | undefined {
-  if (raw === undefined) return undefined;
-  const unified = raw.replace(/\\/g, '/').trim();
-  const rooted = unified.startsWith('/') ? unified : `/${unified}`;
-  const trimmed = trim_trailing_slashes(rooted);
-  return (trimmed === '' ? '/' : trimmed).normalize('NFC');
+/** The key of the folder or file a rollback is limited to; empty for the whole drive. */
+function scope_key(path_prefix: string | undefined): string {
+  return path_prefix === undefined ? '' : trim_trailing_slashes(rooted_path_key(path_prefix));
 }
 
-/** Whether a file path sits at or under the scope prefix. */
-function path_in_scope(path: string, prefix: string | undefined): boolean {
-  if (prefix === undefined || prefix === '/') return true;
-  const normalized = path.normalize('NFC');
+/** Whether a stored path is the scope or lies under it, in any spelling (issue #1231). */
+function path_in_scope(path: string, scope: string): boolean {
+  const key = rooted_path_key(path);
   // Segment-boundary match, so `/Docs` never captures `/Docs Archive`.
-  return normalized === prefix || normalized.startsWith(`${prefix}/`);
+  return key === scope || key.startsWith(`${scope}/`);
 }

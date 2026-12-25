@@ -1,4 +1,5 @@
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
+import { path_key, rooted_path_key } from '@/shared/manifest-entries/drive-path-key';
 import { join_drive_path } from '@/shared/manifest-entries/logical-path';
 
 /** Maps a CLI file reference (Graph item id or rooted path) to a file id, if known. */
@@ -16,7 +17,7 @@ export function resolve_file_id(
     if (by_id) return by_id.file_id;
     return match_by_file_name(indexes, trimmed);
   }
-  return match_by_path(indexes, normalize_path_ref(trimmed));
+  return match_by_path(indexes, rooted_path_key(trimmed));
 }
 
 /**
@@ -35,7 +36,7 @@ function match_by_path(
   const matches = new Set<string>();
   for (const idx of indexes) {
     for (const v of idx.versions) {
-      if (normalize_path_ref(version_logical_path(v)) === want) matches.add(idx.file_id);
+      if (rooted_path_key(version_logical_path(v)) === want) matches.add(idx.file_id);
     }
   }
   if (matches.size > 1) {
@@ -55,11 +56,11 @@ function match_by_file_name(
   indexes: readonly DriveFileVersionIndexView[],
   file_name: string,
 ): string | undefined {
-  const wanted = file_name.normalize('NFC').toLowerCase();
+  const wanted = path_key(file_name);
   const matches = new Map<string, string>();
   for (const idx of indexes) {
     for (const v of idx.versions) {
-      if (v.file_name.normalize('NFC').toLowerCase() === wanted) {
+      if (path_key(v.file_name) === wanted) {
         matches.set(idx.file_id, version_logical_path(v));
       }
     }
@@ -76,13 +77,6 @@ function match_by_file_name(
 /** Paths contain a slash; Graph ids do not. */
 function looks_like_path(ref: string): boolean {
   return ref.includes('/') || ref.includes('\\');
-}
-
-/** NFC-normalized, lower-cased path comparable to stored manifest and index paths. */
-function normalize_path_ref(raw: string): string {
-  const unified = raw.replace(/\\/g, '/').trim();
-  const with_slash = unified.startsWith('/') ? unified : `/${unified}`;
-  return with_slash.normalize('NFC').toLowerCase();
 }
 
 /** Rooted logical path of one version record, e.g. `/Documents/Report.docx`. */
