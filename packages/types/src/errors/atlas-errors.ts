@@ -301,9 +301,12 @@ export class MissingGraphPermissionsError extends AuthError {
 /**
  * Why Graph refused one resource. `file_storage_container`: the site's web URL is under
  * `/contentstorage/`, a SharePoint Embedded container, which needs `FileStorageContainer.Selected`.
- * `access_refused`: any other refusal, including a container addressed only by its site ID.
+ * `locked_or_archived`: Graph answered `423` for a whole site or drive. An administrator locked or
+ * archived it, and has to unlock or reactivate it first. `access_refused`: any other refusal,
+ * including a container addressed only by its site ID.
  */
-export type GraphAccessRefusalReason = 'file_storage_container' | 'access_refused';
+export type GraphAccessRefusalReason =
+  'file_storage_container' | 'locked_or_archived' | 'access_refused';
 
 /** What a refused call addressed. Fields the call did not address are undefined. */
 export interface RefusedGraphResource {
@@ -314,9 +317,10 @@ export interface RefusedGraphResource {
 
 /**
  * Graph refused one resource with a 403 Atlas does not attribute to a missing grant: its code does
- * not name a missing permission, or, for SharePoint, the same app can read the tenant's root site
- * (issue #772). A SharePoint Embedded container site is the known case: Graph answers 403
- * `accessDenied` to an app holding `Sites.Read.All`.
+ * not name a missing permission, or the app holds the grant. For SharePoint the same app can then
+ * read the tenant's root site (issue #772); for a mailbox or OneDrive its token carries the
+ * permission (issue #1168). Known cases are a SharePoint Embedded container site and a mailbox an
+ * Exchange application access policy leaves out. Also a 423 for a whole site or drive.
  *
  * Retrying returns the same answer until something changes. A container (`reason`
  * `file_storage_container`) is unsupported; any other resource may need a per-site grant, such as

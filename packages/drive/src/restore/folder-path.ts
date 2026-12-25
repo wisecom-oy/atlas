@@ -1,5 +1,6 @@
 import type { DriveRef } from '@wisecom/atlas-types';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import type { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { is_restore_run_refusal } from '@/restore/restore-run-refusal';
 
@@ -91,6 +92,20 @@ async function create_folder_segment(
     );
     return undefined;
   }
+}
+
+/** The folder creates of `connector`, each one Graph accepted noted on `refusals`. */
+export function folder_creator_noting_accepted(
+  connector: DriveFolderCreator,
+  refusals: RestoreWriteRefusals,
+): DriveFolderCreator {
+  return {
+    create_folder: async (drive, parent_id, name): Promise<string> => {
+      const folder_id = await connector.create_folder(drive, parent_id, name);
+      refusals.record_accepted_write();
+      return folder_id;
+    },
+  };
 }
 
 /**

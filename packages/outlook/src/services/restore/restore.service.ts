@@ -283,7 +283,7 @@ export class RestoreService implements RestoreUseCase {
         tenant_id,
         target_mailbox,
         snapshot_id: restore.snapshot_id,
-        root: root.folder,
+        root: { ...root.folder, created: root.created },
         folder_map,
         created_folders,
         dashboard,

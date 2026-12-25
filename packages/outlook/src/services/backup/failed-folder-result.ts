@@ -4,6 +4,7 @@ import {
   type OperationControlOptions,
 } from '@wisecom/atlas-types';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { is_item_unavailable } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import type { FolderSyncResult } from '@/services/backup/folder-sync-executor';
 
 /** Why a folder's sync failed as a whole: the message, and how Atlas classified the failure. */
@@ -33,6 +34,7 @@ export function failed_folder_result(
     removed_ids: [],
     delta_link: '',
     complete: false,
+    read_in_full: false,
     stored: 0,
     deduplicated: 0,
     attachments_stored: 0,
@@ -50,7 +52,7 @@ export function classify_folder_failure(err: unknown): FolderSyncFailure {
   return {
     error: error_text(err),
     ...(err instanceof AtlasError ? { error_code: err.code } : {}),
-    error_transient: is_graph_outage(err),
+    error_transient: is_graph_outage(err) || is_item_unavailable(err),
   };
 }
 

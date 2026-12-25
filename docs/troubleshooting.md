@@ -53,7 +53,7 @@ For any other AADSTS code, look it up in Microsoft's AADSTS error reference, the
 The app registration needs these Application permissions with admin consent:
 ```
 
-The token was accepted, but Graph refused the call. When the code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`, or `Forbidden` on a Teams call, the app registration lacks a permission. The command exits `4` with `ATLAS_AUTH_DENIED`.
+The token was accepted, but Graph refused the call. When the code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`, or `Forbidden` on a Teams call, the app registration lacks a permission. The command exits `4` with `ATLAS_AUTH_DENIED`. When Atlas can see that the app does hold the permission, it reports the one refused resource instead, see [One mailbox or OneDrive refused](#mailbox-or-onedrive-refused).
 
 1. Add the permissions the message lists, as Application permissions.
 2. Select **Grant admin consent for \<tenant\>**.
@@ -64,6 +64,37 @@ Channel <channel-id>: Microsoft Graph returned 403 UnknownError, which does not 
 ```
 
 Any other code is not a missing permission, and Atlas does not report it as one. The request fails alone: one message, event, contact, or channel. The run continues, exits `2`, and the next run asks again. If the same item fails on every run, look up the code in the Microsoft Graph documentation for that endpoint. [Which `403` responses stop a run](/operations/reliability#forbidden-responses) lists the codes.
+
+### One mailbox or OneDrive refused {#mailbox-or-onedrive-refused}
+
+```text
+[x] Microsoft Graph refused mailbox <mailbox>: HTTP 403 ErrorAccessDenied. The app holds the permission for this call, so Exchange refused this mailbox alone.
+[x]   Atlas code: ATLAS_ACCESS_REFUSED
+```
+
+Microsoft Graph sends the same `403` for a missing permission and for one refused mailbox or OneDrive. Atlas looks for the permission in the `roles` claim of its own access token. When it is there, admin consent is in place and only this mailbox or OneDrive is refused. The run exits `4`, and other mailboxes are unaffected.
+
+1. For a mailbox, check whether an Exchange [application access policy](https://learn.microsoft.com/en-us/graph/auth-limit-mailbox-access) limits the app to some mailboxes. Add the mailbox to that policy's scope if Atlas should back it up.
+2. For a OneDrive, check for a restriction on the account, or on its OneDrive site in the SharePoint admin center.
+3. If the restriction is intended, leave the mailbox or OneDrive out of scheduled runs. Retrying returns the same answer.
+
+A permission granted through Exchange RBAC for Applications is not listed in the token. A mailbox outside such a scope is therefore still reported as `ATLAS_AUTH_DENIED`.
+
+In the SDK the error is `GraphAccessRefusedError`, with the mailbox or owner in `owner_id`.
+
+### Site or OneDrive locked or archived {#site-or-onedrive-locked}
+
+```text
+[x] Microsoft Graph refused SharePoint site <site-id>: HTTP 423 resourceLocked. It is locked or archived.
+[x]   Atlas code: ATLAS_ACCESS_REFUSED
+```
+
+Microsoft Graph answers `423 Locked` for a site or OneDrive that an administrator locked or archived. The run exits `4` before any file is read. Earlier snapshots stay in the bucket and can be restored to another site or owner.
+
+1. Find the site in the SharePoint admin center, under the active or the archived sites.
+2. Unlock or reactivate it, then rerun, or leave it out of scheduled runs.
+
+In the SDK the error is `GraphAccessRefusedError` with `reason: 'locked_or_archived'`. A `423` on one file is a failure of that file only.
 
 ## Throttling and Microsoft Graph errors {#graph-throttling-and-transient-server-errors}
 
@@ -109,7 +140,9 @@ Microsoft Graph answered `408`, `500`, `502`, `503`, or `504`, answered `200` wi
 
 The message always names the HTTP status and the Microsoft Graph error code when the last attempt got a response, even one with an empty body. When no response arrived, it names the transport error and its Node or undici code instead, for example `no HTTP response (ECONNRESET: fetch failed: read ECONNRESET)` for a reset connection or `no HTTP response (ENOTFOUND: fetch failed: getaddrinfo ENOTFOUND graph.microsoft.com)` for a name that did not resolve. A failure that got no response also prints `Cannot reach the remote service. Check DNS, network connectivity and endpoints.`
 
-One outage costs a backup one retry budget. The first call that spends its budget stops every other Graph call of the run, whether it was reading a message, a folder, an event, a channel, or a lookup that may otherwise fail without failing the backup. The run still writes the snapshot of the folders, drives, calendars, and channels it finished, keeps the previous checkpoint of the rest, and releases the owner lease, so the next scheduled run does not meet `ATLAS_OWNER_BUSY`. `atlas teams backup --all` and `atlas sharepoint backup --include-subsites` do not start the next team or subsite. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+If the message ends with `Graph answered another request meanwhile, so only this item failed`, there was no outage. Microsoft Graph never answers for that one item, the backup stored everything else, and it exits `2`. Open the item in Microsoft 365 to see whether it is damaged. See [One item that never answers](/operations/reliability#one-failing-item).
+
+One outage costs a backup one retry budget. The first call that spends its budget without Microsoft Graph answering anything else stops every other Graph call of the run, whether it was reading a message, a folder, an event, a channel, or a lookup that may otherwise fail without failing the backup. The run still writes the snapshot of the folders, drives, calendars, and channels it finished, keeps the previous checkpoint of the rest, and releases the owner lease, so the next scheduled run does not meet `ATLAS_OWNER_BUSY`. `atlas teams backup --all` and `atlas sharepoint backup --include-subsites` do not start the next team or subsite. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 The lookup of an email address before the run counts too. When it spends its budget, the backup exits `3` before it takes the owner lease, instead of continuing on the identity registry entry and spending a second budget. Commands that only read backups, such as `verify` and `list -m`, use the registry entry after 15 s instead. See [Owner lookup](/operations/reliability#owner-lookup).
 
@@ -165,7 +198,9 @@ Run incomplete: 1 message error(s) -- exit 2
 
 A restore create is sent once. When it ends with a `408`, `500`, `502`, `504`, `509`, a `503` without `Retry-After`, a dropped connection, or a timeout, the item may or may not exist in the target: Microsoft 365 can commit a create and still lose the response, so Atlas does not repeat it and risk two copies. A connection that was refused or never reached Microsoft 365, or a host name that did not resolve, sent nothing and is reported as a plain error. The error line reads `outcome unknown, the item may exist`, the run summary counts these items with a link to this section, and the restore continues with the other items and exits `2`.
 
-This covers messages, message and event attachments, events, contacts, mail, contact, and calendar folders, and OneDrive or SharePoint files restored with `--conflict rename` or `--conflict fail`. Outlook, OneDrive, and SharePoint restores count the messages, attachments, and files in the summary line and list them in the SDK result's `outcomeUnknown`, so a host can show exactly which items to check. A folder whose create ended this way is named in its error line; its messages were not sent and are reported as not restored.
+This covers messages, message and event attachments, events, contacts, contact and calendar folders, and OneDrive or SharePoint files restored with `--conflict rename` or `--conflict fail`. Outlook, OneDrive, and SharePoint restores count the messages, attachments, and files in the summary line and list them in the SDK result's `outcomeUnknown`, so a host can show exactly which items to check. A contact or calendar folder whose create ended this way is named in its error line; its items were not sent and are reported as not restored.
+
+A mail folder is settled instead of reported. Exchange refuses a second folder with the same name under one parent, so Atlas looks the folder up, uses it when it exists, and creates it once more when it does not. Only when that fails too is the folder named in an error line, with the number of messages it held. Those messages were not sent.
 
 An item Graph refused, such as a `400`, `403`, `404`, `409`, or `413`, was not created. Its error line carries no `outcome unknown` marker and it is not counted.
 
@@ -559,7 +594,7 @@ The copied checkpoints are never sent to Microsoft Graph, because Outlook folder
 | `atlas outlook backup --full` | Reads neither the cursor nor the latest manifest. Every selected folder is read in full, and the cursor is replaced with the checkpoints of the folders that finished. Also recovers from an unreadable cursor | Yes |
 | Delete `_meta/outlook-cursors/{owner_id}.json` | The next run resumes from the checkpoints in the mailbox's latest manifest. Changes since that snapshot are fetched again and deduplicate. A full read happens only when the mailbox has no manifest, or its manifest predates immutable IDs | No, when a manifest written after the copy carries them, which is the usual case |
 
-A `--full` run costs what a first backup costs in Microsoft Graph requests and time, but storage barely grows. See [What a full backup costs](/operations/delta-sync#what-a-full-run-costs). A full read records no removals, so a message deleted since the previous run stays restorable from older snapshots in the chain. See [Deleted and moved messages](/operations/delta-sync#deleted-and-moved-messages-outlook).
+A `--full` run costs what a first backup costs in Microsoft Graph requests and time, but storage barely grows. See [What a full backup costs](/operations/delta-sync#what-a-full-run-costs). The run also records messages deleted since the previous run, so the new snapshot no longer holds them. They stay restorable from older snapshots. See [Deletions found by a full read](/operations/delta-sync#outlook-full-read-deletions).
 
 ::: warning Do not combine `--full` with `--folder`
 `--full` starts the new cursor empty. With `--folder`, it holds checkpoints only for the selected folders, and the next unfiltered run reads every other folder in full.

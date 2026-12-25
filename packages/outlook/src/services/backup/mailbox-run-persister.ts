@@ -20,6 +20,8 @@ export interface MailboxResumeState {
   readonly previous: Manifest | undefined;
   readonly saved_links: Record<string, string>;
   readonly previous_entry_count: number;
+  /** Full reads of earlier runs still to be compared with the chain, as the cursor holds them. */
+  readonly uncompared_full_reads: Readonly<Record<string, string>>;
   readonly mode: BackupSyncMode;
   /** Manifests newer than `previous` that could not be read, reported with the run. */
   readonly unreadable_keys: string[];
@@ -54,6 +56,7 @@ export async function resolve_resume_state(
       previous: undefined,
       saved_links: {},
       previous_entry_count: 0,
+      uncompared_full_reads: {},
       mode: resolve_sync_mode(true, {}),
       unreadable_keys: [],
     };
@@ -73,6 +76,9 @@ export async function resolve_resume_state(
     previous,
     saved_links,
     previous_entry_count: previous?.total_objects ?? 0,
+    // Without a link to resume, every folder is read in full again.
+    uncompared_full_reads:
+      (Object.keys(saved_links).length > 0 && cursor?.uncompared_full_reads) || {},
     mode: resolve_sync_mode(false, saved_links),
     unreadable_keys: latest.unreadable_keys,
   };
@@ -89,6 +95,8 @@ export interface MailboxRunCommit {
   readonly snapshot: Snapshot;
   readonly previous: Manifest | undefined;
   readonly object_count: number;
+  /** Full reads the next run still has to compare with the chain. */
+  readonly uncompared_full_reads: Readonly<Record<string, string>>;
 }
 
 export interface MailboxRunOutcome {
@@ -132,7 +140,7 @@ export async function persist_mailbox_run(
   lease: HeldOwnerLease,
   commit: MailboxRunCommit,
 ): Promise<MailboxRunOutcome> {
-  const { manifest, snapshot, previous, object_count } = commit;
+  const { manifest, snapshot, previous, object_count, uncompared_full_reads } = commit;
   const wrote_snapshot = run_writes_snapshot(manifest, previous);
   if (wrote_snapshot) {
     lease.assert_held();
@@ -148,6 +156,7 @@ export async function persist_mailbox_run(
     delta_links: manifest.delta_links,
     updated_at: new Date().toISOString(),
     snapshot_id: head_snapshot_id,
+    ...(Object.keys(uncompared_full_reads).length > 0 && { uncompared_full_reads }),
   });
 
   return {

@@ -4,6 +4,7 @@ import {
   list_drive_item_versions,
   GRAPH_CLIENT_TOKEN,
   is_invalid_delta_error,
+  probe_graph_read,
   with_graph_retry,
 } from '@wisecom/atlas-m365-graph';
 import type {
@@ -65,6 +66,11 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
 
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {
     this._sharing = create_graph_drive_sharing(_client);
+  }
+
+  /** Reads the site's id, which needs the same permission as every file read. */
+  async probe_availability(site: DriveOwnerRef): Promise<void> {
+    await probe_graph_read(this._client, `/sites/${site.owner_id}?$select=id`);
   }
 
   /** Lists all SharePoint sites in the tenant via search, flagging container sites by `kind`. */
@@ -165,6 +171,7 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
     } catch (err) {
       await SHAREPOINT_DOWNLOAD_EXECUTOR.rethrow_if_access_denied(this._client, err, {
         label: `item ${item_id} in library ${drive_id}`,
+        is_item: true,
         site_id,
         drive_id,
       });

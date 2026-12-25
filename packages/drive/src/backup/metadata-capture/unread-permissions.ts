@@ -47,7 +47,8 @@ export async function carry_forward_unread_permissions(
 /**
  * Logs the failed permission read and records it on the failed-items list, spending one of the
  * item's attempts. A Graph outage never gets here, since it stops the run first (issue #881), so
- * what remains is a refusal of this item's read, such as a `404` or a `423`.
+ * what remains is this item's own: a refusal such as a `404` or a `423`, or a 5xx that lasted while
+ * Graph answered other calls (issue #1161).
  */
 export function record_permission_read_failure(
   ledger: FailedItemLedger,

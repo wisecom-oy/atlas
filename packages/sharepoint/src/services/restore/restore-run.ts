@@ -1,4 +1,5 @@
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import {
   assert_renameable,
   resolve_restore_root,
@@ -55,6 +56,7 @@ export interface SharePointRestoreRun {
   readonly restore_root: string;
   /** Folder cache keyed by "drive_id:path" since entries span multiple document libraries. */
   readonly folder_ids: Map<string, string>;
+  readonly refusals: RestoreWriteRefusals;
   readonly sharing: ItemSharingRestoreDeps;
   readonly routing: EntryRouting;
   readonly errors: string[];
@@ -154,6 +156,7 @@ export function start_restore_run(
     conflict,
     restore_root,
     folder_ids,
+    refusals: new RestoreWriteRefusals(),
     sharing,
     routing,
     errors,

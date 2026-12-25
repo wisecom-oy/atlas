@@ -33,6 +33,7 @@ export async function restore_selected_files(run: OneDriveRestoreRun): Promise<R
       {
         drive: { tenant_id: run.tenant_id, owner_id: run.target_owner, drive_id: routed.drive_id },
         folder_ids: run.folder_ids,
+        refusals: run.refusals,
         conflict: run.conflict,
         root: run.restore_root,
         file_name: options.rename_to ?? entry.file_name,
@@ -55,6 +56,10 @@ export async function restore_selected_files(run: OneDriveRestoreRun): Promise<R
       current: entry.file_name,
     });
   }
+  const { missing_grant } = run.refusals;
+  if (missing_grant !== undefined && files_restored + files_skipped === restorable.length) {
+    stop_restore_on_refusal('onedrive', files_restored, missing_grant);
+  }
   return { files_restored, files_skipped };
 }
 
@@ -66,11 +71,11 @@ export async function restore_selected_metadata(
   run: OneDriveRestoreRun,
   files_done: boolean,
 ): Promise<boolean> {
-  const { tenant_id, target_owner, restore_root, folder_ids, resolve_target_drive } = run;
+  const { tenant_id, target_owner, restore_root, folder_ids, refusals, resolve_target_drive } = run;
   const metadata = await restore_onedrive_item_metadata(
     run.connector,
     files_done ? run.selection.item_metadata : [],
-    { tenant_id, target_owner, restore_root, folder_ids, resolve_target_drive },
+    { tenant_id, target_owner, restore_root, folder_ids, refusals, resolve_target_drive },
     run.sharing,
     run.options,
   );

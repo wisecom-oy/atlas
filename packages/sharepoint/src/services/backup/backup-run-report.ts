@@ -29,7 +29,10 @@ export function summarize_run_figures(
   // like every other incomplete backup (issue #92).
   const errors = [
     ...scan.errors,
-    ...build_version_errors(scan.version_stats.total_versions_failed),
+    ...build_version_errors(
+      scan.version_stats.total_versions_failed,
+      scan.version_stats.version_failures,
+    ),
   ];
   const healthy =
     !scan.interrupted && errors.length === 0 && Object.keys(scan.failed_items).length === 0;

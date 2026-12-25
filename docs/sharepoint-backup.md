@@ -68,6 +68,8 @@ Microsoft Graph returned HTTP 403 accessDenied for site <site-id> and for the te
 
 If the app's credentials work but Microsoft 365 refuses this one site, the run fails with `GraphAccessRefusedError` (`ATLAS_ACCESS_REFUSED`, exit `4`) instead, and other sites are unaffected. An app that relies on `Sites.Selected` grants can also see this error when the refused site lacks its own grant, and the message names that remedy. See [SharePoint: site refused while the root site is readable](/troubleshooting#sharepoint-site-refused-while-the-root-site-is-readable).
 
+A site that is locked or archived answers `423`, and the run fails with the same error and `reason: 'locked_or_archived'`. See [Site or OneDrive locked or archived](/troubleshooting#site-or-onedrive-locked).
+
 ::: details How Atlas tells a missing grant from a refused site
 Microsoft Graph answers both with the same `403 accessDenied`. After a listing call is refused, Atlas makes one request, `GET /sites/root?$select=id`. If the app can read the tenant's root site, its credentials work and the refusal is about this site alone. An app on `Sites.Selected` grants can read the root site only if it was granted it. The answer is reused for 10 minutes per Graph client, so a run that meets several refused sites checks once.
 :::
@@ -159,7 +161,7 @@ For how `--target-site` picks a library, see [where a cross-site restore lands](
 
 Restored files keep their original created and modified timestamps. Each file is decrypted and checked against its SHA-256 checksum before upload. A file whose stored object is missing, fails AES-GCM authentication, or does not match the snapshot is reported as a restore error with the reason and is not created. The rest of the snapshot is restored, and the run exits `2`. A wrong passphrase stops the run with exit `5` before anything is written.
 
-A refusal that every later write would meet stops the restore at once with exit `4`: an `AuthError` such as a revoked credential, or a `403 accessDenied` on a folder create or upload, reported as `MissingGraphPermissionsError` naming `Sites.ReadWrite.All`. Files restored before it stay at the destination and are logged with their count. Any other failure, including a `403` with another code, fails only its own file.
+A refusal that every later write would meet stops the restore with exit `4`: an `AuthError` such as a revoked credential, or a `403 accessDenied` while the target has accepted no write yet, reported as `MissingGraphPermissionsError` naming `Sites.ReadWrite.All`. Files restored before it stay at the destination and are logged with their count. Any other failure fails only its own file, including a `403 accessDenied` after a folder or file was created, such as an `.aspx` page on a site that blocks custom scripts. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
 
 To stop a restore safely, see [stopping a run](#stopping-a-run).
 
@@ -397,6 +399,7 @@ One file that cannot be read never stops the rest of the library. Atlas keeps th
 | Malware quarantine                          | Skips the download and reports the file as permanently skipped by service policy | Resolve the file in Microsoft 365 if it should be backed up |
 | `403` with a protection code, listed below  | Records a permanent failure for that file, with the Graph error code | Review the policy on that file |
 | Application permission missing (`403 accessDenied` or `403 ErrorAccessDenied`) | Stops the run                           | Grant the permission, see [Permissions](#permissions) |
+| The same `403` on one file while the app can read the site | Fails that file and retries it next run, up to 5 attempts | Check who may read the file |
 | Any other `403`, including one with no code | Fails that file for this run and retries it next run, up to 5 attempts | Check the Graph error code in the run output |
 | File changes size during the download       | Reads the file again at its current size                             | Nothing, unless it keeps changing |
 | Earlier version cannot be downloaded        | Marks the run UNHEALTHY, or counts the version as `unavailable`      | See [version failures](#version-failures) |
@@ -437,7 +440,7 @@ Only a failure that belongs to the file uses one of its 5 attempts. A scheduled 
 | File larger than 312.5 GiB, which one S3 multipart upload cannot hold | Permanent at once, never retried, reported as `PERMANENTLY SKIPPED by service policy, not retried` |
 | Storage failure while writing the file, at any size: a full disk or quota, an S3 `5xx` once the retries are spent, or an endpoint that never answers | No. The library fails instead and the file is not listed, see below |
 
-A file that has failed only for reasons outside it is reported as `will retry (no attempt counted yet)`, and the run stays UNHEALTHY with exit code `2`, so an outage stays visible. Such a file is retried on every run until it backs up. When a Microsoft Graph call spends its whole retry budget, the run also stops there and exits `3`, keeping the file listed with its attempts unchanged. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+A file that has failed only for reasons outside it is reported as `will retry (no attempt counted yet)`, and the run stays UNHEALTHY with exit code `2`, so an outage stays visible. Such a file is retried on every run until it backs up. When a Microsoft Graph call spends its whole retry budget and Microsoft Graph answers nothing else either, the run also stops there and exits `3`, keeping the file listed with its attempts unchanged. If it answers, [only that file fails](/operations/reliability#one-failing-item). See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 A storage failure is the backend's, not the file's. It fails the library like a missing permission does: the library keeps its sync checkpoint, so the next run reads the file again from the change listing, and the failure is reported as the library's error with exit code `2`. When storage stays full or down, the run's own commit fails as well and the command exits with that storage error's code, as listed in [Exit codes](/reference/cli#exit-codes).
 
@@ -492,6 +495,7 @@ For files of 64 MiB and larger, a run can refresh the link any number of times, 
 | `404` or `410`, and the version is no longer in the file's version list (purged by the site's retention policy) | Counted as `unavailable`. Health is unaffected. |
 | `404` or `410`, and the version is still listed | Error. The run is UNHEALTHY. Counted as `unavailable` once the answer repeats on 3 runs in a row spanning at least 24 hours |
 | Download delivers fewer or more bytes than listed | Fails with `DownloadIntegrityError` before anything is stored. The run is UNHEALTHY. |
+| The version list itself fails or is refused, for example with `423` | Error naming the file. Its current content is stored, and the next run lists its versions again. The run is UNHEALTHY. |
 | Version larger than 312.5 GiB | Counted as `unavailable` without being downloaded, and never retried. Health is unaffected. |
 
 Only the HTTP status of the response decides between error and `unavailable`. An error whose message text happens to contain "404" or "Not Found" is an ordinary failure. A `404` is not proof the version is gone: Microsoft Graph returns one during incidents, and the run listed the version moments earlier. Atlas therefore reads the version list once more for that file before counting a version as purged, which costs one extra request per file and only when a `404` or `410` occurs.

@@ -16,6 +16,7 @@ import {
   restore_folder_entries,
   type FolderRestoreTally,
 } from '@/services/restore/folder-entries-restore';
+import { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   is_run_fatal_error,
@@ -36,13 +37,15 @@ function is_run_interrupted(control: OperationControlOptions): boolean {
 async function open_target_folder(
   run: MailboxRestoreRun,
   fid: string,
+  refusals: RestoreWriteRefusals,
 ): Promise<
   { readonly folder_id: string } | { readonly error: string } | { readonly refusal: RunFatalError }
 > {
   try {
     const folder_id = await ensure_subfolder(run, fid);
     return { folder_id };
-  } catch (err) {
+  } catch (thrown) {
+    const err = refusals.attribute_container(thrown);
     // A refusal for the whole mailbox would refuse every later folder too (issue #871).
     if (is_run_fatal_error(err) && !is_active_run_cancelled()) return { refusal: err };
     const reason = err instanceof Error ? err.message : String(err);
@@ -81,6 +84,8 @@ interface RestorePass {
   readonly global_total: number;
   readonly start: number;
   readonly is_interrupted: () => boolean;
+  /** Tells a refused message or folder from a missing write grant (issue #1161). */
+  readonly refusals: RestoreWriteRefusals;
 }
 
 /** What the restore has gathered across the folders it restored so far. */
@@ -114,6 +119,7 @@ export async function execute_restore_loop(
   const tally = create_restore_run_tally();
   const pass = start_restore_pass(run, groups);
   await restore_folder_groups(run, groups, pass, tally);
+  if (!pass.is_interrupted()) tally.refusal ??= pass.refusals.missing_grant;
   const was_interrupted = finish_restore_run(run, pass, tally);
   return build_restore_result(run, tally, was_interrupted);
 }
@@ -151,7 +157,8 @@ function start_restore_pass(
     processed: 0,
     total: global_total,
   });
-  return { global_total, start, is_interrupted };
+  const refusals = new RestoreWriteRefusals(run.root.created === true);
+  return { global_total, start, is_interrupted, refusals };
 }
 
 /**
@@ -175,7 +182,7 @@ async function restore_folder_groups(
     // drive restores have always degraded per folder; this was the one path where one Graph
     // 4xx on create_mail_folder aborted the run and left every later folder untouched, in a
     // state indistinguishable from an interrupt (issue #360).
-    const target = await open_target_folder(run, fid);
+    const target = await open_target_folder(run, fid, pass.refusals);
     // A create cut short by Ctrl+C is the run stopping, not a folder that cannot exist (#682).
     if (is_interrupted()) break;
     if ('refusal' in target) {
@@ -190,7 +197,7 @@ async function restore_folder_groups(
     }
 
     const result = await restore_folder_entries(
-      run,
+      { ...run, refusals: pass.refusals },
       target.folder_id,
       folder_items,
       {
@@ -211,14 +218,17 @@ async function restore_folder_groups(
   }
 }
 
-/** Records a folder that could not be created as one error covering its messages. */
+/**
+ * Records a folder that could not be created: one error line for the folder, counted as every
+ * message it held, so restored plus failed messages is what was selected (issue #1167).
+ */
 function record_unopened_folder(
   tally: RestoreRunTally,
   error: string,
   message_count: number,
 ): void {
   tally.all_errors.push(`${error}; ${message_count} message(s) not restored`);
-  tally.errors++;
+  tally.errors += message_count;
 }
 
 /** Adds one restored folder's counts, errors, reports, warnings and unknown outcomes to the tally. */

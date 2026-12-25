@@ -72,13 +72,15 @@ export async function decrypt_and_parse_message(
 
 /**
  * Decrypts a `payload_format: 'mime'` manifest entry and parses the RFC 5322
- * bytes stored during backup.
+ * bytes stored during backup. The body keeps its `cid:` links, because restore uploads the images
+ * they name as inline attachments. Exchange Online drops a `data:` image source of 1 MiB or
+ * more and still answers `201`, so an embedded picture was lost without an error (issue #1163).
  */
 export async function decrypt_and_parse_mime(
   ctx: TenantContext,
   entry: ManifestEntry,
 ): Promise<ParsedMimeMessage> {
-  return parse_mime_message(await decrypt_verified_entry(ctx, entry));
+  return parse_mime_message(await decrypt_verified_entry(ctx, entry), { keep_cid_links: true });
 }
 
 /** Fetches, decrypts and checksum-verifies one entry's stored payload. */

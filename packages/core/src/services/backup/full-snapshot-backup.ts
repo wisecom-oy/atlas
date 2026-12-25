@@ -238,6 +238,7 @@ export async function backup_full_snapshot<
               object_lock: retention.object_lock,
             }),
           cancelled,
+          target.probe_of?.({ tenant_id, mailbox_id: mailbox }),
         );
         // Reported whenever the run applied a policy, also when it wrote no snapshot (#987).
         return with_run_object_lock(result, retention.object_lock);

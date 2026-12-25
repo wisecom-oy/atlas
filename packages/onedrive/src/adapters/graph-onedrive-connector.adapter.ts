@@ -6,6 +6,7 @@ import {
   GRAPH_CLIENT_TOKEN,
   get_graph_content_stream,
   is_invalid_delta_error,
+  probe_graph_read,
   rethrow_if_no_onedrive,
   with_graph_retry,
 } from '@wisecom/atlas-m365-graph';
@@ -51,6 +52,11 @@ export class GraphOneDriveConnector implements OneDriveConnector {
 
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {
     this._sharing = create_graph_drive_sharing(_client);
+  }
+
+  /** Reads the owner's drive id, which needs the same permission as every file read. */
+  async probe_availability(owner: DriveOwnerRef): Promise<void> {
+    await probe_graph_read(this._client, `/users/${owner.owner_id}/drive?$select=id`);
   }
 
   /**

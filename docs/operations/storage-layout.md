@@ -132,7 +132,7 @@ The CLI's [tenant profiles](/configuration#tenant-profiles) share one S3 access 
 
 | Prefix | Contents | Notes |
 | --- | --- | --- |
-| `_meta/outlook-cursors/{owner_id}.json` | Delta cursor: one Graph delta link per mail folder | Encrypted, bound to its owner. Overwritten by every run |
+| `_meta/outlook-cursors/{owner_id}.json` | Delta cursor: one Graph delta link per mail folder, and the folders whose [full read](/operations/delta-sync#outlook-full-read-deletions) is still to be compared | Encrypted, bound to its owner. Overwritten by every run |
 | `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`), snapshot summary index (`summary.json`), and one hashed ID set per snapshot (`id-sets/`) | Lets backups and lists read one object, not the full history |
 | `_meta/outlook-manifests/snapshots/{snapshot}` | Pointer from a snapshot ID to its manifest | Direct lookup by snapshot ID |
 | `_meta/outlook-leases/{owner_id}.json` | Owner lease | See [Owner leases](#owner-leases) |
@@ -278,11 +278,11 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 
 ## Baseline manifests
 
-A manifest normally holds one run's changes. After a [prune](/operations/retention), the oldest kept snapshot's manifest is rewritten in place as a baseline: the same key, snapshot ID, `created_at`, and `object_lock`, with the entries of every removed snapshot its restore showed. Its totals (`total_size_bytes`, and `total_files` for OneDrive and SharePoint) and its summary row describe those entries. The format adds no field, so any reader of a manifest reads a baseline.
+A manifest normally holds one run's changes. After a [prune](/operations/retention), the oldest kept snapshot's manifest is rewritten in place as a baseline: the same key, snapshot ID, `created_at`, and `object_lock`, with the entries of every removed snapshot its restore showed. Its totals (`total_size_bytes`, and `total_files` for OneDrive and SharePoint) and its summary row describe those entries. Every reader of a manifest reads a baseline. Outlook adds one field to it, `open_locations`, which earlier 7.x releases ignore.
 
 | Workload | Also rewritten | Removed for each pruned snapshot |
 | --- | --- | --- |
-| Outlook | `removed_object_ids` gains the IDs of older messages the baseline hides, and `folders` the older folders | Manifest, `_meta/outlook-manifests/snapshots/{snapshot}.json`, Atlas 6 replication records, summary row |
+| Outlook | `removed_object_ids` gains the IDs of older messages the baseline hides, and `folders` the older folders. `open_locations` keeps the moves that were only half recorded, so newer snapshots still read the same | Manifest, `_meta/outlook-manifests/snapshots/{snapshot}.json`, Atlas 6 replication records, summary row |
 | OneDrive, SharePoint | The baseline's run version index gains a row for each file it carries | Manifest, `manifest-parts/{owner}/{snapshot}/`, `index/{owner}/runs/{snapshot}.json`, summary row |
 | Contacts, Calendar | Nothing: each manifest is complete | Manifest, summary row |
 | Teams | Nothing: each index and its shards are complete | Snapshot index |
@@ -317,9 +317,9 @@ A manifest damaged after its row was written still appears in `list-snapshots`, 
 
 ### Outlook rows
 
-An Outlook row also holds the figures the mailbox overview and `stats` sum, computed from the manifest when the backup saves it: message and attachment bytes, and per-folder counts and sizes. It also holds `chain_object_count`, the number of messages the chain it heads holds: a message counts once, at its newest appearance, and a removal hides the same ID in every older snapshot. `atlas outlook list` and the mailbox overview read the counts from the rows, so the summary's size grows with the number of snapshots and not with the number of messages.
+An Outlook row also holds the figures the mailbox overview and `stats` sum, computed from the manifest when the backup saves it: message and attachment bytes, and per-folder counts and sizes. It also holds `chain_object_count`, the number of messages the chain it heads holds: a message counts once, at its newest appearance, and a removal hides it in every older snapshot when that appearance is in the folder the removal names. See [Deleted and moved messages](/operations/delta-sync#deleted-and-moved-messages-outlook). `atlas outlook list` and the mailbox overview read the counts from the rows, so the summary's size grows with the number of snapshots and not with the number of messages.
 
-The counts are computed from each snapshot's ID set, stored in its own encrypted object at `_meta/outlook-manifests/owners/{owner_id}/id-sets/{snapshot_id}.json`. It holds the object IDs of the snapshot's entries and removals, each reduced to a 96-bit SHA-256 prefix (16 characters), so a mailbox of 500,000 messages has about 8 MB of them in total. Each ID set is written once, before the row that relies on it, and is not locked; a prune rewrites the one of the snapshot that becomes its baseline.
+The counts are computed from each snapshot's ID set, stored in its own encrypted object at `_meta/outlook-manifests/owners/{owner_id}/id-sets/{snapshot_id}.json`. It holds the object IDs of the snapshot's entries and removals, each reduced to a 96-bit SHA-256 prefix (16 characters), so a mailbox of 500,000 messages has about 8 MB of them in total. Consecutive IDs share one hashed folder ID. Each ID set is written before the row that relies on it and is not locked. A prune rewrites the one of the snapshot that becomes its baseline.
 
 | Operation | Reads | Writes |
 | --- | --- | --- |
@@ -330,7 +330,7 @@ The counts are computed from each snapshot's ID set, stored in its own encrypted
 
 Recomputing every count on each write keeps them right after a snapshot in the middle of the chain is quarantined. An ID set that is missing or does not decrypt is rebuilt from its manifest on the next write.
 
-Rows written by 7.4.0 or earlier hold the hashed IDs inline instead of a count. Reads count them from those IDs, so lists and `stats` give the same answers as before. The first backup that writes a snapshot moves them into ID sets. Atlas 7.4.0 or earlier, reading a summary written by a later release, finds rows without IDs and decrypts those manifests instead, with the same results.
+Rows written by 7.4.0 or earlier hold the hashed IDs inline instead of a count. Reads count them from those IDs, so lists and `stats` give the same answers as before. The first backup that writes a snapshot moves them into ID sets. ID sets written by 7.6.1 or earlier hold no folders. Once a snapshot of the mailbox records a removal, the next write adds them, which reads each of those manifests once. Atlas 7.4.0 or earlier, reading a summary written by a later release, finds rows without IDs and decrypts those manifests instead, with the same results.
 
 A row written before the figures existed has none of these fields. The overview, `stats`, and `stats storage` decrypt that one manifest until the next backup that stores a snapshot rewrites the row.
 
