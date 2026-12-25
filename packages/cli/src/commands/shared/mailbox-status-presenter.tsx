@@ -10,7 +10,7 @@ export interface StatusReportItem {
   readonly pending_removed: number;
   /** The peek stopped at its page cap, so the count is a lower bound and prints as `N+`. */
   readonly pending_capped: boolean;
-  /** Graph rejected the stored delta link. Outlook leaves it unset. */
+  /** Graph rejected the stored delta link, so the next backup reads the item in full. */
   readonly checkpoint_expired?: boolean;
   readonly is_up_to_date: boolean;
   readonly peek_error?: string | undefined;
