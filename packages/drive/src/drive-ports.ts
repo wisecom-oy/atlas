@@ -47,12 +47,14 @@ export type DriveWorkload = 'onedrive' | 'sharepoint';
 export interface DriveContentConnector {
   download_file_content(item: DriveDeltaItem, abort_signal?: AbortSignal): Promise<Buffer>;
   list_file_versions(drive_id: string, item_id: string): Promise<DriveFileVersion[]>;
+  /** Reads a version into memory. The read ends when the run it belongs to is cancelled. */
   download_file_version(
     drive_id: string,
     item_id: string,
     version_id: string,
     size_bytes?: number,
   ): Promise<Buffer>;
+  /** Opens a version as a stream, which fails and closes when the run it belongs to is cancelled. */
   stream_file_version(
     drive_id: string,
     item_id: string,

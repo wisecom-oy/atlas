@@ -50,6 +50,7 @@ import {
 } from '@/adapters/graph-sharepoint-stream-utils';
 import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/download/cdn-chunk-request';
 import { stream_to_buffer } from '@wisecom/atlas-drive/backup/download/stream-drain';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 interface GraphDriveRecord {
   id?: string;
@@ -206,10 +207,10 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
     const stream = await open_version_content_stream(this._client, drive_id, item_id, version_id);
     // Never below the 120 s floor: the size only ever lengthens the drain timeout.
     const timeout_ms = Math.max(STREAM_TIMEOUT_MS, compute_chunk_timeout_ms(size_bytes ?? 0));
-    return await stream_to_buffer(stream, timeout_ms);
+    return await stream_to_buffer(stream, timeout_ms, get_active_abort_signal());
   }
 
-  /** Opens a version's content as a stream, for sizes not safe to buffer. */
+  /** Opens a version's content as a stream that closes with the run, for sizes not safe to buffer. */
   async stream_file_version(
     drive_id: string,
     item_id: string,

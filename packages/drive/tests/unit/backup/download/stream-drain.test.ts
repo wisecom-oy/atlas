@@ -92,6 +92,18 @@ describe('stream_to_buffer', () => {
     expect(cancelled).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('rejects with the reason of a run cancelled before the drain, and closes the stream', async () => {
+    const stream = new PassThrough();
+    const stop = new Error('Ctrl+C');
+
+    await expect(stream_to_buffer(stream, DRAIN_TIMEOUT_MS, AbortSignal.abort(stop))).rejects.toBe(
+      stop,
+    );
+
+    expect(stream.destroyed).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 describe('with_timeout', () => {
