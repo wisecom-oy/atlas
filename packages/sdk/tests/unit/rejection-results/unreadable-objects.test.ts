@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Container } from 'inversify';
 import {
@@ -46,6 +47,23 @@ describe('SDK reporting of unreadable stored objects (issue #631)', () => {
     expect(error.code).toBe('ATLAS_CONTENT_UNREADABLE');
     expect(error.unreadable_keys).toEqual([KEY]);
     expect(error.partial_result).toEqual([{ snapshotId: 'ct-snap-1-abc', totalContacts: 3 }]);
+  });
+
+  it('keeps the readable rows out of a logged or serialised error (issue #1146)', async () => {
+    catalog.list_contacts_snapshots.mockRejectedValue(
+      new UnreadableObjectsError('1 stored object(s) could not be read and are not listed', [KEY], {
+        partial_result: [{ snapshot_id: 'ct-snap-1-abc', total_contacts: 3 }],
+      }),
+    );
+
+    const error = (await create_contacts_api('tenant-1', container)
+      .listSnapshots(OBJECT_ID)
+      .catch((err: unknown) => err)) as UnreadableObjectsError;
+
+    expect(error.partial_result).toEqual([{ snapshotId: 'ct-snap-1-abc', totalContacts: 3 }]);
+    expect(Object.keys(error)).not.toContain('partial_result');
+    expect(inspect(error)).not.toContain('ct-snap-1-abc');
+    expect(JSON.stringify(error)).not.toContain('ct-snap-1-abc');
   });
 
   it('quarantines a key and returns the result in camelCase', async () => {
