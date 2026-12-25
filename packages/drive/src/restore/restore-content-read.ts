@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { stream_verified_plaintext } from '@wisecom/atlas-core/services/shared/object-streaming/stream-decrypt';
+import { StorageReadFailure } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 import { is_gcm_auth_failure } from '@wisecom/atlas-core/utils/gcm-auth';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
@@ -9,11 +10,7 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { UnreadableContentError } from '@wisecom/atlas-types';
-import {
-  MISSING_OBJECT_REASON,
-  StorageReadFailure,
-  restore_read_failure,
-} from '@/restore/storage-read-failure';
+import { MISSING_OBJECT_REASON, restore_read_failure } from '@/restore/storage-read-failure';
 import { should_stream_restore } from '@/restore/streaming-restore';
 
 /**

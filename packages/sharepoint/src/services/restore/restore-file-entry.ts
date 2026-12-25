@@ -22,7 +22,7 @@ import {
 } from '@wisecom/atlas-drive/restore/item-sharing-restore';
 import { restore_write_failure } from '@wisecom/atlas-drive/restore/restore-run-refusal';
 import { unknown_file_upload } from '@wisecom/atlas-drive/restore/outcome-unknown-file';
-import { throw_if_storage_read_failed } from '@wisecom/atlas-drive/restore/storage-read-failure';
+import { throw_if_storage_read_failed } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 import { ensure_sharepoint_folder_path } from '@/services/restore/restore-folder-path';
 
 /** Where one file is restored. */

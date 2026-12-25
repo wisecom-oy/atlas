@@ -1,4 +1,5 @@
 import { run_with_owner_lease_when_writable } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
+import { throw_if_storage_read_failed } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import {
   begin_operation_progress,
@@ -40,7 +41,7 @@ import {
   type RoutedVersion,
   type VersionRouter,
 } from '@/restore/version-routing';
-import { stop_failed_restore, throw_if_storage_read_failed } from '@/restore/storage-read-failure';
+import { stop_failed_restore } from '@/restore/storage-read-failure';
 import { format_bytes } from '@/shared/format-bytes';
 
 /** The upload surface of a drive connector; both provider connectors satisfy it structurally. */

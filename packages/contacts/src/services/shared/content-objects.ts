@@ -12,11 +12,6 @@ export async function put_content_if_absent(
   return true;
 }
 
-/** Reads and decrypts one content object. */
-export async function read_content(ctx: TenantContext, key: string): Promise<Buffer> {
-  return ctx.decrypt(await ctx.storage.get(key), key);
-}
-
 /** Throws when decrypted bytes do not hash to the recorded checksum (plain SHA-256). */
 export function assert_checksum(
   ctx: TenantContext,

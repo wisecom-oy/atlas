@@ -7,7 +7,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { describe, expect, it, vi } from 'vitest';
 import type { StoredBlobRef, TenantContext } from '@wisecom/atlas-types';
 import { DAMAGED_OBJECT_REASON, read_restore_content } from '@/restore/restore-content-read';
-import { StorageReadFailure } from '@/restore/storage-read-failure';
+import { StorageReadFailure } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },

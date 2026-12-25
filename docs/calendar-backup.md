@@ -453,6 +453,7 @@ See [Exit codes](/reference/cli#exit-codes) for the full list.
 | A restore write fails for an event with attachments or recurrence | Reports the error. The event keeps its pending tag                                                        | Rerun the restore. It recreates the event in full |
 | A restore cannot list the events of a target calendar after retries, or the listing ends early | Reports each of that calendar's events as failed, naming the listing error, and does not list it again. Other calendars restore. Exits `2` | Rerun the restore once Exchange answers |
 | Ctrl+C during a restore                           | An event create, update, or delete already sent finishes and the event is counted. The run then stops and exits `2`. A second Ctrl+C exits `130` at once | Rerun the restore. Events already restored are skipped |
+| Storage fails during a restore                     | The restore stops before it creates the event it was reading, and logs how many it restored. Exits `3`, or `4` when storage refuses the read | Rerun the restore once storage answers. Events already restored are skipped |
 | Missing permission or unlicensed mailbox          | Ends the backup or restore. Exits `4`                                                                                     | Fix consent or licensing          |
 
 ## Limits
