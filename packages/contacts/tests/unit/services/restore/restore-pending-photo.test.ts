@@ -1,7 +1,11 @@
 import 'reflect-metadata';
 
 import { describe, expect, it } from 'vitest';
-import { AuthError, type ContactManifestEntry } from '@wisecom/atlas-types';
+import {
+  AuthError,
+  type ContactManifestEntry,
+  MissingGraphPermissionsError,
+} from '@wisecom/atlas-types';
 import {
   contact,
   memory_manifests,
@@ -34,6 +38,7 @@ function harness() {
   const h = {
     target,
     entry,
+    second_entry: stored_contact(objects, 'c2', 'src-default', contact('c2'), PHOTO),
     upload_failure: undefined as Error | undefined,
     restore: async (entries: ContactManifestEntry[] = [entry]) => {
       const manifests = memory_manifests();
@@ -212,5 +217,72 @@ describe('the tags of a restored contact', () => {
     expect(h.target.photos).toHaveLength(1);
     expect(second.errors).toEqual([]);
     expect(tag_value(h, PHOTO_STATE_TAG_ID)).toBe('written');
+  });
+});
+
+const REFUSED = 'Microsoft Graph refused this write with 403 ErrorAccessDenied';
+
+function refusal(): MissingGraphPermissionsError {
+  return new MissingGraphPermissionsError('403', {
+    permissions: ['Contacts.ReadWrite'],
+    status_code: 403,
+    graph_code: 'ErrorAccessDenied',
+  });
+}
+
+// Issue #1161: one refused item must not end the restore, and a missing grant still must.
+describe('a photo write Graph refuses', () => {
+  it('fails only its contact when the photo state cannot be written after the upload', async () => {
+    const h = harness();
+    const update = h.target.connector.update_contact;
+    h.target.connector.update_contact = async (...args) => {
+      if (args[2] === 'new-1') throw refusal();
+      return update(...args);
+    };
+
+    const result = await h.restore([h.entry, h.second_entry]);
+
+    expect(result.contacts_restored).toBe(2);
+    expect(result.errors).toEqual([
+      `Contact c1 has its photo, but it was not marked as complete: ${REFUSED}`,
+    ]);
+    expect(h.target.photos).toHaveLength(2);
+  });
+
+  it('fails only its contact when a rerun uploads the photos that are missing', async () => {
+    const h = harness();
+    h.upload_failure = new Error('Graph 500');
+    await h.restore([h.entry, h.second_entry]);
+    h.upload_failure = undefined;
+    const upload = h.target.connector.upload_contact_photo;
+    h.target.connector.upload_contact_photo = async (...args) => {
+      if (args[2] === 'new-1') throw refusal();
+      return upload(...args);
+    };
+
+    const rerun = await h.restore([h.entry, h.second_entry]);
+
+    expect(rerun.contacts_restored).toBe(1);
+    expect(rerun.errors).toEqual([`Contact c1 failed to restore: ${REFUSED}`]);
+    expect(h.target.photos.map((photo) => photo.contact_id)).toEqual(['new-2']);
+  });
+
+  it('ends a rerun as a missing grant when Graph accepts no write at all', async () => {
+    const h = await restored_without_photo();
+    h.target.connector.upload_contact_photo = async () => {
+      throw refusal();
+    };
+
+    await expect(h.restore()).rejects.toBeInstanceOf(MissingGraphPermissionsError);
+  });
+
+  it('ends a rerun as a missing grant when the only write is the refused photo state', async () => {
+    const h = await restored_without_photo();
+    h.target.photos.push({ contact_id: 'new-1', bytes: PHOTO });
+    h.target.connector.update_contact = async () => {
+      throw refusal();
+    };
+
+    await expect(h.restore()).rejects.toBeInstanceOf(MissingGraphPermissionsError);
   });
 });

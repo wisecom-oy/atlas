@@ -1,5 +1,6 @@
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
+import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import type { ContactManifestEntry, TenantContext } from '@wisecom/atlas-types';
 
 import type { EntryOutcome, RestoreWriteDeps } from '@/services/restore/restore-contact-writer';
@@ -28,12 +29,15 @@ export async function read_photo(
 
 /**
  * Marks a contact's photo as written, so later restores leave it alone. A failure is returned, not
- * thrown: the photo is on the contact, and the next restore finds it there and marks it.
+ * thrown: the photo is on the contact, and the next restore finds it there and marks it. After an
+ * accepted write a refusal is the contact's own (issue #1161). Without one it may be a missing
+ * grant, so it is thrown for the restore loop to judge.
  */
 export async function mark_photo_written(
   deps: RestoreWriteDeps,
   folder_id: string,
   contact_id: string,
+  after_accepted_write: boolean,
 ): Promise<{ readonly unmarked_photo_error?: unknown }> {
   try {
     await deps.connector.update_contact(full_snapshot_target_ref(deps), folder_id, contact_id, {
@@ -41,8 +45,9 @@ export async function mark_photo_written(
     });
     return {};
   } catch (err) {
-    if (is_full_snapshot_run_fatal(err)) throw err;
-    return { unmarked_photo_error: err };
+    const failure = after_accepted_write ? refused_item(err) : err;
+    if (is_full_snapshot_run_fatal(failure)) throw failure;
+    return { unmarked_photo_error: failure };
   }
 }
 
@@ -63,10 +68,11 @@ export async function complete_pending_photo(
   try {
     uploaded = await upload_unless_photo_exists(deps, entry, folder_id, pending);
   } catch (err) {
+    // Nothing was accepted for this contact yet, so the loop tells its refusal from a missing grant.
     if (is_full_snapshot_run_fatal(err)) throw err;
     return { status: 'skipped', photo_error: err };
   }
-  const marked = await mark_photo_written(deps, folder_id, pending.contact_id);
+  const marked = await mark_photo_written(deps, folder_id, pending.contact_id, uploaded);
   return { status: uploaded ? 'restored' : 'skipped', ...marked };
 }
 

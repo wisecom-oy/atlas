@@ -118,5 +118,5 @@ export async function restore_entry(
     if (is_full_snapshot_run_fatal(failure)) throw failure;
     return { status: 'restored', photo_error: failure };
   }
-  return { status: 'restored', ...(await mark_photo_written(deps, folder_id, contact_id)) };
+  return { status: 'restored', ...(await mark_photo_written(deps, folder_id, contact_id, true)) };
 }
