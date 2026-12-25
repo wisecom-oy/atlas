@@ -24,6 +24,8 @@ export {
   is_transient_token_request_error,
   token_request_refusal,
 } from '@/token/graph-token-failure';
+export { client_holds_role } from '@/token/graph-token-roles';
+export { rethrow_if_mailbox_refused } from '@/error-classification/graph-mailbox-refusal';
 export { is_permanent_item_error } from '@/error-classification/graph-permanent-item-errors';
 export { is_exhausted_retry, rethrow_if_retry_exhausted } from '@/retry/graph-exhausted-retry';
 export {

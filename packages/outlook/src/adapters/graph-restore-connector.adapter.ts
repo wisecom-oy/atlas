@@ -11,6 +11,7 @@ import type { MailboxRef, MailFolder, WellKnownMailFolder } from '@wisecom/atlas
 import {
   rethrow_if_access_denied,
   rethrow_if_mailbox_not_licensed,
+  rethrow_if_mailbox_refused,
   send_upload_chunk,
   upload_confirming_commit,
   with_graph_retry,
@@ -102,8 +103,7 @@ export class GraphRestoreConnector implements RestoreConnector {
         total_item_count: response.totalItemCount ?? 0,
       };
     } catch (err) {
-      rethrow_if_mailbox_not_licensed(err);
-      rethrow_if_access_denied(err);
+      await this.rethrow_folder_failure(err, mailbox, parent_folder_id);
       throw err;
     }
   }
@@ -122,10 +122,28 @@ export class GraphRestoreConnector implements RestoreConnector {
         parent_folder_id,
       );
     } catch (err) {
-      rethrow_if_mailbox_not_licensed(err);
-      rethrow_if_access_denied(err);
+      await this.rethrow_folder_failure(err, mailbox, parent_folder_id);
       throw err;
     }
+  }
+
+  /**
+   * Rethrows a folder call's failure as a typed error when it has one. A restore starts with a
+   * top-level folder, so a `403` there is where a refused mailbox shows (issue #1168).
+   */
+  private async rethrow_folder_failure(
+    err: unknown,
+    mailbox: MailboxRef,
+    parent_folder_id: string | undefined,
+  ): Promise<void> {
+    rethrow_if_mailbox_not_licensed(err);
+    if (parent_folder_id === undefined) {
+      await rethrow_if_mailbox_refused(this._client, err, {
+        mailbox_id: mailbox.mailbox_id,
+        roles: ['Mail.ReadWrite'],
+      });
+    }
+    rethrow_if_access_denied(err);
   }
 
   /** Returns the well-known role of a folder, or undefined when it is an ordinary folder. */
