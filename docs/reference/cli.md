@@ -1417,6 +1417,9 @@ atlas sharepoint restore-version --site https://contoso.sharepoint.com/sites/Eng
 
 Behaviour matches [`atlas onedrive restore-version`](#atlas-onedrive-restore-version), including copy-by-default placement, flag rules, exit codes, and the upload of stored bytes instead of Graph's `restoreVersion`.
 
+- The versions of a library that was deleted go to the site's library that carries its last recorded name. When there is none, or more than one, they are skipped, one error names the library, and the command exits `2`.
+- With `--in-place`, a version from a deleted library never overwrites a file that the current library already has at that path, unless `--file` names the deleted library's file by its ID. See [Versions of a deleted library](../sharepoint-backup.md#versions-of-a-deleted-library).
+
 ### atlas sharepoint restore
 
 Restore files from a snapshot to the site's document libraries, or to another site.

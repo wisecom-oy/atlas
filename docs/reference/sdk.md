@@ -889,6 +889,7 @@ Pass either `fileRef` with `versionId`, or `before`. An invalid `Date`, or a `be
 - Neither placement destroys data. `'copy'` never touches the live file. `'in-place'` uploads a new version, and Microsoft 365 keeps the replaced content in the file's own version history.
 - Restored files carry the modification time of the version, not the time of the restore.
 - Atlas uploads its own checksum-verified bytes rather than asking Microsoft 365 to restore a version, because Microsoft 365 only restores versions it still holds and those cannot be checked against the snapshot. See [the CLI reference](/reference/cli#atlas-onedrive).
+- `sharepoint.restoreVersion` puts the versions of a deleted library into the library that carries its last recorded name, or skips them with one entry in `errors` that names the library. With `'in-place'` they never overwrite a file already at the path, unless `fileRef` is the ID of the deleted library's file. See [Versions of a deleted library](/sharepoint-backup#versions-of-a-deleted-library).
 
 ### Drive save
 

@@ -16,29 +16,49 @@ export interface SourceSiteLibraries {
   readonly removed_libraries: ReadonlyMap<string, string | undefined>;
 }
 
+/** The site's libraries now, and which of the recorded ones are gone. */
+export interface RecordedLibraryCheck {
+  readonly libraries: SharePointDocumentLibrary[];
+  readonly removed: ReadonlySet<string>;
+}
+
 /**
  * Finds the recorded libraries the source site no longer has. A library counts as removed only when
  * a finished listing leaves it out and Graph confirms it is gone. After a failed listing or an
  * undecided answer the restore uses the recorded library, which is never the wrong one.
  */
+export async function check_recorded_libraries(
+  connector: SharePointSiteConnector,
+  site: DriveOwnerRef,
+  recorded_drive_ids: Iterable<string>,
+): Promise<RecordedLibraryCheck> {
+  let libraries: SharePointDocumentLibrary[];
+  try {
+    libraries = await connector.list_document_libraries(site);
+  } catch (err) {
+    if (!is_active_run_cancelled()) warn_unchecked(err instanceof Error ? err.message : err);
+    return { libraries: [], removed: new Set() };
+  }
+  const listed = new Set(libraries.map((library) => library.drive_id));
+  const recorded = new Set(recorded_drive_ids);
+  const missing = [...recorded].filter((drive_id) => drive_id && !listed.has(drive_id));
+  const { removed, undecided } = await check_unlisted_libraries(connector, site, missing);
+  for (const [drive_id, reason] of undecided) warn_unchecked(`library ${drive_id}: ${reason}`);
+  return { libraries, removed };
+}
+
+/** Checks the libraries of the selected entries, and names each removed one from the chain. */
 export async function find_removed_source_libraries(
   connector: SharePointSiteConnector,
   site: DriveOwnerRef,
   selected: readonly SharePointManifestEntry[],
   chain: readonly DriveChainEntryRow[],
 ): Promise<SourceSiteLibraries> {
-  let libraries: SharePointDocumentLibrary[];
-  try {
-    libraries = await connector.list_document_libraries(site);
-  } catch (err) {
-    if (!is_active_run_cancelled()) warn_unchecked(err instanceof Error ? err.message : err);
-    return { libraries: [], removed_libraries: new Map() };
-  }
-  const listed = new Set(libraries.map((library) => library.drive_id));
-  const recorded = new Set(selected.map((entry) => entry.drive_id));
-  const missing = [...recorded].filter((drive_id) => drive_id && !listed.has(drive_id));
-  const { removed, undecided } = await check_unlisted_libraries(connector, site, missing);
-  for (const [drive_id, reason] of undecided) warn_unchecked(`library ${drive_id}: ${reason}`);
+  const { libraries, removed } = await check_recorded_libraries(
+    connector,
+    site,
+    selected.map((entry) => entry.drive_id),
+  );
   return { libraries, removed_libraries: newest_library_names(chain, removed) };
 }
 

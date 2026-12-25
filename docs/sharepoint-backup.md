@@ -355,8 +355,24 @@ atlas sharepoint restore-version --site https://contoso.sharepoint.com/sites/Eng
 - Content comes from the verified backup, not from the live file.
 - By default Atlas writes `report (restored <timestamp>).docx` beside the original and leaves the live file untouched. `--in-place` overwrites the original.
 - A file with no version before the cutoff is reported as skipped.
-- Versions return to the library they were captured from, so a site with several libraries needs no extra flag.
+- Versions return to the library they were captured from, so a site with several libraries needs no extra flag. A renamed library is still the same library.
+- The versions of a deleted library go to the library that carries its last recorded name. See [Versions of a deleted library](#versions-of-a-deleted-library).
 - Version restore works only within the same tenant and site. To put files into another site, use `restore --target-site`, which restores snapshot state, not history.
+
+### Versions of a deleted library
+
+A library that was deleted and created again has a new `drive_id`. `restore-version` finds its replacement by the last name the site's snapshots recorded, as [a snapshot restore](#restoring-a-deleted-library) does. When no library or more than one carries that name, the versions are skipped with one error that names the library, and the command exits `2`.
+
+The new library can hold files of its own at the same paths. With `--in-place`, a version from the deleted library is written only where the path is free. When a file is already there, the version is skipped with an error and the file stays as it is. To overwrite it, name the deleted library's file by its ID:
+
+```bash
+atlas sharepoint restore-version --site https://contoso.sharepoint.com/sites/Engineering \
+  -f <file-id> --version 3.0 --in-place
+```
+
+- Without `--in-place`, versions from both libraries are written as copies. When two copies would get the same name, the one from the deleted library is skipped.
+- Repeating an interrupted `--in-place` rollback reports the deleted library's files that the first run already wrote as skipped, because their paths are now taken.
+- A damaged snapshot manifest may hold a newer library name, so the deleted library's versions are skipped until it is [quarantined](/troubleshooting#damaged-manifests-and-version-indexes). Versions of other libraries are restored.
 
 ## Reading the result
 
