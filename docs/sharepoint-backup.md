@@ -355,6 +355,7 @@ atlas sharepoint restore-version --site https://contoso.sharepoint.com/sites/Eng
 - Content comes from the verified backup, not from the live file.
 - By default Atlas writes `report (restored <timestamp>).docx` beside the original and leaves the live file untouched. `--in-place` overwrites the original.
 - A file with no version before the cutoff is reported as skipped.
+- When several files of a library have had the same path, `--in-place` writes only the one that was there at the cutoff and reports the others with their file IDs. The same path in two libraries is not a conflict. See [When two files have had the same path](/onedrive-backup#when-two-files-have-had-the-same-path).
 - Versions return to the library they were captured from, so a site with several libraries needs no extra flag. A renamed library is still the same library.
 - The versions of a deleted library go to the library that carries its last recorded name. See [Versions of a deleted library](#versions-of-a-deleted-library).
 - Version restore works only within the same tenant and site. To put files into another site, use `restore --target-site`, which restores snapshot state, not history.

@@ -358,6 +358,31 @@ atlas onedrive restore-version -o user@example.com \
 - A file with no version before the cutoff is reported as skipped.
 - Version restore works only within the same tenant and drive. To put files into another user's drive, use `restore --target-owner`, which restores snapshot state, not history.
 
+### When two files have had the same path
+
+A file that was deleted and created again has a new file ID, so the version history holds two files for one path. The same happens when a file is moved away and another takes its path. A `--before` rollback with `--in-place` writes only the file that was at the path at the cutoff. Each other file counts as skipped, its error names its file ID, and the command exits `2`.
+
+Atlas decides from the times at which backups recorded each file at the path:
+
+| What the backups recorded                                                                      | File that is written             |
+| ---------------------------------------------------------------------------------------------- | -------------------------------- |
+| A backup up to the cutoff saw a file at the path                                               | The one seen there last          |
+| After that backup and up to the cutoff, the file that the next backup saw there was modified   | The one the next backup saw      |
+| A backup up to the cutoff saw that the earlier file had left, and a later backup saw a new one | The new one                      |
+| No backup is older than the cutoff                                                             | The one seen there first         |
+| The records contradict each other, for example two files at the path at the same time          | None, and every file is reported |
+
+- A new file that kept an old modification time, such as an upload that preserves dates, does not count as present before a backup saw it. Between the last backup before the cutoff and the next one, Atlas then keeps the earlier file. An upload whose preserved date falls inside that gap can be taken for the file that was there. Frequent backups make the gap small.
+- A file that was already deleted at the cutoff is still restored when no other file had taken its path.
+- Paths are compared without case, as OneDrive and SharePoint compare them, and separately for each drive or library.
+- Without `--in-place`, a copy of every file is written. When two copies would get the same name, because both versions were modified in the same second, one is written and the other is reported as skipped.
+
+To restore the skipped file, name it by the ID in the error. This writes a copy beside the current file, and `--in-place` overwrites it:
+
+```bash
+atlas onedrive restore-version -o user@example.com -f <file-id> --before 2026-03-10T00:00:00Z
+```
+
 ## Reading the result
 
 ### Snapshot health

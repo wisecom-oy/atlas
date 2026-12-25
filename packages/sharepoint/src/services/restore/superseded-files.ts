@@ -1,46 +1,17 @@
+import {
+  settle_contested_paths,
+  type WriteDestination,
+} from '@wisecom/atlas-drive/restore/one-write-per-path';
+import { join_drive_path } from '@wisecom/atlas-drive/shared/manifest-entries/logical-path';
 import type { SharePointManifestEntry } from '@wisecom/atlas-types';
 import { resolve_entry_destination, type EntryRouting } from '@/services/restore/entry-routing';
-
-/** Where a file goes, and what decides which of two files at one place is kept. */
-export interface FilePlacement {
-  readonly destination: string;
-  readonly path: string;
-  /** Whether the file comes from a removed library, so `destination` is not its own library. */
-  readonly from_removed: boolean;
-  readonly backup_at: string;
-}
-
-/**
- * The files whose place another file also goes to. The file of the library that still exists wins;
- * between two removed libraries the newest entry does.
- */
-export function find_superseded_placements<File>(
-  files: Iterable<readonly [File, FilePlacement]>,
-): Set<File> {
-  const superseded = new Set<File>();
-  const winners = new Map<string, readonly [File, FilePlacement]>();
-  for (const placed of files) {
-    const [file, { destination, path }] = placed;
-    const key = `${destination}:${path}`.normalize('NFC').toLowerCase();
-    const holder = winners.get(key);
-    const replaces = holder === undefined || takes_precedence(placed[1], holder[1]);
-    if (replaces) winners.set(key, placed);
-    if (holder !== undefined) superseded.add(replaces ? holder[0] : file);
-  }
-  return superseded;
-}
-
-/** Whether `file` is the one to restore where both it and `holder` belong. */
-function takes_precedence(file: FilePlacement, holder: FilePlacement): boolean {
-  if (!holder.from_removed) return false;
-  return !file.from_removed || file.backup_at > holder.backup_at;
-}
 
 /**
  * The files of removed libraries whose path a file of the library created again also holds.
  *
  * A snapshot taken before Atlas recorded removed libraries lists both as live. With `replace` both
- * go to one path, and the older content would land over the newer one (issue #1164).
+ * go to one path, and the older content would land over the newer one (issue #1164). The file of
+ * the library that still exists wins; between two removed libraries the newest entry does.
  */
 export function find_superseded_files(
   files: readonly SharePointManifestEntry[],
@@ -48,16 +19,19 @@ export function find_superseded_files(
   errors: string[],
 ): ReadonlySet<SharePointManifestEntry> {
   if (routing.removed_libraries.size === 0) return new Set();
-  const placed: [SharePointManifestEntry, FilePlacement][] = [];
+  const placed = new Map<SharePointManifestEntry, WriteDestination>();
   for (const file of files) {
-    const destination = file.drive_id && resolve_entry_destination(file, routing, errors);
-    if (!destination) continue;
-    const { parent_path, file_name, backup_at } = file;
-    const from_removed = file.drive_id !== destination;
-    placed.push([
-      file,
-      { destination, path: `${parent_path}/${file_name}`, from_removed, backup_at },
-    ]);
+    const drive_id = file.drive_id && resolve_entry_destination(file, routing, errors);
+    if (!drive_id) continue;
+    placed.set(file, { drive_id, path: join_drive_path(file.parent_path, file.file_name) });
   }
-  return find_superseded_placements(placed);
+  const from_removed = (file: SharePointManifestEntry): boolean =>
+    file.drive_id !== placed.get(file)?.drive_id;
+  const contests = settle_contested_paths(placed, (contenders) =>
+    contenders.reduce((holder, file) => {
+      if (!from_removed(holder)) return holder;
+      return !from_removed(file) || file.backup_at > holder.backup_at ? file : holder;
+    }),
+  );
+  return new Set(contests.flatMap(({ losers }) => losers));
 }

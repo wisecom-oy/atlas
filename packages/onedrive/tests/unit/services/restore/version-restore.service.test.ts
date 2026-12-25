@@ -121,6 +121,24 @@ describe('OneDriveVersionRestoreService', () => {
     );
   });
 
+  it('uploads one file to a path that two files have had (issue #1226)', async () => {
+    given_versions(
+      {
+        file_id: 'new-id',
+        owner_id: OWNER_ID,
+        versions: [version({ backup_at: '2026-03-05T00:00:00.000Z' })],
+      },
+      { file_id: 'old-id', owner_id: OWNER_ID, versions: [version()] },
+    );
+
+    const result = await restore({ before: CUTOFF, placement: 'in-place' });
+
+    expect(mocks.connector.upload_small_file).toHaveBeenCalledTimes(1);
+    expect(result.restored).toEqual([expect.objectContaining({ file_id: 'new-id' })]);
+    expect(result).toMatchObject({ files_restored: 1, files_skipped: 1 });
+    expect(result.errors).toEqual([expect.stringContaining('skipped file old-id')]);
+  });
+
   it('uploads over the original path only when in-place is asked for', async () => {
     given_versions({ file_id: 'file-1', owner_id: OWNER_ID, versions: [version()] });
 
