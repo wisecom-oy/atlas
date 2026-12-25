@@ -26,7 +26,12 @@ export interface RootTask {
 export type RootOutcome =
   | { readonly kind: 'applied'; readonly thread: TeamsThread | undefined }
   | { readonly kind: 'missing' }
-  | { readonly kind: 'failed'; readonly message: string };
+  | {
+      readonly kind: 'failed';
+      readonly message: string;
+      /** False when the failure does not count against the root's retry attempts. */
+      readonly consumes_attempt: boolean;
+    };
 
 /** A root task's result, including an interrupt that stops the pass. */
 export type RootTaskOutcome = RootOutcome | { readonly kind: 'interrupted' };
@@ -48,7 +53,7 @@ export function record_root_outcome(
   outcome: RootOutcome,
 ): void {
   if (outcome.kind === 'failed') {
-    record_failure(state, channel_id, task.root_id, outcome.message);
+    record_failure(state, channel_id, task.root_id, outcome);
   } else if (outcome.kind === 'missing') {
     record_missing(state, channel_id, task);
   } else {
@@ -58,19 +63,21 @@ export function record_root_outcome(
 
 /**
  * Counts one attempt for a root that failed, 400 included: a 400 can be transient, so the root is
- * retried on later runs until its attempt budget is spent (issue #896).
+ * retried on later runs until its attempt budget is spent (issue #896). A root whose request spent
+ * its retries on 5xx answers is recorded without counting one (issue #1161).
  */
 function record_failure(
   state: RootApplyState,
   channel_id: string,
   root_id: string,
-  message: string,
+  { message, consumes_attempt }: Extract<RootOutcome, { kind: 'failed' }>,
 ): void {
   state.failed_roots = record_item_failure(state.failed_roots, {
     item_id: root_id,
     drive_id: channel_id,
     name: root_id,
     reason: message,
+    consumes_attempt,
   });
   state.errors.push(`Channel ${channel_id} root ${root_id}: ${message}`);
 }

@@ -1,4 +1,5 @@
 import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
+import type { AvailabilityProbeConnector } from '@/ports/shared/availability-probe.port';
 import type { MailboxRef } from '@/ports/shared/mailbox-ref.port';
 
 /** Raw Graph contact JSON. Kept untyped past `id` so a backup preserves every property Graph returns. */
@@ -33,7 +34,7 @@ export interface ContactFolderDelta {
  * {@link MailboxRef}, followed by the folder or contact it reads or writes. A restore builds the ref
  * from its target mailbox, never from the mailbox the snapshot was read from.
  */
-export interface ContactsConnector {
+export interface ContactsConnector extends AvailabilityProbeConnector<MailboxRef> {
   /** Lists the default Contacts folder first, then every descendant folder. */
   list_contact_folders(mailbox: MailboxRef): Promise<GraphContactFolder[]>;
 

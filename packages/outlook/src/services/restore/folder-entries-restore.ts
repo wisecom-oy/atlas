@@ -48,7 +48,8 @@ export interface FolderRestorePosition {
 
 /**
  * Restores all entries for a single folder, updating dashboard per-message. Stops at an
- * `AuthError` or `MailboxNotLicensedError` and returns it as `refusal`, with what came before.
+ * `AuthError` or `MailboxNotLicensedError` and returns it as `refusal`, with what came before. A
+ * message refused in a mailbox that accepted another write fails alone (issue #1161).
  */
 export async function restore_folder_entries(
   run: FolderRestoreScope,
@@ -63,9 +64,11 @@ export async function restore_folder_entries(
     if (is_interrupted()) break;
     try {
       const outcome = await restore_one_entry(run, target_folder_id, entry);
+      run.refusals.record_accepted_write();
       record_restored_message(tally, entry, target_folder_id, outcome);
     } catch (err) {
-      if (!record_failed_message(tally, entry, target_folder_id, err)) break;
+      const failure = run.refusals.attribute_item(err);
+      if (!record_failed_message(tally, entry, target_folder_id, failure)) break;
     }
     report_message_progress(run, position, tally, entry);
     if (tally.refusal !== undefined) break;

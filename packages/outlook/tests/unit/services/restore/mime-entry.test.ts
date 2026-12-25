@@ -248,6 +248,7 @@ describe('restore of MIME and legacy JSON entries', () => {
         manifests: [],
       },
       {
+        created: true,
         folder: await create_restore_root({
           restore_connector,
           tenant_id: 'test-tenant',

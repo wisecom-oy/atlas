@@ -1,3 +1,4 @@
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import type {
   FullSnapshotBackupTally,
   FullSnapshotBackupTarget,
@@ -92,6 +93,7 @@ export function calendar_backup_target(
 ): CalendarBackupTarget {
   return {
     names: CALENDAR_LOOP_NAMES,
+    probe_of: (mailbox) => availability_probe_of(connector, mailbox),
     store: {
       load_cursor: (ctx, mailbox_id) => cursors.load(ctx, mailbox_id),
       links_of: (cursor) => cursor.delta_link_by_calendar,

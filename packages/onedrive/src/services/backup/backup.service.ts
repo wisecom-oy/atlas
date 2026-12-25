@@ -3,6 +3,7 @@
 // SharePoint walks a site tree, then libraries within it, and has no folder scope. Unifying
 // them means a parameter per branch, which is the shape that made the copies hard to change.
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { begin_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { inject, injectable } from 'inversify';
@@ -76,6 +77,7 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
       options,
       () => this.run_backup(tenant_id, owner_id, options),
       cancelled,
+      availability_probe_of(this._connector, { tenant_id, owner_id }),
     );
   }
 

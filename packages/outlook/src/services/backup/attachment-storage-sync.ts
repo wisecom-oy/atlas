@@ -1,5 +1,6 @@
 import type { TenantContext } from '@wisecom/atlas-types';
 import { is_unrecordable_failure } from '@/services/backup/message-payload-store';
+import { attribute_item_refusal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { compute_content_digests } from '@wisecom/atlas-core/services/shared/stored-objects/content-digests';
 import { logger } from '@wisecom/atlas-core/utils/logger';
@@ -148,7 +149,8 @@ export async function flush_pending_attachments(
           append_all(message_losses, losses);
           entries[p.entry_index] = { ...entries[p.entry_index]!, attachments: att };
         }
-      } catch (err) {
+      } catch (caught) {
+        const err = await attribute_item_refusal(caught);
         if (is_unrecordable_failure(err)) throw err;
         const reason = err instanceof Error ? err.message : String(err);
         logger.warn(`Attachments for message ${p.message_id} could not be fetched: ${reason}`);
