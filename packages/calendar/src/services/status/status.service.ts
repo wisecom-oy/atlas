@@ -25,7 +25,10 @@ import {
   CALENDAR_MANIFEST_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { is_backed_up_calendar } from '@/services/shared/backed-up-calendar';
+import {
+  contain_read_only_refusal,
+  is_backed_up_calendar,
+} from '@/services/shared/backed-up-calendar';
 import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
 /**
@@ -66,7 +69,9 @@ export class CalendarStatusService implements CalendarStatusUseCase {
       const erasure = await load_owner_erasure(ctx.storage, owner);
       const resumed = state_since_erasure(erasure, latest, cursor);
       const listed = await this._connector.list_calendars(mailbox);
-      const calendars = listed.filter(is_backed_up_calendar);
+      const recorded_ids = new Set(latest.manifest?.calendars.map((c) => c.calendar_id));
+      const calendars = listed.filter((c) => is_backed_up_calendar(c, recorded_ids.has(c.id)));
+      const by_id = new Map(calendars.map((calendar) => [calendar.id, calendar]));
       const peeks = await peek_delta_containers({
         containers: calendars.map((calendar) => ({ id: calendar.id, name: calendar.display_name })),
         delta_link_by_id: resumable_container_links(
@@ -75,7 +80,9 @@ export class CalendarStatusService implements CalendarStatusUseCase {
           resumed.latest,
         ),
         fetch_delta: (calendar_id, delta_link, limit) =>
-          this._connector.fetch_event_delta(mailbox, calendar_id, delta_link, limit),
+          contain_read_only_refusal(by_id.get(calendar_id), () =>
+            this._connector.fetch_event_delta(mailbox, calendar_id, delta_link, limit),
+          ),
         item_label: 'calendar',
       });
       const previous = latest.manifest;

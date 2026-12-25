@@ -81,9 +81,10 @@ function record_of(calendar: GraphCalendar): CalendarRecord {
 }
 
 /**
- * The calendar backup target. Read-only calendars (Birthdays, read-only shares) are skipped:
- * restore could not write them back. A calendar the previous snapshot holds that the listing
- * leaves out is read directly before its events are recorded as removed (#1075).
+ * The calendar backup target. Read-only calendars (Birthdays, read-only shares) are skipped, since
+ * restore could not write them back, unless the previous snapshot holds them (#1132). A calendar
+ * the previous snapshot holds and the listing leaves out is read directly before its events are
+ * recorded as removed (#1075).
  */
 export function calendar_backup_target(
   connector: CalendarConnector,

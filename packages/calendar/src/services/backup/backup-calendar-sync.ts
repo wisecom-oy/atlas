@@ -1,5 +1,6 @@
 import type { CalendarEventEntry, GraphCalendar, GraphEventPayload } from '@wisecom/atlas-types';
 import { type EventStoreDeps, store_event_entry } from '@/services/backup/backup-event-store';
+import { contain_read_only_refusal } from '@/services/shared/backed-up-calendar';
 import { error_message } from '@/services/shared/error-message';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
@@ -89,10 +90,8 @@ export async function sync_calendar(
   base: readonly CalendarEventEntry[],
   delta_link: string | undefined,
 ): Promise<CalendarSyncResult> {
-  const delta = await deps.connector.fetch_event_delta(
-    full_snapshot_owner_ref(deps),
-    calendar.id,
-    delta_link,
+  const delta = await contain_read_only_refusal(calendar, () =>
+    deps.connector.fetch_event_delta(full_snapshot_owner_ref(deps), calendar.id, delta_link),
   );
   const full_read = delta_link === undefined || delta.reset;
   const previous_by_id = new Map(base.map((entry) => [entry.event_id, entry]));
