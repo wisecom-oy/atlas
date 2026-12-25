@@ -7,6 +7,7 @@ import type {
   SharePointFileVersionIndex,
   SharePointFileVersionIndexRepository,
   SharePointFileVersionRecord,
+  SharePointManifestRepository,
   TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
@@ -68,7 +69,10 @@ function make_mocks() {
     list_readable_by_site: vi.fn().mockResolvedValue(readable_indexes([])),
   } as unknown as SharePointFileVersionIndexRepository;
 
-  return { ctx, tenant_factory, connector, indexes };
+  // Only read for the name of a library that no longer exists.
+  const manifests = {} as unknown as SharePointManifestRepository;
+
+  return { ctx, tenant_factory, connector, indexes, manifests };
 }
 
 describe('SharePointVersionRestoreService', () => {
@@ -82,6 +86,7 @@ describe('SharePointVersionRestoreService', () => {
       mocks.connector,
       mocks.indexes,
       stub_owner_leases().leases,
+      mocks.manifests,
     );
   });
 
@@ -141,7 +146,11 @@ describe('SharePointVersionRestoreService', () => {
     expect(call?.[2]?.file_system_info).toEqual({ last_modified_at: '2026-03-01T08:15:00.000Z' });
   });
 
-  it('restores to the library the version was recorded in, without listing libraries', async () => {
+  it('restores to the library the version was recorded in, with one library listing', async () => {
+    vi.mocked(mocks.connector.list_document_libraries).mockResolvedValue([
+      { drive_id: 'drive-1', drive_name: 'Documents' },
+      { drive_id: 'drive-second', drive_name: 'Projects' },
+    ]);
     given_versions({
       file_id: 'file-1',
       site_id: SITE_ID,
@@ -152,7 +161,7 @@ describe('SharePointVersionRestoreService', () => {
 
     const [call] = vi.mocked(mocks.connector.upload_small_file).mock.calls;
     expect(call?.[0].drive_id).toBe('drive-second');
-    expect(mocks.connector.list_document_libraries).not.toHaveBeenCalled();
+    expect(mocks.connector.list_document_libraries).toHaveBeenCalledOnce();
   });
 
   it('skips a version whose stored bytes fail their checksum', async () => {

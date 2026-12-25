@@ -71,16 +71,20 @@ export function describe_unresolved_destination(
   );
 }
 
-/** Explains why the files of a library its site no longer has were skipped. */
+/**
+ * Explains why the files of a library its site no longer has were skipped. `other_site` says how
+ * the calling command puts them into another site.
+ */
 export function describe_removed_library(
   drive_id: string,
   last_name: string | undefined,
   libraries: readonly SharePointDocumentLibrary[],
+  other_site = 'restore into another site with --target-site',
 ): string {
   if (!last_name) {
     return (
-      `Library ${drive_id} no longer exists in the site, and the snapshot does not record its ` +
-      `name; its files were skipped. Restore them into another site with --target-site.`
+      `Library ${drive_id} no longer exists in the site, and its name was not recorded; its files ` +
+      `were skipped. To bring them back, ${other_site}.`
     );
   }
   const same_name = libraries.filter((lib) => fold_name(lib.drive_name) === fold_name(last_name));
@@ -91,7 +95,7 @@ export function describe_removed_library(
   const remedy =
     same_name.length > 1
       ? 'Rename all but one of them'
-      : `Create a library called "${last_name}", or restore into another site with --target-site`;
+      : `Create a library called "${last_name}", or ${other_site}`;
   return (
     `Library "${last_name}" (${drive_id}) no longer exists in the site, and ${reason}; ` +
     `its files were skipped. ${remedy}, then run the restore again.`
