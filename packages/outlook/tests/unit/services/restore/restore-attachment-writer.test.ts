@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { restore_entry_attachments } from '@/services/restore/restore-attachment-writer';
+import { read_entry_attachments } from '@/services/restore/stored-attachment-read';
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { RestoreConnector } from '@wisecom/atlas-types';
 import type { AttachmentEntry } from '@wisecom/atlas-types';
@@ -84,13 +85,12 @@ describe('restore_entry_attachments', () => {
     const att = make_attachment();
     const result = await restore_entry_attachments(
       {
-        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
       },
       'new-msg-1',
-      [att],
+      await read_entry_attachments(ctx, [att]),
     );
 
     expect(result.restored).toBe(1);
@@ -110,13 +110,12 @@ describe('restore_entry_attachments', () => {
     const att = make_attachment({ storage_key: '', checksum: '' });
     const result = await restore_entry_attachments(
       {
-        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
       },
       'new-msg-1',
-      [att],
+      await read_entry_attachments(ctx, [att]),
     );
 
     expect(result.restored).toBe(0);
@@ -135,13 +134,12 @@ describe('restore_entry_attachments', () => {
     const att = make_attachment({ storage_key: '', checksum: '', size_bytes: 0 });
     const result = await restore_entry_attachments(
       {
-        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
       },
       'new-msg-1',
-      [att],
+      await read_entry_attachments(ctx, [att]),
     );
 
     expect(result.restored).toBe(1);
@@ -163,13 +161,12 @@ describe('restore_entry_attachments', () => {
     });
     const result = await restore_entry_attachments(
       {
-        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
       },
       'new-msg-1',
-      [att],
+      await read_entry_attachments(ctx, [att]),
     );
 
     expect(result.restored).toBe(0);
@@ -184,13 +181,15 @@ describe('restore_entry_attachments', () => {
 
     const result = await restore_entry_attachments(
       {
-        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
       },
       'new-msg-1',
-      [make_attachment(), make_attachment({ attachment_id: 'att-2', name: 'photo.jpg' })],
+      await read_entry_attachments(ctx, [
+        make_attachment(),
+        make_attachment({ attachment_id: 'att-2', name: 'photo.jpg' }),
+      ]),
     );
 
     expect(result.restored).toBe(1);
@@ -206,13 +205,12 @@ describe('restore_entry_attachments', () => {
 
     await restore_entry_attachments(
       {
-        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
       },
       'msg-1',
-      [att],
+      await read_entry_attachments(ctx, [att]),
     );
 
     expect(connector.add_attachment).toHaveBeenCalledWith(
@@ -230,13 +228,12 @@ describe('restore_entry_attachments', () => {
 
     const result = await restore_entry_attachments(
       {
-        ctx,
         restore_connector: connector,
         tenant_id: 'tenant',
         target_mailbox: 'user@test.com',
       },
       'msg-1',
-      atts,
+      await read_entry_attachments(ctx, atts),
     );
 
     expect(result.restored).toBe(2);

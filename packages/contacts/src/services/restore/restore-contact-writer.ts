@@ -1,5 +1,6 @@
 import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
+import { read_content_to_restore } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 import type { ContactManifestEntry, ContactsConnector, TenantContext } from '@wisecom/atlas-types';
 
 import {
@@ -11,7 +12,7 @@ import {
   is_already_present,
   type TargetFolderContacts,
 } from '@/services/restore/target-folder-contacts';
-import { assert_checksum, read_content } from '@/services/shared/content-objects';
+import { assert_checksum } from '@/services/shared/content-objects';
 import { is_record } from '@/services/shared/json-record';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { photo_state_property, source_tag_property } from '@/services/shared/source-tag';
@@ -47,7 +48,7 @@ async function read_contact(
   ctx: TenantContext,
   entry: ContactManifestEntry,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const bytes = await read_content(ctx, entry.storage_key);
+  const bytes = await read_content_to_restore(ctx, entry.storage_key);
   assert_checksum(ctx, bytes, entry.checksum, 'Contact object');
   const parsed: unknown = JSON.parse(bytes.toString('utf8'));
   if (!is_record(parsed)) throw new Error('Contact object is not a JSON object');
@@ -81,7 +82,8 @@ function restore_payload(
  * contact is tagged with its source contact id so a rerun skips it. The photo is verified before
  * the contact is created; a bad stored photo or a failed upload still restores the contact and
  * is returned as `photo_error`. The contact then keeps its pending photo tag, and a rerun finishes
- * the photo instead of skipping the contact (see `complete_pending_photo`).
+ * the photo instead of skipping the contact (see `complete_pending_photo`). A failure of storage
+ * throws a `StorageReadFailure`, always before the contact is created.
  */
 export async function restore_entry(
   deps: RestoreWriteDeps,

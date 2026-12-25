@@ -2,9 +2,14 @@ import type { CalendarConnector, CalendarEventEntry, TenantContext } from '@wise
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
 
 import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
+import { read_content_to_restore } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
+import {
+  read_event_attachments,
+  type EventAttachmentRead,
+} from '@/services/restore/event-attachment-read';
 import { build_create_payload } from '@/services/restore/restore-event-payload';
 import { replay_recurrence_changes } from '@/services/restore/restore-recurrence';
-import { assert_checksum, read_content } from '@/services/shared/content-objects';
+import { assert_checksum } from '@/services/shared/content-objects';
 import { error_message } from '@/services/shared/error-message';
 import { is_record } from '@/services/shared/json-record';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
@@ -42,7 +47,7 @@ async function read_event(
   ctx: TenantContext,
   entry: CalendarEventEntry,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const bytes = await read_content(ctx, entry.storage_key);
+  const bytes = await read_content_to_restore(ctx, entry.storage_key);
   assert_checksum(ctx, bytes, entry.checksum, 'Event object');
   const parsed: unknown = JSON.parse(bytes.toString('utf8'));
   if (!is_record(parsed)) throw new Error('Event object is not a JSON object');
@@ -66,23 +71,29 @@ function has_follow_up_writes(
   );
 }
 
-/** Uploads every stored file attachment onto the restored event, returning one message per failure. */
+/**
+ * Uploads the file attachments read from storage onto the restored event, returning one message for
+ * each that was damaged or did not upload.
+ */
 async function restore_attachments(
   deps: RestoreWriteDeps,
-  entry: CalendarEventEntry,
+  reads: readonly EventAttachmentRead[],
   event_id: string,
 ): Promise<string[]> {
   const failures: string[] = [];
-  for (const attachment of entry.attachments ?? []) {
+  for (const read of reads) {
+    const { attachment } = read;
+    if ('error' in read) {
+      failures.push(describe_attachment_failure(attachment.name, read.error));
+      continue;
+    }
     try {
-      const content = await read_content(deps.ctx, attachment.storage_key);
-      assert_checksum(deps.ctx, content, attachment.checksum, 'Attachment');
       await deps.connector.upload_event_attachment(full_snapshot_target_ref(deps), event_id, {
         name: attachment.name,
         content_type: attachment.content_type,
         is_inline: attachment.is_inline,
         content_id: attachment.content_id,
-        content,
+        content: read.content,
       });
     } catch (err) {
       const failure = refused_item(err);
@@ -128,13 +139,14 @@ async function write_follow_up(
   deps: RestoreWriteDeps,
   entry: CalendarEventEntry,
   event: Readonly<Record<string, unknown>>,
+  attachments: readonly EventAttachmentRead[],
   event_id: string,
 ): Promise<string[]> {
   const failures = [
     ...(event['type'] === 'seriesMaster'
       ? await replay_recurrence_changes(deps, event, event_id)
       : []),
-    ...(await restore_attachments(deps, entry, event_id)),
+    ...(await restore_attachments(deps, attachments, event_id)),
   ];
   if (failures.length > 0) return failures;
   return mark_restore_complete(deps, entry.event_id, event_id);
@@ -167,6 +179,9 @@ function record_restored(
  * iCalUId, or restored completely earlier from the same source event) is skipped, so restore
  * never duplicates or overwrites. An event an earlier run left incomplete is deleted and
  * recreated. The created event carries no attendees, so nobody is notified.
+ *
+ * Everything the event needs is read from storage before the calendar is changed, so a
+ * `StorageReadFailure` leaves neither a new event without its files nor a deleted one (issue #1230).
  */
 export async function restore_entry(
   deps: RestoreWriteDeps,
@@ -179,6 +194,7 @@ export async function restore_entry(
   if (existing.source_ids.has(entry.event_id)) return { status: 'skipped' };
   if (ical_uid !== undefined && existing.ical_uids.has(ical_uid)) return { status: 'skipped' };
 
+  const attachments = await read_event_attachments(deps.ctx, entry.attachments ?? []);
   await delete_incomplete_restore(deps, entry.event_id, existing);
   const follow_up = has_follow_up_writes(entry, event);
   const tags = restore_tags_for(entry.event_id, ical_uid, follow_up ? 'pending' : 'complete');
@@ -188,6 +204,8 @@ export async function restore_entry(
     build_create_payload(event, tags),
   );
   record_restored(existing, entry.event_id, ical_uid);
-  const partial_errors = follow_up ? await write_follow_up(deps, entry, event, event_id) : [];
+  const partial_errors = follow_up
+    ? await write_follow_up(deps, entry, event, attachments, event_id)
+    : [];
   return { status: 'restored', partial_errors };
 }

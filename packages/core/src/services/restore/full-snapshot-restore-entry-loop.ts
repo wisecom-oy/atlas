@@ -13,6 +13,10 @@ import {
   type TargetListings,
 } from '@/services/shared/restore-target/target-listing-once';
 import { emit_operation_progress } from '@/services/shared/run-lifecycle/operation-progress';
+import {
+  find_storage_read_failure,
+  stop_restore_on_storage_failure,
+} from '@/services/shared/stored-objects/storage-read-failure';
 import { append_all } from '@/utils/append-all';
 
 /** What the entry loop did: entries processed, restored and skipped, and the errors it recorded. */
@@ -78,6 +82,20 @@ function is_interrupt_requested(control: OperationControlOptions): boolean {
   return control.should_interrupt?.() === true || control.abort_signal?.aborted === true;
 }
 
+/** Throws a failure that ends the run: one of storage, a refused mailbox, or a full bucket. */
+function throw_if_run_fatal(names: FullSnapshotRestoreNames, restored: number, err: unknown): void {
+  const storage_failure = find_storage_read_failure(err);
+  // A read that fails after Ctrl+C is the run stopping, like a write cut short by it.
+  if (storage_failure !== undefined && !is_active_run_cancelled()) {
+    stop_restore_on_storage_failure(
+      `${names.workload.charAt(0).toUpperCase()}${names.workload.slice(1)}`,
+      `${restored} ${names.item}(s)`,
+      storage_failure,
+    );
+  }
+  if (is_full_snapshot_run_fatal(err)) throw err;
+}
+
 /** The error line for an entry whose restore failed. */
 function failure_line(described_entry: string, err: unknown): string {
   const reason = err instanceof Error ? err.message : String(err);
@@ -86,8 +104,8 @@ function failure_line(described_entry: string, err: unknown): string {
 
 /**
  * Restores the given manifest entries in order. A failed entry is recorded and the run continues;
- * auth, licence and storage-full failures end the run, except a refusal of one entry in a mailbox
- * that accepted another write. Interruption is checked before each entry.
+ * auth, licence and storage failures end the run, except a refusal of one entry in a mailbox that
+ * accepted another write. Interruption is checked before each entry.
  */
 export async function restore_full_snapshot_entries<E, X, O extends RestoreEntryOutcome>(
   names: FullSnapshotRestoreNames,
@@ -121,7 +139,7 @@ export async function restore_full_snapshot_entries<E, X, O extends RestoreEntry
       else restored += 1;
       append_all(errors, steps.partial_error_lines(entry, outcome));
     } catch (err) {
-      if (is_full_snapshot_run_fatal(err)) throw err;
+      throw_if_run_fatal(names, restored, err);
       // A write cut short by cancellation is the run stopping. A write that landed anyway is
       // found by its source tag on the next restore (issue #673).
       if (is_active_run_cancelled()) {

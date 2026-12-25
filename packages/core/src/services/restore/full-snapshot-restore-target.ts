@@ -55,6 +55,8 @@ export interface FullSnapshotRestoreRun<M> {
 /** The names a restore uses in progress events, the lease, and its messages. */
 export interface FullSnapshotRestoreNames {
   readonly workload: FullSnapshotWorkload;
+  /** The restored item, as the count of a restore that stopped early names it: `event`. */
+  readonly item: string;
   /** Plural of the restored item, as listing errors name it: `events`, `contacts`. */
   readonly items: string;
   /** What holds the items in a mailbox: `calendar`, `folder`. */

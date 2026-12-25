@@ -8,6 +8,7 @@ import {
 } from '@wisecom/atlas-types';
 import { restore_full_snapshot_entries } from '@/services/restore/full-snapshot-restore-entry-loop';
 import { run_with_abort_signal } from '@/services/shared/graph-traffic/graph-request-context';
+import { StorageReadFailure } from '@/services/shared/stored-objects/storage-read-failure';
 import { item, item_rig, type Item } from './full-snapshot-restore-rig';
 
 const TARGETS = new Map([
@@ -94,6 +95,25 @@ describe('restore_full_snapshot_entries', () => {
 
     await expect(run_loop([item('i1'), item('i2')], {}, rig)).rejects.toBe(error);
     expect(rig.restore_entry).toHaveBeenCalledOnce();
+  });
+
+  it('ends the run with the storage error once a stored item cannot be read (issue #1230)', async () => {
+    const rig = item_rig(undefined);
+    const refused = Object.assign(new Error('Access Denied'), { name: 'AccessDenied' });
+    rig.restore_entry.mockRejectedValueOnce(new StorageReadFailure(refused));
+
+    await expect(run_loop([item('i1'), item('i2')], {}, rig)).rejects.toBe(refused);
+    expect(rig.restore_entry).toHaveBeenCalledOnce();
+  });
+
+  it('records the same error for its own item when no storage read raised it', async () => {
+    const rig = item_rig(undefined);
+    const reset = Object.assign(new Error('aborted'), { code: 'ECONNRESET' });
+    rig.restore_entry.mockRejectedValueOnce(reset);
+
+    const outcome = await run_loop([item('i1'), item('i2')], {}, rig);
+
+    expect(outcome).toMatchObject({ restored: 1, errors: ['Item i1 failed to restore: aborted'] });
   });
 
   it('stops before the next entry once an interrupt is requested', async () => {

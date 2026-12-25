@@ -1,28 +1,36 @@
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
+import {
+  read_content_to_restore,
+  throw_if_storage_read_failed,
+} from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 import type { ContactManifestEntry, TenantContext } from '@wisecom/atlas-types';
 
 import type { EntryOutcome, RestoreWriteDeps } from '@/services/restore/restore-contact-writer';
 import type { PendingPhoto } from '@/services/restore/target-folder-contacts';
-import { assert_checksum, read_content } from '@/services/shared/content-objects';
+import { assert_checksum } from '@/services/shared/content-objects';
 import { photo_state_property } from '@/services/shared/source-tag';
 
 /** The verified photo bytes, or the reason the stored photo cannot be used. */
 export type PhotoRead =
   { readonly photo: Buffer | undefined } | { readonly photo: undefined; readonly error: unknown };
 
-/** Reads and checksums the stored photo before anything is written to the mailbox. */
+/**
+ * Reads and checksums the stored photo before anything is written to the mailbox. A storage failure
+ * is thrown: it says nothing about the photo, and the contact must not be created without it.
+ */
 export async function read_photo(
   ctx: TenantContext,
   entry: ContactManifestEntry,
 ): Promise<PhotoRead> {
   if (entry.photo_storage_key === undefined) return { photo: undefined };
   try {
-    const photo = await read_content(ctx, entry.photo_storage_key);
+    const photo = await read_content_to_restore(ctx, entry.photo_storage_key);
     assert_checksum(ctx, photo, entry.photo_checksum ?? '', 'Contact photo');
     return { photo };
   } catch (err) {
+    throw_if_storage_read_failed(err);
     return { photo: undefined, error: err };
   }
 }
@@ -68,6 +76,7 @@ export async function complete_pending_photo(
   try {
     uploaded = await upload_unless_photo_exists(deps, entry, folder_id, pending);
   } catch (err) {
+    throw_if_storage_read_failed(err);
     // Nothing was accepted for this contact yet, so the loop tells its refusal from a missing grant.
     if (is_full_snapshot_run_fatal(err)) throw err;
     return { status: 'skipped', photo_error: err };

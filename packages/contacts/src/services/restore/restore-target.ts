@@ -112,7 +112,7 @@ export function contacts_restore_target(
   manifests: ContactsManifestRepository,
 ): ContactsRestoreTarget {
   return {
-    names: { workload: 'contacts', items: 'contacts', container: 'folder' },
+    names: { workload: 'contacts', item: 'contact', items: 'contacts', container: 'folder' },
     selector: { id_of: (entry) => entry.contact_id, noun: 'contact' },
     find_manifest: (ctx, mailbox_id, snapshot_id) =>
       manifests.find_by_snapshot(ctx, mailbox_id, snapshot_id),

@@ -1,3 +1,4 @@
+import { read_content_to_restore } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { ExtendedProperty, ManifestEntry } from '@wisecom/atlas-types';
 import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
@@ -85,8 +86,7 @@ export async function decrypt_and_parse_mime(
 
 /** Fetches, decrypts and checksum-verifies one entry's stored payload. */
 async function decrypt_verified_entry(ctx: TenantContext, entry: ManifestEntry): Promise<Buffer> {
-  const ciphertext = await ctx.storage.get(entry.storage_key);
-  const plaintext = ctx.decrypt(ciphertext, entry.storage_key);
+  const plaintext = await read_content_to_restore(ctx, entry.storage_key);
   assert_restored_content_matches(`message ${entry.object_id}`, plaintext, entry.checksum);
   return plaintext;
 }

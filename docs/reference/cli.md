@@ -115,7 +115,7 @@ These rules apply to Outlook, Contacts, Calendar, OneDrive, and SharePoint. Team
 | A restore or save skipped a file                      | `2`  | An archive or restore missing some files is not a success                                 |
 | Integrity failure                                     | `2`  | Content did not match its manifest checksum                                               |
 | Storage failed during a save                          | `3`  | No archive is written. Exit `4` when storage refused the read, see below                  |
-| Storage failed during a OneDrive or SharePoint restore | `3` | The files restored before it stay. Exit `4` when storage refused the read, see below      |
+| Storage failed during a restore                       | `3`  | The items restored before it stay. Exit `4` when storage refused the read, see below      |
 | First Ctrl+C                                          | `2`  | Soft interrupt, see [Stopping a run](#stopping-a-run)                                     |
 | Second Ctrl+C                                         | `130`| Immediate exit, no final report                                                           |
 
@@ -124,6 +124,7 @@ These rules apply to Outlook, Contacts, Calendar, OneDrive, and SharePoint. Team
 - **Skipped files.** `restore`, `restore-version`, and `save` count a file they cannot read, decrypt, verify, or write as skipped, and any skipped file exits `2`. That includes failures unrelated to the backup, such as a folder Graph would not create or an upload it refused, so a cron job that only checks for `0` sees the difference.
 - **A storage failure ends a save.** When storage stops answering, `save` stops at the first read it cannot complete, exits `3` with `ATLAS_STORAGE_UNAVAILABLE`, and writes no archive. An S3 `5xx` that outlasts the retries also exits `3`, and a `401` or `403` exits `4`. A file already at the output path is kept. Run the command again once storage answers.
 - **A storage failure ends a OneDrive or SharePoint restore.** `restore` and `restore-version` stop at the first read storage cannot complete, with the same exit codes as `save`, and log `restore stopped after <n> file(s) restored`. Those files stay in the target. The file being read is not created, and its upload session is deleted. The run lease cannot be released while storage is down, so a rerun within 10 minutes can exit `12` until it expires. A rerun restores every file again: into a new `/Restore-<timestamp>` folder by default, so delete the first one if you do not need it, or as suffixed copies with `--in-place --conflict rename`. A rerun of `restore-version` without `--in-place` reports each copy the first run wrote as an error, because it never overwrites one, and writes the rest.
+- **A storage failure ends an Outlook, Calendar, or Contacts restore.** The restore stops at the first read storage cannot complete, with the same exit codes, and logs `restore stopped after <n> message(s) restored`, or `event(s)` or `contact(s)`. Those items stay in the target. Atlas reads the attachments or the photo of an item before it creates the item, so the item it was reading is not created, and an outage never leaves one without them. The lease can block a rerun for up to 10 minutes here too. A Calendar or Contacts rerun skips what is already restored and continues. An Outlook rerun creates every message again, see [When storage fails during an Outlook restore](#outlook-restore-storage-failure).
 - **A damaged stored object fails only its own file.** When a OneDrive or SharePoint `restore` or `restore-version` reads an object that is missing, fails AES-GCM authentication, or decrypts to content that does not match its SHA-256 checksum, it names the file and the reason, writes nothing for that file, restores the rest, and exits `2`. `save` and `verify` report the same files. A wrong passphrase is reported differently: the data key does not unwrap, so the run stops with exit `5` before it reads the snapshot or writes anything. See [Authentication failure on an object](/troubleshooting#authentication-failure-on-an-object).
 - **Integrity failure.** A message whose decrypted bytes do not match its manifest checksum is still written, but it can no longer be confirmed as the backed-up content. The ciphertext decrypted correctly, so the manifest or the object was replaced. Run [`atlas outlook verify`](#atlas-outlook-verify) to find the scope before trusting the archive.
 
@@ -499,6 +500,16 @@ Ctrl+C stops the restore at once, including a message create or attachment uploa
 A revoked credential or an unlicensed mailbox applies to every message, so the restore stops at the first one with exit `4` and the error's Atlas code (`ATLAS_AUTH_DENIED` or `ATLAS_MAILBOX_NOT_LICENSED`). No further folder, message, or attachment is sent. The summary line still counts the messages restored before it, and they stay in the restore folder. A failure of one message, such as a `400`, fails only that message and the run exits `2`.
 
 A `403` with `ErrorAccessDenied` stops the restore the same way while the mailbox has accepted no write, because the grant is then probably missing. After the restore created its folder or a message, the same `403` fails only the message or attachment it answered. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
+
+#### When storage fails during an Outlook restore {#outlook-restore-storage-failure}
+
+```text
+[!] Outlook restore stopped after 2 message(s) restored: the backup storage could not be read.
+```
+
+The restore ends with exit `3` when storage stops answering, or `4` when it refuses the read. Atlas reads all attachments of a message before it creates the message, so an outage never leaves one in the restore folder without its attachments. A message or attachment that is missing from storage or damaged still fails alone, and the run exits `2`.
+
+An Outlook restore does not skip messages already in the target. To rerun without duplicates, delete the restore folder of the first run and restore again. With `--destination`, delete the messages the first run created there, or choose another folder.
 
 ### atlas outlook list
 

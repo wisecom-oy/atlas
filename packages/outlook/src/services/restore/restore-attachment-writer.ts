@@ -1,5 +1,4 @@
-import type { TenantContext } from '@wisecom/atlas-types';
-import type { AttachmentEntry, AttachmentKindCounts } from '@wisecom/atlas-types';
+import type { AttachmentKindCounts } from '@wisecom/atlas-types';
 import type { MimeAttachment } from '@/services/shared/mime-message-parser';
 import { WriteOutcomeUnknownError } from '@wisecom/atlas-types';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
@@ -9,13 +8,8 @@ import {
 } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
 import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
-import { attachment_content_state } from '@/services/shared/attachment-content-state';
-import {
-  target_mailbox_ref,
-  type RestoreTarget,
-  type RestoreWriteScope,
-} from '@/services/restore/mailbox-restore-run';
+import type { StoredAttachmentRead } from '@/services/restore/stored-attachment-read';
+import { target_mailbox_ref, type RestoreTarget } from '@/services/restore/mailbox-restore-run';
 
 export interface AttachmentRestoreResult {
   readonly restored: number;
@@ -43,27 +37,27 @@ interface UploadFailures {
 }
 
 /**
- * Restores all attachments for a message by decrypting from storage
- * and uploading to the newly created Graph message. An empty attachment is
+ * Uploads the attachments read from storage to the newly created Graph message.
+ * A damaged one is recorded as its own failure. An empty attachment is
  * uploaded with no bytes; one whose content the backup did not capture is
  * skipped with a warning (issue #1073).
  */
 export async function restore_entry_attachments(
-  scope: RestoreWriteScope,
+  target: RestoreTarget,
   new_message_id: string,
-  attachments: AttachmentEntry[],
+  reads: readonly StoredAttachmentRead[],
 ): Promise<AttachmentRestoreResult> {
-  const { ctx, restore_connector } = scope;
-  const mailbox = target_mailbox_ref(scope);
+  const { restore_connector } = target;
+  const mailbox = target_mailbox_ref(target);
   let restored = 0;
   let inline = 0;
   let skipped = 0;
   const failures: UploadFailures = { errors: [], outcome_unknown: [] };
   let refusal: RunFatalError | undefined;
 
-  for (const [index, att] of attachments.entries()) {
-    const state = attachment_content_state(att);
-    if (state === 'missing') {
+  for (const [index, read] of reads.entries()) {
+    const { attachment: att } = read;
+    if ('not_captured' in read) {
       logger.warn('An attachment was not restored: its content was not captured by the backup');
       logger.debug(`Attachment without captured content: ${att.attachment_id}`);
       skipped++;
@@ -71,12 +65,11 @@ export async function restore_entry_attachments(
     }
 
     try {
-      const content = state === 'empty' ? Buffer.alloc(0) : await decrypt_attachment(ctx, att);
-
+      if ('error' in read) throw read.error;
       await restore_connector.add_attachment(mailbox, new_message_id, {
         name: att.name,
         content_type: att.content_type,
-        content,
+        content: read.content,
         is_inline: att.is_inline,
         ...(att.content_id ? { content_id: att.content_id } : {}),
       });
@@ -84,7 +77,7 @@ export async function restore_entry_attachments(
       restored++;
       if (att.is_inline) inline++;
     } catch (err) {
-      const stop = record_failed_upload(failures, att.name, attachments.length - index, err);
+      const stop = record_failed_upload(failures, att.name, reads.length - index, err);
       if (stop === undefined) continue;
       refusal = stop.refusal;
       break;
@@ -211,17 +204,4 @@ function record_interrupted_upload(
  */
 function interrupted_attachments(remaining: number): string {
   return `${remaining} attachment(s) not uploaded: the run was interrupted`;
-}
-
-/**
- * Fetches and decrypts a single attachment binary from object storage.
- *
- * Verified against the manifest checksum before it is returned, so a substituted blob fails the
- * entry rather than being uploaded under another attachment's name (issue #340).
- */
-async function decrypt_attachment(ctx: TenantContext, att: AttachmentEntry): Promise<Buffer> {
-  const ciphertext = await ctx.storage.get(att.storage_key);
-  const content = ctx.decrypt(ciphertext, att.storage_key);
-  assert_restored_content_matches(`attachment "${att.name}"`, content, att.checksum);
-  return content;
 }

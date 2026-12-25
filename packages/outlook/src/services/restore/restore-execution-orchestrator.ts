@@ -27,6 +27,7 @@ import {
   attachment_shortfall_warning,
   count_attachment_kinds,
 } from '@/services/restore/restored-message-report';
+import { read_entry_attachments } from '@/services/restore/stored-attachment-read';
 import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 import { resolve_folder_paths } from '@/services/shared/recorded-folder-catalog';
 import type { RunFatalError } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
@@ -98,7 +99,10 @@ function entry_outcome(
   };
 }
 
-/** Restores a legacy Graph JSON entry, pulling attachments back from storage. */
+/**
+ * Restores a Graph JSON entry. Its attachments are read from storage first, so a message is only
+ * created once nothing but Graph can keep them from it (issue #1230).
+ */
 async function restore_json_entry(
   scope: RestoreWriteScope,
   target_folder_id: string,
@@ -106,16 +110,17 @@ async function restore_json_entry(
 ): Promise<EntryRestoreOutcome> {
   const json = await decrypt_and_parse_message(scope.ctx, entry);
   const sanitized = sanitize_message_for_restore(json, entry);
+  const expected = entry.attachments ?? [];
+  const reads = await read_entry_attachments(scope.ctx, expected);
   const new_msg_id = await scope.restore_connector.create_message(
     target_mailbox_ref(scope),
     target_folder_id,
     sanitized,
   );
 
-  const expected = entry.attachments ?? [];
   if (expected.length === 0)
     return entry_outcome(entry.object_id, new_msg_id, target_folder_id, expected);
-  const result = await restore_entry_attachments(scope, new_msg_id, expected);
+  const result = await restore_entry_attachments(scope, new_msg_id, reads);
   return entry_outcome(entry.object_id, new_msg_id, target_folder_id, expected, result);
 }
 
