@@ -190,6 +190,17 @@ async function wait_for_drain(output: Writable): Promise<void> {
   await promise;
 }
 
+/**
+ * Waits until a destroyed staged file is closed. A run can fail while the file is still being
+ * opened, and that open would create the file again after it was removed (issue #1209).
+ */
+async function wait_for_close(output: Writable): Promise<void> {
+  if (output.closed) return;
+  await new Promise<void>((resolve) => {
+    output.once('close', () => resolve());
+  });
+}
+
 async function abort_archive(
   archive: FileArchiveWriter,
   output: Writable,
@@ -202,6 +213,7 @@ async function abort_archive(
   }
   output.destroy();
   if (staging_path === undefined) return;
+  await wait_for_close(output);
   try {
     await rm(staging_path, { force: true });
   } catch (err) {
