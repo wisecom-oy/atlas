@@ -99,8 +99,37 @@ export interface ContactsTarget {
 /** The connector methods a target mailbox answers itself; the rest come from `fake_connector`. */
 type TargetMethods = Pick<
   ContactsConnector,
-  'list_folder_contacts' | 'create_contact_folder' | 'create_contact' | 'upload_contact_photo'
+  | 'list_folder_contacts'
+  | 'create_contact_folder'
+  | 'create_contact'
+  | 'upload_contact_photo'
+  | 'fetch_contact_photo'
+  | 'update_contact'
 >;
+
+/** PidTagHasAttachments as Graph spells it back: true for a contact that carries a photo. */
+const HAS_ATTACHMENTS_ID = 'Boolean 0xe1b';
+
+type ExtendedProperty = { readonly id: string; readonly value: string };
+
+function extended_properties(item: Readonly<Record<string, unknown>>): ExtendedProperty[] {
+  return (item['singleValueExtendedProperties'] as ExtendedProperty[] | undefined) ?? [];
+}
+
+/** Merges a patch the way Graph does: named extended properties change, the others stay. */
+function patched_contact(
+  contact: GraphContactPayload,
+  patch: Readonly<Record<string, unknown>>,
+): GraphContactPayload {
+  const changed = extended_properties(patch);
+  const kept = extended_properties(contact).filter((p) => !changed.some((c) => c.id === p.id));
+  return {
+    ...contact,
+    ...patch,
+    id: contact.id,
+    singleValueExtendedProperties: [...kept, ...changed],
+  };
+}
 
 /**
  * A target mailbox that starts with only its default folder (`f-default`) holding the given
@@ -114,7 +143,13 @@ export function contacts_target(existing_default: GraphContactPayload[] = []): C
   const photos: { contact_id: string; bytes: Uint8Array }[] = [];
   const created_folders: { parent: string; name: string }[] = [];
   const target_methods = recording_mailboxes<TargetMethods>(fake.mailboxes, {
-    list_folder_contacts: async (_mailbox, folder_id) => [...(contacts[folder_id] ?? [])],
+    list_folder_contacts: async (_mailbox, folder_id) =>
+      (contacts[folder_id] ?? []).map((held) => {
+        const value = String(photos.some((photo) => photo.contact_id === held.id));
+        return patched_contact(held, {
+          singleValueExtendedProperties: [{ id: HAS_ATTACHMENTS_ID, value }],
+        });
+      }),
     create_contact_folder: async (_mailbox, parent_id, name) => {
       created_folders.push({ parent: parent_id, name });
       const parent_path = fake.script.folders.find((f) => f.id === parent_id)?.path ?? [];
@@ -130,6 +165,13 @@ export function contacts_target(existing_default: GraphContactPayload[] = []): C
     },
     upload_contact_photo: async (_mailbox, _folder, contact_id, bytes) => {
       photos.push({ contact_id, bytes });
+    },
+    fetch_contact_photo: async (_mailbox, _folder, contact_id) =>
+      photos.findLast((photo) => photo.contact_id === contact_id)?.bytes,
+    update_contact: async (_mailbox, folder_id, contact_id, patch) => {
+      contacts[folder_id] = (contacts[folder_id] ?? []).map((held) =>
+        held.id === contact_id ? patched_contact(held, patch) : held,
+      );
     },
   });
   const connector: ContactsConnector = { ...fake.connector, ...target_methods };
