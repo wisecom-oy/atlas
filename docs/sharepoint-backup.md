@@ -36,7 +36,7 @@ atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering 
 | Library and folder paths        | Recorded in the snapshot                                                |
 | OneNote notebooks               | Section files and table of contents, as ordinary files ([details](#onenote-notebooks)) |
 | Subsites                        | Only with `--include-subsites`, one snapshot per subsite                |
-| Moves, renames, deletions       | Recorded as changes on the next run                                     |
+| Moves, renames, deletions | Recorded as changes on the next run, including every file below a renamed or moved folder ([details](/operations/delta-sync#renamed-and-moved-folders)) |
 | Sharing                         | Each file's and folder's own permissions, without link URLs ([details](#sharing)) |
 | Folder colours                  | Each folder's colour, captured but not restored ([details](#folder-colours)) |
 
