@@ -1,5 +1,5 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { with_graph_retry } from '@wisecom/atlas-m365-graph';
+import { keep_last_listings, with_graph_retry } from '@wisecom/atlas-m365-graph';
 import type { OneDriveDeltaItem, OneDriveDeltaResult } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { plan_delta_start, type DeltaStartPlan } from '@wisecom/atlas-drive/graph/saved-delta-link';
@@ -55,9 +55,10 @@ async function fetch_initial_delta_page(
 }
 
 /**
- * Pages one drive's delta to its end and maps every item. `reset_detected` is set by the caller
- * when Graph rejected the saved link and this is the fresh enumeration that replaces it. Throws
- * when the last page carries no `@odata.deltaLink`, because the listing then stopped early.
+ * Pages one drive's delta to its end and maps every item, each once and in the last state the
+ * listing gave it. `reset_detected` is set by the caller when Graph rejected the saved link and
+ * this is the fresh enumeration that replaces it. Throws when the last page carries no
+ * `@odata.deltaLink`, because the listing then stopped early.
  */
 export async function execute_onedrive_delta(
   client: Client,
@@ -104,7 +105,7 @@ export async function execute_onedrive_delta(
   return {
     drive_id,
     delta_link,
-    items,
+    items: keep_last_listings(items, (item) => item.item_id),
     reset_detected: reset_detected || plan.reset_detected,
     ...(plan.full_enumeration && !reset_detected ? { full_enumeration: true } : {}),
   };

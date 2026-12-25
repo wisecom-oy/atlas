@@ -81,6 +81,7 @@ export {
 export {
   create_repeated_listing_filter,
   drop_repeated_listings,
+  keep_last_listings,
 } from '@/listing/graph-listing-repeats';
 export type { ListedItemId, RepeatedListingFilter } from '@/listing/graph-listing-repeats';
 export {

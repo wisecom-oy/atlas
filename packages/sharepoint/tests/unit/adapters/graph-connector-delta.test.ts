@@ -52,6 +52,35 @@ describe('GraphSharePointConnector.fetch_delta', () => {
     expect(result.reset_detected).toBe(false);
   });
 
+  it('keeps only the last row of an item the round lists more than once (#1143)', async () => {
+    const { connector } = connector_over(({ url }) =>
+      url === CURRENT_CURSOR
+        ? {
+            value: [
+              file('a', 'old.txt'),
+              { ...file('b', 'b.txt'), deleted: {} },
+              file('c', 'c.txt'),
+            ],
+            '@odata.nextLink': PAGE_2,
+          }
+        : {
+            value: [file('b', 'b.txt'), file('a', 'new.txt')],
+            '@odata.deltaLink': NEXT_CURSOR,
+          },
+    );
+
+    const { items } = await connector.fetch_delta(
+      { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE },
+      CURRENT_CURSOR,
+    );
+
+    expect(items.map(({ item_id, file_name, deleted }) => [item_id, file_name, deleted])).toEqual([
+      ['c', 'c.txt', false],
+      ['b', 'b.txt', false],
+      ['a', 'new.txt', false],
+    ]);
+  });
+
   it('refuses a listing whose last page carries neither a nextLink nor a deltaLink (#852)', async () => {
     const { connector, calls } = connector_over(({ url }) =>
       url === CURRENT_CURSOR

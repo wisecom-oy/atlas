@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Client } from '@microsoft/microsoft-graph-client';
-import type { BackupProgressReporter, MailboxConnector, MailboxRef } from '@wisecom/atlas-types';
+import {
+  MimeUnavailableError,
+  type BackupProgressReporter,
+  type MailboxConnector,
+  type MailboxRef,
+} from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { stub_graph_client } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import type { GraphPageResponse } from '@/adapters/graph-delta-message-mapper';
@@ -79,8 +84,12 @@ function make_progress(): BackupProgressReporter {
 }
 
 /** Syncs one folder from `pages` and returns what the run would report and record. */
-async function sync_folder(pages: GraphPageResponse[]) {
-  const { connector, mime_downloads } = make_connector(pages);
+async function sync_folder(
+  pages: GraphPageResponse[],
+  fetch_mime?: MailboxConnector['fetch_mime'],
+) {
+  const { connector: graph_connector, mime_downloads } = make_connector(pages);
+  const connector = { ...graph_connector, ...(fetch_mime && { fetch_mime }) };
   const { ctx } = in_memory_tenant_context();
   const result = await sync_single_folder({
     ctx,
@@ -107,6 +116,14 @@ async function sync_folder(pages: GraphPageResponse[]) {
     deduplicated: result.deduplicated,
     captured_bytes: manifest.total_size_bytes,
     mime_downloads,
+    flags: result.entries.map((entry) => entry.flag?.status),
+    message_losses: result.message_losses,
+    folder_processed: result.folder_processed,
+    stored_payloads: await Promise.all(
+      result.entries.map(async ({ storage_key }) =>
+        ctx.decrypt(await ctx.storage.get(storage_key), storage_key).toString('utf-8'),
+      ),
+    ),
   };
 }
 
@@ -149,5 +166,63 @@ describe('a delta round that lists a message more than once (issue #894)', () =>
     expect(result.entry_ids).toEqual(['msg-2']);
     expect(result.removed_ids).toEqual(['msg-1']);
     expect(result.mime_downloads).toEqual(['msg-2']);
+  });
+});
+
+/** Issue #1143. The first copy was kept, and the saved delta link never presented the later one. */
+describe('a delta round that lists a message again after it changed (issue #1143)', () => {
+  const at = (minute: number) => `2026-03-01T10:0${minute}:00Z`;
+  const unflagged = { ...live('msg-1'), lastModifiedDateTime: at(1), isRead: false };
+  const flagged = {
+    ...unflagged,
+    lastModifiedDateTime: at(2),
+    isRead: true,
+    flag: { flagStatus: 'flagged' },
+  };
+
+  it.each([
+    { where: 'on one page', pages: [[unflagged, live('msg-2'), flagged]], downloads: 2 },
+    { where: 'on a later page', pages: [[unflagged, live('msg-2')], [flagged]], downloads: 3 },
+  ])('keeps the flag of the later copy listed $where', async ({ pages, downloads }) => {
+    const result = await sync_folder(round(...pages));
+
+    expect(result.entry_ids).toEqual(['msg-1', 'msg-2']);
+    expect(result.flags[0]).toBe('flagged');
+    expect(result.mime_downloads).toHaveLength(downloads);
+    // The message counts once, however many copies were read.
+    expect(result.stored + result.deduplicated).toBe(2);
+    expect(result.folder_processed).toBe(2);
+  });
+
+  it('stores the later copy when the JSON payload stands in for the MIME', async () => {
+    const no_mime = async () => {
+      throw new MimeUnavailableError('refused', 'ErrorMimeContentConversionFailed');
+    };
+
+    const result = await sync_folder(round([unflagged], [flagged]), no_mime);
+
+    expect(result.entry_ids).toEqual(['msg-1']);
+    expect(result.flags[0]).toBe('flagged');
+    expect(JSON.parse(result.stored_payloads[0]!)).toEqual(flagged);
+    expect(result.message_losses).toHaveLength(1);
+  });
+
+  it('keeps the copy it has when a repeat is older', async () => {
+    const result = await sync_folder(round([flagged], [unflagged]));
+
+    expect(result.flags[0]).toBe('flagged');
+    expect(result.mime_downloads).toEqual(['msg-1']);
+  });
+
+  it('keeps the last listed copy when the times do not tell which is newer', async () => {
+    const same_second = { ...flagged, lastModifiedDateTime: at(1) };
+    const { lastModifiedDateTime: _first, ...undated } = unflagged;
+    const { lastModifiedDateTime: _second, ...undated_flagged } = flagged;
+
+    const tied = await sync_folder(round([unflagged], [same_second]));
+    const untimed = await sync_folder(round([undated], [undated_flagged]));
+
+    expect(tied.flags[0]).toBe('flagged');
+    expect(untimed.flags[0]).toBe('flagged');
   });
 });
