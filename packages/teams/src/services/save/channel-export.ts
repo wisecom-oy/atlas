@@ -1,4 +1,6 @@
 import {
+  UnreadableContentError,
+  UnsupportedFormatVersionError,
   type TeamsChannelShard,
   type TeamsChannelShardRepository,
   type TenantContext,
@@ -15,8 +17,9 @@ import { by_created_at, load_saved_thread, type SavedThread } from '@/services/s
 
 /**
  * Writes the entries of one channel: each hosted file as it is read, then `messages.json` and
- * `index.html`. Returns false when the shard cannot be read: the failure goes to the tally and the
- * channel is left out of the archive.
+ * `index.html`. Returns false when the shard is damaged or was written by a newer Atlas: the failure
+ * goes to the tally and the channel is left out of the archive. Any other storage error propagates,
+ * because every later read would meet it too (issue #1139).
  */
 export async function export_channel(
   ctx: TenantContext,
@@ -33,6 +36,7 @@ export async function export_channel(
     // outgrow RAM.
     shard = await shards.load(ctx, entry.shard_key);
   } catch (err) {
+    if (!concerns_this_shard_only(err)) throw err;
     tally.errors.push(`channel ${folder}: ${error_message(err)}`);
     return false;
   }
@@ -45,6 +49,11 @@ export async function export_channel(
   );
   await write(`${directory}/index.html`, Buffer.from(render_channel_page(title, threads), 'utf8'));
   return true;
+}
+
+/** Whether the failure says something about this shard, rather than about storage as a whole. */
+function concerns_this_shard_only(err: unknown): boolean {
+  return err instanceof UnreadableContentError || err instanceof UnsupportedFormatVersionError;
 }
 
 async function load_threads(

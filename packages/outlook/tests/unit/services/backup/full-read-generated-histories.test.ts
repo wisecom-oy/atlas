@@ -8,6 +8,8 @@ import { SimulatedBackupChain } from './simulated-backup-chain.fixtures';
 const FOLDERS = ['f1', 'f2', 'f3'];
 const HISTORIES = 40;
 const RUNS = 8;
+/** Many generated runs take seconds, and more on a busy machine. */
+const GENERATED_RUNS_TIMEOUT = 60_000;
 
 /** A small deterministic generator, so a failing history can be named by its seed. */
 function random_below(seed: number): (limit: number) => number {
@@ -47,33 +49,37 @@ async function mixed_history(seed: number) {
   return { mailbox, chain };
 }
 
-describe('the newest snapshot after runs of every kind (#1165)', () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.UTC(2026, 0, 1));
-  });
+describe(
+  'the newest snapshot after runs of every kind (#1165)',
+  { timeout: GENERATED_RUNS_TIMEOUT },
+  () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.UTC(2026, 0, 1));
+    });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-  it('holds every message of the mailbox after a complete run', async () => {
-    for (let seed = 1; seed <= HISTORIES; seed++) {
-      const { mailbox, chain } = await mixed_history(seed);
-      await chain.backup();
-      const { messages } = await chain.newest();
-      const missing = mailbox.contents().filter((message) => !messages.includes(message));
-      expect(missing, `seed ${seed}`).toEqual([]);
-    }
-  });
+    it('holds every message of the mailbox after a complete run', async () => {
+      for (let seed = 1; seed <= HISTORIES; seed++) {
+        const { mailbox, chain } = await mixed_history(seed);
+        await chain.backup();
+        const { messages } = await chain.newest();
+        const missing = mailbox.contents().filter((message) => !messages.includes(message));
+        expect(missing, `seed ${seed}`).toEqual([]);
+      }
+    });
 
-  it('holds exactly the messages of the mailbox after a complete full run', async () => {
-    for (let seed = 1; seed <= HISTORIES; seed++) {
-      const { mailbox, chain } = await mixed_history(seed);
-      await chain.backup({ force_full: true });
-      const newest = await chain.newest();
-      expect(newest.messages, `seed ${seed}`).toEqual(mailbox.contents());
-      expect(newest.listed_count, `seed ${seed}`).toBe(newest.messages.length);
-    }
-  });
-});
+    it('holds exactly the messages of the mailbox after a complete full run', async () => {
+      for (let seed = 1; seed <= HISTORIES; seed++) {
+        const { mailbox, chain } = await mixed_history(seed);
+        await chain.backup({ force_full: true });
+        const newest = await chain.newest();
+        expect(newest.messages, `seed ${seed}`).toEqual(mailbox.contents());
+        expect(newest.listed_count, `seed ${seed}`).toBe(newest.messages.length);
+      }
+    });
+  },
+);

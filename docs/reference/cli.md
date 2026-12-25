@@ -231,6 +231,7 @@ error: option '-s <value>' argument 'https://...' is invalid. -s no longer means
 - Object paths use `<siteGuid>,<webGuid>`, so a SharePoint domain rename does not start a second backup history. See [SharePoint storage layout](../sharepoint-backup.md#storage-layout).
 - Commands that read existing backups (`list-snapshots`, `list-versions`, `save`, `verify`, `status`, `delete`, the source site of `restore`, and `atlas stats --site`) drop the hostname from a site ID with string handling alone. They make no Graph call, so backups of a site deleted from SharePoint stay reachable and disaster recovery works while Graph is unavailable.
 - `backup` and `restore --target-site` always look the site up through Graph, because they work on the live site.
+- An empty restore target (`-T ""`, `--target-owner ""`, `--target-site ""`) restores to the source owner or site, and the command warns that it does. With `--target-profile` it counts as missing and the command exits `1`. A whitespace-only target always exits `1`.
 
 ## atlas outlook
 
@@ -1682,7 +1683,8 @@ atlas teams save --team <team-id> -s <snapshot-id> --channel <channel-id> --outp
 | `-t, --tenant <id>`   | Override the tenant ID from config                                                        |
 
 - The command reads storage only and makes no Graph calls. See [Teams backup](../teams-backup.md#save) for the archive layout.
-- It exits `1` when a channel, message, or hosted file could not be read. It exits `2` when hosted content the backup never captured is missing from the archive, when the archive holds a channel the snapshot marks incomplete, or when Ctrl+C stopped the export. The summary lists each missing item and incomplete channel.
+- It exits `1` when a channel, message, or hosted file is missing from storage or damaged. The archive then holds everything else. It exits `2` when hosted content the backup never captured is missing from the archive, when the archive holds a channel the snapshot marks incomplete, or when Ctrl+C stopped the export. The summary lists each missing item and incomplete channel.
+- A storage outage ends the export with exit `3` and `ATLAS_STORAGE_UNAVAILABLE`, and no archive is written. An existing file at `--output` is kept.
 - An incomplete channel is one the backup failed on or captured only partly, so its messages can be missing or stale. Its `messages.json` carries `incomplete: true`, and `team.json` lists it in `incomplete_channel_ids`. See [Teams backup](../teams-backup.md#save).
 - If `--output` names an existing file, Atlas asks `Overwrite? [Y/n]` before it reads storage. Answering `n` exits `0` and leaves the file as it was. With stdin at EOF the question gets no answer, so the command exits `1` and the file is untouched. `-y` overwrites without asking, for scheduled jobs.
 
