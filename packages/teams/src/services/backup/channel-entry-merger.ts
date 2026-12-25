@@ -37,7 +37,12 @@ export function merge_channel_entries(input: ChannelMergeInput): TeamsChannelInd
   return [...current, ...removed];
 }
 
-/** Updates coverage for attempted channels and carries it forward for channels left out of this run. */
+/**
+ * Updates coverage for attempted channels and carries it forward for channels left out of this run.
+ * An interrupted channel is marked when its partial shard is new. One whose entry did not change
+ * still holds its last capture, like a channel the run never reached, so it keeps the marker it had
+ * (issue #1138).
+ */
 export function merge_incomplete_channel_ids(
   channels: readonly TeamsGraphResource[],
   records: ReadonlyMap<string, ChannelRunRecord>,
@@ -52,6 +57,7 @@ export function merge_incomplete_channel_ids(
     if (
       outcome === 'failed' ||
       outcome === 'incomplete' ||
+      (outcome === 'interrupted' && has_new_shard(record)) ||
       Object.keys(record?.output?.failed_roots ?? {}).length > 0 ||
       (outcome !== 'completed' && still_incomplete.has(id))
     ) {
@@ -59,6 +65,11 @@ export function merge_incomplete_channel_ids(
     }
   }
   return [...incomplete].sort();
+}
+
+/** Whether the snapshot takes a shard this run built, rather than the channel's previous entry. */
+function has_new_shard(record: ChannelRunRecord | undefined): boolean {
+  return record?.output !== undefined && record.output.reused_entry === undefined;
 }
 
 /**
