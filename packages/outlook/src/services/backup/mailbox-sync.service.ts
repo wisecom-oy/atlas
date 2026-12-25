@@ -1,5 +1,6 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
+import { refuse_empty_folder_filter } from '@/services/shared/folder-filter-guard';
 import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { inject, injectable } from 'inversify';
@@ -62,6 +63,7 @@ export class MailboxSyncService implements BackupUseCase {
    *
    * The run holds the mailbox's lease through mailbox discovery and all subsequent reads and writes.
    *
+   * @throws NotFoundError when the folder filter is empty or matches no folder.
    * @throws OwnerBusyError when another operation holds the mailbox's backup.
    * @throws GraphUnavailableError or ThrottledError once a Graph call has spent its retry budget.
    *   The run starts no further Graph calls, commits what it finished, then rejects (issue #881).
@@ -71,6 +73,7 @@ export class MailboxSyncService implements BackupUseCase {
     owner_id: string,
     options: SyncOptions = {},
   ): Promise<SyncResult> {
+    refuse_empty_folder_filter(options.folder_filter);
     owner_id = normalize_owner_id(owner_id);
     const cancelled = (): SyncResult => {
       finish_operation_progress(options, 'backup', 'outlook', 0, 0, true);

@@ -120,6 +120,13 @@ describe('outlook --folder arity', () => {
     expect(mock_run_backup.mock.calls[0]![3].folder_filter).toEqual(['Inbox', 'Sent Items']);
   });
 
+  // An empty list is refused, so an absent flag has to reach the backup as no filter (issue #1213).
+  it('sends no folder filter when -f is absent', async () => {
+    await program.parseAsync(['outlook', 'backup', '-m', 'user@test.com'], { from: 'user' });
+
+    expect(mock_run_backup.mock.calls[0]![3].folder_filter).toBeUndefined();
+  });
+
   it('does not consume the following flag as another folder', async () => {
     await program.parseAsync(['outlook', 'backup', '-f', 'Inbox', '-m', 'user@test.com'], {
       from: 'user',
