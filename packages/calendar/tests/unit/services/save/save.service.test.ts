@@ -1,5 +1,8 @@
 import 'reflect-metadata';
 
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { platform, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { NotFoundError, type CalendarEventEntry } from '@wisecom/atlas-types';
@@ -63,6 +66,30 @@ async function save_to_stream(service: CalendarSaveService) {
 }
 
 describe('CalendarSaveService', () => {
+  it.skipIf(platform() === 'win32')(
+    'writes an owner-only archive, or the mode the caller asks for (issue #1144)',
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'atlas-calendar-mode-'));
+      try {
+        const { service } = rig(standup_and_review);
+        const save_with = async (name: string, options: { output_mode?: number }) => {
+          const output_path = join(dir, name);
+          await service.save_snapshot('tenant-1', MAILBOX, {
+            snapshot_id: SNAPSHOT,
+            output_path,
+            ...options,
+          });
+          return (await stat(output_path)).mode & 0o777;
+        };
+
+        expect(await save_with('default.zip', {})).toBe(0o600);
+        expect(await save_with('shared.zip', { output_mode: 0o640 })).toBe(0o640);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('writes one .ics per calendar, each event as JSON, and its attachments as files', async () => {
     const { service } = rig(standup_and_review);
 

@@ -567,6 +567,7 @@ atlas outlook save -m user@example.com --start-date 2026-01-01 --end-date 2026-0
 | `--start-date <YYYY-MM-DD>`   | Include snapshots created on or after this date                        |
 | `--end-date <YYYY-MM-DD>`     | Include snapshots created on or before this date                       |
 | `--output <path>`             | Output file path (default: `Restore-<timestamp>.zip`)                  |
+| `--output-mode <octal>`       | Permissions of the archive, such as `640` (default: `600`, owner only) |
 | `--skip-verify`               | Skip SHA-256 integrity checks (faster on low-power systems)            |
 | `-y, --yes`                   | Overwrite an existing output file without asking                       |
 | `-t, --tenant <id>`           | Override the tenant ID from config                                     |
@@ -832,6 +833,7 @@ atlas contacts quarantine --key contacts/manifests/<mailbox-id>/<snapshot-id>.js
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
 | `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
+| `--output-mode <octal>`                      | save                                          | Permissions of the archive, such as `640`. Default `600`, owner only. See [exports](/security#exports-leave-the-encryption-boundary) |
 | `-y, --yes`                                  | delete, prune, save                           | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
 | `--before <date-or-age>`, `--dry-run`        | prune                                         | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                     |
 | `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
@@ -924,6 +926,7 @@ atlas calendar quarantine --key calendar/manifests/<mailbox-id>/<snapshot-id>.js
 | `--retention-days <n>`, `--lock-mode <mode>` | backup                                        | Object Lock, as for `atlas outlook backup`. `--lock-mode` requires `--retention-days`                         |
 | `--fast`                                     | verify                                        | Existence-only checks, no download or decrypt                                                                 |
 | `--output <path>`                            | save                                          | Zip file to write. Default `<workload>-<snapshot-id>-<timestamp>.zip` in the current directory               |
+| `--output-mode <octal>`                      | save                                          | Permissions of the archive, such as `640`. Default `600`, owner only. See [exports](/security#exports-leave-the-encryption-boundary) |
 | `-y, --yes`                                  | delete, prune, save                           | Skip the confirmation prompt, or on `save` overwrite an existing output file without asking                  |
 | `--before <date-or-age>`, `--dry-run`        | prune                                         | See [atlas &lt;workload&gt; prune](#atlas-workload-prune)                                                     |
 | `-t, --tenant <id>`                          | all                                           | Tenant identifier (defaults to config)                                                                        |
@@ -1109,6 +1112,7 @@ atlas onedrive save -o user@example.com -s od-snap-123 --skip-verify
 | `-s, --snapshot <id>`      | OneDrive snapshot ID (required)                |
 | `--file-filter <paths...>` | Save only specific files, by ID or path        |
 | `--output <path>`          | Output zip file path (default: auto-generated) |
+| `--output-mode <octal>`    | Permissions of the archive, such as `640` (default: `600`, owner only) |
 | `-y, --yes`                | Overwrite an existing output without asking    |
 | `--skip-verify`            | Skip SHA-256 integrity checks                  |
 | `-t, --tenant <id>`        | Override the tenant ID from config             |
@@ -1448,6 +1452,7 @@ atlas sharepoint save --site https://contoso.sharepoint.com/sites/Engineering -s
 | `-s, --snapshot <id>`      | SharePoint snapshot ID (required)               |
 | `--file-filter <paths...>` | Save only specific files, by ID or path         |
 | `--output <path>`          | Output zip file path (default: auto-generated)  |
+| `--output-mode <octal>`    | Permissions of the archive, such as `640` (default: `600`, owner only) |
 | `-y, --yes`                | Overwrite an existing output without asking     |
 | `--skip-verify`            | Skip SHA-256 integrity checks                   |
 | `-t, --tenant <id>`        | Override the tenant ID from config              |
@@ -1664,6 +1669,7 @@ atlas teams save --team <team-id> -s <snapshot-id> --channel <channel-id> --outp
 | `-s, --snapshot <id>` | Snapshot to save (required)                                                               |
 | `--channel <id>`      | Save only this channel. The archive then lists only that channel                          |
 | `--output <path>`     | Zip file to write. Default `teams-<snapshot-id>-<timestamp>.zip` in the current directory |
+| `--output-mode <octal>` | Permissions of the archive, such as `640` (default: `600`, owner only)                    |
 | `-y, --yes`           | Overwrite an existing output file without asking                                          |
 | `-t, --tenant <id>`   | Override the tenant ID from config                                                        |
 

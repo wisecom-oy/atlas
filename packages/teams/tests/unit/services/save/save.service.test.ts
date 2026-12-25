@@ -1,3 +1,6 @@
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { platform, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NotFoundError } from '@wisecom/atlas-types';
 import { TeamsSaveService } from '@/services/save/save.service';
@@ -13,6 +16,31 @@ import {
 import { read_zip_entries } from './zip-reader';
 
 describe('TeamsSaveService', () => {
+  it.skipIf(platform() === 'win32')(
+    'writes an owner-only archive, or the mode the caller asks for (issue #1144)',
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'atlas-teams-mode-'));
+      try {
+        const { bucket, index, shards } = fixture();
+        const service = build_service(index, shards, bucket);
+        const save_with = async (name: string, options: { output_mode?: number }) => {
+          const output_path = join(dir, name);
+          await service.save_snapshot(TENANT, TEAM, {
+            snapshot_id: SNAPSHOT,
+            output_path,
+            ...options,
+          });
+          return (await stat(output_path)).mode & 0o777;
+        };
+
+        expect(await save_with('default.zip', {})).toBe(0o600);
+        expect(await save_with('shared.zip', { output_mode: 0o640 })).toBe(0o640);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('writes team.json, messages.json and index.html per channel, and the hosted file', async () => {
     const { bucket, index, shards } = fixture();
     const service = build_service(index, shards, bucket);

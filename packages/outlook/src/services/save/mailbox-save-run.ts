@@ -27,6 +27,8 @@ export interface MailboxSaveRun {
   readonly snapshot_id: string;
   readonly target: ArchiveTarget;
   readonly output_path: string;
+  /** POSIX mode of the published file; owner-only when absent. */
+  readonly output_mode?: number | undefined;
   readonly skip_integrity: boolean;
   /** The archive folder path of each source folder, by folder id. */
   readonly folder_map: Map<string, string>;

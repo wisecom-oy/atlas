@@ -203,6 +203,7 @@ export class SaveService implements SaveUseCase {
         snapshot_id: save.snapshot_id,
         target: save.target,
         output_path,
+        output_mode: options.output_mode,
         skip_integrity,
         folder_map,
         dashboard,
