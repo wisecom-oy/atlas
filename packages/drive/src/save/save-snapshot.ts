@@ -129,7 +129,7 @@ async function write_drive_snapshot_to_archive(
   options: FileSaveOptions,
 ): Promise<FileSaveResult> {
   const skip_integrity = options.skip_integrity_check ?? false;
-  const file_archive = create_file_archive(target);
+  const file_archive = create_file_archive(target, { file_mode: options.output_mode });
   const { archive, promise, publish, abort } = file_archive;
 
   try {

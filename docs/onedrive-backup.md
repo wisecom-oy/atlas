@@ -159,6 +159,7 @@ Writes a snapshot to a local zip archive instead of uploading to Microsoft 365. 
 | `-s, --snapshot <id>`      | Snapshot to save from                    | Required       |
 | `--file-filter <paths...>` | Save only the given files, by ID or path | All files      |
 | `--output <path>`          | Output zip file path                     | Auto-generated |
+| `--output-mode <octal>`    | Permissions of the archive, such as `640` | `600`, owner only |
 | `-y, --yes`                | Overwrite existing output, no prompt     | `false`        |
 | `--skip-verify`            | Skip SHA-256 checks while saving         | `false`        |
 | `-t, --tenant <id>`        | Tenant identifier                        | Config default |

@@ -34,6 +34,7 @@ export interface OutlookSaveOptions {
   startDate?: string;
   endDate?: string;
   output?: string;
+  outputMode?: number;
   skipVerify?: boolean;
   includeRecoverableItems?: boolean;
   yes?: boolean;
@@ -135,6 +136,7 @@ function build_save_options(options: OutlookSaveOptions): SaveOptions {
     ...(options.folder && { folder_name: options.folder }),
     ...(options.message && { message_ref: options.message }),
     ...(options.output && { output_path: options.output }),
+    ...(options.outputMode !== undefined && { output_mode: options.outputMode }),
     ...(options.skipVerify && { skip_integrity_check: true }),
     ...(options.includeRecoverableItems && { include_recoverable_items: true }),
     ...(options.startDate && { start_date: parse_date(options.startDate, '--start-date') }),

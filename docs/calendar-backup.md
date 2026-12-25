@@ -300,6 +300,7 @@ atlas calendar save -m <object-id> -s cal-snap-123 --output calendar.zip
 | `-m, --mailbox <email or id>` | Mailbox                                     | Required                                 |
 | `-s, --snapshot <id>`         | Snapshot to save                            | Required                                 |
 | `--output <path>`             | Zip file to write                           | `calendar-<snapshot-id>-<timestamp>.zip` |
+| `--output-mode <octal>`       | Permissions of the archive, such as `640`   | `600`, owner only                        |
 | `-y, --yes`                   | Overwrite an existing output without asking | `false`                                  |
 | `-t, --tenant <id>`           | Tenant identifier                           | Config default                           |
 

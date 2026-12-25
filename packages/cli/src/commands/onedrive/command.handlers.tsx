@@ -85,6 +85,7 @@ export interface OneDriveSaveCommandOptions extends OneDriveTenantOptions {
   snapshot: string;
   fileFilter?: string[];
   output?: string;
+  outputMode?: number;
   skipVerify?: boolean;
   yes?: boolean;
 }
@@ -240,6 +241,7 @@ export async function execute_onedrive_save(
     snapshot_id: options.snapshot,
     ...(options.fileFilter ? { file_filter: options.fileFilter } : {}),
     ...(options.output ? { output_path: options.output } : {}),
+    ...(options.outputMode === undefined ? {} : { output_mode: options.outputMode }),
     ...(options.skipVerify ? { skip_integrity_check: true } : {}),
   });
 

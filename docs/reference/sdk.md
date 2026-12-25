@@ -538,6 +538,7 @@ if (result.integrityFailures.length > 0) console.warn(result.integrityFailures);
 | `messageRef`              | `string`   | Save one message by index or ID. `save` only                                         |
 | `startDate`, `endDate`    | `Date`     | Include snapshots on or after, and on or before, these dates                         |
 | `outputPath`              | `string`   | Output zip path. Default `Restore-<timestamp>.zip`                                   |
+| `outputMode`              | `number`   | POSIX mode of the archive, such as `0o640`. Default `0o600`, owner only. See [File mode](#file-mode) |
 | `output`                  | `Writable` | Stream the archive here instead of a file. See [Streaming exports](#streaming-exports) |
 | `skipIntegrityCheck`      | `boolean`  | Skip the SHA-256 check of each object. Default `false`                               |
 | `includeRecoverableItems` | `boolean`  | Also export entries captured from Recoverable Items                                  |
@@ -888,7 +889,7 @@ Pass either `fileRef` with `versionId`, or `before`. The result has `filesRestor
 await atlas.sharepoint.save(site, { snapshotId: 'sp-snap-123', outputPath: 'site.zip' });
 ```
 
-Options: `snapshotId` (required), `fileFilter`, `outputPath`, `output` (see [Streaming exports](#streaming-exports)), `skipIntegrityCheck`, `onProgress`, `signal`. The result has `snapshotId`, `filesSaved`, `filesSkipped`, `errors`, `integrityFailures`, `outputPath`, `totalBytes`, `interrupted`, `unreadableKeys`, and `unmatchedFileFilters`. `fileFilter` behaves as on restore.
+Options: `snapshotId` (required), `fileFilter`, `outputPath`, `outputMode` (see [File mode](#file-mode)), `output` (see [Streaming exports](#streaming-exports)), `skipIntegrityCheck`, `onProgress`, `signal`. The result has `snapshotId`, `filesSaved`, `filesSkipped`, `errors`, `integrityFailures`, `outputPath`, `totalBytes`, `interrupted`, `unreadableKeys`, and `unmatchedFileFilters`. `fileFilter` behaves as on restore.
 
 ### Drive listings and item metadata
 
@@ -1037,7 +1038,7 @@ The instance `tenantId` must be a GUID, not a domain, or `backup` throws `Config
 - `outcome` is `completed`, `incomplete`, `interrupted`, `failed`, or `not_started`. `readMode` is `full` or `delta`.
 - Each `processing` progress event of a Teams backup carries `etaMs`, the estimated time left.
 - `verify` takes `fast` to check existence only. Its result has `snapshotId`, `totalChecked`, `passed`, `failedStorageKeys`, `missingStorageKeys`, `unsupportedStorageKeys`, and `interrupted`.
-- `save` takes `snapshotId` (required), `channelId` to export one channel, and `outputPath` or `output`. Its result has `channelsSaved`, `messagesSaved`, `imagesInlined`, `hostedFiles`, `hostedMissing` (hosted contents the backup never captured), `incompleteChannelIds` (channels in the archive that the snapshot marks failed or partly captured), `errors`, `outputPath`, `totalBytes`, and `interrupted`.
+- `save` takes `snapshotId` (required), `channelId` to export one channel, and `outputPath` (with an optional `outputMode`, see [File mode](#file-mode)) or `output`. Its result has `channelsSaved`, `messagesSaved`, `imagesInlined`, `hostedFiles`, `hostedMissing` (hosted contents the backup never captured), `incompleteChannelIds` (channels in the archive that the snapshot marks failed or partly captured), `errors`, `outputPath`, `totalBytes`, and `interrupted`.
 - `status()` returns per team `teamId`, `teamDisplayName`, `lastBackupAt`, `lastSnapshotId`, `totalChannels`, `failedRootCount` and `pendingRecheckCount` (the `Failed roots` and `Pending rechecks` columns of `atlas teams status`), and the damaged-object lists described in [Damaged stored objects](#damaged-stored-objects).
 
 See [Teams backup](../teams-backup.md#backup) for what each counter means and [Pacing](../teams-backup.md#pacing) for running many teams.
@@ -1075,7 +1076,7 @@ await atlas.contacts.restore('user@example.com', { snapshotId: run.snapshot!.sna
 - A target folder whose contacts cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - `verify` takes `fast` and returns the same fields as [`outlook.verify`](#outlook-verify).
 - `getStats` returns `ownerId`, `snapshotCount`, `firstBackupAt` and `latestBackupAt` (ISO strings, absent when never backed up), `latestSnapshotId`, `totalContacts`, `totalSizeBytes`, `photoCount`, `photoSizeBytes`, `folders` (`folderId`, `folderName`, `contactCount`, `totalSizeBytes`, `photoCount`, `photoSizeBytes`), `monthlyBreakdown` (`month`, `snapshotCount`, `contactCount`, `sizeBytes`), and `aggregationUs`. The totals describe the newest snapshot and each month row the newest snapshot of that month, since every snapshot holds every contact. It reads the summary index and the newest manifest. It rejects with `UnreadableObjectsError` when either a manifest without a summary row or the newest manifest is damaged, and with `NotFoundError` when the newest manifest is removed while it reads. See [Calendar and Contacts statistics](/reference/cli#calendar-and-contacts-statistics).
-- `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors` (one line per contact or photo left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Contacts backup](/contacts-backup#save) for the archive layout.
+- `save` options: `snapshotId` (required), `outputPath` (with an optional `outputMode`, see [File mode](#file-mode)) or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors` (one line per contact or photo left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Contacts backup](/contacts-backup#save) for the archive layout.
 
 See [Contacts backup](/contacts-backup) for the storage layout and restore behaviour.
 
@@ -1124,7 +1125,7 @@ if (result.unmatchedEventIds?.length) console.warn(result.unmatchedEventIds);
 ```
 - A target calendar whose events cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - Restore never sends meeting invitations: restored events carry no attendees, and the attendee list is written into the event body. See [why attendees are not re-invited](/calendar-backup#why-attendees-are-not-re-invited).
-- `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings` (what the `.ics` files could not express; the stored JSON holds it), `errors` (one line per event or attachment left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Calendar backup](/calendar-backup#save) for the archive layout.
+- `save` options: `snapshotId` (required), `outputPath` (with an optional `outputMode`, see [File mode](#file-mode)) or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings` (what the `.ics` files could not express; the stored JSON holds it), `errors` (one line per event or attachment left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Calendar backup](/calendar-backup#save) for the archive layout.
 
 See [Calendar backup](/calendar-backup) for the storage layout and restore behaviour.
 
@@ -1493,6 +1494,20 @@ const result = await atlas.outlook.backup('user@example.com', {
 
 Both return `interrupted: true` and keep the snapshot written so far. `hardStopSignal` trades re-reading one folder for a faster exit; use it when the deadline matters more than the lost work. OneDrive and SharePoint need no escalation signal.
 
+## File mode
+
+A `save` to `outputPath` creates the archive with mode `0600`, so only the account that runs Atlas can read it. Pass `outputMode` to share it:
+
+```ts
+await atlas.contacts.save('user@example.com', {
+  snapshotId,
+  outputPath: '/srv/exports/contacts.zip',
+  outputMode: 0o640, // owner writes, group reads
+});
+```
+
+The umask does not change `outputMode`. A value outside `0` to `0o777` is rejected with `ConfigError`, which catches decimal `640`. An archive that replaces an existing file does not keep that file's mode. `outputMode` has no effect on Windows, where the directory's access control list decides. See [Exports leave the encryption boundary](/security#exports-leave-the-encryption-boundary).
+
 ## Streaming exports
 
 Every `save`, and Outlook `saveMailbox`, accepts an `output` stream instead of `outputPath`. The archive goes straight to its consumer and is never staged on local disk. Use it on read-only or ephemeral filesystems, and for exports large enough that writing them twice costs real time.
@@ -1539,6 +1554,7 @@ Any Node.js `Writable` works: an HTTP response, an upload stream, or a compresso
 | Failed run                          | The stream is destroyed, not ended, including failures during setup before any bytes are written           |
 | Interrupted run                     | The stream is destroyed without finalizing the archive. The result reports `interrupted: true`             |
 | `output` together with `outputPath` | Rejected with `ConfigError`. Atlas writes one archive, and dropping either value would lose the export     |
+| `output` together with `outputMode` | Rejected with `ConfigError`. A stream has no file mode                                                     |
 | The consumer disconnects            | See [When the consumer disconnects](#when-the-consumer-disconnects)                                       |
 
 A destroyed stream is deliberate: ending it would hand the consumer a short archive that opens like a complete one. Over HTTP the client sees the transfer break, so treat a body without a completed request as a failed export. Headers are already sent, so the status code cannot report the failure. Check the result, or its absence, on the server.
