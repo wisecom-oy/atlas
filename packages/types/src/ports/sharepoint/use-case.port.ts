@@ -1,6 +1,7 @@
 import type { DrivePermissionListing } from '@/ports/drive/permission-listing.port';
 import type {
   SharePointFileVersionRecord,
+  SharePointManifestEntry,
   SharePointSnapshotManifest,
 } from '@/domain/sharepoint/manifest';
 import type { SharePointSnapshotSummary } from '@/domain/shared/snapshot-summary';
@@ -131,6 +132,19 @@ export interface SharePointCatalogUseCase {
     tenant_id: string,
     site_id: string,
   ): Promise<SharePointSnapshotSummary[]>;
+
+  /**
+   * Yields the live items a snapshot holds, `page_size` at a time: the newest entry of each file
+   * and folder, merged from the snapshot and every older one of the site.
+   *
+   * @throws NotFoundError when the site has no such snapshot.
+   */
+  list_sharepoint_snapshot_items(
+    tenant_id: string,
+    site_id: string,
+    snapshot_id: string,
+    page_size: number,
+  ): AsyncGenerator<SharePointManifestEntry[]>;
 
   /** Lists all version records for a specific file. */
   list_sharepoint_file_versions(

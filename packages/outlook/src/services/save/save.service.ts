@@ -4,7 +4,7 @@ import { inject, injectable } from 'inversify';
 import type { TenantContextFactory } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
 import type { MailboxConnector } from '@wisecom/atlas-types';
-import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
+import type { MailFolder, ManifestEntry } from '@wisecom/atlas-types';
 import type { SaveUseCase, SaveResult, SaveOptions } from '@wisecom/atlas-types';
 import {
   group_entries_by_folder,
@@ -74,7 +74,7 @@ export class SaveService implements SaveUseCase {
       }
       const ctx = await this._tenant_factory.create_readonly(tenant_id);
       try {
-        const { owner_id, entries, manifests } = await resolve_snapshot_entries(
+        const { owner_id, entries, recorded_folders } = await resolve_snapshot_entries(
           ctx,
           this._manifests,
           this._connector,
@@ -89,7 +89,7 @@ export class SaveService implements SaveUseCase {
         return await this.save_batch(
           { ctx, tenant_id, owner_id, snapshot_id, options, target, output_path },
           entries,
-          manifests,
+          recorded_folders,
         );
       } finally {
         ctx.destroy();
@@ -128,9 +128,9 @@ export class SaveService implements SaveUseCase {
       const ctx = await this._tenant_factory.create_readonly(tenant_id);
       try {
         const {
-          manifests,
+          snapshot_count,
           entries: filtered,
-          folder_manifests,
+          recorded_folders,
         } = await resolve_mailbox_entries(
           ctx,
           this._manifests,
@@ -138,7 +138,7 @@ export class SaveService implements SaveUseCase {
           { tenant_id, owner_id },
           options,
         );
-        if (manifests.length === 0) {
+        if (snapshot_count === 0) {
           logger.warn('No snapshots found for this mailbox in the given date range');
           return await this.finish_empty_result('mailbox', options, target);
         }
@@ -147,14 +147,12 @@ export class SaveService implements SaveUseCase {
           return await this.finish_empty_result('mailbox', options, target);
         }
 
-        logger.info(
-          `Aggregated ${manifests.length} snapshots -- ${filtered.length} unique messages`,
-        );
+        logger.info(`Aggregated ${snapshot_count} snapshots -- ${filtered.length} unique messages`);
 
         return await this.save_batch(
           { ctx, tenant_id, owner_id, snapshot_id: 'mailbox', options, target, output_path },
           filtered,
-          folder_manifests,
+          recorded_folders,
         );
       } finally {
         ctx.destroy();
@@ -168,13 +166,18 @@ export class SaveService implements SaveUseCase {
   private async save_batch(
     save: MailboxSaveScope,
     entries: ManifestEntry[],
-    manifests: readonly Manifest[],
+    recorded_folders: readonly MailFolder[],
   ): Promise<SaveResult> {
     const { ctx, options, output_path } = save;
     // Backfilled first, so the folder map knows every folder it must name.
     await backfill_missing_folder_ids(ctx, entries);
     const folder_map = await resolve_folder_paths(
-      { connector: this._connector, tenant_id: save.tenant_id, owner_id: save.owner_id, manifests },
+      {
+        connector: this._connector,
+        tenant_id: save.tenant_id,
+        owner_id: save.owner_id,
+        recorded_folders,
+      },
       entries,
     );
 

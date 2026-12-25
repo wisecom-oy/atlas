@@ -1,7 +1,10 @@
 import type { Container } from 'inversify';
 import type { OneDriveApi } from '@wisecom/atlas-types';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
-import { with_camelized_partial_result } from '@/rejection-results/partial-listing';
+import {
+  read_camelized_manifests,
+  with_camelized_partial_result,
+} from '@/rejection-results/partial-listing';
 import { adapt_required_operation_options } from '@/operation-inputs/operation-options';
 import { adapt_prune_options } from '@/operation-inputs/snapshot-prune-options';
 import {
@@ -10,6 +13,7 @@ import {
 } from '@/namespaces/onedrive/onedrive-api-scope';
 import { build_onedrive_backup_api } from '@/namespaces/onedrive/onedrive-backup-api';
 import { build_onedrive_restore_api } from '@/namespaces/onedrive/onedrive-restore-api';
+import { read_item_pages } from '@/namespaces/snapshot-item-pages';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
 
 /** Builds the OneDriveApi sub-namespace from the DI container. */
@@ -48,16 +52,18 @@ function build_onedrive_catalog_api(
   scope: OneDriveApiScope,
 ): Pick<
   OneDriveApi,
-  'listSnapshots' | 'listSnapshotSummaries' | 'listFileVersions' | 'listPermissions'
+  | 'listSnapshots'
+  | 'listSnapshotSummaries'
+  | 'listSnapshotItems'
+  | 'listFileVersions'
+  | 'listPermissions'
 > {
   const { tenant_id, catalog, resolve_stored_owner_id } = scope;
   return {
     async listSnapshots(owner_input) {
       const resolved_id = await resolve_stored_owner_id(owner_input);
-      return camelize(
-        await with_camelized_partial_result(() =>
-          catalog.list_onedrive_snapshots(tenant_id, resolved_id),
-        ),
+      return read_camelized_manifests(() =>
+        catalog.list_onedrive_snapshots(tenant_id, resolved_id),
       );
     },
     async listSnapshotSummaries(owner_input) {
@@ -67,6 +73,12 @@ function build_onedrive_catalog_api(
           catalog.list_onedrive_snapshot_summaries(tenant_id, resolved_id),
         ),
       );
+    },
+    listSnapshotItems(owner_input, snapshot_id, options) {
+      return read_item_pages(options, 'onedrive.listSnapshotItems', async (page_size) => {
+        const owner_id = await resolve_stored_owner_id(owner_input);
+        return catalog.list_onedrive_snapshot_items(tenant_id, owner_id, snapshot_id, page_size);
+      });
     },
     async listFileVersions(owner_input, file_ref) {
       const owner_id = await resolve_stored_owner_id(owner_input);

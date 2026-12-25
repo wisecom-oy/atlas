@@ -245,7 +245,7 @@ describe('restore of MIME and legacy JSON entries', () => {
         target_mailbox: 'target@corp.example.com',
         snapshot_id: 'snap-1',
         entry: MIME_ENTRY,
-        manifests: [],
+        recorded_folders: [],
       },
       {
         created: true,

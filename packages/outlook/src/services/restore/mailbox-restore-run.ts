@@ -1,7 +1,7 @@
 import type {
   MailboxConnector,
   MailboxRef,
-  Manifest,
+  MailFolder,
   ManifestEntry,
   OperationControlOptions,
   RestoreConnector,
@@ -70,7 +70,7 @@ export interface SingleMessageRestoreRun extends MailboxRestoreScope {
   readonly connector: MailboxConnector;
   readonly restore_connector: RestoreConnector;
   readonly entry: ManifestEntry;
-  readonly manifests: readonly Manifest[];
+  readonly recorded_folders: readonly MailFolder[];
 }
 
 /**

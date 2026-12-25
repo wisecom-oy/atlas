@@ -1,5 +1,6 @@
 import type {
   OneDriveFileVersionRecord,
+  OneDriveManifestEntry,
   OneDriveSnapshotManifest,
 } from '@/domain/onedrive/manifest';
 import type { OneDriveSnapshotSummary } from '@/domain/shared/snapshot-summary';
@@ -99,6 +100,19 @@ export interface OneDriveCatalogUseCase {
     tenant_id: string,
     owner_id: string,
   ): Promise<OneDriveSnapshotSummary[]>;
+
+  /**
+   * Yields the live items a snapshot holds, `page_size` at a time: the newest entry of each file
+   * and folder, merged from the snapshot and every older one of the owner.
+   *
+   * @throws NotFoundError when the owner has no such snapshot.
+   */
+  list_onedrive_snapshot_items(
+    tenant_id: string,
+    owner_id: string,
+    snapshot_id: string,
+    page_size: number,
+  ): AsyncGenerator<OneDriveManifestEntry[]>;
 
   /** Lists all version records for a specific file. */
   list_onedrive_file_versions(

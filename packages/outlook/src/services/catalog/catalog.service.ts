@@ -16,12 +16,13 @@ import {
 } from '@wisecom/atlas-types';
 import {
   find_indexed_message,
-  load_snapshot_chain,
+  fold_snapshot_chain,
   message_index_of,
   resolve_message_ref,
+  type FoldedSnapshotChain,
 } from '@/services/shared/manifest-chain';
+import { drain_in_pages } from '@wisecom/atlas-core/services/shared/snapshot-manifests/item-pages';
 import { return_or_raise_partial } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
-import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
 import { build_mailbox_summaries } from '@/services/catalog/mailbox-summary-builder';
 import { count_objects_by_snapshot } from '@/services/catalog/snapshot-object-count';
 
@@ -92,6 +93,21 @@ export class CatalogService implements CatalogUseCase {
     }
   }
 
+  /**
+   * Yields the messages a snapshot's folded chain holds, `page_size` at a time. The chain is read
+   * and folded before the first page, so one that cannot be resolved rejects there.
+   *
+   * @throws NotFoundError when no snapshot has this ID.
+   * @throws UnreadableObjectsError when a manifest the chain may need is damaged or missing.
+   */
+  async *list_snapshot_items(
+    tenant_id: string,
+    snapshot_id: string,
+    page_size: number,
+  ): AsyncGenerator<ManifestEntry[]> {
+    yield* drain_in_pages(await this.live_entries(tenant_id, snapshot_id), page_size);
+  }
+
   /** Loads and returns one manifest by snapshot ID. */
   async get_snapshot_detail(tenant_id: string, snapshot_id: string): Promise<Manifest | undefined> {
     const ctx = await this._tenant_factory.create_readonly(tenant_id);
@@ -133,6 +149,16 @@ export class CatalogService implements CatalogUseCase {
     }
   }
 
+  /** Folds the chain to its entries alone, so nothing else keeps a page alive once yielded. */
+  private async live_entries(tenant_id: string, snapshot_id: string): Promise<ManifestEntry[]> {
+    const ctx = await this._tenant_factory.create_readonly(tenant_id);
+    try {
+      return (await fold_snapshot_chain(this._manifests, ctx, snapshot_id)).entries;
+    } finally {
+      ctx.destroy();
+    }
+  }
+
   /** Resolves a message in the snapshot's chain; undefined when the snapshot or message is absent. */
   private async resolve_entry(
     ctx: TenantContext,
@@ -144,14 +170,14 @@ export class CatalogService implements CatalogUseCase {
       const target = await this._manifests.find_by_snapshot(ctx, snapshot_id);
       return target ? find_indexed_message(target, index) : undefined;
     }
-    let chain: Manifest[];
+    let chain: FoldedSnapshotChain;
     try {
-      chain = await load_snapshot_chain(this._manifests, ctx, snapshot_id);
+      chain = await fold_snapshot_chain(this._manifests, ctx, snapshot_id);
     } catch (error) {
       if (error instanceof NotFoundError) return undefined;
       throw error;
     }
-    return resolve_message_ref(chain[0]!, merge_snapshot_entries(chain), ref);
+    return resolve_message_ref(chain.target, chain.entries, ref);
   }
 }
 

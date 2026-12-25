@@ -145,7 +145,7 @@ async function restore_mime_entry(
 /**
  * Restores a single message with its attachments under an opened restore root. No dashboard
  * needed. Writes go through `root.connector`, so a chosen destination also reuses the source
- * folder levels beneath it. `run.manifests` name the source folder as the backup recorded it.
+ * folder levels beneath it. `run.recorded_folders` name the source folder as the backup recorded it.
  */
 export async function restore_single_message(
   run: SingleMessageRestore,
@@ -160,7 +160,7 @@ export async function restore_single_message(
       connector: run.connector,
       tenant_id: run.tenant_id,
       owner_id: run.source_mailbox,
-      manifests: run.manifests,
+      recorded_folders: run.recorded_folders,
     },
     named,
   );

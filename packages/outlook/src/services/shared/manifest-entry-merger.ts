@@ -2,14 +2,14 @@ import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
 import { SnapshotChainMerge } from '@/services/shared/snapshot-chain-merge';
 
 /**
- * Filters manifests to those whose created_at falls within the date range.
+ * Filters manifests, or their summary rows, to those whose created_at falls within the date range.
  * Both boundaries are inclusive. Undefined means unbounded.
  */
-export function filter_manifests_by_date(
-  manifests: Manifest[],
+export function filter_manifests_by_date<T extends Pick<Manifest, 'created_at'>>(
+  manifests: readonly T[],
   start_date?: Date,
   end_date?: Date,
-): Manifest[] {
+): T[] {
   return manifests.filter((m) => {
     const ts = m.created_at.getTime();
     if (start_date && ts < start_date.getTime()) return false;

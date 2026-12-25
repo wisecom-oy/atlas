@@ -9,8 +9,7 @@ import type {
   VerificationUseCase,
 } from '@wisecom/atlas-types';
 import { TENANT_CONTEXT_FACTORY_TOKEN, MANIFEST_REPOSITORY_TOKEN } from '@wisecom/atlas-types';
-import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
-import { load_snapshot_chain } from '@/services/shared/manifest-chain';
+import { fold_snapshot_chain } from '@/services/shared/manifest-chain';
 import { attachment_content_state } from '@/services/shared/attachment-content-state';
 import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/concurrency-semaphore';
 import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
@@ -68,8 +67,11 @@ export class VerificationService implements VerificationUseCase {
     }
     const ctx = await this._tenant_factory.create_readonly(tenant_id);
     try {
-      const chain = await load_snapshot_chain(this._manifests, ctx, snapshot_id);
-      const entries = merge_snapshot_entries(chain);
+      const { entries, manifest_count } = await fold_snapshot_chain(
+        this._manifests,
+        ctx,
+        snapshot_id,
+      );
       const { items, unverifiable } = collect_check_items(entries);
       emit_operation_progress(options, {
         operation: 'verify',
@@ -94,7 +96,7 @@ export class VerificationService implements VerificationUseCase {
         failed,
         unverifiable,
         interrupted,
-        manifests_in_chain: chain.length,
+        manifests_in_chain: manifest_count,
       };
     } finally {
       ctx.destroy();

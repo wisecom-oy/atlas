@@ -2,7 +2,10 @@ import type { Container } from 'inversify';
 import type { OutlookApi } from '@wisecom/atlas-types';
 import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { camelize, snakeize } from '@wisecom/atlas-types/public/case-convert';
-import { with_camelized_partial_result } from '@/rejection-results/partial-listing';
+import {
+  read_camelized_manifests,
+  with_camelized_partial_result,
+} from '@/rejection-results/partial-listing';
 import { adapt_operation_options } from '@/operation-inputs/operation-options';
 import { adapt_prune_options } from '@/operation-inputs/snapshot-prune-options';
 import {
@@ -15,6 +18,7 @@ import {
   refuse_blank_snapshot_message_ref,
   refuse_mailbox_message_ref,
 } from '@/namespaces/outlook/outlook-message-ref-guard';
+import { read_item_pages } from '@/namespaces/snapshot-item-pages';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
 
 /** Builds the OutlookApi sub-namespace from the DI container. */
@@ -61,7 +65,12 @@ function build_outlook_catalog_api(
   scope: OutlookApiScope,
 ): Pick<
   OutlookApi,
-  'listMailboxes' | 'listSnapshots' | 'listSnapshotSummaries' | 'getSnapshotDetail' | 'readMessage'
+  | 'listMailboxes'
+  | 'listSnapshots'
+  | 'listSnapshotSummaries'
+  | 'listSnapshotItems'
+  | 'getSnapshotDetail'
+  | 'readMessage'
 > {
   const { tenant_id, catalog, resolve_stored_object_id } = scope;
   return {
@@ -70,9 +79,7 @@ function build_outlook_catalog_api(
     },
     async listSnapshots(mailbox) {
       const mailbox_id = await resolve_stored_object_id(mailbox);
-      return camelize(
-        await with_camelized_partial_result(() => catalog.list_snapshots(tenant_id, mailbox_id)),
-      );
+      return read_camelized_manifests(() => catalog.list_snapshots(tenant_id, mailbox_id));
     },
     async listSnapshotSummaries(mailbox) {
       const mailbox_id = await resolve_stored_object_id(mailbox);
@@ -80,6 +87,11 @@ function build_outlook_catalog_api(
         await with_camelized_partial_result(() =>
           catalog.list_snapshot_summaries(tenant_id, mailbox_id),
         ),
+      );
+    },
+    listSnapshotItems(snapshot_id, options) {
+      return read_item_pages(options, 'outlook.listSnapshotItems', (page_size) =>
+        catalog.list_snapshot_items(tenant_id, snapshot_id, page_size),
       );
     },
     async getSnapshotDetail(snapshot_id) {

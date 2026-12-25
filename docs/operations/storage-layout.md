@@ -349,6 +349,8 @@ Tenant-wide reads discover owners from the bucket using a delimiter and reconcil
 
 A stale summary therefore costs reads, never a wrong answer. Readers never write the repair back, since `list` and `status` may run with read-only credentials or against a locked bucket. The next backup's summary write records the missing rows. The first backup of an owner whose summary lacks rows for older manifests decrypts them once to seed it.
 
+A read of what a snapshot holds (`restore`, `save`, `verify`, `listSnapshotItems`) needs that snapshot's manifest and every older one of the owner. It decrypts them one at a time, newest first, and keeps only the newest entry of each item. Small manifests are read up to eight ahead while they hold at most 20,000 entries together. See [Memory](/reference/sdk#memory).
+
 Some reads still decrypt every manifest: recrawl tombstones, and the Contacts and Calendar `listSnapshots` SDK call, which returns whole manifests. Contacts and Calendar `list -m` answers from the index, and their backups read only the newest manifest.
 
 A provider replica copies the summary with everything else. A replica that Atlas 6 wrote holds no summary, so reads against it decrypt every manifest.

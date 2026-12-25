@@ -89,7 +89,7 @@ async function restore(ctx: TenantContext, entry: ManifestEntry, rc: RestoreConn
       target_mailbox: 'dst@example.com',
       snapshot_id: 's',
       entry,
-      manifests: [],
+      recorded_folders: [],
     },
     {
       created: true,

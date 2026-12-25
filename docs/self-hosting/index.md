@@ -38,4 +38,6 @@ Atlas also runs on macOS and Windows for development and testing. The guidance i
 | Disk | Depends on mailbox sizes | See [Storage setup](/self-hosting/storage) |
 | Network | Stable internet connection | Dedicated uplink, see [Scheduling and bandwidth](/self-hosting/scheduling) |
 
+Restoring or saving a snapshot of a large mailbox or drive takes about 300 MB of memory per 100,000 items on top of 250 MB, and a complete save needs more. See [Memory](/reference/sdk#memory) for measurements.
+
 Atlas itself is lightweight. The data it moves is not: a tenant-wide backup of many large mailboxes can transfer tens or hundreds of gigabytes over HTTPS.

@@ -4,7 +4,10 @@ import {
   CONTACTS_QUARANTINE_USE_CASE_TOKEN,
   CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
-import { with_camelized_partial_result } from '@/rejection-results/partial-listing';
+import {
+  read_camelized_manifests,
+  with_camelized_partial_result,
+} from '@/rejection-results/partial-listing';
 import { with_camelized_outage_result } from '@/rejection-results/outage-partial-result';
 import type {
   ContactsApi,
@@ -234,10 +237,8 @@ function build_contacts_catalog_api(
   return {
     async listSnapshots(mailbox) {
       const resolved_id = await resolve_stored_mailbox_id(mailbox);
-      return camelize(
-        await with_camelized_partial_result(() =>
-          catalog.list_contacts_snapshots(tenant_id, resolved_id),
-        ),
+      return read_camelized_manifests(() =>
+        catalog.list_contacts_snapshots(tenant_id, resolved_id),
       );
     },
     async getSnapshot(mailbox, snapshot_id) {

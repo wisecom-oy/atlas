@@ -1,7 +1,7 @@
-import { fold_drive_snapshot_chain } from '@/shared/snapshot-chain/snapshot-chain-fold';
+import { DriveSnapshotFold } from '@/shared/snapshot-chain/snapshot-chain-fold';
 import type { DriveChainEntry } from '@/shared/snapshot-chain/snapshot-chain-fold';
 import {
-  load_drive_manifest_chain,
+  visit_drive_manifest_chain,
   type DriveManifestLookup,
 } from '@/shared/snapshot-chain/manifest-chain-loader';
 import type { TenantContext } from '@wisecom/atlas-types';
@@ -31,8 +31,8 @@ export interface DriveChainResolution<TManifest> {
  * Resolves a snapshot to the newest state of every file the owner had at that point.
  *
  * A drive manifest holds one delta, so reading it alone loses every file that last changed in an
- * earlier run (issue #173). The chain loader returns the target plus every older manifest of the
- * owner, refusing when one it needs is damaged (issue #631), and this folds it newest-first.
+ * earlier run (issue #173). The chain is the target plus every older manifest of the owner, folded
+ * newest first, one manifest at a time, and refused when one it needs is damaged (issue #631).
  */
 export async function load_drive_chain_entries<TManifest extends DriveChainManifest>(
   manifests: DriveManifestLookup<TManifest>,
@@ -40,12 +40,15 @@ export async function load_drive_chain_entries<TManifest extends DriveChainManif
   owner_id: string,
   snapshot_id: string,
 ): Promise<DriveChainResolution<TManifest>> {
-  const chain = await load_drive_manifest_chain(manifests, ctx, owner_id, snapshot_id);
-  return {
-    manifest: chain.target,
-    entries: fold_drive_snapshot_chain(chain.manifests),
-    unreadable_keys: chain.unreadable_keys,
-  };
+  const fold = new DriveSnapshotFold<DriveManifestEntry>();
+  const { target, unreadable_keys } = await visit_drive_manifest_chain(
+    manifests,
+    ctx,
+    owner_id,
+    snapshot_id,
+    (manifest) => fold.add(manifest),
+  );
+  return { manifest: target, entries: fold.entries, unreadable_keys };
 }
 
 /**

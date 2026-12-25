@@ -4,7 +4,10 @@ import {
   CALENDAR_QUARANTINE_USE_CASE_TOKEN,
   CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
-import { with_camelized_partial_result } from '@/rejection-results/partial-listing';
+import {
+  read_camelized_manifests,
+  with_camelized_partial_result,
+} from '@/rejection-results/partial-listing';
 import { with_camelized_outage_result } from '@/rejection-results/outage-partial-result';
 import type {
   CalendarApi,
@@ -234,10 +237,8 @@ function build_calendar_catalog_api(
   return {
     async listSnapshots(mailbox) {
       const resolved_id = await resolve_stored_mailbox_id(mailbox);
-      return camelize(
-        await with_camelized_partial_result(() =>
-          catalog.list_calendar_snapshots(tenant_id, resolved_id),
-        ),
+      return read_camelized_manifests(() =>
+        catalog.list_calendar_snapshots(tenant_id, resolved_id),
       );
     },
     async getSnapshot(mailbox, snapshot_id) {

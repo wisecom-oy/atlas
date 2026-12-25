@@ -4,6 +4,7 @@ import type {
   OneDriveCatalogUseCase,
   OneDriveFileVersionIndexRepository,
   OneDriveFileVersionRecord,
+  OneDriveManifestEntry,
   OneDriveManifestRepository,
   OneDriveSnapshotManifest,
   OneDriveSnapshotSummary,
@@ -21,6 +22,7 @@ import {
   type DriveCatalogDeps,
 } from '@wisecom/atlas-drive/catalog/catalog-queries';
 import { list_drive_permissions } from '@wisecom/atlas-drive/catalog/permission-listing';
+import { list_drive_snapshot_items } from '@wisecom/atlas-drive/catalog/snapshot-item-pages';
 import { onedrive_manifest_lookup } from '@/services/shared/manifest-lookup';
 
 /** Lists OneDrive snapshots and per-file version history from manifest and index repositories. */
@@ -52,6 +54,25 @@ export class OneDriveCatalogService implements OneDriveCatalogUseCase {
       (ctx, id) => this._manifests.list_snapshot_summaries(ctx, id),
       tenant_id,
       owner_id,
+    );
+  }
+
+  /** Yields the live items a snapshot's folded chain holds, `page_size` at a time. */
+  list_onedrive_snapshot_items(
+    tenant_id: string,
+    owner_id: string,
+    snapshot_id: string,
+    page_size: number,
+  ): AsyncGenerator<OneDriveManifestEntry[]> {
+    return list_drive_snapshot_items(
+      {
+        tenant_factory: this._tenant_factory,
+        manifests: onedrive_manifest_lookup(this._manifests),
+      },
+      tenant_id,
+      owner_id,
+      snapshot_id,
+      page_size,
     );
   }
 

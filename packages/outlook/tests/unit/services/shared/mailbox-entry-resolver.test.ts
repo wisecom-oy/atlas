@@ -7,6 +7,7 @@ import type {
   ManifestRepository,
   TenantContext,
 } from '@wisecom/atlas-types';
+import { outlook_stub_chain_reads } from '@wisecom/atlas-types/testing/snapshot-manifests/stub-outlook-manifest-chain';
 import { resolve_mailbox_entries } from '@/services/shared/mailbox-entry-resolver';
 
 function entry(object_id: string, folder_id: string): ManifestEntry {
@@ -40,6 +41,7 @@ const DAY_2 = manifest(2, [entry('B', 'f1')]);
 async function resolve(filter = {}) {
   const repo = {
     list_by_owner: vi.fn(async () => [DAY_1, DAY_2]),
+    ...outlook_stub_chain_reads(),
   } as unknown as ManifestRepository;
   const connector = {
     list_mail_folders: vi.fn(async () => [
@@ -59,7 +61,7 @@ describe('resolve_mailbox_entries', () => {
   it('merges every snapshot of the mailbox, newest first', async () => {
     const result = await resolve();
 
-    expect(result.manifests.map((m) => m.snapshot_id)).toEqual(['snap-2', 'snap-1']);
+    expect(result.snapshot_count).toBe(2);
     expect(result.entries.map((e) => e.object_id).sort()).toEqual(['A', 'B', 'G']);
   });
 

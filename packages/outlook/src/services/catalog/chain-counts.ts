@@ -140,7 +140,7 @@ function records_removals(row: OutlookSnapshotSummary): boolean {
   return row.removed_count > 0;
 }
 
-/** Orders rows by creation time, oldest first: `load_snapshot_chain` walks them in reverse. */
+/** Orders rows by creation time, oldest first: `fold_snapshot_chain` walks them in reverse. */
 export function oldest_first(rows: readonly OutlookSnapshotSummary[]): OutlookSnapshotSummary[] {
   return [...rows].sort((a, b) => a.created_at.getTime() - b.created_at.getTime());
 }
