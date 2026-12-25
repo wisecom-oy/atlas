@@ -25,6 +25,7 @@ function never_backed_up_folder(folder: MailFolder): FolderStatus {
     pending_new: 0,
     pending_removed: 0,
     pending_capped: false,
+    checkpoint_expired: false,
     is_up_to_date: false,
   };
 }
