@@ -54,6 +54,7 @@ Run `atlas storage-check` before your first immutable backup. It reports the buc
 | `lock-capable` | Versioning and Object Lock enabled. Usable for retention |
 | `versioned-only (legacy)` | Versioned without Object Lock. Cannot enforce retention |
 | `unversioned (legacy)` | Neither. Cannot enforce retention |
+| `missing` | The bucket does not exist. The first backup creates it, except for a [bucket override](/configuration#bucket-override) |
 
 Before a backup with `--retention-days` writes any data, Atlas checks that the bucket exists and is reachable, that versioning is enabled, and that Object Lock is enabled. If a check fails, the backup stops:
 
