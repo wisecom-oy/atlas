@@ -12,6 +12,9 @@ const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 const HEADER_LENGTH = IV_LENGTH + AUTH_TAG_LENGTH;
 
+/** A stored object that ends before its IV and auth tag are complete, so nothing can be decrypted. */
+export class TruncatedObjectError extends Error {}
+
 export interface StreamDecryptResult {
   readonly content: Buffer;
   readonly sha256_hex: string;
@@ -140,7 +143,7 @@ async function* decrypt_plaintext_chunks(
   }
 
   if (decipher === undefined) {
-    throw new Error(
+    throw new TruncatedObjectError(
       `Stream for ${storage_key} ended after ${prefix.collected} bytes; expected at least ` +
         `${prefix.length}`,
     );

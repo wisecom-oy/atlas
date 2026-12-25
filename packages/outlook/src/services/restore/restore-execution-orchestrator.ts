@@ -1,4 +1,6 @@
-import type { TenantContext } from '@wisecom/atlas-types';
+import { read_decrypted_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
+import { UnreadableContentError, type TenantContext } from '@wisecom/atlas-types';
+import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
 import type { ManifestEntry } from '@wisecom/atlas-types';
 import type { RestoreResult, RestoredMessageReport } from '@wisecom/atlas-types';
 import {
@@ -231,6 +233,9 @@ async function resolve_source_folder_id(ctx: TenantContext, entry: ManifestEntry
  * the whole restore or export with it (issue #205). RFC 822 records no folder, so there is nothing
  * cheap to recover: they stay unresolved, and `filter_entries_by_folder_name` already drops entries
  * without a `folder_id`.
+ *
+ * A damaged entry stays unresolved the same way. A storage failure propagates: swallowed, it left
+ * the entries out of a filtered run as if they were in another folder (issue #1209).
  */
 export async function backfill_missing_folder_ids(
   ctx: TenantContext,
@@ -255,15 +260,33 @@ export async function backfill_missing_folder_ids(
     // needs a mutable view of that one field.
     const writable: { folder_id?: string } = entry;
     try {
-      const json = await decrypt_and_parse_message(ctx, entry);
-      writable.folder_id = extract_folder_id_from_json(json);
+      writable.folder_id = await recover_folder_id(ctx, entry);
     } catch (err) {
       // One unreadable payload must not abort a run that can still handle every other entry.
+      if (!(err instanceof UnreadableContentError)) throw err;
       logger.warn(
         `Could not recover folder_id for ${entry.object_id}, excluding it from the folder ` +
-          `filter: ${err instanceof Error ? err.message : String(err)}`,
+          `filter: ${err.message}`,
       );
     }
+  }
+}
+
+/**
+ * Reads the source folder from an entry's stored Graph JSON. Damage to the entry throws an
+ * `UnreadableContentError`; any other storage error propagates.
+ */
+async function recover_folder_id(ctx: TenantContext, entry: ManifestEntry): Promise<string> {
+  const plaintext = await read_decrypted_content(ctx, entry.storage_key);
+  try {
+    assert_restored_content_matches(`message ${entry.object_id}`, plaintext, entry.checksum);
+    return extract_folder_id_from_json(
+      JSON.parse(plaintext.toString('utf-8')) as Record<string, unknown>,
+    );
+  } catch (err) {
+    throw new UnreadableContentError(err instanceof Error ? err.message : String(err), {
+      cause: err,
+    });
   }
 }
 

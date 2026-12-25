@@ -564,6 +564,8 @@ interface SaveResult {
 }
 ```
 
+`errors` names messages that are missing from storage or damaged, and `integrityFailures` names damaged attachments and content that does not match its checksum. A storage failure rejects instead and leaves no archive: with `StorageUnavailableError` when storage stopped answering, or with the S3 error when it answered `403` or kept answering `5xx`.
+
 #### messageRef rules
 
 | Call                                            | `messageRef`                       | Result                                                                                              |
@@ -896,6 +898,8 @@ await atlas.sharepoint.save(site, { snapshotId: 'sp-snap-123', outputPath: 'site
 ```
 
 Options: `snapshotId` (required), `fileFilter`, `outputPath`, `outputMode` (see [File mode](#file-mode)), `output` (see [Streaming exports](#streaming-exports)), `skipIntegrityCheck`, `onProgress`, `signal`. The result has `snapshotId`, `filesSaved`, `filesSkipped`, `errors`, `integrityFailures`, `outputPath`, `totalBytes`, `interrupted`, `unreadableKeys`, and `unmatchedFileFilters`. `fileFilter` behaves as on restore.
+
+`errors` names files whose stored object is missing or damaged. A storage failure rejects instead and leaves no archive: with `StorageUnavailableError` when storage stopped answering, or with the S3 error when it answered `403` or kept answering `5xx`.
 
 ### Drive listings and item metadata
 
@@ -2134,7 +2138,7 @@ try {
 | `WrongPassphraseError`              | `ATLAS_WRONG_PASSPHRASE`     | The passphrase could not unwrap the data key. A damaged content object is a per-file entry in a restore result's `errors`, not this error                       |
 | `ObjectLockRetainedError`           | `ATLAS_OBJECT_LOCK_RETAINED` | The object is under retention or a legal hold. `key` is set                                                                                                     |
 | `StorageError`                      | `ATLAS_STORAGE_FAILURE`      | Storage failed for a reason other than permission, retention, or absence                                                                                        |
-| `StorageUnavailableError`           | `ATLAS_STORAGE_UNAVAILABLE`  | The S3 endpoint never answered: the connection was refused or did not open, or the socket stayed silent past `s3IdleTimeoutMs`, on every attempt. An HTTP answer, even a 5xx, is not this error. Transient. See [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries) |
+| `StorageUnavailableError`           | `ATLAS_STORAGE_UNAVAILABLE`  | The S3 endpoint never answered: the connection was refused or did not open, or the socket stayed silent past `s3IdleTimeoutMs`, on every attempt. A `save` also raises it when the connection breaks while a stored object is being read. An HTTP answer, even a 5xx, is not this error. Transient. See [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries) |
 | `StorageFullError` | `ATLAS_STORAGE_FULL` | The backend explicitly reported insufficient storage or an exceeded quota. Free space or raise the quota before retrying. In a multi-owner backup, `unattempted_owners` holds the owners the run did not start, `failed_owner` the one whose run met the refusal, and `completed_results` the results of the owners it finished before. |
 | `PreconditionFailedError`           | `ATLAS_STORAGE_FAILURE`      | A conditional write lost a race (HTTP 412)                                                                                                                      |
 | `StoredObjectConflictError`         | `ATLAS_STORAGE_FAILURE`      | A create-only manifest or index write found a different object at its path and left it in place. `key` is set. A new run uses a new snapshot ID                |

@@ -116,7 +116,7 @@ describe('save_json_entry attachment failures', () => {
 
     expect(warn).toHaveBeenCalledTimes(1);
     const warned = String(warn.mock.calls[0]?.[0]);
-    expect(warned).toContain('not saved intact: Unsupported state');
+    expect(warned).toContain('not saved intact: object does not decrypt');
     expect(warned).not.toMatch(/payslip|att-1|msg-json/);
     expect(result.integrity_failures).toEqual(['message:msg-json attachment:att-1']);
     warn.mockRestore();
