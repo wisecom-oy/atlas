@@ -1620,7 +1620,7 @@ atlas teams backup --all --concurrency 8
 - **A permanently skipped root** keeps its team unhealthy until a forced read (`atlas teams backup --team <team-id> --full`) clears its entry.
 - **A channel whose previous shard is missing or damaged** fails with exit `2` until a `--full` run rebuilds it from Microsoft 365. See [Unreadable channel shards](../teams-backup.md#unreadable-channel-shards).
 - **An unreadable index newer than the latest readable one** is damaged storage, not a failed channel. The run finishes against the older index, names the key with the `atlas teams quarantine` command, and exits `9`, unless a failure in the same run already chose `2`.
-- **Ctrl+C** stops the run and exits `2`. The interrupted root is not recorded as a failed attempt, and messages already stored are kept. The interrupted channel keeps its previous delta link and its checkpoint, so the next run resumes its read. A second Ctrl+C exits at once with status `130`, before the run writes its index.
+- **Ctrl+C** stops the run and exits `2`. The interrupted root is not recorded as a failed attempt, and messages already stored are kept. The interrupted channel keeps its previous delta link and its checkpoint, so the next run resumes its read. A partly read channel is marked incomplete in the snapshot until a run finishes it. A second Ctrl+C exits at once with status `130`, before the run writes its index.
 
 ### atlas teams list-snapshots
 

@@ -143,7 +143,7 @@ Lists the snapshots stored for one team, newest first.
 atlas teams list-snapshots --team <team-id>
 ```
 
-The Coverage column shows `Incomplete` when the snapshot records channels that failed or were only partly captured. The snapshot index names them in `incomplete_channel_ids`. An affected channel can have a partial shard, an older shard, or no shard yet. A later successful read clears that channel's marker in the next snapshot. Older indexes have no recorded coverage.
+The Coverage column shows `Incomplete` when the snapshot records channels that failed or were only partly captured, including a channel that Ctrl+C stopped partway. The snapshot index names them in `incomplete_channel_ids`. An affected channel can have a partial shard, an older shard, or no shard yet. A later successful read clears that channel's marker in the next snapshot. Older indexes have no recorded coverage, and Atlas 7.6.1 and earlier did not mark a channel stopped by Ctrl+C.
 
 An index Atlas cannot read is named with its storage key and the `atlas teams quarantine` command, the rest of the list still prints, and the command exits `9`. One written by a newer Atlas format is named in a warning to upgrade Atlas, and the command also exits `9`. See [Unreadable snapshots](#unreadable-snapshots).
 
@@ -373,6 +373,8 @@ The channel listing asks for 50 threads per page with replies included. When the
 ## Stopping and resuming a run
 
 Ctrl+C stops the run and exits `2`. Threads already stored are kept. The thread in flight is not recorded as a failure, and the request in flight still completes on Microsoft's side, with its result dropped. The interrupted channel keeps its previous sync checkpoint and its read progress, so the next run resumes it. Channels not reached carry forward unchanged.
+
+When the stop leaves the interrupted channel partly read, the snapshot holds the threads stored so far and marks the channel incomplete. The run that finishes the read clears the marker, also when it finds nothing new. A channel stopped before anything in it changed keeps its previous entry and marker, like a channel not reached.
 
 Ctrl+C while `--all` lists the tenant's teams ends the command with exit `2` before any team starts. Ctrl+C during the team and channel lookups ends the run before any channel is read, with `Status: UNHEALTHY` and exit `2`. A second Ctrl+C exits at once with status `130`. Nothing from that run is referenced: the index is not written, no checkpoint moves, and objects already uploaded stay in storage unreferenced.
 
