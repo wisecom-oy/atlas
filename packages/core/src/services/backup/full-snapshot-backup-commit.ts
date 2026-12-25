@@ -54,7 +54,8 @@ interface CommitPlan<M> {
 /**
  * Decides what a run commits. A snapshot is written when the run may write, something changed
  * and there is content to record. An interrupted run writes nothing, and nor does a run built on
- * an older manifest when any container failed.
+ * an older manifest when any container failed. A forced full run that read every container counts
+ * as a change, so it always leaves a snapshot of its own, as the other workloads do (issue #1154).
  */
 function plan_commit<M extends FullSnapshotManifestShape<E>, E, G extends BackupContainer, R, K, S>(
   target: FullSnapshotBackupTarget<M, E, G, R, K, S>,
@@ -76,7 +77,8 @@ function plan_commit<M extends FullSnapshotManifestShape<E>, E, G extends Backup
   const changed =
     counts.changed + counts.removed + counts.refreshed > 0 ||
     full_snapshot_containers_differ(previous_records, records) ||
-    unreadable_keys.length > 0;
+    unreadable_keys.length > 0 ||
+    (run.options.force_full === true && loop.errors.length === 0);
   const has_content =
     loop.entries.length > 0 || previous !== undefined || unreadable_keys.length > 0;
   const writable = !loop.interrupted && (unreadable_keys.length === 0 || loop.errors.length === 0);

@@ -40,8 +40,8 @@ export interface TeamsBackupSummary {
   readonly unreadable_keys?: string[] | undefined;
   /**
    * Channel shards that could not be read and that a `--full` run rewrote at the same key, because
-   * the rebuilt content was identical. The index already names them, so they need no new snapshot;
-   * present only when at least one was repaired (#708).
+   * the rebuilt content was identical, so older snapshots that name them read again; present only
+   * when at least one was repaired (#708).
    */
   readonly repaired_shard_keys?: string[] | undefined;
   /** Wall-clock time the run took, from the start of the team backup to its return. */
@@ -98,6 +98,7 @@ export interface TeamsBackupResult {
 }
 
 export interface TeamsBackupOptions extends OperationControlOptions {
+  /** Ignore stored delta links, read every channel and write a snapshot even when nothing changed. */
   readonly force_full?: boolean | undefined;
   readonly team_display_name?: string | undefined;
   /** Back up only this channel. Other channels carry forward from the previous manifest. */

@@ -61,10 +61,11 @@ export class DeletionService implements DeletionUseCase {
    */
   async delete_mailbox_data(tenant_id: string, owner_id: string): Promise<DeletionResult> {
     owner_id = normalize_owner_id(owner_id);
+    const owner = { workload: 'outlook', owner_id } as const;
     return run_owner_erasure(
       { tenant_factory: this._tenant_factory, leases: this._leases },
       tenant_id,
-      { workload: 'outlook', owner_id },
+      owner,
       async (storage, lease) => {
         const manifest_prefix = `manifests/${owner_id}/`;
         const [manifest_keys, manifest_versions] = await Promise.all([
@@ -81,7 +82,7 @@ export class DeletionService implements DeletionUseCase {
           (snapshot_id) => `${OUTLOOK_MANIFEST_POINTER_PREFIX}/snapshots/${snapshot_id}.json`,
         );
 
-        return erase_leased_owner_scopes(storage, lease, [
+        return erase_leased_owner_scopes(storage, lease, owner, [
           manifest_prefix,
           ...snapshot_pointers,
           `${OUTLOOK_MANIFEST_POINTER_PREFIX}/owners/${owner_id}/`,

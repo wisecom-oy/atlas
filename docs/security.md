@@ -570,6 +570,12 @@ Object Lock retention is enforced by the storage backend, and Atlas cannot short
 
 Every delete removes each object and its noncurrent versions, addressed by version ID. On a versioned bucket, a `DeleteObject` without a version ID only writes a delete marker: the object disappears from listings, but its plaintext stays reachable through `GetObject?versionId=`. Atlas sweeps delete markers too, but does not count them as erased data, because removing one uncovers versions instead of destroying them.
 
+### Backups after an incomplete erasure
+
+Deleting an owner first writes an [erasure record](/operations/storage-layout#erasure-records), plain JSON that names the owner's snapshot IDs. While a snapshot it names survives, through Object Lock or an interrupted command, no backup resumes from it, so a new snapshot never depends on content the erasure removed. The record reveals to a reader of the bucket that an erasure began and which snapshots it covered. It is removed, with all versions, by the deletion that leaves no manifest behind.
+
+A credential that can write to the bucket can forge or delete the record. A forged one costs a full read. A deleted one brings back the risk it guards against: the next backup can resume from a leftover snapshot and leave out the items only the erased snapshots recorded. Run `backup --full` for the owner if that may have happened.
+
 ### A tenant purge sweeps the bucket
 
 `atlas delete --purge` lists the whole bucket instead of a fixed list of prefixes, so a newly added workload cannot be missed and the purge never erases less than it reports. The encrypted DEK is deleted last, and only after the sweep reports nothing remaining. Deleting the key first would leave ciphertext that could neither be restored nor reported as erased.

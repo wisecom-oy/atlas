@@ -1,5 +1,6 @@
 import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
 import type {
+  HeldOwnerLease,
   MailboxConnector,
   MailboxPurpose,
   OutlookSnapshotSummary,
@@ -49,6 +50,7 @@ export interface MailboxSyncPlan {
 export async function resolve_mailbox_sync_plan(
   sources: MailboxSyncSources,
   ctx: TenantContext,
+  lease: HeldOwnerLease,
   mailbox: BackupMailbox,
   options: SyncOptions,
 ): Promise<MailboxSyncPlan> {
@@ -77,6 +79,7 @@ export async function resolve_mailbox_sync_plan(
   const resume = await resolve_resume_state(
     { manifests: sources.manifests, cursors: sources.cursors },
     ctx,
+    lease,
     owner_id,
     options.force_full === true,
   );

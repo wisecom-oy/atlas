@@ -15,7 +15,7 @@ import type { OperationControlOptions } from '@/ports/atlas/progress-event.port'
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
 
 export interface CalendarBackupOptions extends OperationControlOptions {
-  /** Ignore stored delta links and re-read every calendar. */
+  /** Ignore stored delta links, re-read every calendar and write a snapshot even when nothing changed. */
   readonly force_full?: boolean | undefined;
   readonly object_lock_request?: ObjectLockRequest | undefined;
   /** CLI presenter hook; when absent the service reports progress nowhere. */

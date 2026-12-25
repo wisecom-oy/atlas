@@ -50,7 +50,7 @@ export class SharePointDeletionService implements SharePointDeletionUseCase {
     const owner = { workload: 'sharepoint', owner_id: site_id } as const;
     return run_owner_erasure(this._ports, tenant_id, owner, async (storage, lease) => {
       const staging_prefix = `sharepoint/staging/${site_id}/`;
-      const result = await erase_leased_owner_scopes(storage, lease, [
+      const result = await erase_leased_owner_scopes(storage, lease, owner, [
         `sharepoint/manifests/${site_id}/`,
         `sharepoint/manifest-parts/${site_id}/`,
         `sharepoint/data/${site_id}/`,

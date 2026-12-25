@@ -91,7 +91,7 @@ Every command accepts `-t, --tenant <id>` to override the tenant from config. Th
 | Flag                          | Description                                                     | Default        |
 | ----------------------------- | --------------------------------------------------------------- | -------------- |
 | `-m, --mailbox <email or id>` | Mailbox                                                         | Required       |
-| `--full`                      | Ignore the saved sync checkpoints and read every contact again  | `false`        |
+| `--full`                      | Ignore the saved sync checkpoints, read every contact again, and write a snapshot even when nothing changed | `false`        |
 | `--retention-days <n>`        | Lock this run's backup data for `n` days with Object Lock       | Off            |
 | `--lock-mode <mode>`          | `governance` or `compliance`; requires `--retention-days`       | `governance`   |
 | `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
@@ -294,7 +294,7 @@ atlas contacts delete -m user@example.com -s ct-snap-123
 Without `-s`, every contacts backup for the mailbox is removed, manifests before the contact and photo objects they list. With `-s`, Atlas removes that snapshot's manifest and the mailbox's sync checkpoints, and keeps the contact and photo objects other snapshots share. Each snapshot is complete, so deleting any one leaves the others whole. The next backup reads every folder in full and captures again what the deleted snapshot held. `atlas delete --purge` removes contacts together with the rest of the tenant bucket.
 
 ::: danger Irreversible
-Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. See [Erasure](/security#erasure).
+Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. See [Erasure](/security#erasure). The next backup then reads everything again and builds on none of the snapshots that stayed, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ### prune

@@ -22,7 +22,11 @@ export function owes_version_capture(
   file_id: string,
   content_deduplicated: boolean,
 ): boolean {
-  return !content_deduplicated || versions.pending[file_id] !== undefined;
+  return (
+    !content_deduplicated ||
+    versions.recapture_history === true ||
+    versions.pending[file_id] !== undefined
+  );
 }
 
 /**

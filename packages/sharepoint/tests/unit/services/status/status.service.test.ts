@@ -24,7 +24,7 @@ const file = (n: number) => ({ item_id: `file-${n}`, kind: 'file', deleted: fals
 function make_mocks() {
   // One stored snapshot, so a saved cursor is still resumable (issue #725).
   const ctx = {
-    storage: { list: vi.fn(list_one_drive_snapshot()) },
+    storage: { list: vi.fn(list_one_drive_snapshot()), exists: async () => false },
     destroy: vi.fn(),
   } as unknown as TenantContext;
 

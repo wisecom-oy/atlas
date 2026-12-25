@@ -46,6 +46,7 @@ function make_bucket(initial: string[]): { keys: Set<string>; ctx: TenantContext
   const storage = {
     list: vi.fn(async (prefix: string) => [...keys].filter((k) => k.startsWith(prefix)).sort()),
     list_versions: vi.fn(async () => []),
+    put: vi.fn(async (key: string) => void keys.add(key)),
     delete: vi.fn(async (key: string) => void keys.delete(key)),
     delete_version: vi.fn(),
   };

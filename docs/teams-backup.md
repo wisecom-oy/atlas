@@ -100,7 +100,7 @@ atlas teams list-teams
 | `--team <id>`          | Team to back up. Repeat for several teams                                              | None           |
 | `--all`                | Back up every team in the tenant                                                       | `false`        |
 | `--channel <id>`       | Back up only this channel. Needs exactly one `--team`, not allowed with `--all`        | All channels   |
-| `--full`               | Ignore saved sync checkpoints and cached files folders, and read every channel in full | `false`        |
+| `--full`               | Ignore saved sync checkpoints and cached files folders, read every channel in full, and write a snapshot even when nothing changed | `false`        |
 | `--concurrency <n>`    | Channels backed up at once within a team, 1 to 16                                      | `4`            |
 | `--retention-days <n>` | Lock the backup data this run writes for `n` days with Object Lock                     | Off            |
 | `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days`                              | `governance`   |
@@ -292,7 +292,7 @@ atlas teams delete --team <team-id> -s <snapshot-id>
 A full delete removes, in order, the channel cursors, snapshot indexes, channel shards, then message and image objects, and finally the quarantined copies of the team's indexes. With `-s`, only that snapshot's index is deleted. Its shards and messages stay, because later snapshots can reference them.
 
 ::: danger Irreversible
-Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. Atlas cannot erase one person's messages from a team backup; see [Erasure](/security#erasure).
+Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. Atlas cannot erase one person's messages from a team backup; see [Erasure](/security#erasure). The next backup then reads everything again and builds on none of the snapshots that stayed, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ### prune
@@ -467,7 +467,7 @@ atlas teams backup --team <team-id> --channel <channel-id> --full
 A channel shard holds one channel's threads for a snapshot. It is unreadable when it is missing, cannot be decrypted or parsed, or does not match the team, channel, and content name in its key. Shards are not quarantined.
 
 - **Without `--full`.** The backup needs the shard as its baseline, so it fails that channel, keeps the channel's previous index entry, and exits `2`. The channel error names the shard's key and the command above.
-- **With `--full`.** Atlas warns with the shard's key, reads the channel from Microsoft 365 as if it had no previous shard, and writes a new shard and index entry. If the rebuilt shard has the same content and nothing else changed, the run writes no new snapshot, prints `Repaired N unreadable channel shard(s) in place; no new snapshot needed.`, and exits `0`.
+- **With `--full`.** Atlas warns with the shard's key, reads the channel from Microsoft 365 as if it had no previous shard, and writes a new shard, index entry, and snapshot. If the rebuilt shard has the same content, it replaces the damaged object, so older snapshots that name it read again. The run then also prints `Repaired N unreadable channel shard(s) in place.` and exits `0`.
 
 ::: warning What a rebuild cannot recover
 The new shard holds what Microsoft 365 returns in that run. Threads that only the unreadable shard recorded, such as threads already removed from Teams, are not carried forward. They remain in older snapshots whose shards are intact. A snapshot that names the unreadable shard stays unreadable for that channel unless the rebuilt shard has the same content.

@@ -7,12 +7,13 @@ import type {
   Snapshot,
   TenantContext,
 } from '@wisecom/atlas-types';
+import { open_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
 import {
   mark_snapshot_completed,
   resolve_saved_delta_links,
   resolve_sync_mode,
 } from '@/services/backup/snapshot-manifest-builder';
-import { resumable_delta_links } from '@/services/shared/resumable-delta-links';
+import { resume_since_erasure } from '@/services/shared/resumable-delta-links';
 
 export interface MailboxResumeState {
   /** The head manifest, for the stale-delta safeguard and the quiet-run decision. */
@@ -39,10 +40,12 @@ export interface MailboxResumeState {
  * The cursor's links are resumed only while the cursor names the head as its snapshot. A cursor
  * left behind by a deleted or quarantined snapshot, or by `delete -m`, would skip every change that
  * snapshot recorded, so the run reads every folder in full instead (issues #703, #704).
+ * A head or cursor from before an erasure of the mailbox supplies no links either (issue #1154).
  */
 export async function resolve_resume_state(
   deps: MailboxRunPersistence,
   ctx: TenantContext,
+  lease: HeldOwnerLease,
   owner_id: string,
   force_full: boolean,
 ): Promise<MailboxResumeState> {
@@ -57,9 +60,14 @@ export async function resolve_resume_state(
   }
 
   const latest = await deps.manifests.find_latest_readable(ctx, owner_id);
-  const previous = latest.manifest;
   const cursor = await deps.cursors.load(ctx, owner_id);
-  const saved_links = resumable_delta_links(cursor, previous, resolve_saved_delta_links);
+  const erasure = await open_owner_erasure(ctx.storage, { workload: 'outlook', owner_id }, lease);
+  const { previous, saved_links } = resume_since_erasure(
+    erasure,
+    latest,
+    cursor,
+    resolve_saved_delta_links,
+  );
 
   return {
     previous,
