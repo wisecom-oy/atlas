@@ -17,7 +17,7 @@ export interface SharePointRestoreOptions
    * source site.
    */
   readonly target_site_id?: string;
-  /** Only restore specific files (by file ID or full path). */
+  /** Only restore specific files (by file ID or full path). An empty list is refused. */
   readonly file_filter?: string[];
   readonly conflict_behavior?: SharePointRestoreConflictBehavior;
   /**

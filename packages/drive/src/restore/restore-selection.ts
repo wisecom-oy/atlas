@@ -21,7 +21,7 @@ export interface DriveRestoreSelection {
  * Selects what a restore writes from a folded chain. The file filter applies to files and folder
  * entries alike. A rename targets one file, so folder sharing around it is left out.
  *
- * @throws NotFoundError when the filter matched nothing at all.
+ * @throws NotFoundError when the filter is empty or matched nothing at all.
  */
 export function select_restore_entries(
   rows: readonly DriveChainEntryRow[],

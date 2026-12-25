@@ -3,7 +3,7 @@ import type { OperationControlOptions } from '@/ports/atlas/progress-event.port'
 
 export interface FileSaveOptions extends OperationControlOptions {
   readonly snapshot_id: string;
-  /** Only save specific files (by file ID or full path). */
+  /** Only save specific files (by file ID or full path). An empty list is refused. */
   readonly file_filter?: string[];
   /** Output zip file path (default: auto-generated). Mutually exclusive with `output`. */
   readonly output_path?: string;
