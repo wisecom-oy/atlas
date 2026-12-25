@@ -1,4 +1,3 @@
-import { Readable } from 'node:stream';
 import { inject, injectable } from 'inversify';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import {
@@ -28,7 +27,9 @@ import type {
   OneDriveFileVersion,
 } from '@wisecom/atlas-types';
 import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/download/cdn-chunk-request';
+import { as_cancellable_buffers } from '@wisecom/atlas-drive/backup/download/cancellable-content-stream';
 import { stream_to_buffer } from '@wisecom/atlas-drive/backup/download/stream-drain';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   graph_onedrive_create_folder,
   graph_onedrive_upload_large_file,
@@ -126,17 +127,17 @@ export class GraphOneDriveConnector implements OneDriveConnector {
       VERSION_DRAIN_TIMEOUT_MS,
       compute_chunk_timeout_ms(size_bytes ?? 0),
     );
-    return await stream_to_buffer(stream, timeout_ms);
+    return await stream_to_buffer(stream, timeout_ms, get_active_abort_signal());
   }
 
-  /** Opens a version's content as a stream, for sizes not safe to buffer. */
+  /** Opens a version's content as a stream that closes with the run, for sizes not safe to buffer. */
   async stream_file_version(
     drive_id: string,
     item_id: string,
     version_id: string,
   ): Promise<AsyncIterable<Buffer>> {
     const stream = await this.open_version_stream(drive_id, item_id, version_id);
-    return stream instanceof Readable ? stream : Readable.from(stream as AsyncIterable<Buffer>);
+    return as_cancellable_buffers(stream, get_active_abort_signal());
   }
 
   private async open_version_stream(
