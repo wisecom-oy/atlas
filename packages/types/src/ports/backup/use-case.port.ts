@@ -60,6 +60,7 @@ export interface BackupProgressReporter {
 }
 
 export interface SyncOptions extends OperationControlOptions {
+  /** Back up only these folders. Omit it to back up every folder; an empty list is refused. */
   readonly folder_filter?: string[] | undefined;
   readonly force_full?: boolean | undefined;
   readonly page_size?: number | undefined;
