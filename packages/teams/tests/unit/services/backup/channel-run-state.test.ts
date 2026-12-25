@@ -43,6 +43,7 @@ describe('open_channel_run checkpoint resume', () => {
     const first = await open(scope, BASELINE);
     first.state.threads.a = thread_entry('a');
     first.next_page = 'page-2';
+    first.pending_delta_link = 'link-2';
     await flush_channel_run(scope, first, { threads: ['a'], seen: ['a'] });
     delete first.state.threads.b;
     await flush_channel_run(scope, first, { threads: ['b'], seen: ['c'] });
@@ -81,6 +82,7 @@ describe('open_channel_run checkpoint resume', () => {
     const first = await open(scope, BASELINE, 'delta');
     first.mode = 'full';
     first.next_page = 'list-page-3';
+    first.pending_delta_link = 'link-2';
     await flush_channel_run(scope, first, { threads: [], seen: ['a'] });
 
     // The cursor kept the rejected link (#23), so the next run asks for a delta read again.
@@ -157,19 +159,53 @@ describe('open_channel_run checkpoint resume', () => {
     expect(next.hosted.get('a//h1')).toEqual(ref);
   });
 
-  it('resumes a done checkpoint at its retry step without discarding its stored roots', async () => {
+  it('resumes a done checkpoint at its pending link without discarding its stored roots', async () => {
     const scope = scope_over();
     const first = await open(scope, BASELINE);
     first.state.threads.a = thread_entry('a');
     await flush_channel_run(scope, first, { threads: ['a'], seen: ['a'] });
     first.phase = 'done';
+    first.pending_delta_link = 'link-2';
     await flush_channel_run(scope, first, { threads: [], seen: [] });
 
     const next = await open_channel_run(scope, CHANNEL.id, BASELINE, 'delta', true);
 
     expect(next.resumed).toBe(true);
-    expect(next.phase).toBe('retry');
+    expect(next.phase).toBe('delta');
+    expect(next.next_page).toBe('link-2');
     expect(Object.keys(next.state.threads).sort()).toEqual(['a', 'b']);
     expect([...next.seen]).toEqual(['a']);
+  });
+
+  it('counts no root as read when the delta feed starts over from its first page', async () => {
+    const scope = scope_over();
+    const first = await open_channel_run(scope, CHANNEL.id, BASELINE, 'full', true);
+    await flush_channel_run(scope, first, { threads: [], seen: ['a'] });
+
+    const next = await open_channel_run(scope, CHANNEL.id, BASELINE, 'full', true);
+
+    expect(next.phase).toBe('delta');
+    expect(next.next_page).toBeUndefined();
+    expect(next.seen.size).toBe(0);
+  });
+
+  it('restarts the listing of a checkpoint without a delta link, keeping its stored roots', async () => {
+    const scope = scope_over();
+    const first = await open(scope, BASELINE, 'full');
+    first.state.threads.a = thread_entry('a');
+    first.next_page = 'page-2';
+    await flush_channel_run(scope, first, { threads: ['a'], seen: ['a'] });
+
+    const restarted = await open(scope, BASELINE, 'full');
+    expect(restarted.phase).toBe('list');
+    expect(restarted.next_page).toBeUndefined();
+    expect(restarted.seen.size).toBe(0);
+
+    await flush_channel_run(scope, restarted, { threads: [], seen: ['b'] });
+    const head = await scope.checkpoints.load_head(scope.ctx, scope.team_id, CHANNEL.id);
+    const again = await open(scope, BASELINE, 'full');
+
+    expect(head?.segments).toHaveLength(1);
+    expect(Object.keys(again.state.threads).sort()).toEqual(['a', 'b']);
   });
 });
