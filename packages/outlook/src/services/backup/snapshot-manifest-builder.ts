@@ -114,25 +114,24 @@ export function build_manifest(
 }
 
 /**
- * Returns the run's removals when it captured every folder mail could have moved to, otherwise
- * `undefined`. A move shows up as a removal from one folder and an entry in another, so a run that
- * filtered, excluded, or failed to finish such a folder could record the removal without the new
- * location and hide a live message (issues #512, #534).
+ * Whether a run captured every folder mail could have moved to, so it may record removals. A move
+ * shows up as a removal from one folder and an entry in another, so a run that filtered, excluded,
+ * or failed to finish such a folder could record the removal without the new location and hide a
+ * live message (issues #512, #534).
  */
-export function select_recordable_removals(
-  removed_ids: string[],
+export function captured_every_mail_folder(
   folder_filter: readonly string[] | undefined,
   folders: {
     readonly completed: number;
     readonly selected: number;
     readonly excluded: readonly ExcludedFolder[];
   },
-): string[] | undefined {
-  const captured_every_folder =
+): boolean {
+  return (
     !folder_filter?.length &&
     folders.completed === folders.selected &&
-    !excluded_a_mail_destination(folders.excluded);
-  return captured_every_folder ? removed_ids : undefined;
+    !excluded_a_mail_destination(folders.excluded)
+  );
 }
 
 /** Names the folder behind each stretch of a run's removals, which it gathered in folder order. */

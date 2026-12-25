@@ -365,7 +365,7 @@ for (const folder of result.summary.excludedFolders) {
 
 | Option                    | Type          | Description                                                                                                                   |
 | ------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `forceFull`               | `boolean`     | Ignore saved sync checkpoints and read every folder in full                                                                   |
+| `forceFull`               | `boolean`     | Ignore saved sync checkpoints and read every folder in full. Messages that are gone are [recorded as removed](/operations/delta-sync#outlook-full-read-deletions) |
 | `folderFilter`            | `string[]`    | Back up only these folders, by name, path, or Graph well-known name such as `inbox` or `sentitems`                            |
 | `excludeJunk`             | `boolean`     | Skip Junk Email and its subfolders. Junk is captured by default                                                               |
 | `includeRecoverableItems` | `boolean`     | Also capture the Recoverable Items folders. Off by default. See [Recoverable Items](#recoverable-items)                        |

@@ -265,7 +265,7 @@ atlas outlook backup -t <tenant-id> -m user@example.com                # explici
 | ----------------------------- | ---------------------------------------------------------------------------- |
 | `-m, --mailbox <id>`          | Mailbox email address or Entra object ID to back up (required)               |
 | `-f, --folder <name>`         | Limit to one folder by name or path. Repeat for several.                     |
-| `--full`                      | Ignore saved delta links and run a full backup                               |
+| `--full`                      | Ignore saved delta links and run a full backup, which also [records messages that are gone](/operations/delta-sync#outlook-full-read-deletions) |
 | `-P, --page-size <n>`         | Graph API page size per delta request (1 to 100, default 10)                 |
 | `--retention-days <n>`        | Apply Object Lock retention for `n` days                                     |
 | `--lock-mode <mode>`          | Object Lock mode, `governance` or `compliance`. Requires `--retention-days`. |

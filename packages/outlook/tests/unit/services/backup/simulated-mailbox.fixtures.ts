@@ -29,6 +29,7 @@ const LINK_PREFIX = 'https://delta/';
 export class SimulatedMailbox {
   private readonly _messages = new Map<string, SimulatedMessage>();
   private readonly _events = new Map<string, FolderEvent[]>();
+  private readonly _expired = new Set<string>();
   private _sequence = 0;
 
   /** The folders in the order a backup walks them. */
@@ -65,9 +66,15 @@ export class SimulatedMailbox {
     }));
   }
 
+  /** Makes the next read of the folder from a link start over, as Graph does for an expired one. */
+  expire_link(folder_id: string): void {
+    this._expired.add(folder_id);
+  }
+
   /** One folder's delta round, with every message on a page of its own. */
   delta(folder_id: string, link: string | undefined): DeltaSyncResult {
-    const since = link === undefined ? 0 : Number(link.slice(link.lastIndexOf('/') + 1));
+    const reset = this._expired.delete(folder_id) && link !== undefined;
+    const since = link === undefined || reset ? 0 : Number(link.slice(link.lastIndexOf('/') + 1));
     const events = this._events.get(folder_id) ?? [];
     const changed = new Set(
       events.filter((event) => event.sequence > since).map((event) => event.message_id),
@@ -83,7 +90,7 @@ export class SimulatedMailbox {
       messages: live.map((id) => this.message(id, folder_id)),
       removed_ids: left,
       delta_link: `${LINK_PREFIX}${folder_id}/${events.at(-1)?.sequence ?? 0}`,
-      delta_reset: false,
+      delta_reset: reset,
     };
   }
 
