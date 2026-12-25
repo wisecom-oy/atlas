@@ -16,10 +16,10 @@ import { build_deleted_entry } from '@/services/backup/backup-builders';
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
 import { is_storage_failure } from '@wisecom/atlas-drive/backup/error-classification/storage-failure';
 import { classify_change_type } from '@/services/backup/change-classifier';
+import { track_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/tombstone-tracking';
 import { process_folder_item } from '@wisecom/atlas-drive/backup/metadata-capture/folder-item-processor';
 import {
   type DriveSharingCapture,
-  permission_digests,
   record_file_permission_digest,
   type PermissionObservation,
 } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
@@ -133,8 +133,8 @@ async function record_folder_item(
 }
 
 /**
- * Drops a deleted file's pending versions and, when the run knew the file, records its tombstone
- * entry and clears its ledger failure.
+ * Drops a deleted file's pending versions, clears its ledger failure and, unless its deletion is
+ * already recorded, records its tombstone entry.
  */
 function record_deleted_file(
   run: SiteBackupRun,
@@ -144,16 +144,15 @@ function record_deleted_file(
 ): void {
   const { tracking } = run;
   forget_pending_versions(run.versions, item.item_id);
+  library_state.failed_items = clear_item_failure(library_state.failed_items, item.item_id);
   if (!classified) return;
-  delete permission_digests(tracking)[item.item_id];
   // Graph omits `name` for a removed item, so the last name we saw is the
   // only one there is (issue #139).
   const file_name = item.file_name || (tracking.previous_name_by_file_id[item.item_id] ?? '');
+  const entry = build_deleted_entry({ ...item, file_name }, classified, library_state.library_name);
   library_state.library_deleted_items++;
-  library_state.library_entries.push(
-    build_deleted_entry({ ...item, file_name }, classified, library_state.library_name),
-  );
-  library_state.failed_items = clear_item_failure(library_state.failed_items, item.item_id);
+  library_state.library_entries.push(entry);
+  track_tombstones(tracking, [entry]);
 }
 
 /** Processes one item, recording a ledger failure instead of failing the library. */

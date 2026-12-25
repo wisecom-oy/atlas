@@ -107,6 +107,10 @@ export interface OneDriveDeltaCursor {
   readonly delta_link_by_drive: Record<string, string>;
   readonly previous_path_by_file_id: Record<string, string>;
   readonly previous_name_by_file_id: Record<string, string>;
+  /**
+   * The eTag of each file's newest entry. Empty for an item whose newest entry is a tombstone, which
+   * then has no path or name either, so it is recorded as new if it returns (issue #1162).
+   */
   readonly previous_etag_by_file_id: Record<string, string>;
   readonly previous_kind_by_file_id: Record<string, DriveEntryKind>;
   /**

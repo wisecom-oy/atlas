@@ -18,6 +18,7 @@ import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
 import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/error-classification/transient-download-failure';
 import { classify_change_type } from '@/services/backup/change-classifier';
+import { track_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/tombstone-tracking';
 import { process_folder_item } from '@wisecom/atlas-drive/backup/metadata-capture/folder-item-processor';
 import {
   permission_digests,
@@ -129,12 +130,13 @@ export async function process_delta_item(
   if (item.deleted) {
     forget_pending_versions(versions, item.item_id);
     if (!classified) return NOTHING;
-    delete permission_digests(state)[item.item_id];
     // Graph omits `name` for a removed item, so the last name we saw is the
     // only one there is (issue #139).
     const file_name = item.file_name || (state.previous_name_by_file_id[item.item_id] ?? '');
+    const entry = build_deleted_entry({ ...item, file_name }, classified);
+    track_tombstones(state, [entry]);
     return {
-      entry: build_deleted_entry({ ...item, file_name }, classified),
+      entry,
       files_stored: 0,
       files_deduplicated: 0,
       deleted_items: 1,

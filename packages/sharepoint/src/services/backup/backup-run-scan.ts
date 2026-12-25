@@ -1,5 +1,6 @@
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { append_recrawl_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
+import { track_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/tombstone-tracking';
 import type { SharePointDocumentLibrary, SharePointManifestRepository } from '@wisecom/atlas-types';
 import {
   scan_all_libraries,
@@ -24,9 +25,11 @@ export async function scan_backup_run(
 ): Promise<SiteBackupScan> {
   const { ctx, site_id, options, previous_cursor } = run;
   const scan = await scan_all_libraries(run, libraries, previous_cursor?.failed_items ?? {});
+  const listed_entries = scan.entries.length;
   const skipped_manifests = await append_recrawl_tombstones(scan, () =>
     manifests.list_readable_snapshots_by_site(ctx, site_id),
   );
+  track_tombstones(run.tracking, scan.entries.slice(listed_entries));
 
   emit_operation_progress(options, {
     operation: 'backup',
