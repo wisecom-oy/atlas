@@ -39,6 +39,7 @@ import {
 } from '@/shared/snapshot-chain/manifest-chain';
 import { should_stream_restore } from '@/restore/streaming-restore';
 import { save_streamed_entry } from '@/save/streamed-entry-save';
+import { format_bytes } from '@/shared/format-bytes';
 
 /** What a provider supplies to the shared save flow: its workload name and its manifest lookup. */
 export interface DriveSaveDeps<TManifest extends DriveChainManifest> {
@@ -242,7 +243,7 @@ async function save_entries_to_archive(
       );
       if (saved) {
         files_saved++;
-        logger.info(`Saved: ${entry.parent_path}/${entry.file_name}`);
+        log_saved_file(entry, files_saved + files_skipped, entries.length);
       } else {
         files_skipped++;
       }
@@ -272,6 +273,12 @@ async function save_entries_to_archive(
   }
 
   return { files_saved, files_skipped, errors };
+}
+
+/** Logs a saved file by position and size: a run log carries no names or paths (issue #1145). */
+function log_saved_file(entry: DriveManifestEntry, position: number, total: number): void {
+  logger.info(`Saved file ${position} of ${total} (${format_bytes(entry.size_bytes)})`);
+  logger.debug(`Saved file ${position} is ${entry.file_id}`);
 }
 
 /** Writes one entry into the archive, streaming the large ones, and returns whether it was saved. */

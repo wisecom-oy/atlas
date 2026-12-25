@@ -71,9 +71,10 @@ export async function process_large_drive_file(
 
   const staging_key = deps.keys.staging_key(owner_id, item.item_id);
 
-  logger.info(
-    `Streaming large file ${item.file_name} (${format_bytes(item.size_bytes)}) via staging key...`,
-  );
+  // Sizes only: a run log carries no file names (issue #1145).
+  const size = format_bytes(item.size_bytes);
+  logger.info(`Streaming a large file (${size}) via staging key...`);
+  logger.debug(`Large file ${item.item_id} (${size})`);
 
   const result = await stream_to_content_addressed_storage(
     ctx,
@@ -98,9 +99,9 @@ export async function process_large_drive_file(
   );
 
   if (result.deduplicated) {
-    logger.info(`Deduplicated ${item.file_name} (already stored)`);
+    logger.info(`Deduplicated a large file (${size}, already stored)`);
   } else {
-    logger.info(`Stored ${item.file_name} (${format_bytes(item.size_bytes)})`);
+    logger.info(`Stored a large file (${size})`);
   }
 
   return result;

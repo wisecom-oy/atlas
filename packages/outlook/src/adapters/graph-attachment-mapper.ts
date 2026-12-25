@@ -91,9 +91,8 @@ function map_item_attachment(record: GraphAttachmentRecord): MessageAttachment {
 function map_reference_attachment(record: GraphAttachmentRecord): MessageAttachment {
   const source_url = record.sourceUrl ?? '';
   if (!source_url) {
-    logger.warn(
-      `Reference attachment "${record.name ?? '?'}" has no sourceUrl; storing its name only`,
-    );
+    logger.warn('A reference attachment has no sourceUrl; storing its name only');
+    logger.debug(`Reference attachment without a sourceUrl: ${record.id ?? '(no id)'}`);
   }
 
   const content = Buffer.from(source_url === '' ? '' : `${source_url}\r\n`, 'utf-8');
@@ -115,9 +114,10 @@ function map_unknown_attachment(record: GraphAttachmentRecord): MessageAttachmen
   if (type === undefined) return undefined;
 
   logger.warn(
-    `Attachment "${record.name ?? '?'}" has unsupported type ${type}; ` +
+    `An attachment has the unsupported type ${type}; ` +
       `storing metadata only, its content is not backed up`,
   );
+  logger.debug(`Attachment of unsupported type: ${record.id ?? '(no id)'}`);
   return {
     ...base_attachment(record, {
       content_type: 'application/octet-stream',

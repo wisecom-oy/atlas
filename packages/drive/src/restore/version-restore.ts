@@ -32,6 +32,7 @@ import type {
 import { select_versions_to_restore, type SelectedVersion } from '@/versioning/version-selection';
 import { build_restored_file_name, split_parent_path } from '@/versioning/version-placement';
 import type { RestoreContentRead } from '@/restore/restore-content-read';
+import { format_bytes } from '@/shared/format-bytes';
 
 /** The upload surface of a drive connector; both provider connectors satisfy it structurally. */
 export interface DriveUploadConnector {
@@ -282,8 +283,9 @@ async function restore_one_version(
     }
 
     const restored_to = parent_path === '/' ? `/${file_name}` : `${parent_path}/${file_name}`;
-    logger.info(
-      `Restored version ${version.version_id ?? '(current-state row)'} to ${restored_to}`,
+    logger.info(`Restored a file version (${format_bytes(version.size_bytes)})`);
+    logger.debug(
+      `Restored version ${version.version_id ?? '(current-state row)'} of ${candidate.file_id}`,
     );
     return {
       restored: {

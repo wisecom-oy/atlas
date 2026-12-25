@@ -143,6 +143,9 @@ function record_attachment_failure(
   reason: string,
 ): void {
   result.integrity_fail++;
-  result.integrity_failures.push(`message:${message_id} attachment:${att.attachment_id}`);
-  logger.warn(`Attachment "${att.name}" of message ${message_id} not saved intact: ${reason}`);
+  // The closing report lists this reference, so the warning carries no name or ID (issue #1145).
+  const reference = `message:${message_id} attachment:${att.attachment_id}`;
+  result.integrity_failures.push(reference);
+  logger.warn(`An attachment was not saved intact: ${reason}`);
+  logger.debug(`Not saved intact: ${reference}`);
 }

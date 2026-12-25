@@ -12,6 +12,7 @@ import { PassThrough, Readable, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/save-archive/archive-stream-entry';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import { read_zip_entries } from '@wisecom/atlas-types/testing/zip-entry-reader';
 import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
 import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
@@ -187,6 +188,29 @@ describe.skipIf(platform() === 'win32')('save_drive_snapshot file mode (issue #1
 
     expect(await save_with('default.zip', {})).toBe(0o600);
     expect(await save_with('shared.zip', { output_mode: 0o640 })).toBe(0o640);
+  });
+});
+
+describe('save_drive_snapshot run log (issue #1145)', () => {
+  it('counts each saved file and gives its ID at debug level only', async () => {
+    vi.mocked(logger.info).mockClear();
+    vi.mocked(logger.debug).mockClear();
+    const harness = make_save_harness();
+    harness.add('file-a', 2048);
+    harness.add('file-b', 4096);
+
+    await save_to_stream(harness);
+
+    const logged = vi.mocked(logger.info).mock.calls.map((call) => String(call[0]));
+    expect(logged).toContain('Saved file 1 of 2 (2.0 KB)');
+    expect(logged).toContain('Saved file 2 of 2 (4.0 KB)');
+    expect(logged.join('\n')).not.toMatch(/file-a|file-b|Documents/);
+    const debugged = vi
+      .mocked(logger.debug)
+      .mock.calls.map((call) => String(call[0]))
+      .join('\n');
+    expect(debugged).toContain('file-a');
+    expect(debugged).not.toContain('file-a.bin');
   });
 });
 
