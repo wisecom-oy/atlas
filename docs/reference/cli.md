@@ -1218,6 +1218,7 @@ By default the restore writes a sibling such as `report (restored 2026-03-01T08-
 :::
 
 - Use either `--file` with `--version`, or `--before`. `--version` alone is rejected, because a version ID is unique only within one file. `--path` cannot be combined with `--file`.
+- When several files have had the same path, for example one deleted and one created again, `--in-place` writes only the file that was there at the cutoff. The others count as skipped, each with an error that names its file ID. See [When two files have had the same path](/onedrive-backup#when-two-files-have-had-the-same-path).
 - Restored files keep the modification time the version had, so a rolled-back document does not look as though it was authored during the incident.
 - A file with no version at or before the cutoff is **reported, not skipped silently**, and counts toward the skipped total. Treat that list as outstanding work: those files have no pre-incident copy in the backup.
 - Exit codes follow snapshot `restore`: `0` when every file was rolled back, `2` when a file failed or was skipped or Ctrl+C stopped the rollback, and `5` when the passphrase does not unwrap the data key. A damaged stored version fails only its own file.
@@ -1418,7 +1419,7 @@ atlas sharepoint restore-version --site https://contoso.sharepoint.com/sites/Eng
 | `--in-place`         | Upload over the original file instead of writing a copy beside it |
 | `-t, --tenant <id>`  | Override the tenant ID from config                                |
 
-Behaviour matches [`atlas onedrive restore-version`](#atlas-onedrive-restore-version), including copy-by-default placement, flag rules, exit codes, and the upload of stored bytes instead of Graph's `restoreVersion`.
+Behaviour matches [`atlas onedrive restore-version`](#atlas-onedrive-restore-version), including copy-by-default placement, flag rules, exit codes, [one write per path](/onedrive-backup#when-two-files-have-had-the-same-path), and the upload of stored bytes instead of Graph's `restoreVersion`.
 
 - The versions of a library that was deleted go to the site's library that carries its last recorded name. When there is none, or more than one, they are skipped, one error names the library, and the command exits `2`.
 - With `--in-place`, a version from a deleted library never overwrites a file that the current library already has at that path, unless `--file` names the deleted library's file by its ID. See [Versions of a deleted library](../sharepoint-backup.md#versions-of-a-deleted-library).

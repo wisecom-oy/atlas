@@ -31,6 +31,7 @@ import type {
 } from '@/drive-ports';
 import { select_versions_to_restore } from '@/versioning/version-selection';
 import { build_restored_file_name, split_parent_path } from '@/versioning/version-placement';
+import { keep_one_version_per_path } from '@/restore/one-write-per-path';
 import type { RestoreContentRead } from '@/restore/restore-content-read';
 import {
   conflict_behavior_of,
@@ -173,9 +174,10 @@ async function restore_versions_leased(
   // The version row records the drive it came from, so an owning segment with several drives needs
   // no guess like "the first drive". A provider's router only moves versions off a drive that is
   // gone.
-  const routing = deps.route_versions
+  const destinations = deps.route_versions
     ? await deps.route_versions(ctx, { tenant_id, owner_id }, selection.selected, options)
     : route_to_recorded_drives(selection.selected);
+  const routing = keep_one_version_per_path(destinations, indexes, options);
 
   // One memo for all drives: `ensure_folder_path` keys it by `drive_id:path`, so two drives
   // holding the same path cannot collide in it (issue #316).

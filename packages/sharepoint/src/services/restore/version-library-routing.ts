@@ -4,10 +4,6 @@ import {
   type RoutedVersion,
   type VersionRouting,
 } from '@wisecom/atlas-drive/restore/version-routing';
-import {
-  build_restored_file_name,
-  split_parent_path,
-} from '@wisecom/atlas-drive/versioning/version-placement';
 import type { SelectedVersion } from '@wisecom/atlas-drive/versioning/version-selection';
 import {
   UnreadableContentError,
@@ -27,7 +23,6 @@ import {
   describe_removed_library,
   resolve_destination_library,
 } from '@/services/restore/restore-target';
-import { find_superseded_placements } from '@/services/restore/superseded-files';
 
 /** The site a version restore writes to, and where its library names are recorded. */
 export interface VersionRoutingSource {
@@ -49,7 +44,8 @@ const OTHER_SITE_REMEDY =
 /**
  * Sends each version to the library its row records, or, when that library no longer exists, to
  * the one that carries its last recorded name (issue #1210). Without exactly one such library the
- * versions are skipped with one error for the library.
+ * versions are skipped with one error for the library. Versions that end up at one
+ * path are settled afterwards, by the shared version restore.
  *
  * Costs one library listing, and a request for each recorded library the listing leaves out.
  */
@@ -68,14 +64,13 @@ export async function route_versions_to_libraries(
 
   const errors: string[] = [];
   const replacements = await find_replacements(source, removed, libraries, errors);
-  const placed: RoutedVersion[] = [];
+  const routed: RoutedVersion[] = [];
   for (const candidate of selected) {
     const { drive_id } = candidate.version;
     const replacement = replacements.get(drive_id);
-    if (replacement) placed.push(route_to_replacement(candidate, replacement, options));
-    else if (!removed.has(drive_id)) placed.push({ ...candidate, drive_id });
+    if (replacement) routed.push(route_to_replacement(candidate, replacement, options));
+    else if (!removed.has(drive_id)) routed.push({ ...candidate, drive_id });
   }
-  const routed = drop_superseded_versions(placed, options, errors);
   return { routed, files_skipped: selected.length - routed.length, errors };
 }
 
@@ -138,40 +133,4 @@ function route_to_replacement(
       `deleted library of that name did not overwrite it. Restore a copy instead, or name the ` +
       `deleted file by its ID ${candidate.file_id} to overwrite`,
   };
-}
-
-/**
- * Leaves out versions of removed libraries that would be written to the same place as another
- * selected version. The current library's own versions always stay.
- */
-function drop_superseded_versions(
-  placed: readonly RoutedVersion[],
-  options: DriveVersionRestoreOptions,
-  errors: string[],
-): RoutedVersion[] {
-  const placement = options.placement ?? 'copy';
-  const superseded = find_superseded_placements(
-    placed.map((candidate) => {
-      const { version, original_path, drive_id } = candidate;
-      const { parent_path } = split_parent_path(original_path);
-      return [
-        candidate,
-        {
-          destination: drive_id,
-          path: `${parent_path}/${build_restored_file_name(version, placement)}`,
-          from_removed: drive_id !== version.drive_id,
-          backup_at: version.backup_at,
-        },
-      ];
-    }),
-  );
-  return placed.filter((candidate) => {
-    const { version, original_path, drive_id } = candidate;
-    if (drive_id === version.drive_id || !superseded.has(candidate)) return true;
-    errors.push(
-      `${original_path}: skipped the version from deleted library ${version.drive_id}, because ` +
-        `another selected file is restored to the same path`,
-    );
-    return false;
-  });
 }
