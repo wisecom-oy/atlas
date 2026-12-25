@@ -25,6 +25,7 @@ import {
   read_user_exists,
   rethrow_if_access_denied,
   rethrow_if_mailbox_not_licensed,
+  probe_graph_read,
   rethrow_if_retry_exhausted,
   with_graph_retry,
 } from '@wisecom/atlas-m365-graph';
@@ -75,6 +76,14 @@ export class GraphMailboxConnector implements MailboxConnector {
       rethrow_if_access_denied(err);
       throw err;
     }
+  }
+
+  /** Reads the Inbox folder's id, which needs the same permission as every message read. */
+  async probe_availability(mailbox: MailboxRef): Promise<void> {
+    await probe_graph_read(
+      this._client,
+      `/users/${mailbox.mailbox_id}/mailFolders/inbox?$select=id`,
+    );
   }
 
   /**

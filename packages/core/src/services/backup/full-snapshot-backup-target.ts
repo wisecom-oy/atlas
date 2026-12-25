@@ -2,6 +2,7 @@ import type {
   BackupProgressReporter,
   HeldOwnerLease,
   LatestReadableManifest,
+  MailboxRef,
   ManifestObjectLockPolicy,
   NoSnapshotReason,
   ObjectLockRequest,
@@ -13,6 +14,7 @@ import type {
   ContainerLoopNames,
   ContainerLoopSteps,
 } from '@/services/backup/full-snapshot-container-loop';
+import type { GraphAvailabilityProbe } from '@/services/shared/graph-traffic/graph-item-attribution';
 import type { EntryChangeRules } from '@/services/backup/full-snapshot-entry-changes';
 import type { FindUnlistedContainer } from '@/services/backup/full-snapshot-unlisted-containers';
 
@@ -104,8 +106,12 @@ export interface FullSnapshotContainers<M, G, R> {
    * only recorded as removed once Graph confirms it gone. Omitted, the listing is believed.
    */
   readonly find_unlisted?: FindUnlistedContainer<G> | undefined;
-  /** Whether the run reads a listed container. Omitted, every listed container is read. */
-  readonly is_backed_up?: ((container: G) => boolean) | undefined;
+  /**
+   * Whether the run reads a listed container. `in_previous_snapshot` tells a container the
+   * previous snapshot records from one the run would back up for the first time. Omitted, every
+   * listed container is read.
+   */
+  readonly is_backed_up?: ((container: G, in_previous_snapshot: boolean) => boolean) | undefined;
   /** The container's name in the progress rows. */
   readonly progress_label: (container: G) => string;
   readonly record_of: (container: G) => R;
@@ -136,6 +142,8 @@ export interface FullSnapshotBackupTarget<
   S,
 > {
   readonly names: ContainerLoopNames;
+  /** Tells one item that keeps failing from an outage of the mailbox. Omitted, both end the run. */
+  readonly probe_of?: ((mailbox: MailboxRef) => GraphAvailabilityProbe | undefined) | undefined;
   readonly store: FullSnapshotBackupStore<M, K>;
   readonly containers: FullSnapshotContainers<M, G, R>;
   readonly entry_changes: EntryChangeRules<E>;

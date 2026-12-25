@@ -91,8 +91,9 @@ async function revisit_pending_file(
     revisit.scope.abort_signal,
   );
   if (read.kind === 'failed') {
-    logger.warn(`File ${file_id} with uncaptured versions could not be read: ${read.reason}`);
-    return failed_once();
+    const failure = `File ${file_id} with uncaptured versions could not be read: ${read.reason}`;
+    logger.warn(failure);
+    return { ...failed_once(), named_failures: [failure] };
   }
   if (read.kind === 'not_found') {
     if (!knows_drive) return undefined;
@@ -105,8 +106,9 @@ async function revisit_pending_file(
 /** Counts a capture that threw for a reason of the file's own as one failed version. */
 function count_failed_revisit(totals: VersionSyncResult, file_id: string, err: unknown): void {
   const reason = err instanceof Error ? err.message : String(err);
-  logger.warn(`Versions of file ${file_id} could not be captured: ${reason}`);
-  totals.versions_failed++;
+  const failure = `Versions of file ${file_id} could not be captured: ${reason}`;
+  logger.warn(failure);
+  add_totals(totals, { ...failed_once(), named_failures: [failure] });
 }
 
 function empty_totals(): VersionSyncResult {
@@ -128,4 +130,7 @@ function add_totals(totals: VersionSyncResult, result: VersionSyncResult | undef
   totals.versions_deduplicated += result.versions_deduplicated;
   totals.versions_unavailable += result.versions_unavailable;
   totals.versions_failed += result.versions_failed;
+  if (result.named_failures) {
+    totals.named_failures = [...(totals.named_failures ?? []), ...result.named_failures];
+  }
 }

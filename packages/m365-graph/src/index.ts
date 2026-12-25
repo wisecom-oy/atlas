@@ -14,6 +14,7 @@ export {
   is_content_gone_error,
   with_graph_retry,
 } from '@/retry/graph-request-error-handler';
+export { probe_graph_read } from '@/retry/graph-availability-probe';
 export { read_owner_listing, read_user_exists } from '@/listing/graph-owner-listing';
 export { graph_status_of, read_confirming_not_found } from '@/listing/graph-not-found-confirmation';
 export type { OwnerListing } from '@/listing/graph-owner-listing';

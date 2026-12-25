@@ -28,6 +28,7 @@ import {
 import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 import { resolve_folder_paths } from '@/services/shared/recorded-folder-catalog';
 import type { RunFatalError } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
+import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { RestoreRoot } from '@/services/restore/restore-destination';
 import {
@@ -181,7 +182,8 @@ export async function restore_single_message(
     // A create that may have committed is reported on the result, not thrown (issue #893).
     const line = `${entry.object_id}: ${err instanceof Error ? err.message : String(err)}`;
     const unknown = unknown_message_create(entry.object_id, target_fid, line, err);
-    if (unknown === undefined) throw err;
+    // A mailbox that just accepted the restore folder refused this message alone (issue #1161).
+    if (unknown === undefined) throw root.created ? refused_item(err) : err;
     return unknown_single_message_result(snapshot_id, root.folder.display_name, unknown);
   }
   const att_count = outcome.att;

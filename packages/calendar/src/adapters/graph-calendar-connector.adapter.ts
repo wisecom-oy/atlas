@@ -1,5 +1,5 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
+import { GRAPH_CLIENT_TOKEN, probe_graph_read } from '@wisecom/atlas-m365-graph';
 import type {
   CalendarConnector,
   CalendarEventDelta,
@@ -21,6 +21,7 @@ import {
   find_calendar,
   list_calendars,
 } from '@/adapters/graph-calendar-calendars';
+import { mailbox_url } from '@/adapters/graph-calendar-requests';
 import { fetch_calendar_delta } from '@/adapters/graph-calendar-delta';
 import {
   create_event,
@@ -35,6 +36,11 @@ import {
 @injectable()
 export class GraphCalendarConnector implements CalendarConnector {
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {}
+
+  /** Reads the default calendar's id, which needs the same permission as every event read. */
+  async probe_availability(mailbox: MailboxRef): Promise<void> {
+    await probe_graph_read(this._client, `${mailbox_url(mailbox.mailbox_id)}/calendar?$select=id`);
+  }
 
   /** Lists the mailbox's calendars, default calendar first. */
   async list_calendars(mailbox: MailboxRef): Promise<GraphCalendar[]> {

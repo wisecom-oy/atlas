@@ -129,9 +129,19 @@ atlas outlook restore -s <snapshot-id> -T user@example.com
 
 An Outlook snapshot holds only the messages its run stored. `restore -s`, `save -s`, and `verify -s` therefore read the snapshot together with every older snapshot of the mailbox.
 
-Microsoft 365 also reports messages deleted from, or moved out of, each folder. Atlas records them in the manifest as `removed_object_ids`, and a removal hides that message in every older snapshot of the chain. A message deleted before a snapshot is therefore not restored, saved, or verified from it. A run whose only change is a deletion still writes a snapshot, because the removal exists nowhere else once the checkpoint moves past it.
+Microsoft 365 also reports messages deleted from, or moved out of, each folder. Atlas records them in the manifest as `removed_object_ids`, with the folder that reported each one in `removed_object_runs`. A removal hides the message in every older snapshot of the chain, as long as the newest copy is in that folder. A message deleted before a snapshot is therefore not restored, saved, or verified from it. A run whose only change is a deletion still writes a snapshot, because the removal exists nowhere else once the checkpoint moves past it.
 
 A moved message keeps its ID, because Atlas uses [immutable message IDs](#immutable-message-ids). Microsoft 365 reports the move as a removal from the old folder and a new message in the new one. A manifest's own entries win over its own removals, so the message stays restorable at its new location.
+
+The two halves of a move can land in different snapshots. When a run does not finish every folder, it stores the message in the new folder and [withholds the removal](#when-removals-are-recorded), and the next complete run records the removal alone. That removal names the old folder, so it does not hide the copy in the new one.
+
+::: details Snapshots written by 7.6.1 and earlier
+Those manifests name no folder for their removals. Atlas works it out from the folder checkpoints that each manifest holds: a removal belongs to a folder the message had left and that was read on in that run. A message that an interrupted run stored in its new folder is therefore listed, restored, saved, and verified again, with no new backup needed.
+
+When the checkpoints do not prove which folder reported the removal, the message stays hidden, so a deleted message is not brought back. A `--folder` or `--exclude-junk` run in between can cause that. If a message you expect is missing, restore from an earlier snapshot.
+
+The message counts in `atlas outlook list` and `stats` are stored, so they are corrected by the first backup, prune, or `delete -s` that rewrites them. That run reads each older manifest of the mailbox once.
+:::
 
 ### Messages listed more than once
 
@@ -308,12 +318,12 @@ Folders of a mailbox are still read one after another. Each message being stored
 
 | Situation | What Atlas does |
 | --- | --- |
-| Exchange refuses the conversion for good with `500 ErrorMimeContentConversionFailed` | Sends the request once, without retries. Stores the JSON form, records the error code as `mime_unavailable` in the snapshot entry, reports it as an error of its folder, and exits `2`. This failure alone does not hold the folder's checkpoint back, so the next run does not ask for the MIME again unless the message changes or another failure in the folder withholds the checkpoint |
+| Exchange refuses the conversion for good with `500 ErrorMimeContentConversionFailed`, or answers `500 ErrorCorruptData` for a damaged message | Sends the request once, without retries. Stores the JSON form, records the error code as `mime_unavailable` in the snapshot entry, reports it as an error of its folder, and exits `2`. This failure alone does not hold the folder's checkpoint back, so the next run does not ask for the MIME again unless the message changes or another failure in the folder withholds the checkpoint |
 | The MIME request still fails after [retries](/operations/reliability#microsoft-graph-requests), for example a `503` | Stores the JSON form so the message is kept, reports it as an error of its folder, keeps the folder's previous checkpoint, and exits `2`. The next run fetches the folder's changes again, captures the MIME, and its entry replaces the JSON one |
 | The MIME request answers `400`, `401`, or `404` | Handled as the failed request above. These answers are not retried, and none of them proves that Microsoft 365 has no MIME for the message, so the next run asks again |
 | The message was deleted after its delta page was read, so the MIME request answers `404` | Handled as the failed request above, for one run only. The next run's changes report the message as removed rather than listing it, so its MIME is not requested again and the folder's checkpoint moves on |
-| The MIME request answers `403` with a missing-permission code (`accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`) | Fails the folder with an error naming the Microsoft Graph permissions to grant. The folder keeps its previous checkpoint. A missing permission would fail every message, so it is never stored as JSON one message at a time |
-| The MIME request answers `403` with any other code, or none | Handled as the failed request above, with the code Graph sent in the error. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses) |
+| The MIME request answers `403` with a missing-permission code (`accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`), and the app cannot read the mailbox | Fails the folder with an error naming the Microsoft Graph permissions to grant. The folder keeps its previous checkpoint. A missing permission would fail every message, so it is never stored as JSON one message at a time |
+| The MIME request answers `403` with any other code, or none, or with a missing-permission code while the app can read the mailbox | Handled as the failed request above, with the code Graph sent in the error. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses) |
 | The MIME request answers `200` with an empty body on all 3 attempts | Handled as the failed request above. Zero bytes are never stored as MIME, so the empty answer cannot replace the message's content in the snapshot |
 | A JSON entry's attachments could not be fetched or stored | Handled the same way: the next run fetches the message and its attachments again |
 

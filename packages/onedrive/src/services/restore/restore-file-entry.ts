@@ -1,5 +1,7 @@
 import { WriteOutcomeUnknownError } from '@wisecom/atlas-types';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import type { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
+import { folder_creator_noting_accepted } from '@wisecom/atlas-drive/restore/folder-path';
 import { restore_parent_path } from '@wisecom/atlas-drive/restore/restore-destination';
 import { format_bytes } from '@wisecom/atlas-drive/shared/format-bytes';
 import { logger } from '@wisecom/atlas-core/utils/logger';
@@ -19,7 +21,7 @@ import {
   apply_restored_file_permissions,
   type ItemSharingRestoreDeps,
 } from '@wisecom/atlas-drive/restore/item-sharing-restore';
-import { rethrow_if_restore_run_refusal } from '@wisecom/atlas-drive/restore/restore-run-refusal';
+import { restore_write_failure } from '@wisecom/atlas-drive/restore/restore-run-refusal';
 import { unknown_file_upload } from '@wisecom/atlas-drive/restore/outcome-unknown-file';
 import { ensure_onedrive_folder_path } from '@/services/restore/restore-folder-path';
 
@@ -31,6 +33,8 @@ export interface FileRestoreTarget {
   readonly conflict: NonNullable<OneDriveRestoreOptions['conflict_behavior']>;
   readonly root: string;
   readonly file_name: string;
+  /** Tells a refused file from a missing write grant (issue #1161). */
+  readonly refusals: RestoreWriteRefusals;
 }
 
 /** How one file restore ended. A cancelled restore carries an error when the file may exist. */
@@ -55,9 +59,10 @@ export async function restore_onedrive_file_entry(
   sharing: ItemSharingRestoreDeps,
 ): Promise<FileRestoreOutcome> {
   const target_path = restore_parent_path(target.root, entry.parent_path);
+  let parent_id: string | undefined;
   try {
-    const parent_id = await ensure_onedrive_folder_path(
-      connector,
+    parent_id = await ensure_onedrive_folder_path(
+      folder_creator_noting_accepted(connector, target.refusals),
       target.drive,
       target_path,
       target.folder_ids,
@@ -74,6 +79,7 @@ export async function restore_onedrive_file_entry(
       return { restored: false, error: `${entry.file_name}: ${read.reason}; skipped` };
     }
     const item_id = await upload_content(connector, entry, target, parent_id, read.content);
+    target.refusals.record_accepted_write();
     logger.info(`Restored a file (${format_bytes(entry.size_bytes)})`);
     logger.debug(`Restored file ${entry.file_id}`);
     await apply_restored_file_permissions(sharing, target.drive.drive_id, item_id, entry);
@@ -85,8 +91,9 @@ export async function restore_onedrive_file_entry(
     const may_exist = err instanceof WriteOutcomeUnknownError;
     if (is_active_run_cancelled() && !may_exist) return { restored: false, cancelled: true };
     // A refusal of every write would fail each remaining file the same way (issue #871).
-    rethrow_if_restore_run_refusal('onedrive', err);
-    const msg = `${entry.file_name}: ${err instanceof Error ? err.message : String(err)}`;
+    const write = parent_id === undefined ? 'folder' : 'file';
+    const failure = restore_write_failure('onedrive', target.refusals, write, err);
+    const msg = `${entry.file_name}: ${failure instanceof Error ? failure.message : String(failure)}`;
     logger.warn(`Skipped ${entry.file_name}: ${msg}`);
     const unknown = unknown_file_upload(err, target_path, target.file_name, msg);
     return {

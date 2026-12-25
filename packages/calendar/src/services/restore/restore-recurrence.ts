@@ -3,6 +3,7 @@ import type { RestoreWriteDeps } from '@/services/restore/restore-event-writer';
 import { build_exception_patch } from '@/services/restore/restore-event-payload';
 import { error_message } from '@/services/shared/error-message';
 import { is_record } from '@/services/shared/json-record';
+import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
@@ -90,8 +91,9 @@ async function attempt(
   try {
     await step();
   } catch (err) {
-    if (is_full_snapshot_run_fatal(err)) throw err;
-    failures.push(`${label} not applied: ${error_message(err)}`);
+    const failure = refused_item(err);
+    if (is_full_snapshot_run_fatal(failure)) throw failure;
+    failures.push(`${label} not applied: ${error_message(failure)}`);
   }
 }
 

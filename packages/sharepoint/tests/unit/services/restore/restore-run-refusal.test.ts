@@ -30,13 +30,13 @@ const CONTENT = Buffer.from('restored-file-content');
 const CHECKSUM = createHash('sha256').update(CONTENT).digest('hex');
 const FILE_IDS = ['file-1', 'file-2', 'file-3'];
 
-function make_entry(file_id: string): SharePointManifestEntry {
+function make_entry(file_id: string, parent_path: string): SharePointManifestEntry {
   return {
     file_id,
     drive_id: 'drive-1',
     library_name: 'Documents',
     file_name: `${file_id}.docx`,
-    parent_path: '/Reports',
+    parent_path,
     size_bytes: CONTENT.length,
     change_type: 'created',
     backup_at: '2026-08-17T00:00:00.000Z',
@@ -46,8 +46,8 @@ function make_entry(file_id: string): SharePointManifestEntry {
 }
 
 /** A restore of three files whose upload of `file-2` fails with `upload_failure`. */
-function make_harness(upload_failure?: () => unknown) {
-  const entries = FILE_IDS.map(make_entry);
+function make_harness(upload_failure?: () => unknown, parent_path = '/Reports') {
+  const entries = FILE_IDS.map((file_id) => make_entry(file_id, parent_path));
   const store = in_memory_tenant_context('tenant-1');
   for (const entry of entries) {
     store.set_raw(entry.storage_key!, store.ctx.encrypt(CONTENT, entry.storage_key!));
@@ -94,22 +94,36 @@ beforeEach(() => {
 });
 
 describe('SharePoint restore refused for the whole site (issue #871)', () => {
-  it('ends with MissingGraphPermissionsError on a 403 accessDenied and sends nothing more', async () => {
+  it('names a file refused with 403 accessDenied in a drive that accepts writes (issue #1161)', async () => {
     const { service, connector } = make_harness(() => graph_error(403, 'accessDenied'));
 
-    const run = service.restore_sharepoint('tenant-1', 'site-1', { snapshot_id: 'sp-snap-1' });
-
-    await expect(run).rejects.toBeInstanceOf(MissingGraphPermissionsError);
-    await expect(run).rejects.toMatchObject({
-      code: 'ATLAS_AUTH_DENIED',
-      permissions: ['Sites.ReadWrite.All'],
-      graph_code: 'accessDenied',
+    const result = await service.restore_sharepoint('tenant-1', 'site-1', {
+      snapshot_id: 'sp-snap-1',
     });
-    expect(uploaded_names(connector)).toEqual(['file-1.docx', 'file-2.docx']);
+
+    expect(uploaded_names(connector)).toHaveLength(3);
+    expect(result.files_restored).toBe(2);
+    expect(result.errors).toEqual([
+      'file-2.docx: Microsoft Graph refused this write with 403 accessDenied',
+    ]);
+  });
+
+  it('ends with the missing grant when no write was accepted (issue #1161)', async () => {
+    const { service, connector } = make_harness(undefined, '/');
+    vi.mocked(connector.upload_small_file).mockRejectedValue(graph_error(403, 'accessDenied'));
+
+    const run = service.restore_sharepoint('tenant-1', 'site-1', {
+      snapshot_id: 'sp-snap-1',
+      destination: '/',
+    });
+
+    await expect(run).rejects.toMatchObject({ code: 'ATLAS_AUTH_DENIED' });
+    expect(connector.create_folder).not.toHaveBeenCalled();
+    expect(uploaded_names(connector)).toHaveLength(3);
   });
 
   it('reports the files restored before the refusal', async () => {
-    const { service } = make_harness(() => graph_error(403, 'accessDenied'));
+    const { service } = make_harness(() => new AuthError('refused credentials'));
 
     await service
       .restore_sharepoint('tenant-1', 'site-1', { snapshot_id: 'sp-snap-1' })
@@ -141,6 +155,11 @@ describe('SharePoint restore refused for the whole site (issue #871)', () => {
     const run = service.restore_sharepoint('tenant-1', 'site-1', { snapshot_id: 'sp-snap-1' });
 
     await expect(run).rejects.toBeInstanceOf(MissingGraphPermissionsError);
+    await expect(run).rejects.toMatchObject({
+      code: 'ATLAS_AUTH_DENIED',
+      permissions: ['Sites.ReadWrite.All'],
+      graph_code: 'accessDenied',
+    });
     expect(connector.create_folder).toHaveBeenCalledTimes(1);
     expect(connector.upload_small_file).not.toHaveBeenCalled();
   });

@@ -685,7 +685,7 @@ Before MIME storage, Atlas kept only `fileAttachment` on the JSON path and disca
 | Reactions | Not in the MIME. Captured separately at backup and written back as the same MAPI properties |
 | Follow-up flag | Not in the MIME, which carries at most `X-Message-Flag`. Status (`flagged` or `complete`) with start, due and completed dates, recorded from the item's `flag` during incremental backup |
 | Pin | Not in the MIME. The renew times `SystemTime 0x0F02` and `0x0F01`, captured with the reactions and written back unchanged |
-| Attachments, inline or regular | The body parts. Inline means `Content-Disposition: inline`, or no disposition with a matching `Content-ID`. The calendar data of a meeting message is not an attachment, see [Meeting messages](#meeting-messages) |
+| Attachments, inline or regular | The body parts. Inline means `Content-Disposition: inline`, or no disposition with a matching `Content-ID`. The body keeps its `cid:` links and each part keeps its `Content-ID`, so inline images show where they did. The calendar data of a meeting message is not an attachment, see [Meeting messages](#meeting-messages) |
 | Meeting response class, time, and location | The `text/calendar` part of a reply. Requests and cancellations restore as ordinary messages, see [Meeting messages](#meeting-messages) |
 | Read state | Always set to read, so a restore does not leave thousands of unread items |
 

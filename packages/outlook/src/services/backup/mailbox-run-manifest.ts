@@ -5,6 +5,8 @@ import type { MailboxSyncTally } from '@/services/backup/mailbox-folder-sync-loo
 import {
   build_manifest,
   count_folders_to_finish,
+  folders_without_saved_link,
+  removal_runs_by_folder,
   select_recordable_removals,
   withhold_links_of_unrecorded_removals,
 } from '@/services/backup/snapshot-manifest-builder';
@@ -20,14 +22,12 @@ export function build_mailbox_run_manifest(
   options: SyncOptions,
 ): Manifest {
   const { folders, excluded: excluded_folders } = plan.folder_selection;
-  const merged_links = {
-    ...plan.resume.saved_links,
-    ...withhold_links_of_unrecorded_removals(
-      tally.new_delta_links,
-      tally.removal_counts,
-      count_folders_to_finish(folders, excluded_folders, options.folder_filter),
-    ),
-  };
+  const advanced_links = withhold_links_of_unrecorded_removals(
+    tally.new_delta_links,
+    tally.removal_counts,
+    count_folders_to_finish(folders, excluded_folders, options.folder_filter),
+  );
+  const merged_links = { ...plan.resume.saved_links, ...advanced_links };
   return build_manifest(plan.snapshot, tally.entries, merged_links, {
     previous_total_objects: plan.resume.previous_entry_count,
     object_lock: build_manifest_object_lock_policy(
@@ -44,5 +44,7 @@ export function build_mailbox_run_manifest(
       selected: folders.length,
       excluded: excluded_folders,
     }),
+    removed_object_runs: removal_runs_by_folder(folders, tally.removal_counts),
+    unfinished_folder_ids: folders_without_saved_link(tally.entries, advanced_links),
   });
 }

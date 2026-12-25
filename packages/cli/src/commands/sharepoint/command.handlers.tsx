@@ -34,9 +34,9 @@ import {
 } from '@/commands/drive/restore-presenter';
 import { resolve_site_id } from '@/commands/sharepoint/site-resolution';
 import {
-  require_target_for_profile,
   resolve_restore_container,
   target_profile_items,
+  validate_restore_target,
 } from '@/commands/shared/restore-target-container';
 
 export interface SharePointTenantOptions {
@@ -236,7 +236,12 @@ export async function execute_sharepoint_restore(
   container: Container,
   options: SharePointRestoreCommandOptions,
 ): Promise<void> {
-  require_target_for_profile(options.targetProfile, options.targetSite, '--target-site');
+  validate_restore_target({
+    target_profile: options.targetProfile,
+    target: options.targetSite,
+    flag: '--target-site',
+    default_destination: 'the original site',
+  });
   const restore_container = resolve_restore_container(container, options.targetProfile);
   const tenant_id = resolve_tenant_id(container, options);
   // The source names stored backups, so a site id needs no Graph call; only the target is live.
