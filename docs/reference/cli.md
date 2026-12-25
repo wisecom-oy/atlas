@@ -437,9 +437,10 @@ The restore takes the mailbox's [owner lease](#run-leases), so it exits `12` whi
 
 - By default each restore writes into a new `Restore-{timestamp}` folder at the top of the mailbox and recreates nested folders beneath it: `Inbox/Projects/2026` restores to `Restore-.../Inbox/Projects/2026`. Cross-mailbox restores keep the source folder names.
 - `--destination` replaces the generated root with a folder path relative to the top of the mailbox, with `/` between levels. `Inbox/Projects/2026` then restores to `<destination>/Inbox/Projects/2026`, and the summary names the destination.
-- Folder names are matched case-insensitively, as Exchange compares them. Each level of the destination, and each source folder beneath it, is reused when it exists and created when it does not. Hidden folders are never reused.
+- Folder names are matched as Exchange compares them, so case is ignored. Each level of the destination, and each source folder beneath it, is reused when it exists and created when it does not. Hidden folders are never reused.
 - A destination inside a well-known folder such as Inbox, Sent Items, or Deleted Items is refused with exit `1` before anything is created, so restored mail never mixes into live mail with no single folder to delete. Well-known folders are recognised by ID, so localized names are covered.
 - An empty path, `/`, or a path with an empty level such as `Recovered//2026` is refused with exit `1` before any Graph call. Outlook has no in-place restore, so `/` cannot mean the original folders.
+- A folder create that ends with a `503`, a `504`, or a dropped connection is looked up and, when the folder is missing, sent once more. A folder that still cannot be created fails with one error line naming how many messages were not restored, and the restore continues with the next folder.
 - A folder whose name contains `/` cannot be addressed. Restore it under the default root.
 
 ::: warning A restore does not deduplicate

@@ -23,6 +23,7 @@ import {
   find_child_folder_by_name,
   find_well_known_role,
 } from '@/adapters/graph-restore-folder-lookup';
+import { create_folder_settling_outcome } from '@/adapters/graph-folder-create-recovery';
 
 const LARGE_ATTACHMENT_THRESHOLD = 3 * 1024 * 1024;
 const UPLOAD_CHUNK_SIZE = 13 * 320 * 1024; // ~4 MiB; Graph API requires multiples of 320 KiB
@@ -56,8 +57,25 @@ interface GraphUploadSessionResponse {
 export class GraphRestoreConnector implements RestoreConnector {
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {}
 
-  /** Creates a mail folder at top-level or under a parent folder. */
+  /**
+   * Creates a mail folder at top-level or under a parent folder. A create that ended without a clear
+   * answer is looked up and sent at most once more, and under a parent a folder that already has
+   * the name is returned instead (issue #1167).
+   */
   async create_mail_folder(
+    mailbox: MailboxRef,
+    display_name: string,
+    parent_folder_id?: string,
+  ): Promise<MailFolder> {
+    return create_folder_settling_outcome({
+      create: () => this.post_mail_folder(mailbox, display_name, parent_folder_id),
+      find: () => this.find_child_mail_folder(mailbox, display_name, parent_folder_id),
+      may_use_existing: parent_folder_id !== undefined,
+    });
+  }
+
+  /** Sends one folder create, repeated only on a throttle response. */
+  private async post_mail_folder(
     mailbox: MailboxRef,
     display_name: string,
     parent_folder_id?: string,
