@@ -15,7 +15,11 @@ import {
   SHAREPOINT_MANIFEST_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { explain_outlived_cursor } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
+import {
+  drive_state_since_erasure,
+  explain_outlived_cursor,
+} from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
+import { load_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
 import { SHAREPOINT_KEYS } from '@/services/shared/storage-keys';
 
 /** Binds the shared drive status peek to the SharePoint connector, cursor and manifest lookup. */
@@ -42,13 +46,19 @@ export class SharePointStatusService implements SharePointStatusUseCase {
     const ctx = await this._tenant_factory.create_readonly(tenant_id);
     try {
       const stored_cursor = await this._cursors.load(ctx, site_id);
-      // The next backup does not resume a cursor that outlived its snapshot, so neither does the
-      // peek: every library then reports as not backed up (issue #725).
-      const outlived = await explain_outlived_cursor(ctx, SHAREPOINT_KEYS, site_id, stored_cursor);
-      const previous_cursor = outlived === undefined ? stored_cursor : undefined;
-      const failed_items = previous_cursor?.failed_items ?? {};
       // A damaged manifest is named in the result instead of failing the site (issue #631).
       const latest = await this._manifests.find_latest_readable(ctx, site_id);
+      const erasure = await load_owner_erasure(ctx.storage, {
+        workload: 'sharepoint',
+        owner_id: site_id,
+      });
+      // The next backup does not resume a cursor that outlived its snapshot, so neither does the
+      // peek: every library then reports as not backed up (issue #725).
+      const outlived =
+        drive_state_since_erasure(erasure, latest, stored_cursor).erased_reason ??
+        (await explain_outlived_cursor(ctx, SHAREPOINT_KEYS, site_id, stored_cursor));
+      const previous_cursor = outlived === undefined ? stored_cursor : undefined;
+      const failed_items = previous_cursor?.failed_items ?? {};
       const previous_manifest = latest.manifest;
       const all_libraries = await this._connector.list_document_libraries({
         tenant_id,

@@ -66,6 +66,8 @@ describe('deletion prefixes ignore identifier case', () => {
     await container.get(OneDriveDeletionService).delete_owner_data('t', UPPER);
 
     expect(swept()).toEqual([
+      // Read once to record the snapshots this erasure covers (issue #1154).
+      `onedrive/manifests/${LOWER}/`,
       `onedrive/manifests/${LOWER}/`,
       `onedrive/manifest-parts/${LOWER}/`,
       `onedrive/data/${LOWER}/`,
@@ -74,6 +76,7 @@ describe('deletion prefixes ignore identifier case', () => {
       `onedrive/staging/${LOWER}/`,
       `_quarantine/onedrive/manifests/${LOWER}/`,
       `_quarantine/onedrive/index/${LOWER}/`,
+      `onedrive/_meta/${LOWER}/erasure.json`,
       // The owner's lease goes last, under the same lowercase id (issue #623).
       `stub-lease/onedrive/${LOWER}.json`,
     ]);

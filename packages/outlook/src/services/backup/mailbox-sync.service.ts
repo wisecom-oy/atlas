@@ -104,7 +104,8 @@ export class MailboxSyncService implements BackupUseCase {
         manifests: this._manifests,
         cursors: this._cursors,
       };
-      const plan = await resolve_mailbox_sync_plan(sources, ctx, { tenant_id, owner_id }, options);
+      const mailbox = { tenant_id, owner_id };
+      const plan = await resolve_mailbox_sync_plan(sources, ctx, lease, mailbox, options);
       const run = start_mailbox_sync_run(
         { ctx, connector: this._connector, tenant_id, owner_id },
         options,

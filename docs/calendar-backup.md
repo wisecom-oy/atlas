@@ -120,7 +120,7 @@ Every command accepts `-t, --tenant <id>` to override the tenant from config. Th
 | Flag                          | Description                                                     | Default        |
 | ----------------------------- | --------------------------------------------------------------- | -------------- |
 | `-m, --mailbox <email or id>` | Mailbox                                                         | Required       |
-| `--full`                      | Ignore the saved sync checkpoints and read every calendar again | `false`        |
+| `--full`                      | Ignore the saved sync checkpoints, read every calendar again, and write a snapshot even when nothing changed | `false`        |
 | `--retention-days <n>`        | Lock this run's backup data for `n` days with Object Lock       | Off            |
 | `--lock-mode <mode>`          | `governance` or `compliance`; requires `--retention-days`       | `governance`   |
 | `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
@@ -248,7 +248,7 @@ Each snapshot entry records when its event takes place, so a host can draw a day
 - **All-day events** are calendar dates, not instants: `startAt` is midnight of the first date and `endAt` midnight after the last, so the end date is exclusive. Read the date part and do not convert it to a local zone.
 - **Relation to `readEvent`.** For a single instance, `readEvent(...).event.start` holds the same value with `timeZone: "UTC"`. A series master is stored in its own zone, so `event.start` holds the same instant in the zone `event.start.timeZone` names, or for an all-day series the same date.
 - **Recurrence** says whether a series can have occurrences in a date window: none before `startDate`, and none after `endDate` for an `endDate` range. Its dates are in `timeZone`. It does not expand the series. The days of the week, exceptions, and cancelled occurrences are in the stored event.
-- **Older entries.** Snapshots written by 7.4.0 or earlier have only `startAt`. An unchanged event carries its entry forward, so its entry gains the new fields when the event changes, or on the next `--full` backup, which writes a new snapshot for that reason alone.
+- **Older entries.** Snapshots written by 7.4.0 or earlier have only `startAt`. An unchanged event carries its entry forward, so its entry gains the new fields when the event changes, or on the next `--full` backup.
 
 ### read
 
@@ -389,7 +389,7 @@ atlas calendar delete -m user@example.com -s cal-snap-123
 Without `-s`, every calendar backup for the mailbox is removed, manifests before the event and attachment objects they list. With `-s`, Atlas removes that snapshot's manifest and the mailbox's sync checkpoints, and keeps the event and attachment objects other snapshots share. Each snapshot is complete, so deleting any one leaves the others whole. The next backup reads every calendar in full and captures again what the deleted snapshot held. `atlas delete --purge` removes calendar data together with the rest of the tenant bucket.
 
 ::: danger Irreversible
-Deletion cannot be undone. Objects written under an Object Lock retention request (`--retention-days`, `--lock-mode`) stay until the retention period ends. See [Erasure](/security#erasure).
+Deletion cannot be undone. Objects written under an Object Lock retention request (`--retention-days`, `--lock-mode`) stay until the retention period ends. See [Erasure](/security#erasure). The next backup then reads everything again and builds on none of the snapshots that stayed, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ### prune

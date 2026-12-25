@@ -4,12 +4,15 @@ import {
   type RunRetention,
 } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import { open_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
 import {
+  drive_state_since_erasure,
   select_resumable_cursor,
   type ResumableCursor,
 } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import type {
   BackupProgressReporter,
+  HeldOwnerLease,
   LatestReadableManifest,
   OneDriveBackupOptions,
   OneDriveConnector,
@@ -44,7 +47,7 @@ export interface DriveBackupPorts {
 export interface DriveBackupResume {
   /** The run's context carrying its Object Lock policy, and that policy as the manifest records it. */
   readonly retention: RunRetention;
-  /** The newest readable manifest before this run writes its own. */
+  /** The newest readable manifest before this run writes its own; none from before an erasure. */
   readonly head: LatestReadableManifest<OneDriveSnapshotManifest>;
   readonly folder_scope: string | undefined;
   readonly resume: ResumableCursor<OneDriveDeltaCursor>;
@@ -68,11 +71,12 @@ export interface OpenedDriveBackup {
 
 /**
  * Applies the run's retention, reads the stored cursor and the manifest head, and decides how much
- * of the cursor the run resumes.
+ * of the cursor the run resumes. Nothing from before an erasure of the owner is built on (#1154).
  */
 export async function resolve_backup_resume(
   ports: DriveBackupPorts,
   tenant_ctx: TenantContext,
+  lease: HeldOwnerLease,
   owner_id: string,
   options: OneDriveBackupOptions,
 ): Promise<DriveBackupResume> {
@@ -82,7 +86,9 @@ export async function resolve_backup_resume(
   const ctx = retention.ctx;
   const stored_cursor = await ports.cursors.load(ctx, owner_id);
   // Read before this run saves a manifest, which would become the head and hide a damaged one.
-  const head = await ports.manifests.find_latest_readable(ctx, owner_id);
+  const latest = await ports.manifests.find_latest_readable(ctx, owner_id);
+  const erasure = await open_owner_erasure(ctx.storage, { workload: 'onedrive', owner_id }, lease);
+  const since_erasure = drive_state_since_erasure(erasure, latest, stored_cursor);
   const folder_scope = normalize_folder_scope(options.folder_scope);
   // A changed scope or a cursor whose snapshot is gone reads in full, as `--full` does: either
   // would otherwise resume past changes no snapshot holds (issue #725).
@@ -90,8 +96,9 @@ export async function resolve_backup_resume(
     unit: 'drive',
     force_full: options.force_full === true,
     scope_changed: has_folder_scope_changed(stored_cursor, folder_scope),
+    erased_reason: since_erasure.erased_reason,
   });
-  return { retention, head, folder_scope, resume };
+  return { retention, head: since_erasure.head, folder_scope, resume };
 }
 
 /** Lists the owner's drives, warning when there are none. */
@@ -140,7 +147,7 @@ export async function open_backup_run(
     ports.file_indexes,
     ctx,
     owner_id,
-    start.resume.watermark_cursor,
+    start.resume,
   );
   const version_stats = create_version_stats();
   const run: DriveBackupRun = {

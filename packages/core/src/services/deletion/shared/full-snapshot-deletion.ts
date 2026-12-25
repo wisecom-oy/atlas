@@ -35,7 +35,7 @@ export async function delete_full_snapshot_mailbox(
   const mailbox = normalize_owner_id(mailbox_id);
   const owner = { workload: layout.workload, owner_id: mailbox } as const;
   return run_owner_erasure(ports, tenant_id, owner, (storage, lease) =>
-    erase_leased_owner_scopes(storage, lease, layout.mailbox_prefixes(mailbox)),
+    erase_leased_owner_scopes(storage, lease, owner, layout.mailbox_prefixes(mailbox)),
   );
 }
 
