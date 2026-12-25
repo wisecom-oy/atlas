@@ -33,8 +33,9 @@ export async function sync_file_versions(
 }
 
 /**
- * Captures the file's historical versions when its content was just stored or an earlier capture
- * did not finish; `undefined` when nothing was owed and Graph was not asked (issue #858).
+ * Captures the file's historical versions when its content was just stored, an earlier capture did
+ * not finish (issue #858), or none was recorded at the file's current eTag (issue #1158).
+ * `undefined` when nothing was owed and Graph was not asked.
  */
 export async function capture_owed_file_versions(
   scope: ProviderVersionCaptureScope,

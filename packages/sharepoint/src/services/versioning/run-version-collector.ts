@@ -22,11 +22,13 @@ export async function load_run_version_collector(
 ): Promise<RunVersionCollector> {
   const carried = stored_cursor?.version_watermark_by_file_id;
   const pending = { ...(stored_cursor?.pending_versions_by_file_id ?? {}) };
-  if (carried) return { watermarks: { ...carried }, pending, rows: new Map() };
+  const read_etags = { ...(stored_cursor?.versions_read_etag_by_file_id ?? {}) };
+  if (carried) return { watermarks: { ...carried }, pending, read_etags, rows: new Map() };
   logger.info(`Seeding version dedup watermarks for ${site_id} from the version index`);
   return {
     watermarks: await file_indexes.load_version_watermarks(ctx, site_id),
     pending,
+    read_etags,
     rows: new Map(),
   };
 }

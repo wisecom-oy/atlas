@@ -87,6 +87,18 @@ describe('save_drive_cursor and load_drive_cursor (#920)', () => {
     expect(loaded?.failed_items).toEqual({});
   });
 
+  it('keeps the versions-read record of a large cursor in its parts (#1158)', async () => {
+    const harness = in_memory_tenant_context();
+    const { previous_etag_by_file_id } = cursor(100);
+    const original = cursor(100, { versions_read_etag_by_file_id: previous_etag_by_file_id });
+
+    await save_drive_cursor(harness.ctx, LAYOUT, original, SMALL);
+
+    const head = harness.ctx.decrypt(await harness.ctx.storage.get(HEAD_KEY), HEAD_KEY);
+    expect(JSON.parse(head.toString())).not.toHaveProperty('versions_read_etag_by_file_id');
+    await expect(load_drive_cursor(harness.ctx, LAYOUT, OWNER)).resolves.toEqual(original);
+  });
+
   it('writes only the head on a run that changed no item', async () => {
     const harness = in_memory_tenant_context();
     await save_drive_cursor(harness.ctx, LAYOUT, cursor(100), SMALL);

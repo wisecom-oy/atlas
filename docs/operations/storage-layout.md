@@ -163,7 +163,7 @@ Each Outlook manifest records `mailbox_purpose` (Graph's `mailboxSettings.userPu
 | `onedrive/index/{owner_id}/runs/` | One version index per backup run | Maps file IDs to the versions that run captured |
 | `onedrive/index/{owner_id}/files/` | Legacy per-file version indexes | Still readable. Removed only by purging the owner |
 | `onedrive/staging/{owner_id}/` | Temporary multipart uploads of large files | Moved to `data/` when the upload completes |
-| `onedrive/_meta/{owner_id}/delta.json` | Delta cursors | Include delta links, file paths and names, ETags, and version watermarks |
+| `onedrive/_meta/{owner_id}/delta.json` | Delta cursors | Include delta links, file paths and names, ETags, version watermarks, and the ETag each file's versions were last read at |
 | `onedrive/_meta/{owner_id}/delta/` | A large delta cursor: `head.json` and `parts/` | See [Large manifests and cursors](#large-manifests-and-cursors) |
 | `onedrive/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `onedrive/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
@@ -210,7 +210,7 @@ A manifest records only the changes of its run, so incremental manifests stay on
 
 #### Memory
 
-Measured with synthetic drives of 2 million files, about 1.2 KB of manifest entry and 470 bytes of cursor state per file, on Node.js 26. Peaks count the heap and encryption buffers together.
+Measured with synthetic drives of 2 million files, about 1.2 KB of manifest entry and 470 bytes of cursor state per file, on Node.js 26. Peaks count the heap and encryption buffers together. Since that measurement a cursor also stores the eTag each file's versions were read at, which adds about 90 bytes per file.
 
 | Document | Stored | Objects in memory | Peak while saving | Peak while loading |
 | --- | --- | --- | --- | --- |

@@ -18,7 +18,9 @@ const ITEM = {
   drive_id: 'drive-1',
   file_name: 'Report.docx',
   parent_path: '/Documents',
+  etag: '"{item-1},2"',
 } as DriveDeltaItem;
+const { etag: _etag, ...ITEM_WITHOUT_ETAG } = ITEM;
 
 const VERSIONS: DriveFileVersion[] = [
   { version_id: '2.0', last_modified_at: '2026-02-01T00:00:00Z', size_bytes: 20 },
@@ -42,24 +44,67 @@ async function capture(
   connector: DriveContentConnector,
   versions: RunVersionCollector,
   content_deduplicated: boolean,
+  item: DriveDeltaItem = ITEM,
 ): Promise<unknown> {
   const { ctx } = in_memory_tenant_context();
   return await capture_owed_file_versions(
     { keys: KEYS, connector, ctx, owner_id: 'owner-1', snapshot_id: 'snap-1' },
-    ITEM,
+    item,
     versions,
     content_deduplicated,
   );
 }
 
 describe('capture_owed_file_versions', () => {
-  it('asks Graph nothing for deduplicated content that owes no versions', async () => {
+  it('asks Graph nothing for deduplicated content whose versions were read at its eTag', async () => {
     const connector = make_connector();
+    const versions = make_versions({ read_etags: { [ITEM.item_id]: ITEM.etag! } });
 
-    const outcome = await capture(connector, make_versions(), true);
+    const outcome = await capture(connector, versions, true);
 
     expect(outcome).toBeUndefined();
     expect(connector.list_file_versions).not.toHaveBeenCalled();
+  });
+
+  // Issue #1158: a killed run stores the content and saves neither a pending mark nor a record.
+  it.each([
+    { state: 'never read', read_etags: undefined },
+    { state: 'read at an older eTag', read_etags: { [ITEM.item_id]: '"{item-1},1"' } },
+  ])('captures deduplicated content whose versions were $state', async ({ read_etags }) => {
+    const connector = make_connector();
+    const versions = make_versions(read_etags && { read_etags });
+
+    await capture(connector, versions, true);
+
+    expect(connector.download_file_version).toHaveBeenCalledTimes(2);
+    expect(versions.read_etags).toEqual({ [ITEM.item_id]: ITEM.etag });
+  });
+
+  it.each([
+    { file: 'no earlier versions', item: ITEM, listed: [] },
+    { file: 'no eTag', item: ITEM_WITHOUT_ETAG, listed: VERSIONS },
+  ])('asks once about a file with $file', async ({ item, listed }) => {
+    const connector = make_connector({ list_file_versions: vi.fn().mockResolvedValue(listed) });
+    const versions = make_versions();
+
+    await capture(connector, versions, true, item);
+    await capture(connector, versions, true, item);
+
+    expect(connector.list_file_versions).toHaveBeenCalledTimes(1);
+  });
+
+  it('records no read while a version of the file failed', async () => {
+    const versions = make_versions();
+    const connector = make_connector({
+      download_file_version: vi
+        .fn()
+        .mockRejectedValue(Object.assign(new Error('Server Error'), { statusCode: 500 })),
+    });
+
+    await capture(connector, versions, false);
+
+    expect(versions.read_etags?.[ITEM.item_id]).toBeUndefined();
+    expect(versions.pending[ITEM.item_id]).toBeDefined();
   });
 
   it('captures the versions of newly stored content and settles the file', async () => {
