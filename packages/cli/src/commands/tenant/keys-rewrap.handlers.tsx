@@ -116,7 +116,9 @@ function report_partial_rewrap(
     .map((o) => o.tenant_id);
   const remaining = [...unsettled, ...left_behind].join(', ');
   if (!retires_passphrase) {
-    logger.warn(`Not finished: ${remaining} kept the wrapper they had. Run the command again.`);
+    logger.warn(
+      `Not finished: ${remaining}. Fix what the table reports and run the command again.`,
+    );
     return;
   }
   logger.warn(

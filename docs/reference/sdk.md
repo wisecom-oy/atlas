@@ -1319,6 +1319,7 @@ The data key does not change, so nothing is re-encrypted and every snapshot stay
 - **Old wrappers stay readable.** Buckets are versioned, so the replaced wrapper stays as a noncurrent version. Someone with the old passphrase and permission to read object versions can still unwrap the data key from it. Delete it with `keys.purgeOldWrappers`, or revoke the leaked reader's `s3:GetObjectVersion` permission.
 - **Checked before and after.** A wrong current passphrase is rejected before anything is written. After the write the new wrapper is read back and unwrapped, so a resolved call means the tenant opens with the new passphrase.
 - **When the check fails,** the previous wrapper is restored and the call throws `DekRewrapVerificationError`. If restoring it also fails, the call throws `DekRewrapRollbackError` and the stored wrapper is in an unknown state. Neither class is exported. Both extend `StorageError`, so branch on `ATLAS_STORAGE_FAILURE` and inspect the bucket before retrying.
+- **Missing key.** The call rejects with `DataKeyMissingError` when the bucket holds backups but no key, and with `ConfigError` when it holds no key and no backups. Keep the old passphrase until the key is [recovered](/troubleshooting#missing-data-key).
 - **Exclusive.** The call takes the [tenant lease](#tenant-lease), so it rejects with `OwnerBusyError` and changes nothing while any owner of the tenant is busy, and owner operations are refused until it returns.
 - **Update your configuration afterwards.** Nothing reads the new passphrase until you do, and an instance still built with the old one fails its next operation.
 
@@ -1355,11 +1356,13 @@ if (!report.complete) {
 | ---------------------------- | ------------------------------------------------ |
 | `rewrapped`                  | Done. Carries `previousKdfId` and `kdfId`        |
 | `already_rewrapped`          | Already under the new passphrase                 |
-| `no_key`                     | The tenant has no data key yet                   |
+| `no_key`                     | The tenant has no data key, and no sign of a lost one |
 | `unopenable`                 | The current passphrase does not open the key     |
-| `busy`, `failed`             | Not done. Carries `detail`                       |
+| `busy`, `failed`             | Not done. Carries `detail`. A missing data key is `failed` |
 
 `complete` is `true` only when every tenant is `rewrapped`, `already_rewrapped`, or `no_key`. Only then may the old passphrase be retired. One tenant failing does not stop the others, and the promise resolves rather than rejects for per-tenant results. It rejects with `ConfigError` before touching any tenant when `newPassphrase` is shorter than 14 UTF-8 bytes. Each tenant runs under its tenant lease.
+
+A bucket that holds backups, or an older version of `_meta/dek.enc`, but no current key has lost it. Its tenant is `failed`, so `complete` is `false`. Keep the old passphrase, because a recovered key opens only with the passphrase it was wrapped under. [Put the key back](/troubleshooting#missing-data-key), then make the same call again. `purgeOldWrappers` reports such a tenant as `versions_left` when versions of the key remain and as `failed` when none do, both with `detail`, and deletes nothing.
 
 **`purgeOldWrappers`** resolves with `outcomes` and `complete`. Each tenant's `status` is `purged`, `versions_left`, `no_key`, `current_unopenable`, `busy`, or `failed`, and lists its noncurrent `versions`, each `deleted`, `retained`, `unverified`, `different_key`, or `failed`.
 

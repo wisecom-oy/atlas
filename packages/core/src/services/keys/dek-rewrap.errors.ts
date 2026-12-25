@@ -2,12 +2,13 @@ import { ConfigError, StorageError } from '@wisecom/atlas-types';
 import { is_precondition_failure } from '@/services/shared/error-classification/precondition-failure';
 import { is_storage_access_denied } from '@/services/shared/error-classification/storage-access-denied';
 
-/** Thrown when a tenant has no wrapped key to re-wrap. */
+/** Thrown when a tenant has no wrapped key to re-wrap. `lost_key` replaces the text for a lost one. */
 export class DekWrapperMissingError extends ConfigError {
-  constructor(tenant_id: string, key: string) {
+  constructor(tenant_id: string, key: string, lost_key?: string) {
     super(
-      `Tenant ${tenant_id} has no wrapped data key at ${key}, so there is nothing to re-wrap. ` +
-        `A key is written when the tenant is first backed up.`,
+      lost_key ??
+        `Tenant ${tenant_id} has no wrapped data key at ${key}, so there is nothing to re-wrap. ` +
+          `A key is written when the tenant is first backed up.`,
     );
   }
 }
