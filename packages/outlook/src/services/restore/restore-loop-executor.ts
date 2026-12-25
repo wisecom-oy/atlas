@@ -211,14 +211,17 @@ async function restore_folder_groups(
   }
 }
 
-/** Records a folder that could not be created as one error covering its messages. */
+/**
+ * Records a folder that could not be created: one error line for the folder, counted as every
+ * message it held, so restored plus failed messages is what was selected (issue #1167).
+ */
 function record_unopened_folder(
   tally: RestoreRunTally,
   error: string,
   message_count: number,
 ): void {
   tally.all_errors.push(`${error}; ${message_count} message(s) not restored`);
-  tally.errors++;
+  tally.errors += message_count;
 }
 
 /** Adds one restored folder's counts, errors, reports, warnings and unknown outcomes to the tally. */

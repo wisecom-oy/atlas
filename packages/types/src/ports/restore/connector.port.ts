@@ -20,7 +20,10 @@ export interface UploadSession {
  * from its target and never from the mailbox it read the snapshot of.
  */
 export interface RestoreConnector {
-  /** Creates a mail folder under msgFolderRoot (top-level) or under a parent. */
+  /**
+   * Creates a mail folder under msgFolderRoot (top-level) or under a parent. Under a parent that
+   * already holds the name, returns the folder that has it.
+   */
   create_mail_folder(
     mailbox: MailboxRef,
     display_name: string,
@@ -29,7 +32,7 @@ export interface RestoreConnector {
 
   /**
    * Finds a visible folder directly under msgFolderRoot (top-level) or under a parent by display
-   * name, compared case-insensitively as Exchange compares folder names. Undefined when absent.
+   * name, compared as Exchange compares folder names, so case is ignored. Undefined when absent.
    */
   find_child_mail_folder(
     mailbox: MailboxRef,

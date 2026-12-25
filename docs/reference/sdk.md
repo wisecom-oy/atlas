@@ -501,7 +501,8 @@ interface RestoredMessageReport {
 
 | Field                  | Description                                                                                                                         |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `errorCount`, `errors` | Message-level failures, one detail line each. `errorCount` equals `errors.length`                                                   |
+| `errorCount` | Messages that were not restored. A folder that could not be created counts as every message it held, so in a run that finishes `restoredCount` plus `errorCount` is the number of messages selected |
+| `errors` | One line per failed message or attachment, and one line for a folder that could not be created, which names how many messages it held |
 | `attachmentErrorCount` | Attachment-level failures, as a count. Details are logged during the restore                                                        |
 | `verificationWarnings` | One line per message that received fewer attachments than its snapshot holds |
 | `messages`             | One report per message created in the target mailbox, in restore order. IDs and counts only, never names or content                 |
