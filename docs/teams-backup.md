@@ -383,13 +383,19 @@ Ctrl+C while `--all` lists the tenant's teams ends the command with exit `2` bef
 
 A channel's read saves its progress after every page of 50 threads, encrypted, under `_meta/{team_id}/checkpoints/{channel_id}/`. If a run stops partway through a channel, by Ctrl+C or a crash, the next run continues from the last saved page. Inline images already stored are not downloaded again.
 
+Messages can change between the stop and the next run. After it finishes the resumed read, Atlas therefore asks Microsoft 365 once more what changed since the stopped run, usually with one extra request. The snapshot then holds the channel as it was when the new run started. If Microsoft 365 rejects that request because the link expired, Atlas reads the channel in full. A channel with no email address has no such link, so the next run lists its threads again from the start.
+
+::: warning A message posted and removed between the two runs
+Its content cannot be recovered, because no run saw it. Atlas records the removal when Microsoft 365 still reports it.
+:::
+
 ::: tip
 A crash can repeat the page that was in flight. Its Microsoft Graph reads run again, but its content is not stored twice and its images are not downloaded twice.
 :::
 
 | Situation                                                     | What Atlas does                                                                                |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Saved progress matches the run's baseline and sync checkpoint | Resumes                                                                                        |
+| Saved progress matches the run's baseline and sync checkpoint | Resumes, then reads what changed since the stop                                                |
 | A `--full` run finds progress from an incremental read        | Starts the channel from the beginning                                                          |
 | An incremental run finds progress from a full read            | Resumes it. A rejected checkpoint leaves this behind                                           |
 | Saved progress does not match, or cannot be read              | Deletes it with a warning and starts the channel from the beginning                            |
