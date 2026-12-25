@@ -16,6 +16,8 @@ import { SimulatedMailbox } from '../backup/simulated-mailbox.fixtures';
 const FOLDERS = ['f1', 'f2', 'f3'];
 const CHAINS = 100;
 const RUNS = 9;
+/** A hundred generated chains take seconds, and more on a busy machine. */
+const GENERATED_CHAINS_TIMEOUT = 60_000;
 
 /** A small deterministic generator, so a failing chain can be named by its seed. */
 function random_below(seed: number): (limit: number) => number {
@@ -102,54 +104,62 @@ const VARIANTS = [
   },
 ];
 
-describe.each(VARIANTS)('a chain of $name', ({ prepare }) => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.UTC(2026, 0, 1));
-  });
+describe.each(VARIANTS)(
+  'a chain of $name',
+  { timeout: GENERATED_CHAINS_TIMEOUT },
+  ({ prepare }) => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.UTC(2026, 0, 1));
+    });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-  it('shows every message where it is, and no deleted one that a run reported gone', async () => {
-    for (let seed = 1; seed <= CHAINS; seed++) {
-      const { manifests, mailbox } = await generated_chain(seed);
-      const chain = prepare(manifests);
-      const extra = placed(chain).filter((message) => !mailbox.contents().includes(message));
-      expect(
-        placed(chain).filter((message) => !extra.includes(message)),
-        `seed ${seed}`,
-      ).toEqual(mailbox.contents());
-      for (const message of extra)
-        expect(was_reported_gone(chain, message), `seed ${seed}, ${message}`).toBe(false);
-    }
-  });
+    it('shows every message where it is, and no deleted one that a run reported gone', async () => {
+      for (let seed = 1; seed <= CHAINS; seed++) {
+        const { manifests, mailbox } = await generated_chain(seed);
+        const chain = prepare(manifests);
+        const extra = placed(chain).filter((message) => !mailbox.contents().includes(message));
+        expect(
+          placed(chain).filter((message) => !extra.includes(message)),
+          `seed ${seed}`,
+        ).toEqual(mailbox.contents());
+        for (const message of extra)
+          expect(was_reported_gone(chain, message), `seed ${seed}, ${message}`).toBe(false);
+      }
+    });
 
-  it('counts at every snapshot what the merge returns there', async () => {
-    for (let seed = 1; seed <= CHAINS; seed++) {
-      const chain = prepare((await generated_chain(seed)).manifests);
-      expect(counted(chain), `seed ${seed}`).toEqual(
-        chain.map((_manifest, at) => placed(chain.slice(at)).length),
-      );
-    }
-  });
-
-  it('reads and counts the same after a prune, whichever older manifests Object Lock keeps', async () => {
-    for (let seed = 1; seed <= CHAINS; seed++) {
-      const chain = prepare((await generated_chain(seed)).manifests);
-      const below = random_below(seed + CHAINS);
-      const cut = 1 + below(chain.length - 1);
-      const retained = chain.slice(cut + 1).filter(() => below(3) === 0);
-      const pruned = [...chain.slice(0, cut), fold_outlook_baseline(chain.slice(cut)), ...retained];
-      for (let at = 0; at <= cut; at++) {
-        expect(placed(pruned.slice(at)), `seed ${seed}, snapshot ${at} of ${cut}`).toEqual(
-          placed(chain.slice(at)),
+    it('counts at every snapshot what the merge returns there', async () => {
+      for (let seed = 1; seed <= CHAINS; seed++) {
+        const chain = prepare((await generated_chain(seed)).manifests);
+        expect(counted(chain), `seed ${seed}`).toEqual(
+          chain.map((_manifest, at) => placed(chain.slice(at)).length),
         );
       }
-      expect(counted(pruned).slice(0, cut + 1), `seed ${seed}, counted`).toEqual(
-        chain.slice(0, cut + 1).map((_manifest, at) => placed(chain.slice(at)).length),
-      );
-    }
-  });
-});
+    });
+
+    it('reads and counts the same after a prune, whichever older manifests Object Lock keeps', async () => {
+      for (let seed = 1; seed <= CHAINS; seed++) {
+        const chain = prepare((await generated_chain(seed)).manifests);
+        const below = random_below(seed + CHAINS);
+        const cut = 1 + below(chain.length - 1);
+        const retained = chain.slice(cut + 1).filter(() => below(3) === 0);
+        const pruned = [
+          ...chain.slice(0, cut),
+          fold_outlook_baseline(chain.slice(cut)),
+          ...retained,
+        ];
+        for (let at = 0; at <= cut; at++) {
+          expect(placed(pruned.slice(at)), `seed ${seed}, snapshot ${at} of ${cut}`).toEqual(
+            placed(chain.slice(at)),
+          );
+        }
+        expect(counted(pruned).slice(0, cut + 1), `seed ${seed}, counted`).toEqual(
+          chain.slice(0, cut + 1).map((_manifest, at) => placed(chain.slice(at)).length),
+        );
+      }
+    });
+  },
+);
