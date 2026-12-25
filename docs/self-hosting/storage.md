@@ -178,6 +178,7 @@ Atlas creates each tenant's bucket on the first backup, named `atlas-{tenant_id}
 | `lock-capable` | Supports `--retention-days` immutability | Nothing |
 | `versioned-only (legacy)` | Created by Atlas before 2.1.0, with versioning but without Object Lock | [Migrate it](#migrating-a-legacy-bucket) if you need immutability |
 | `unversioned (legacy)` | Created before versioning was enabled, or on a backend without Object Lock | [Migrate it](#migrating-a-legacy-bucket) if you need immutability |
+| `missing` | The bucket does not exist | Run a first backup, which creates it. Create a [bucket override](/configuration#bucket-override) yourself |
 
 It also probes conditional writes, reports the writer-exclusion mode in effect, and reports any bucket default retention. It exits `1` and prints `not-ready` unless the bucket is reachable, versioned, lock-capable, supports the requested lock mode, and enforces conditional writes. In an [opt-in mode](#backends-without-conditional-writes) the conditional-write result is reported but does not make the bucket `not-ready`.
 

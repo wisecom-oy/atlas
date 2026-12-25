@@ -91,6 +91,14 @@ export type StorageLifecycleUpdate =
 
 export interface StorageCheckResult {
   readonly bucket: string;
+  /**
+   * Whether the bucket exists. `false` tells a missing bucket from one without versioning or Object
+   * Lock: `versioning_enabled`, `object_lock_enabled`, and `mode_supported` are then all `false`
+   * because there was nothing to probe. Absent when the endpoint does not implement HeadBucket, or
+   * in a result from an older Atlas.
+   */
+  readonly bucket_exists?: boolean | undefined;
+  /** The endpoint answered. Also `true` for a missing bucket; see `bucket_exists`. */
   readonly reachable: boolean;
   readonly versioning_enabled: boolean;
   readonly object_lock_enabled: boolean;
