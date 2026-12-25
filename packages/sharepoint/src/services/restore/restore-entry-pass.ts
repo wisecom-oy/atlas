@@ -1,6 +1,7 @@
 import type { SharePointManifestEntry } from '@wisecom/atlas-types';
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { stop_restore_on_refusal } from '@wisecom/atlas-drive/restore/restore-run-refusal';
+import { stop_failed_restore } from '@wisecom/atlas-drive/restore/storage-read-failure';
 import { resolve_entry_destination } from '@/services/restore/entry-routing';
 import { restore_sharepoint_file_entry } from '@/services/restore/restore-file-entry';
 import { restore_sharepoint_item_metadata } from '@/services/restore/restore-item-metadata';
@@ -10,7 +11,8 @@ import type { RestoreFileCounts, SharePointRestoreRun } from '@/services/restore
 
 /**
  * Restores each selected file into the library its routing names, stopping at an interrupt, at a
- * cancelled file, or at a refusal of every restore write. Reports progress after each file.
+ * cancelled file, or at a failure of the whole run: a refusal of every restore write, or of storage.
+ * Reports progress after each file.
  */
 export async function restore_selected_files(
   run: SharePointRestoreRun,
@@ -24,7 +26,7 @@ export async function restore_selected_files(
   for (const entry of restorable) {
     if (is_run_interrupted(options)) break;
     const outcome = await restore_routed_file(run, entry, superseded?.has(entry) === true).catch(
-      (err: unknown) => stop_restore_on_refusal('sharepoint', files_restored, err),
+      (err: unknown) => stop_failed_restore('sharepoint', files_restored, err),
     );
     // Cut short by Ctrl+C: neither restored nor skipped, so the count reads as interrupted.
     if (outcome === 'cancelled') break;

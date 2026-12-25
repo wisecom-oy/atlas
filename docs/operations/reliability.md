@@ -408,6 +408,7 @@ Some failures are not the item's fault. Atlas stops the larger unit instead of f
 | Storage failure while writing a OneDrive or SharePoint file, such as a full disk, a quota, or an S3 `5xx` | That drive or library, recorded as its error with its sync checkpoint kept. Other drives still run and the command exits `2`, or with the storage error's code when the commit then fails too |
 | `AuthError` while capturing an Outlook message | That folder, recorded as a folder error. The next folder runs |
 | `AuthError` before any item is read, such as resolving the owner | The command, with exit `4` |
+| Storage failure while a OneDrive or SharePoint restore reads a file | The command, at that file. The files restored before it stay in the target. See [Backup, restore, and save results](/reference/cli#backup-restore-and-save-results) |
 | Wrong passphrase, unreadable cursor, storage failure while committing | The command, before anything is written past the last commit |
 | A unit listing that ends short of Microsoft Graph's count | The command, before any unit is read, with exit `2`. See [Unit listings that end early](#unit-listings) |
 

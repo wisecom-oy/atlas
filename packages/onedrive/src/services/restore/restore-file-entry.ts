@@ -23,6 +23,7 @@ import {
 } from '@wisecom/atlas-drive/restore/item-sharing-restore';
 import { restore_write_failure } from '@wisecom/atlas-drive/restore/restore-run-refusal';
 import { unknown_file_upload } from '@wisecom/atlas-drive/restore/outcome-unknown-file';
+import { throw_if_storage_read_failed } from '@wisecom/atlas-drive/restore/storage-read-failure';
 import { ensure_onedrive_folder_path } from '@/services/restore/restore-folder-path';
 
 /** Where one file is restored. */
@@ -90,6 +91,7 @@ export async function restore_onedrive_file_entry(
     // (issues #892, #893).
     const may_exist = err instanceof WriteOutcomeUnknownError;
     if (is_active_run_cancelled() && !may_exist) return { restored: false, cancelled: true };
+    throw_if_storage_read_failed(err);
     // A refusal of every write would fail each remaining file the same way (issue #871).
     const write = parent_id === undefined ? 'folder' : 'file';
     const failure = restore_write_failure('onedrive', target.refusals, write, err);
