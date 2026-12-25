@@ -102,8 +102,8 @@ export class SharePointRestoreService implements SharePointRestoreUseCase {
     );
     // Before the library listing, so a file filter that matches nothing fails without a Graph call.
     const selection = select_restore_entries(chain.entries, options.file_filter, options.rename_to);
-    const target = await resolve_restore_target(this._connector, tenant_id, site_id, options);
     const source = { connector: this._connector, ctx, tenant_id, site_id, options };
+    const target = await resolve_restore_target(source, selection, chain.entries);
     const run = start_restore_run(source, selection, target);
     const counts = await restore_selected_files(run);
     const files_done = counts.files_restored + counts.files_skipped === selection.files.length;

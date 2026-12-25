@@ -110,7 +110,7 @@ export class SharePointBackupService implements SharePointBackupUseCase {
         processed: 0,
       });
       const opened = await open_backup_run(ports, { tenant_id, site_id, options }, start);
-      const scan = await scan_backup_run(ports.manifests, opened.run, libraries);
+      const scan = await scan_backup_run(ports.manifests, opened.run, libraries, start);
       const cursor = await resolve_run_cursor(opened, scan.result, start);
       const figures = summarize_run_figures(scan.result, start.resume.outlived_warning);
       const commit = { opened, start, scan: scan.result, cursor, figures };

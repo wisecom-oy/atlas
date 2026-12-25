@@ -50,6 +50,11 @@ const CALLS: [string, (c: SharePointSiteConnector) => Promise<unknown>, string][
   ['resolve_site', (c) => c.resolve_site(LOOKUP), `${SITE}?`],
   ['list_subsites', (c) => c.list_subsites(LIBRARY), `${SITE}/sites?`],
   ['list_document_libraries', (c) => c.list_document_libraries(LIBRARY), `${SITE}/drives?`],
+  [
+    'document_library_exists',
+    (c) => c.document_library_exists(LIBRARY),
+    `/drives/${LIBRARY.drive_id}?`,
+  ],
   ['fetch_delta', (c) => c.fetch_delta(LIBRARY), `/drives/${LIBRARY.drive_id}/`],
   [
     'fetch_item_by_id',

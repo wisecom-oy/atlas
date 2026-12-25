@@ -1,9 +1,11 @@
+import type { SharePointManifestEntry } from '@wisecom/atlas-types';
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { stop_restore_on_refusal } from '@wisecom/atlas-drive/restore/restore-run-refusal';
 import { resolve_entry_destination } from '@/services/restore/entry-routing';
 import { restore_sharepoint_file_entry } from '@/services/restore/restore-file-entry';
 import { restore_sharepoint_item_metadata } from '@/services/restore/restore-item-metadata';
 import { is_run_interrupted } from '@/services/restore/restore-result';
+import { find_superseded_files } from '@/services/restore/superseded-files';
 import type { RestoreFileCounts, SharePointRestoreRun } from '@/services/restore/restore-run';
 
 /**
@@ -17,9 +19,15 @@ export async function restore_selected_files(
   const restorable = selection.files;
   let files_restored = 0;
   let files_skipped = 0;
+  const superseded =
+    run.conflict === 'replace' ? find_superseded_files(restorable, run.routing, errors) : undefined;
   for (const entry of restorable) {
     if (is_run_interrupted(options)) break;
-    const destination_drive_id = resolve_entry_destination(entry, run.routing, errors);
+    const is_superseded = superseded?.has(entry) === true;
+    if (is_superseded) errors.push(describe_superseded_file(entry));
+    const destination_drive_id = is_superseded
+      ? undefined
+      : resolve_entry_destination(entry, run.routing, errors);
     const outcome = destination_drive_id
       ? await restore_sharepoint_file_entry(
           run.connector,
@@ -81,5 +89,14 @@ export async function restore_selected_metadata(
       run.options,
       errors,
     ))
+  );
+}
+
+/** Explains why a file of a removed library was not written. */
+function describe_superseded_file(entry: SharePointManifestEntry): string {
+  const path = `${entry.parent_path === '/' ? '' : entry.parent_path}/${entry.file_name}`;
+  return (
+    `${path}: skipped the version from deleted library ${entry.drive_id}, because the snapshot ` +
+    `holds a newer file at the same path and conflicts are replaced`
   );
 }
