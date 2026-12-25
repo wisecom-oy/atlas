@@ -23,7 +23,7 @@ export interface ManifestObjectLockPolicy {
 export interface RemovedObjectRun {
   readonly count: number;
   /**
-   * The folder that reported the messages gone. They may live on in another folder, so the removal
+   * The folder the messages are gone from. They may live on in another folder, so the removal
    * hides only entries of this one. Absent when the messages are gone from the whole mailbox.
    */
   readonly folder_id?: string | undefined;
@@ -243,4 +243,10 @@ export interface MailboxDeltaCursor {
    * newest readable manifest (issues #703, #704). Absent on cursors written before 7.0.
    */
   readonly snapshot_id?: string;
+  /**
+   * Folders read in full by a run that could not record removals, and when (ISO). A message an
+   * older snapshot holds there, and no later one, has left the folder. The next run that captures
+   * every folder records it as removed and clears this (issue #1165).
+   */
+  readonly uncompared_full_reads?: Readonly<Record<string, string>> | undefined;
 }

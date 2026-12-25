@@ -11,6 +11,13 @@ interface LocatedMessage {
   oldest_position: number;
 }
 
+/** A live message's newest entry and where it comes from. */
+export interface LocatedEntry {
+  readonly entry: ManifestEntry;
+  /** 0 for the newest manifest added. */
+  readonly position: number;
+}
+
 /** The removals of one message in manifests newer than the one that holds it. */
 interface NewerRemovals {
   from_mailbox: boolean;
@@ -69,13 +76,16 @@ export class SnapshotChainMerge {
     this.note_older_sightings(manifest, this._history.add(manifest));
   }
 
+  /** The live messages with the manifest that locates each, by its place in the added order. */
+  *located_entries(): Generator<LocatedEntry> {
+    for (const message of this._located.values()) {
+      if (this.is_live(message)) yield { entry: message.entry, position: message.position };
+    }
+  }
+
   /** The live messages, in the order they were first added. */
   entries(): ManifestEntry[] {
-    const live: ManifestEntry[] = [];
-    for (const message of this._located.values()) {
-      if (this.is_live(message)) live.push(message.entry);
-    }
-    return live;
+    return Array.from(this.located_entries(), ({ entry }) => entry);
   }
 
   /** The messages an added manifest holds and a newer one hides. */

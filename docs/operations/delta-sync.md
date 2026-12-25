@@ -96,7 +96,7 @@ A full run, whether you asked for it with `--full` or Atlas fell back to one, co
 
 Storage barely grows. Each unique message or file is stored once, so content already in the bucket costs one `HEAD` request and no upload. A `--full` run that finishes without errors always writes a snapshot, unless the owner holds nothing to back up, and for Outlook that manifest lists every message of the selected folders, so it is as large as the first backup's.
 
-A full read records no deletions for Outlook, because Microsoft 365 reports what exists, not what was deleted. See [Deleted and moved messages](#deleted-and-moved-messages-outlook).
+For Outlook, a full read also shows which messages are gone. See [Deletions found by a full read (Outlook)](#outlook-full-read-deletions).
 
 ### After a snapshot delete
 
@@ -177,6 +177,20 @@ A message moved into Junk Email during a run that records no removals therefore 
 A folder that fails on every run holds back the checkpoints of every folder with pending removals until it succeeds. Removals stay unrecorded until then, so fix a persistent folder error rather than leaving it.
 :::
 
+### Deletions found by a full read (Outlook) {#outlook-full-read-deletions}
+
+Microsoft 365 reports what exists in a full read, not what was deleted before it. Atlas compares the folders it read in full with the earlier snapshots. A message they hold in such a folder, and that the run listed in no folder, is recorded as removed. After a complete `--full` run, the newest snapshot holds exactly the messages in the mailbox. That includes messages of a folder that no longer exists, which an incremental run keeps.
+
+The comparison follows the same rule as other removals, because a missing message may have moved to a folder the run did not read:
+
+| Run | Result |
+| --- | --- |
+| Every selected folder finished, no `--folder`, no folder that can receive mail excluded | Compared, and missing messages recorded as removed |
+| Any other run | Nothing recorded. The cursor keeps the names of the folders it read in full, and the next complete run compares them |
+| `--full` without `--include-recoverable-items` | Messages stored from Recoverable Items are left alone |
+
+The comparison reads the mailbox's older manifests one at a time. An incremental run with no such folder reads none of them.
+
 ### Deletions that are never recorded
 
 These deleted messages still come back from the chain:
@@ -184,8 +198,10 @@ These deleted messages still come back from the chain:
 | Case | Why |
 | --- | --- |
 | A filtered or excluded run | `--folder` or `--exclude-junk`. Checkpoints advance, so the removals it saw are not reported again |
-| A full read | `--full`, an expired checkpoint, or the stale-delta safeguard reads the folder again. Microsoft 365 reports what exists, not what was deleted. Removals read before Microsoft Graph rejected an expired checkpoint are still recorded |
-| Snapshots written before Atlas recorded removals | The field is absent, so nothing is hidden |
+| A message stored by a run that did not finish its folder, and deleted before the next run | The folder's saved checkpoint is older than the message, so Microsoft 365 never reports it as removed |
+| Snapshots written before Atlas recorded removals, and full reads by 7.6.1 or earlier | Nothing was recorded, so nothing is hidden |
+
+One complete `--full` run removes all of them from the newest snapshot. Older snapshots stay as they were.
 
 ## Commit order for OneDrive and SharePoint
 
