@@ -50,6 +50,7 @@ interface CommandLike {
   readonly input: {
     readonly Key?: string;
     readonly Prefix?: string;
+    readonly MaxKeys?: number;
     readonly Body?: Buffer;
     readonly IfMatch?: string;
     readonly IfNoneMatch?: string;
@@ -122,6 +123,10 @@ export function fake_conditional_s3(behaviour: ConditionalBehaviour) {
       case 'DeleteObjectCommand':
         objects.delete(key);
         return {};
+      case 'ListObjectsV2Command': {
+        const keys = [...objects.keys()].filter((k) => k.startsWith(cmd.input.Prefix ?? ''));
+        return { Contents: keys.slice(0, cmd.input.MaxKeys ?? 1000).map((k) => ({ Key: k })) };
+      }
       case 'ListObjectVersionsCommand':
         return { IsTruncated: false };
       default:

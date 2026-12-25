@@ -208,6 +208,7 @@ export {
   AuthError,
   MailboxNotLicensedError,
   NotFoundError,
+  DataKeyMissingError,
   ThrottledError,
   WrongPassphraseError,
   ObjectLockRetainedError,

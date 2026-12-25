@@ -6,6 +6,7 @@ import { execute_teams_backup } from '@/commands/teams/command.handlers';
 import { handle_fatal_error } from '@/fatal-error';
 import {
   AuthError,
+  DataKeyMissingError,
   GraphUnavailableError,
   OwnerBusyError,
   StorageError,
@@ -155,6 +156,17 @@ describe('teams backup scope and per-team isolation', () => {
     await expect(
       execute_teams_backup(container, { tenant: TENANT, team: ['team-a', 'team-b'] }),
     ).rejects.toThrow(AuthError);
+
+    expect(backup_team).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops --all on a lost data key, which every later team would meet too (#1216)', async () => {
+    const lost_key = new DataKeyMissingError(TENANT, '_meta/dek.enc', 'teams/manifests/t/s.json');
+    backup_team.mockRejectedValueOnce(lost_key);
+
+    await expect(execute_teams_backup(container, { tenant: TENANT, all: true })).rejects.toBe(
+      lost_key,
+    );
 
     expect(backup_team).toHaveBeenCalledTimes(1);
   });

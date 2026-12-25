@@ -1,10 +1,16 @@
-import type { IdentityRegistry, IdentityRegistryEntry } from '@wisecom/atlas-types';
+import type {
+  DataKeyMissingError,
+  IdentityRegistry,
+  IdentityRegistryEntry,
+} from '@wisecom/atlas-types';
 import { normalize_registry_email } from '@/adapters/identity/identity-registry-merge';
 
 /** One tenant's lookup maps. Built once from a stored registry and never mutated afterwards. */
 export interface TenantIdentityIndex {
   readonly active_by_email: ReadonlyMap<string, IdentityRegistryEntry>;
   readonly by_object_id: ReadonlyMap<string, IdentityRegistryEntry>;
+  /** Why the registry could not be read: the tenant's data key is lost (issue #1216). */
+  readonly missing_key?: DataKeyMissingError | undefined;
 }
 
 /** Indexes a registry as stored; an absent registry indexes as empty. */

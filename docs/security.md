@@ -79,7 +79,7 @@ Byte length is a floor, not an entropy guarantee. For production, use at least f
 There is no recovery path. Without the passphrase the DEK cannot be unwrapped, and every backup for that tenant is permanently unreadable. Changing `ATLAS_ENCRYPTION_PASSPHRASE` without re-wrapping the stored keys causes authentication failures on the next run. Change it with `atlas keys rewrap --new-passphrase`, which re-wraps every profile first (see [Rotation procedure](#rotation-procedure)). Store the passphrase in a password manager or a secrets vault, with a second copy kept offline.
 :::
 
-To check a passphrase without writing anything, use the SDK's `validate()` method. It checks S3 `HeadBucket` access on the tenant bucket, unwraps the existing `_meta/dek.enc` when one exists, and acquires a Graph token. A wrong passphrase fails with `WrongPassphraseError`. A tenant with no key yet passes that step. `validate()` does not confirm that writes are permitted or that Graph consent is in place.
+To check a passphrase without writing anything, use the SDK's `validate()` method. It checks S3 `HeadBucket` access on the tenant bucket, unwraps the existing `_meta/dek.enc` when one exists, and acquires a Graph token. A wrong passphrase fails with `WrongPassphraseError`. A tenant with no key yet passes that step, unless its bucket already holds backups, which fails with `DataKeyMissingError`. `validate()` does not confirm that writes are permitted or that Graph consent is in place.
 
 ::: details Derivation cost and memory
 Derivation runs on Node's libuv threadpool, so it does not block the host process's event loop. Each derivation uses roughly 64 MiB and takes about 90 to 110 ms. With Node's default pool of 4 threads, peak scrypt memory is about 256 MiB. Raising `UV_THREADPOOL_SIZE` raises that ceiling. The derived key is zeroed as soon as the wrap or unwrap completes.
@@ -178,6 +178,18 @@ Earlier snapshots stay in the old bucket under the old DEK. Restore them with th
 ::: warning Rotation protects new data only
 Data already written under the old key stays readable with that key for as long as the old bucket exists, including noncurrent versions and objects Object Lock retains. Atlas has no in-place re-key, because that would leave a bucket split between two keys while it was rewritten.
 :::
+
+## Lost data key
+
+Whoever can delete `_meta/dek.enc` can make every backup in the bucket unreadable without touching the backups. If Atlas answered that with a new key, the next backup would succeed and the loss would show only at a restore, after the old key version had expired.
+
+Atlas therefore creates a data key only in a bucket that holds nothing encrypted. When the key is absent, it asks for one object under each prefix that holds backup data, across all workloads, under `_quarantine/`, and for the identity registry. If it finds any, it looks for the key once more, in case another run just created it, then stops with `DataKeyMissingError` (`ATLAS_NOT_FOUND`, exit `7`) before it writes a lease, a record, or any data.
+
+- Unencrypted or rebuildable objects do not block a first backup: owner leases, erasure records, delta cursors, probe objects, unfinished uploads, and files Atlas did not write.
+- If storage refuses or fails one of those listings, the run fails. An unanswered listing never counts as an empty bucket.
+- This detects a lost key. It does not prevent the loss: anyone who can delete objects can also delete the backups. Deny `s3:DeleteObject` and `s3:DeleteObjectVersion` on `_meta/dek.enc`, and lift that only for `delete --purge` or `keys purge-old-wrappers`. Keep a replica that holds the key.
+
+The recovery steps are in [Missing data key](/troubleshooting#missing-data-key).
 
 ## Content encryption
 
@@ -406,7 +418,7 @@ Read and write storage access are separate, so an operator who only browses neve
 | Old key wrappers: `keys purge-old-wrappers` | Delete actions plus `s3:ListBucketVersions`, `s3:GetObjectVersion` | None |
 | Provisioning: `backup`, `teams backup` | All of the above plus `s3:CreateBucket` and lifecycle or lock configuration | Yes |
 
-Only the provisioning row creates a bucket or a new data key, and only a derived `atlas-<tenant-id>` bucket: a [bucket override](#bucket-override) is never created. `keys rewrap` writes `_meta/dek.enc` only as a new wrapper of the existing data key, never a new key. Every other command fails with `No backups found for tenant <id>` (exit `7`) when the tenant has no bucket, or, for commands that decrypt, no data key. A mistyped tenant ID or profile therefore leaves nothing behind.
+Only the provisioning row creates a bucket or a new data key, and only a derived `atlas-<tenant-id>` bucket: a [bucket override](#bucket-override) is never created. `keys rewrap` writes `_meta/dek.enc` only as a new wrapper of the existing data key, never a new key. Every other command fails with `No backups found for tenant <id>` (exit `7`) when the tenant has no bucket, or, for commands that decrypt, no data key and no backups. A bucket with backups but no key has a [lost data key](#lost-data-key). A mistyped tenant ID or profile therefore leaves nothing behind.
 
 Give monitoring and audit principals the read-only row only. They never need `s3:CreateBucket`; a principal that holds it from Atlas versions before 2.1.0-beta can have it revoked.
 
@@ -433,8 +445,8 @@ The override must name a copy of the same tenant's bucket. Only the name changes
 | Two profiles of different tenants naming the same bucket | Refused with `ATLAS_CONFIG_INVALID` |
 | A top-level `bucket` shared by every profile | Refused at load. A bucket belongs to one tenant |
 
-::: warning A bucket with no data key is treated as new
-If the override names a bucket without `_meta/dek.enc`, the first backup writes this tenant's key there.
+::: warning An empty bucket is treated as new
+If the override names a bucket with neither `_meta/dek.enc` nor any backup, the first backup writes this tenant's key there. A bucket that holds backups but no key is refused. See [Lost data key](#lost-data-key).
 :::
 
 Verify and restore from a copy with read-only credentials scoped to that bucket. Read commands write nothing to it: when they look up an email Atlas has not recorded, the bucket refuses the identity registry write, and Atlas skips it and logs it at debug level. With write credentials the same lookup records the user. A restore may still try to write its owner lease and continues without it, as described under [S3 permissions by command class](#s3-permissions-by-command-class).

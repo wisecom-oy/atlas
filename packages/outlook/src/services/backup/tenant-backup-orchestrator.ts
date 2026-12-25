@@ -74,6 +74,7 @@ export class DefaultTenantBackupOrchestrator implements ITenantBackupOrchestrato
 
     pass.progress?.finish();
 
+    if (tally.missing_key) throw tally.missing_key;
     throw_if_tenant_storage_full(tally);
 
     return {

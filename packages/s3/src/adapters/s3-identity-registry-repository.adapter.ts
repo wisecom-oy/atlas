@@ -12,7 +12,8 @@ import {
 } from '@wisecom/atlas-core/services/shared/stored-objects/encrypted-state-reader';
 import { PreconditionFailedError } from '@/adapters/conditional-writes/conditional-write.errors';
 
-const REGISTRY_KEY = 'identity-registry.json';
+/** The tenant's registry object, at the bucket root. */
+export const REGISTRY_KEY = 'identity-registry.json';
 
 /** Compare-and-swap attempts before giving up on a registry that keeps changing underneath. */
 export const REGISTRY_UPDATE_ATTEMPTS = 8;
