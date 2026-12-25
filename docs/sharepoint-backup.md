@@ -424,6 +424,10 @@ A file that has failed only for reasons outside it is reported as `will retry (n
 
 A storage failure is the backend's, not the file's. It fails the library like a missing permission does: the library keeps its sync checkpoint, so the next run reads the file again from the change listing, and the failure is reported as the library's error with exit code `2`. When storage stays full or down, the run's own commit fails as well and the command exits with that storage error's code, as listed in [Exit codes](/reference/cli#exit-codes).
 
+::: warning Library failures in 7.2.0 to 7.6.1
+In these versions, a library that failed partway could leave out files it had already processed: later runs reported HEALTHY while the newest snapshot missed them or held their previous content. A site may be affected when one of its backups on these versions reported an error starting with `Library <name>`, or stopped with exit code `3`, and no `--full` backup of it has finished since. Upgrading does not add those files. Run one `--full` backup of the site after the upgrade, which stores every file again as described below. OneDrive backups are not affected.
+:::
+
 After 5 attempts the file is no longer retried, but every run reports it as `PERMANENTLY SKIPPED after 5 attempts`. The run stays UNHEALTHY until the file is fixed or removed in the source. To fetch it again once the cause is fixed, run a full backup:
 
 ```bash
