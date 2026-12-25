@@ -222,12 +222,14 @@ A deleted message shows its last kept version, marked as deleted, or a tombstone
 
 | Problem                                                                                                               | Exit |
 | --------------------------------------------------------------------------------------------------------------------- | ---- |
-| A message, reply, or hosted file could not be read or failed its checksum. It is left out of the archive              | `1`  |
+| A channel, message, reply, or hosted file is missing from storage or damaged. It is left out of the archive           | `1`  |
 | Hosted content the backup never captured (`hosted_missing`). The `<img>` keeps its Graph URL and the summary lists it | `2`  |
 | Ctrl+C. The archive is still written with the channels finished so far                                                | `2`  |
 | A channel the snapshot marks incomplete. Its `messages.json` has `incomplete: true` and `team.json` lists it          | `2`  |
 
 The archive holds everything else in each case. An error takes precedence over a `2`.
+
+A storage failure is not damage. When storage stops answering, the export ends at the first read that fails after its retries, exits `3` with `ATLAS_STORAGE_UNAVAILABLE`, and writes no archive. A file an earlier export left at the output path stays as it was. Run the command again once storage answers. A read that storage refuses ends the export the same way, with exit `4` for a `401` or `403`.
 
 A channel is incomplete when a backup run failed on it or captured only part of it, and no later run has completed it. `atlas teams list-snapshots` shows such a snapshot as `Incomplete`. The archive holds the channel's last stored shard, which can be partial or from an earlier run, so messages can be missing. `team.json` lists these channels in `incomplete_channel_ids`, and the summary names them. An incomplete channel with no stored shard cannot be exported and exits `1`.
 
