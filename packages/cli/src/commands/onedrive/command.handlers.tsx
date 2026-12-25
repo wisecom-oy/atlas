@@ -32,9 +32,9 @@ import {
 } from '@/command-run-outcome';
 import { confirm_output_overwrite } from '@/commands/shared/output-overwrite-guard';
 import {
-  require_target_for_profile,
   resolve_restore_container,
   target_profile_items,
+  validate_restore_target,
 } from '@/commands/shared/restore-target-container';
 import { run_interruptible } from '@/adapters/interruptible-run';
 import { resolve_under_gate } from '@/adapters/gated-resolution';
@@ -194,7 +194,12 @@ export async function execute_onedrive_restore(
   container: Container,
   options: OneDriveRestoreCommandOptions,
 ): Promise<void> {
-  require_target_for_profile(options.targetProfile, options.targetOwner, '--target-owner');
+  validate_restore_target({
+    target_profile: options.targetProfile,
+    target: options.targetOwner,
+    flag: '--target-owner',
+    default_destination: 'the source OneDrive',
+  });
   const restore_container = resolve_restore_container(container, options.targetProfile);
   const tenant_id = resolve_tenant_id(container, options);
   const owner = await resolve_owner(container, tenant_id, options.owner);
