@@ -52,7 +52,7 @@ function make_service(missing: ReadonlySet<string>): OneDriveRestoreService {
     tenant_id: 'tenant-1',
     storage: {
       get: vi.fn(async (key: string) => {
-        if (missing.has(key)) throw new Error('NoSuchKey');
+        if (missing.has(key)) throw Object.assign(new Error('no such key'), { name: 'NoSuchKey' });
         return CONTENT;
       }),
     },

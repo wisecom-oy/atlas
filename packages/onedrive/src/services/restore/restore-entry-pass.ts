@@ -1,6 +1,7 @@
 import { emit_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import { stop_restore_on_refusal } from '@wisecom/atlas-drive/restore/restore-run-refusal';
+import { stop_failed_restore } from '@wisecom/atlas-drive/restore/storage-read-failure';
 import type { OutcomeUnknownFile } from '@wisecom/atlas-types';
 import {
   restore_onedrive_file_entry,
@@ -11,7 +12,8 @@ import type { OneDriveRestoreRun, RestoreFileCounts } from '@/services/restore/r
 
 /**
  * Restores each selected file into the drive its router names, stopping at an interrupt, at a
- * cancelled file, or at a refusal of every restore write. Reports progress after each file.
+ * cancelled file, or at a failure of the whole run: a refusal of every restore write, or of storage.
+ * Reports progress after each file.
  */
 export async function restore_selected_files(run: OneDriveRestoreRun): Promise<RestoreFileCounts> {
   const { options, selection } = run;
@@ -39,7 +41,7 @@ export async function restore_selected_files(run: OneDriveRestoreRun): Promise<R
         file_name: options.rename_to ?? entry.file_name,
       },
       run.sharing,
-    ).catch((err: unknown) => stop_restore_on_refusal('onedrive', files_restored, err));
+    ).catch((err: unknown) => stop_failed_restore('onedrive', files_restored, err));
     // Recorded before a cancellation too: a file whose final chunk may have landed is still named
     // when Ctrl+C cut its restore short (issue #892).
     record_file_failure(result, run.errors, run.outcome_unknown);

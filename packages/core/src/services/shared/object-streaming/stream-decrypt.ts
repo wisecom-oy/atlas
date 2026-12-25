@@ -15,6 +15,9 @@ const HEADER_LENGTH = IV_LENGTH + AUTH_TAG_LENGTH;
 /** A stored object that ends before its IV and auth tag are complete, so nothing can be decrypted. */
 export class TruncatedObjectError extends Error {}
 
+/** Turns an error raised while the stored bytes were read into the one the stream throws. */
+export type StoredReadFailureTranslator = (err: unknown) => unknown;
+
 export interface StreamDecryptResult {
   readonly content: Buffer;
   readonly sha256_hex: string;
@@ -77,15 +80,20 @@ export async function stream_sha256_from_storage(
  *
  * `label` names the object in the failure. The storage key is not used for that: it carries the
  * owner identifier, and this message reaches operator logs and run summaries.
+ *
+ * `translate_read_failure` sees only errors of the storage read itself, never one of the decryption
+ * or of the consumer. A consumer that does network I/O of its own needs that: a dropped connection
+ * looks the same from both sides (issue #1225).
  */
 export async function* stream_verified_plaintext(
   ctx: TenantContext,
   storage_key: string,
   expected_sha256_hex: string,
   label: string,
+  translate_read_failure?: StoredReadFailureTranslator,
 ): AsyncGenerator<Buffer> {
   const sha256 = createHash('sha256');
-  for await (const chunk of decrypt_plaintext_chunks(ctx, storage_key)) {
+  for await (const chunk of decrypt_plaintext_chunks(ctx, storage_key, translate_read_failure)) {
     sha256.update(chunk);
     yield chunk;
   }
@@ -99,6 +107,26 @@ export async function* stream_verified_plaintext(
     throw new Error(
       `Checksum mismatch for ${label}: manifest recorded ${expected_sha256_hex}, decrypted ${actual}`,
     );
+  }
+}
+
+/** Yields the stored bytes as they arrive, passing a failed read through `translate_read_failure`. */
+async function* read_stored_bytes(
+  ctx: TenantContext,
+  storage_key: string,
+  translate_read_failure: StoredReadFailureTranslator,
+): AsyncGenerator<Buffer> {
+  try {
+    const raw_stream = await ctx.storage.get_stream(storage_key);
+    const readable =
+      raw_stream instanceof Readable
+        ? raw_stream
+        : Readable.from(raw_stream as AsyncIterable<Buffer>);
+    for await (const chunk of readable) {
+      yield Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+    }
+  } catch (err) {
+    throw translate_read_failure(err);
   }
 }
 
@@ -116,19 +144,12 @@ export async function* stream_verified_plaintext(
 async function* decrypt_plaintext_chunks(
   ctx: TenantContext,
   storage_key: string,
+  translate_read_failure: StoredReadFailureTranslator = (err) => err,
 ): AsyncGenerator<Buffer> {
-  const raw_stream = await ctx.storage.get_stream(storage_key);
-  const readable =
-    raw_stream instanceof Readable
-      ? raw_stream
-      : Readable.from(raw_stream as AsyncIterable<Buffer>);
-
   const prefix = new PrefixReader();
   let decipher: ReturnType<TenantContext['create_decipher']> | undefined;
 
-  for await (const chunk of readable) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
-
+  for await (const buf of read_stored_bytes(ctx, storage_key, translate_read_failure)) {
     if (decipher !== undefined) {
       const decrypted = decipher.update(buf);
       if (decrypted.length > 0) yield decrypted;

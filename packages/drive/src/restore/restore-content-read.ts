@@ -1,5 +1,4 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import { stream_verified_plaintext } from '@wisecom/atlas-core/services/shared/object-streaming/stream-decrypt';
 import { is_gcm_auth_failure } from '@wisecom/atlas-core/utils/gcm-auth';
 import { logger } from '@wisecom/atlas-core/utils/logger';
@@ -10,6 +9,11 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { UnreadableContentError } from '@wisecom/atlas-types';
+import {
+  MISSING_OBJECT_REASON,
+  StorageReadFailure,
+  restore_read_failure,
+} from '@/restore/storage-read-failure';
 import { should_stream_restore } from '@/restore/streaming-restore';
 
 /**
@@ -18,7 +22,6 @@ import { should_stream_restore } from '@/restore/streaming-restore';
  */
 export const DAMAGED_OBJECT_REASON =
   'stored object failed AES-GCM authentication: it was damaged or altered in storage';
-const MISSING_OBJECT_REASON = 'stored object is missing';
 const CHECKSUM_MISMATCH_REASON = 'decrypted content does not match its recorded SHA-256 checksum';
 const MISSING_CHECKSUM_REASON = 'no checksum is recorded, so the content cannot be verified';
 
@@ -37,6 +40,10 @@ export type RestoreContentRead =
  * A failed AES-GCM tag here is damage to this one object, not a wrong key (issue #712). The data
  * key unwrapped and the snapshot's manifests decrypted under it before any file was read, so the
  * key is proven. The object is reported like any other unrestorable file and the run goes on.
+ *
+ * A failure of storage says nothing about the object, and every later file would meet it too, so it
+ * is thrown as a `StorageReadFailure`: here for a buffered file, and while its content is iterated
+ * for a streamed one (issue #1225).
  */
 export async function read_restore_content(
   ctx: TenantContext,
@@ -70,7 +77,7 @@ function verified_stream(
   };
 }
 
-/** Yields verified plaintext, naming an absent object or a failed tag as damage to this file. */
+/** Yields verified plaintext, naming a failed tag as damage to this file. */
 async function* authenticated_chunks(
   ctx: TenantContext,
   storage_key: string,
@@ -78,11 +85,8 @@ async function* authenticated_chunks(
   file_name: string,
 ): AsyncGenerator<Buffer> {
   try {
-    yield* stream_verified_plaintext(ctx, storage_key, checksum, file_name);
+    yield* stream_verified_plaintext(ctx, storage_key, checksum, file_name, restore_read_failure);
   } catch (err) {
-    if (is_absent_object_error(err)) {
-      throw new UnreadableContentError(MISSING_OBJECT_REASON, { cause: err });
-    }
     if (is_gcm_auth_failure(err)) {
       throw new UnreadableContentError(DAMAGED_OBJECT_REASON, { cause: err });
     }
@@ -101,7 +105,9 @@ async function read_buffered_content(
   try {
     encrypted = await ctx.storage.get(storage_key);
   } catch (err) {
-    return unrestorable(ref, storage_read_reason(err));
+    const failure = restore_read_failure(err);
+    if (failure instanceof StorageReadFailure) throw failure;
+    return unrestorable(ref, failure.message);
   }
   let content: Buffer;
   try {
@@ -111,12 +117,6 @@ async function read_buffered_content(
   }
   if (!sha256_equals(content, checksum)) return unrestorable(ref, CHECKSUM_MISMATCH_REASON);
   return { kind: 'readable', content };
-}
-
-/** Separates an absent object, which is damage, from a storage failure that says nothing of it. */
-function storage_read_reason(err: unknown): string {
-  if (is_absent_object_error(err)) return MISSING_OBJECT_REASON;
-  return `stored object could not be read: ${error_message(err)}`;
 }
 
 /** Names a failed tag as damage and keeps any other decrypt failure's own message. */

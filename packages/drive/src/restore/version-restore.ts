@@ -39,6 +39,7 @@ import {
   type RoutedVersion,
   type VersionRouter,
 } from '@/restore/version-routing';
+import { stop_failed_restore, throw_if_storage_read_failed } from '@/restore/storage-read-failure';
 import { format_bytes } from '@/shared/format-bytes';
 
 /** The upload surface of a drive connector; both provider connectors satisfy it structurally. */
@@ -196,7 +197,9 @@ async function restore_versions_leased(
 
   for (const [index, candidate] of routing.routed.entries()) {
     if (options.should_interrupt?.() === true || options.abort_signal?.aborted === true) break;
-    const outcome = await restore_one_version(run, candidate);
+    const outcome = await restore_one_version(run, candidate).catch((err: unknown) =>
+      stop_failed_restore(workload, restored.length, err),
+    );
     // Cut short by Ctrl+C: neither restored nor skipped, so the count reads as interrupted. A
     // version whose final chunk may have landed is still named (issue #892).
     if (outcome.cancelled === true) {
@@ -257,7 +260,10 @@ function readable_indexes_or_raise(
   );
 }
 
-/** Fetches one stored version and uploads it, honouring the placement choice. */
+/**
+ * Fetches one stored version and uploads it, honouring the placement choice. Throws a failure of
+ * storage, which every later version would meet too.
+ */
 async function restore_one_version(
   run: VersionRestoreRun,
   candidate: RoutedVersion,
@@ -314,6 +320,7 @@ async function restore_one_version(
     // its final chunk was sent and may have created the file, which is named either way (#892).
     const may_exist = err instanceof UploadCommitUnknownError;
     if (is_active_run_cancelled() && !may_exist) return { cancelled: true };
+    throw_if_storage_read_failed(err);
     const msg = describe_version_failure(candidate, err);
     logger.warn(`Skipped ${msg}`);
     return is_active_run_cancelled() ? { error: msg, cancelled: true } : { error: msg };
