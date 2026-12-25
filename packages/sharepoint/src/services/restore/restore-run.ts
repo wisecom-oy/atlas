@@ -14,7 +14,12 @@ import type {
   SharePointSiteConnector,
   TenantContext,
 } from '@wisecom/atlas-types';
+import type { DriveChainEntryRow } from '@wisecom/atlas-drive/shared/snapshot-chain/manifest-chain';
 import type { EntryRouting } from '@/services/restore/entry-routing';
+import {
+  find_removed_source_libraries,
+  type SourceSiteLibraries,
+} from '@/services/restore/removed-source-libraries';
 
 /** Which site's snapshot a restore reads, under which context, and the caller's options. */
 export interface RestoreRunSource {
@@ -25,12 +30,14 @@ export interface RestoreRunSource {
   readonly options: SharePointRestoreOptions;
 }
 
-/** The site a restore writes to and, for a cross-site restore, that site's libraries. */
+/** The site a restore writes to and that site's libraries. */
 export interface SharePointRestoreTarget {
   readonly target_site: string;
   readonly cross_site: boolean;
-  /** Empty for a restore into the source site. */
+  /** Empty when the source site's listing failed. */
   readonly target_libraries: SharePointDocumentLibrary[];
+  /** Recorded libraries the source site no longer has; empty for a restore into another site. */
+  readonly removed_libraries: SourceSiteLibraries['removed_libraries'];
 }
 
 /**
@@ -63,30 +70,39 @@ export interface RestoreFileCounts {
 }
 
 /**
- * Names the site the restore writes to and, when it is not the source site, lists its libraries.
+ * Names the site the restore writes to and lists its libraries. For a restore into the source site
+ * it also finds the selected entries' libraries that no longer exist there.
  *
  * @throws Error when a cross-site restore targets a site with no document library.
  */
 export async function resolve_restore_target(
-  connector: SharePointSiteConnector,
-  tenant_id: string,
-  site_id: string,
-  options: SharePointRestoreOptions,
+  source: RestoreRunSource,
+  selection: DriveRestoreSelection,
+  chain: readonly DriveChainEntryRow[],
 ): Promise<SharePointRestoreTarget> {
+  const { connector, tenant_id, site_id, options } = source;
   const target_site = options.target_site_id ?? site_id;
   // Entry drive ids belong to the source site, so a cross-site restore has to
   // re-point every upload at a library of the target site.
   const cross_site = target_site !== site_id;
-  const target_libraries = cross_site
-    ? await connector.list_document_libraries({ tenant_id, owner_id: target_site })
-    : [];
-  if (cross_site && target_libraries.length === 0) {
+  const site = { tenant_id, owner_id: target_site };
+  if (!cross_site) {
+    const { libraries: target_libraries, removed_libraries } = await find_removed_source_libraries(
+      connector,
+      site,
+      selection.entries,
+      chain,
+    );
+    return { target_site, cross_site, target_libraries, removed_libraries };
+  }
+  const target_libraries = await connector.list_document_libraries(site);
+  if (target_libraries.length === 0) {
     throw new Error(
       `Target site ${target_site} has no document libraries to restore into; ` +
         `refusing to fall back to the source site`,
     );
   }
-  return { target_site, cross_site, target_libraries };
+  return { target_site, cross_site, target_libraries, removed_libraries: new Map() };
 }
 
 /**
@@ -116,6 +132,7 @@ export function start_restore_run(
   const routing: EntryRouting = {
     cross_site: target.cross_site,
     target_libraries: target.target_libraries,
+    removed_libraries: target.removed_libraries,
     // Resolved once per source library rather than per file: the answer is the
     // same for every entry of a library, and an unresolvable one should be
     // reported once instead of once per skipped file.

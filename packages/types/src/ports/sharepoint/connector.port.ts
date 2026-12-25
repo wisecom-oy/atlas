@@ -123,6 +123,13 @@ export interface SharePointSiteConnector
   /** Lists document libraries (drives) within a site. */
   list_document_libraries(site: DriveOwnerRef): Promise<SharePointDocumentLibrary[]>;
 
+  /**
+   * Whether a library still exists, read by its drive id. Graph leaves some libraries out of a
+   * site's listing, so a library missing there may still exist. Resolves false only when Graph
+   * answers that there is no such item, and rejects when the answer decides nothing.
+   */
+  document_library_exists(library: DriveRef): Promise<boolean>;
+
   /** Fetches delta changes since the last sync for a document library. */
   fetch_delta(drive: DriveRef, prev_delta_link?: string): Promise<SharePointDeltaResult>;
 

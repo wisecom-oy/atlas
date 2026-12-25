@@ -127,7 +127,7 @@ export async function append_recrawl_tombstones<Entry extends TrackedEntry>(
 }
 
 /** Folds every earlier manifest newest-first into the latest state of each file. */
-function fold_newest_entries<Entry extends TrackedEntry>(
+export function fold_newest_entries<Entry extends TrackedEntry>(
   manifests: readonly ChainManifest<Entry>[],
 ): Entry[] {
   const newest_first = [...manifests].sort(

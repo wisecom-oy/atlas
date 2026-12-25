@@ -50,6 +50,22 @@ Checkpoints expire after a period of inactivity, which breaks the incremental ch
 
 A full read is scoped to the folder, drive, or library that triggered it. Checkpoints are kept per drive, so a site with several libraries, or a user with several drives, keeps working checkpoints for the rest. Files in the drive read in full are recorded again as `created`. Files elsewhere keep their history, and an edit there is still reported as `updated`.
 
+### Deleted libraries (SharePoint) {#deleted-libraries}
+
+Microsoft Graph reports no deletions for a library that is gone. A SharePoint backup therefore compares the site's library list with the libraries it has backed up, and records a deletion for each file of a library that no longer exists. Older snapshots keep the files, and [a restore can bring them back](/sharepoint-backup#restoring-a-deleted-library).
+
+A library missing from the list is not enough, because Microsoft Graph leaves some existing libraries out. Atlas reads each missing library by its own ID:
+
+| Answer                                    | What the backup does                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| `404 itemNotFound`                        | Records its files as deleted                                              |
+| The library exists                        | Records nothing and logs a warning, because its changes are not backed up |
+| Any other failure, such as `403` or `503` | Records nothing, reports an error, and exits `2`. The next run asks again |
+
+When the list itself fails, the backup fails and records nothing. When a deleted library returns under the same ID, for example from the recycle bin, the next backup reads it in full and records its files again.
+
+Atlas 7.6.1 and earlier did not record these deletions. The first backup after the upgrade also records them for libraries deleted before it. If you ran a `--full` backup between the deletion and the upgrade, run one more `--full` backup, because the earlier one dropped the library from the sync checkpoint.
+
 ### Deletions found by a full read (OneDrive and SharePoint) {#drive-full-read-deletions}
 
 A full listing names the files that exist, not the ones removed since the last run. After a full read of a drive or library, Atlas compares the listing with the earlier snapshots and records a deletion for each file they list that the listing no longer returns. Without that entry, a point-in-time restore of the new snapshot would bring the deleted file back.

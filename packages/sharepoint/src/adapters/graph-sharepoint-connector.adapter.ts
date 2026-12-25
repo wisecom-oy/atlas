@@ -35,6 +35,7 @@ import {
   fetch_drive_item_by_id,
   type GraphCollectionResponse,
 } from '@/adapters/graph-sharepoint-delta-fetch';
+import { graph_library_exists } from '@/adapters/graph-library-existence';
 import { has_item_id, map_delta_item } from '@/adapters/graph-sharepoint-delta-mapper';
 import { create_graph_drive_sharing } from '@wisecom/atlas-drive/permissions/graph-drive-sharing';
 import { fetch_drive_folder_colors } from '@wisecom/atlas-drive/graph/graph-folder-color-fetch';
@@ -122,6 +123,21 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
     }
 
     return libraries;
+  }
+
+  /** Whether a library still exists, read by its drive id; rejects when Graph's answer decides nothing. */
+  async document_library_exists(library: DriveRef): Promise<boolean> {
+    const { owner_id: site_id, drive_id } = library;
+    try {
+      return await graph_library_exists(this._client, drive_id);
+    } catch (err) {
+      await SHAREPOINT_DOWNLOAD_EXECUTOR.rethrow_if_access_denied(this._client, err, {
+        label: `library ${drive_id} of site ${site_id}`,
+        site_id,
+        drive_id,
+      });
+      throw err;
+    }
   }
 
   /** Fetches delta changes since the last sync, with automatic reset handling. */
