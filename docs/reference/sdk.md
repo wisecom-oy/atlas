@@ -882,13 +882,14 @@ if (result.filesSkipped > 0) {
 | `fileRef`              | Graph item ID, rooted path, or bare file name. Required with `versionId`         |
 | `versionId`            | Exact stored version, from `listFileVersions()`                                  |
 | `before`               | `Date`. Restores each file's newest version at or before this instant            |
-| `pathPrefix`           | Limits a `before` rollback to one folder and its contents                        |
+| `pathPrefix`           | Limits a `before` rollback to one folder and its contents, ignoring case         |
 | `placement`            | `'copy'` (default) writes a sibling file. `'in-place'` uploads over the original |
 | `onProgress`, `signal` | See [Progress and cancellation](#progress-and-cancellation)                      |
 
 Pass either `fileRef` with `versionId`, or `before`. An invalid `Date`, or a `before` that is not a `Date` such as an ISO string, rejects with a `TypeError` before storage is read or Graph is called. The result has `filesRestored`, `filesSkipped`, `errors`, `interrupted`, the `placement` used, and `restored`, an array of `{ fileId, versionId, lastModifiedAt, sizeBytes, restoredTo }`.
 
 - A file with no version at or before the cutoff appears in `errors` and counts as skipped, so a partial rollback is visible.
+- `pathPrefix` and a `fileRef` path ignore case, as OneDrive and SharePoint do, so versions recorded under `/docs` and `/Docs` belong to one folder. `/Docs` does not select `/Docs Archive`.
 - With `'in-place'`, each path of a drive is written at most once. When several files have had the path, the one that was there at the cutoff is restored, and the others count as skipped with an entry in `errors` that names their file ID. See [When two files have had the same path](/onedrive-backup#when-two-files-have-had-the-same-path).
 - Neither placement destroys data. `'copy'` never touches the live file. `'in-place'` uploads a new version, and Microsoft 365 keeps the replaced content in the file's own version history.
 - Restored files carry the modification time of the version, not the time of the restore.

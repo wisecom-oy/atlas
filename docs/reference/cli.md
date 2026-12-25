@@ -1211,7 +1211,7 @@ atlas onedrive restore-version -o user@example.com --before 2026-03-10T00:00:00Z
 | `-f, --file <ref>`  | Graph file ID or drive path. Required with `--version`.                   |
 | `--version <id>`    | Exact stored version, as shown in the `Version` column of `list-versions` |
 | `--before <iso>`    | Restore each file's newest version at or before this instant              |
-| `--path <prefix>`   | Limit a `--before` rollback to this folder and below                      |
+| `--path <prefix>`   | Limit a `--before` rollback to this folder and below, ignoring case       |
 | `--in-place`        | Upload over the original file instead of writing a copy beside it         |
 | `-t, --tenant <id>` | Override the tenant ID from config                                        |
 
@@ -1220,6 +1220,7 @@ By default the restore writes a sibling such as `report (restored 2026-03-01T08-
 :::
 
 - Use either `--file` with `--version`, or `--before`. `--version` alone is rejected, because a version ID is unique only within one file. `--path` cannot be combined with `--file`.
+- `--path` ignores case, as `--file` does, because OneDrive and SharePoint treat `/Docs` and `/docs` as one folder. A folder renamed only in case is therefore one folder to a rollback, whichever spelling you pass. Whole folder names are compared, so `/Docs` does not select `/Docs Archive`.
 - When several files have had the same path, for example one deleted and one created again, `--in-place` writes only the file that was there at the cutoff. The others count as skipped, each with an error that names its file ID. See [When two files have had the same path](/onedrive-backup#when-two-files-have-had-the-same-path).
 - Restored files keep the modification time the version had, so a rolled-back document does not look as though it was authored during the incident.
 - A file with no version at or before the cutoff is **reported, not skipped silently**, and counts toward the skipped total. Treat that list as outstanding work: those files have no pre-incident copy in the backup.
@@ -1417,11 +1418,11 @@ atlas sharepoint restore-version --site https://contoso.sharepoint.com/sites/Eng
 | `-f, --file <ref>`   | File ID or path. Required with `--version`.                       |
 | `--version <id>`     | Exact stored version, as shown by `list-versions`                 |
 | `--before <iso>`     | Restore each file's newest version at or before this instant      |
-| `--path <prefix>`    | Limit a `--before` rollback to this folder and below              |
+| `--path <prefix>`    | Limit a `--before` rollback to this folder and below, ignoring case |
 | `--in-place`         | Upload over the original file instead of writing a copy beside it |
 | `-t, --tenant <id>`  | Override the tenant ID from config                                |
 
-Behaviour matches [`atlas onedrive restore-version`](#atlas-onedrive-restore-version), including copy-by-default placement, flag rules, exit codes, [one write per path](/onedrive-backup#when-two-files-have-had-the-same-path), and the upload of stored bytes instead of Graph's `restoreVersion`.
+Behaviour matches [`atlas onedrive restore-version`](#atlas-onedrive-restore-version), including copy-by-default placement, flag rules, `--path` matching, exit codes, [one write per path](/onedrive-backup#when-two-files-have-had-the-same-path), and the upload of stored bytes instead of Graph's `restoreVersion`.
 
 - The versions of a library that was deleted go to the site's library that carries its last recorded name. When there is none, or more than one, they are skipped, one error names the library, and the command exits `2`.
 - With `--in-place`, a version from a deleted library never overwrites a file that the current library already has at that path, unless `--file` names the deleted library's file by its ID. See [Versions of a deleted library](../sharepoint-backup.md#versions-of-a-deleted-library).

@@ -28,6 +28,18 @@ describe('SharePoint in-place rollback of a path that two files have had (issue 
     }
   });
 
+  it('settles it the same way for every spelling of --path (issue #1231)', async () => {
+    for (const path_prefix of ['/Plans', '/plans']) {
+      const { result, files } = await restore_versions([FIRST, SECOND], SITE_LIBRARIES, {
+        ...IN_PLACE,
+        path_prefix,
+      });
+
+      expect(Object.keys(files)).toEqual(['drive-docs:/Plans/Report.docx']);
+      expect(result.errors).toEqual([expect.stringContaining(`file ${file_id_of(FIRST)},`)]);
+    }
+  });
+
   it('writes the same path in two libraries', async () => {
     const { result, files } = await restore_versions(
       [FIRST, { ...FIRST, drive_id: 'drive-new' }],
