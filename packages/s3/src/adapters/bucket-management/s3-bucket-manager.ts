@@ -126,7 +126,10 @@ export async function bucket_exists(client: S3Client, bucket: string): Promise<b
   }
 }
 
-/** Probes and memoizes immutability readiness for a bucket. */
+/**
+ * Probes immutability readiness for a bucket, answering from the instance's memo when it has one.
+ * The write path calls this before every locked object.
+ */
 export async function probe_bucket_immutability(
   client: S3Client,
   bucket: string,
@@ -136,6 +139,48 @@ export async function probe_bucket_immutability(
   const cached = cache.get_immutability_probe(bucket, request.mode);
   if (cached) return cached;
 
+  const result = await read_bucket_immutability(client, bucket, request);
+  remember_immutability_probe(cache, request.mode, result);
+  return result;
+}
+
+/**
+ * Probes immutability readiness without reading the memo, then replaces what the memo held for
+ * every mode of this bucket: a readiness check must see a bucket created or fixed since the last
+ * one, and the write path must not contradict it afterwards (issue #1151). A probe that throws
+ * leaves the memo as it was.
+ */
+export async function refresh_bucket_immutability(
+  client: S3Client,
+  bucket: string,
+  cache: BucketCache,
+  request: StorageImmutabilityProbeRequest = {},
+): Promise<StorageImmutabilityProbeResult> {
+  const result = await read_bucket_immutability(client, bucket, request);
+  cache.forget_immutability_probes(bucket);
+  remember_immutability_probe(cache, request.mode, result);
+  return result;
+}
+
+/**
+ * Memoizes a probe of an existing bucket. A missing bucket is never remembered, because the next
+ * backup creates it and would then be refused for a bucket "without versioning".
+ */
+function remember_immutability_probe(
+  cache: BucketCache,
+  mode: string | undefined,
+  result: StorageImmutabilityProbeResult,
+): void {
+  if (result.bucket_exists === false) return;
+  cache.set_immutability_probe(result.bucket, mode, result);
+}
+
+/** Asks the backend whether the bucket exists, is versioned, and has Object Lock enabled. */
+async function read_bucket_immutability(
+  client: S3Client,
+  bucket: string,
+  request: StorageImmutabilityProbeRequest,
+): Promise<StorageImmutabilityProbeResult> {
   const unsupported_probes: NonNullable<
     StorageImmutabilityProbeResult['unsupported_probes']
   >[number][] = [];
@@ -143,15 +188,14 @@ export async function probe_bucket_immutability(
     await client.send(new HeadBucketCommand({ Bucket: bucket }));
   } catch (err) {
     if (is_bucket_missing_error(err)) {
-      const result: StorageImmutabilityProbeResult = {
+      return {
         bucket,
+        bucket_exists: false,
         reachable: true,
         versioning_enabled: false,
         object_lock_enabled: false,
         mode_supported: false,
       };
-      cache.set_immutability_probe(bucket, request.mode, result);
-      return result;
     }
     if (!is_s3_not_implemented(err)) throw invalid_bucket_name_error(bucket, err) ?? err;
     unsupported_probes.push('head_bucket');
@@ -173,17 +217,15 @@ export async function probe_bucket_immutability(
     },
   );
 
-  const mode_supported = is_mode_supported(request.mode);
-  const result: StorageImmutabilityProbeResult = {
+  return {
     bucket,
+    ...(unsupported_probes.includes('head_bucket') ? {} : { bucket_exists: true }),
     reachable: true,
     versioning_enabled,
     object_lock_enabled,
-    mode_supported,
+    mode_supported: is_mode_supported(request.mode),
     ...(unsupported_probes.length ? { unsupported_probes } : {}),
   };
-  cache.set_immutability_probe(bucket, request.mode, result);
-  return result;
 }
 
 function is_mode_supported(mode?: string): boolean {

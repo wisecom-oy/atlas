@@ -109,6 +109,7 @@ function build_result_items(result: StorageCheckResult, ready: boolean): KeyValu
 
 /** Reports bucket and Object Lock capabilities, distinguishing unsupported probes from absence. */
 function describe_bucket_probes(result: StorageCheckResult): KeyValueItem[] {
+  if (result.bucket_exists === false) return describe_missing_bucket(result.bucket);
   const bucket_class = classify_bucket(result);
   const unsupported = new Set(result.unsupported_probes);
   const lock_mode =
@@ -151,6 +152,20 @@ function describe_bucket_probes(result: StorageCheckResult): KeyValueItem[] {
     );
   }
   return items;
+}
+
+/** Names a missing bucket, so it does not read as an existing one with everything turned off. */
+function describe_missing_bucket(bucket: string): KeyValueItem[] {
+  const not_checked = 'not checked (the bucket does not exist)';
+  return [
+    { label: 'Bucket', value: bucket },
+    { label: 'Reachable', value: 'endpoint answered (the bucket does not exist)' },
+    { label: 'Versioning', value: not_checked },
+    { label: 'Object Lock', value: not_checked },
+    { label: 'Bucket class', value: 'missing', color: 'red' },
+    { label: 'Governance mode', value: not_checked },
+    { label: 'Compliance mode', value: not_checked },
+  ];
 }
 
 /**

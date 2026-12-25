@@ -54,6 +54,7 @@ Run `atlas storage-check` before your first immutable backup. It reports the buc
 | `lock-capable` | Versioning and Object Lock enabled. Usable for retention |
 | `versioned-only (legacy)` | Versioned without Object Lock. Cannot enforce retention |
 | `unversioned (legacy)` | Neither. Cannot enforce retention |
+| `missing` | The bucket does not exist. The first backup creates it, except for a [bucket override](/configuration#bucket-override) |
 
 Before a backup with `--retention-days` writes any data, Atlas checks that the bucket exists and is reachable, that versioning is enabled, and that Object Lock is enabled. If a check fails, the backup stops:
 
@@ -87,6 +88,7 @@ A run with `--retention-days` locks the objects a restore needs. It writes the s
 | Outlook snapshot ID sets | No | Derived from the manifest, which is locked, and rebuilt from it when missing or damaged |
 | Outlook `latest.json` and snapshot pointers | No | Shortcuts. A read that finds one missing or damaged lists the manifests instead |
 | Owner and tenant leases | No | Rewritten every 5 minutes while held and deleted when the operation ends |
+| Erasure records | No | Removed once the snapshots they name are gone |
 | Staging uploads of files of 64 MiB and larger | No | Copied to their locked content key, then deleted |
 
 A lock on an object Atlas replaces every run protects nothing. Object Lock never stops a new version from becoming current, and a delete without a version ID only adds a delete marker, so a credential that could replace or hide the state could do so while it was locked. All the lock did was keep each replaced version until its retain-until date, out of reach of the noncurrent-version rule. Backing up hourly with 365-day retention kept 8,760 locked versions of every cursor, and a drive cursor grows with the number of files in the drive. Earlier versions of Atlas locked the delta cursors and summary indexes of every workload except Outlook this way. Versions already locked keep their retain-until date.
@@ -99,8 +101,10 @@ Removing state costs work, not data:
 | Delta cursor damaged or replaced with another owner's | The run stops before it writes. Recover with `--full` or by deleting the cursor, see [Troubleshooting](/troubleshooting#delta-cursor-or-identity-registry-cannot-be-read) |
 | Older cursor version restored | The run fetches the changes since that version again |
 | Summary index or pointer deleted or damaged | Reads list and decrypt the manifests instead. The next backup writes it again |
+| Erasure record damaged | Every backup of the owner reads in full until the record is removed |
+| Erasure record deleted | The next backup can resume from a snapshot the deletion left behind. Run one `--full` for the owner |
 
-Cursors, checkpoints, summary indexes, and pointers are encrypted with the tenant key and bound to their key, so write access to the bucket cannot forge one. Leases are plaintext, see [Owner leases](/operations/storage-layout#owner-leases).
+Cursors, checkpoints, summary indexes, and pointers are encrypted with the tenant key and bound to their key, so write access to the bucket cannot forge one. Leases and erasure records are plaintext, see [Owner leases](/operations/storage-layout#owner-leases) and [Erasure records](/operations/storage-layout#erasure-records). A forged erasure record costs a full read and loses no data.
 
 ## Deleting data under Object Lock
 
@@ -111,7 +115,9 @@ These commands remove objects in a fixed order:
 1. **Manifests first.** This removes the index that points to data.
 2. **Data objects second.** These are the encrypted messages and files.
 
-A purge deletes every workload's manifest prefix before it lists the rest of the bucket. If deletion stops between the two steps, the leftover data objects are orphans. They are harmless and can be removed later. The reverse order would leave manifests pointing at missing data. `atlas teams delete` removes the channel cursors first, then the snapshot indexes, then the channel shards, then the message and image blobs.
+A purge deletes every workload's manifest prefix before it lists the rest of the bucket. If deletion stops between the two steps, the leftover data objects are orphans. They are harmless and can be removed later. The reverse order would leave manifests pointing at missing data. `atlas outlook delete --mailbox` removes the mailbox's snapshot pointers before the manifests, because only the manifests tell a repeated delete which pointers belong to the mailbox. `atlas teams delete` removes the channel cursors first, then the snapshot indexes, then the channel shards, then the message and image blobs.
+
+A backup taken after such a deletion does not build on what the lock kept. It reads the owner in full, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 
 While retention is active, a delete removes what it can and reports what it kept:
 

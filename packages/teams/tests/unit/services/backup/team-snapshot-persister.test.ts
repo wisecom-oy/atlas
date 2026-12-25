@@ -119,6 +119,17 @@ describe('persist_team_snapshot skip reasons', () => {
     expect(p.indexes.save).not.toHaveBeenCalled();
   });
 
+  it('writes an unchanged index again when the run forces a snapshot (issue #1154)', async () => {
+    const p = ports();
+    const previous = previous_index(new Date(0), [entry('channel-1')]);
+
+    const input = persist_input({ previous, force_snapshot: true });
+    const result = await persist_team_snapshot(CTX, p, input);
+
+    expect(result.no_snapshot_reason).toBeUndefined();
+    expect(result.index?.channels).toEqual(previous.channels);
+  });
+
   it('writes a new snapshot when coverage changes even when it reuses every shard', async () => {
     const p = ports();
     const previous = previous_index(new Date(0), [entry('channel-1')]);

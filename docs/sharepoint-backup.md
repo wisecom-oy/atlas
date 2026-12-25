@@ -36,7 +36,7 @@ atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering 
 | Library and folder paths        | Recorded in the snapshot                                                |
 | OneNote notebooks               | Section files and table of contents, as ordinary files ([details](#onenote-notebooks)) |
 | Subsites                        | Only with `--include-subsites`, one snapshot per subsite                |
-| Moves, renames, deletions       | Recorded as changes on the next run                                     |
+| Moves, renames, deletions | Recorded as changes on the next run, including every file below a renamed or moved folder ([details](/operations/delta-sync#renamed-and-moved-folders)) |
 | Sharing                         | Each file's and folder's own permissions, without link URLs ([details](#sharing)) |
 | Folder colours                  | Each folder's colour, captured but not restored ([details](#folder-colours)) |
 
@@ -187,6 +187,7 @@ Writes a snapshot to a local zip archive instead of uploading to Microsoft 365. 
 | `-s, --snapshot <id>`      | Snapshot to save from                    | Required       |
 | `--file-filter <paths...>` | Save only the given files, by ID or path | All files      |
 | `--output <path>`          | Output zip file path                     | Auto-generated |
+| `--output-mode <octal>`    | Permissions of the archive, such as `640` | `600`, owner only |
 | `-y, --yes`                | Overwrite existing output, no prompt     | `false`        |
 | `--skip-verify`            | Skip SHA-256 checks while saving         | `false`        |
 | `-t, --tenant <id>`        | Tenant identifier                        | Config default |
@@ -270,7 +271,7 @@ atlas sharepoint delete --site https://contoso.sharepoint.com/sites/Engineering 
 `-s` accepts only the site's newest snapshot, because each snapshot builds on the ones before it. For an older snapshot Atlas exits with code `11` and deletes nothing. Deleting the newest snapshot also removes the sync checkpoint, so the next backup reads every library in full and captures again what that snapshot held. See [what `-s` does](/reference/cli#drive-snapshot-delete).
 
 ::: danger Deletion is permanent
-Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`.
+Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`. The next backup reads everything again, also when some snapshots were kept, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ## Where restored files land

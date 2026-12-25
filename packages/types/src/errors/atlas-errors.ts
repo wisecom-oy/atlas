@@ -42,8 +42,9 @@ export class NotFoundError extends AtlasError {
 }
 
 /**
- * Sets `partial_result`, the result of a backup an outage stopped (issue #869). Not enumerable, so
- * logging the error does not print a whole backup result, manifest entries included.
+ * Sets `partial_result`: the result of a backup an outage stopped (issue #869), or the rows a
+ * listing could read. Not enumerable, so logging the error does not print a whole backup result,
+ * manifest entries included.
  */
 function define_partial_result(error: Error, partial_result: unknown): void {
   if (partial_result === undefined) return;
@@ -235,8 +236,12 @@ export class UnreadableContentError extends AtlasError {
  */
 export class UnreadableObjectsError<T = unknown> extends UnreadableContentError {
   readonly unreadable_keys: readonly string[];
-  /** What the operation could read, for a listing that skipped the damaged objects. */
-  readonly partial_result: T | undefined;
+  /**
+   * What the operation could read, for a listing that skipped the damaged objects. Not enumerable,
+   * so logging the error does not print every row, a site's display name or a Teams thread included
+   * (issue #1146).
+   */
+  declare readonly partial_result: T | undefined;
 
   constructor(
     message: string,
@@ -245,7 +250,7 @@ export class UnreadableObjectsError<T = unknown> extends UnreadableContentError 
   ) {
     super(`${message}: ${unreadable_keys.join(', ')}`, options);
     this.unreadable_keys = unreadable_keys;
-    this.partial_result = options?.partial_result;
+    define_partial_result(this, options?.partial_result);
   }
 }
 
@@ -393,7 +398,8 @@ export class GraphUnavailableError extends AtlasError {
  * (issue #853), or left out a unit every owner has, such as the mailbox's default calendar (issue
  * #1075). The listing cannot be shown complete, so a unit missing from it may still exist. The
  * run stops before it reads or writes anything: a unit left off the listing must never be recorded
- * as deleted, and every unit keeps its previous checkpoint.
+ * as deleted, and every unit keeps its previous checkpoint. A Calendar or Contacts restore meets it
+ * when the listing of a target container falls short, and creates nothing there (issue #1142).
  */
 export class ListingIncompleteError extends AtlasError {
   /** What was listed, e.g. `calendars`. */

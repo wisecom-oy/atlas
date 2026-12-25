@@ -1,10 +1,12 @@
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { is_invalid_delta_error } from '@wisecom/atlas-m365-graph';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import type {
-  TeamsGraphResource,
-  TeamsMessageDeltaPage,
-  TeamsMessageListPage,
-  TeamsRootChange,
+import {
+  AuthError,
+  type TeamsGraphResource,
+  type TeamsMessageDeltaPage,
+  type TeamsMessageListPage,
+  type TeamsRootChange,
 } from '@wisecom/atlas-types';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import {
@@ -54,6 +56,23 @@ function is_link_rejection(err: unknown): boolean {
   return status === 400 || status === 404 || status === 410 || is_invalid_delta_error(err);
 }
 
+/**
+ * Requests one page, or returns `interrupted` when Ctrl+C cut the request off. The channel then ends
+ * like one stopped between two pages: it keeps what its earlier pages applied, so the snapshot holds
+ * it and marks it incomplete (issue #1138).
+ */
+async function page_unless_interrupted<T>(
+  scope: BackupRunScope,
+  request: () => Promise<T>,
+): Promise<T | 'interrupted'> {
+  try {
+    return await request();
+  } catch (err) {
+    if (err instanceof AuthError || is_graph_outage(err) || !scope.should_interrupt()) throw err;
+    return 'interrupted';
+  }
+}
+
 /** A delta page and the link it was read from, or a rejected delta the read moved on from. */
 type DeltaFetch =
   { readonly page: TeamsMessageDeltaPage; readonly url: string | undefined } | 'fell_back';
@@ -69,7 +88,10 @@ async function read_delta_phase(
 ): Promise<boolean> {
   for (;;) {
     if (scope.should_interrupt()) return true;
-    const fetched = await fetch_delta_page(scope, channel, run);
+    const fetched = await page_unless_interrupted(scope, () =>
+      fetch_delta_page(scope, channel, run),
+    );
+    if (fetched === 'interrupted') return true;
     if (fetched === 'fell_back') return false;
     const { page, url } = fetched;
     const interrupted = await apply_page(scope, channel.id, run, page.roots, url, () => {
@@ -159,7 +181,11 @@ async function read_list_phase(
 ): Promise<boolean> {
   for (;;) {
     if (scope.should_interrupt()) return true;
-    const { page, url } = await fetch_list_page(scope, channel, run);
+    const fetched = await page_unless_interrupted(scope, () =>
+      fetch_list_page(scope, channel, run),
+    );
+    if (fetched === 'interrupted') return true;
+    const { page, url } = fetched;
     const fresh = page.roots.filter((change) => !run.seen.has(change.root.id));
     if (page.next_link === undefined) return finish_list_phase(scope, channel.id, run, fresh, url);
     const interrupted = await apply_page(scope, channel.id, run, fresh, url, () => {

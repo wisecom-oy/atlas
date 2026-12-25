@@ -11,6 +11,11 @@ export interface SaveOptions extends OperationControlOptions {
   /** Where the archive lands on disk. Mutually exclusive with {@link SaveOptions.output}. */
   readonly output_path?: string;
   /**
+   * POSIX mode of the archive file, whatever the umask, such as `0o640` to share it with a group.
+   * Default `0o600`, readable by its owner only. No effect on Windows, refused with `output`.
+   */
+  readonly output_mode?: number;
+  /**
    * A stream to write the archive to instead of a file, so an export can be piped straight to an
    * HTTP response or an upload without staging tens of gigabytes on local disk (issue #44).
    *

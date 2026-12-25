@@ -17,6 +17,8 @@ export interface OneDriveDeltaItem {
   readonly kind: OneDriveDeltaItemKind;
   readonly file_name: string;
   readonly parent_path: string;
+  /** Item id of the containing folder; absent on the drive root. */
+  readonly parent_id?: string;
   readonly web_url?: string;
   /** Graph package facet type (e.g. `oneNote`) when this item is a package root. */
   readonly package_type?: string | undefined;

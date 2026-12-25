@@ -21,6 +21,11 @@ import {
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { quarantined_copies_of } from '@wisecom/atlas-core/services/quarantine/stored-object-quarantine';
 import { assert_snapshot_is_newest } from '@wisecom/atlas-core/services/deletion/snapshot-order-guard';
+import {
+  list_mailbox_snapshot_ids,
+  snapshot_pointer_key,
+  warn_of_unattributed_pointers,
+} from '@/services/deletion/mailbox-snapshot-pointers';
 
 const OUTLOOK_MANIFEST_POINTER_PREFIX = '_meta/outlook-manifests';
 
@@ -53,44 +58,39 @@ export class DeletionService implements DeletionUseCase {
 
   /**
    * Deletes all data objects, attachment objects, and manifests for a single mailbox.
-   * Manifests are deleted first so an interrupted deletion leaves orphan data
+   * Manifests are deleted before the data so an interrupted deletion leaves orphan data
    * objects (harmless) rather than manifests referencing deleted objects.
+   *
+   * What is keyed by snapshot alone goes before the manifests, because the manifests are what
+   * names those snapshots to a repeated deletion (issue #1155). A reader that finds no pointer
+   * lists the manifests instead.
    *
    * Runs under the mailbox's lease, so it is refused with `OwnerBusyError` while a backup of the
    * mailbox is running (issue #623).
    */
   async delete_mailbox_data(tenant_id: string, owner_id: string): Promise<DeletionResult> {
     owner_id = normalize_owner_id(owner_id);
+    const owner = { workload: 'outlook', owner_id } as const;
     return run_owner_erasure(
       { tenant_factory: this._tenant_factory, leases: this._leases },
       tenant_id,
-      { workload: 'outlook', owner_id },
+      owner,
       async (storage, lease) => {
         const manifest_prefix = `manifests/${owner_id}/`;
-        const [manifest_keys, manifest_versions] = await Promise.all([
-          storage.list(manifest_prefix),
-          storage.list_versions(manifest_prefix),
-        ]);
-        const snapshot_ids = new Set<string>();
-        for (const key of [...manifest_keys, ...manifest_versions.map((version) => version.key)]) {
-          if (!key.startsWith(manifest_prefix) || !key.endsWith('.json')) continue;
-          const snapshot_id = key.slice(manifest_prefix.length, -'.json'.length);
-          if (snapshot_id.length > 0) snapshot_ids.add(snapshot_id);
-        }
-        const snapshot_pointers = [...snapshot_ids].map(
-          (snapshot_id) => `${OUTLOOK_MANIFEST_POINTER_PREFIX}/snapshots/${snapshot_id}.json`,
-        );
+        const snapshot_ids = await list_mailbox_snapshot_ids(storage, owner_id);
 
-        return erase_leased_owner_scopes(storage, lease, [
+        const result = await erase_leased_owner_scopes(storage, lease, owner, [
+          ...[...snapshot_ids].map(snapshot_pointer_key),
+          ...legacy_replication_status_prefixes(owner_id, snapshot_ids),
           manifest_prefix,
-          ...snapshot_pointers,
           `${OUTLOOK_MANIFEST_POINTER_PREFIX}/owners/${owner_id}/`,
           outlook_cursor_key(owner_id),
-          ...legacy_replication_status_prefixes(owner_id, snapshot_ids),
           `data/${owner_id}/`,
           `attachments/${owner_id}/`,
           ...quarantined_copies_of([manifest_prefix]),
         ]);
+        await warn_of_unattributed_pointers(storage);
+        return result;
       },
     );
   }
@@ -139,7 +139,7 @@ export class DeletionService implements DeletionUseCase {
       }
 
       const pointer_summary = await delete_scopes(ctx.storage, [
-        `${OUTLOOK_MANIFEST_POINTER_PREFIX}/snapshots/${snapshot_id}.json`,
+        snapshot_pointer_key(snapshot_id),
         `${OUTLOOK_MANIFEST_POINTER_PREFIX}/owners/${manifest.owner_id}/latest.json`,
         outlook_cursor_key(manifest.owner_id),
       ]);

@@ -120,7 +120,7 @@ Every command accepts `-t, --tenant <id>` to override the tenant from config. Th
 | Flag                          | Description                                                     | Default        |
 | ----------------------------- | --------------------------------------------------------------- | -------------- |
 | `-m, --mailbox <email or id>` | Mailbox                                                         | Required       |
-| `--full`                      | Ignore the saved sync checkpoints and read every calendar again | `false`        |
+| `--full`                      | Ignore the saved sync checkpoints, read every calendar again, and write a snapshot even when nothing changed | `false`        |
 | `--retention-days <n>`        | Lock this run's backup data for `n` days with Object Lock       | Off            |
 | `--lock-mode <mode>`          | `governance` or `compliance`; requires `--retention-days`       | `governance`   |
 | `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
@@ -248,7 +248,7 @@ Each snapshot entry records when its event takes place, so a host can draw a day
 - **All-day events** are calendar dates, not instants: `startAt` is midnight of the first date and `endAt` midnight after the last, so the end date is exclusive. Read the date part and do not convert it to a local zone.
 - **Relation to `readEvent`.** For a single instance, `readEvent(...).event.start` holds the same value with `timeZone: "UTC"`. A series master is stored in its own zone, so `event.start` holds the same instant in the zone `event.start.timeZone` names, or for an all-day series the same date.
 - **Recurrence** says whether a series can have occurrences in a date window: none before `startDate`, and none after `endDate` for an `endDate` range. Its dates are in `timeZone`. It does not expand the series. The days of the week, exceptions, and cancelled occurrences are in the stored event.
-- **Older entries.** Snapshots written by 7.4.0 or earlier have only `startAt`. An unchanged event carries its entry forward, so its entry gains the new fields when the event changes, or on the next `--full` backup, which writes a new snapshot for that reason alone.
+- **Older entries.** Snapshots written by 7.4.0 or earlier have only `startAt`. An unchanged event carries its entry forward, so its entry gains the new fields when the event changes, or on the next `--full` backup.
 
 ### read
 
@@ -300,6 +300,7 @@ atlas calendar save -m <object-id> -s cal-snap-123 --output calendar.zip
 | `-m, --mailbox <email or id>` | Mailbox                                     | Required                                 |
 | `-s, --snapshot <id>`         | Snapshot to save                            | Required                                 |
 | `--output <path>`             | Zip file to write                           | `calendar-<snapshot-id>-<timestamp>.zip` |
+| `--output-mode <octal>`       | Permissions of the archive, such as `640`   | `600`, owner only                        |
 | `-y, --yes`                   | Overwrite an existing output without asking | `false`                                  |
 | `-t, --tenant <id>`           | Tenant identifier                           | Config default                           |
 
@@ -350,7 +351,7 @@ atlas calendar status -m user@example.com
 Status reads each calendar's `events/delta` from its saved sync checkpoint, the same request the backup sends, and discards the checkpoint Microsoft Graph returns. It writes no snapshot, checkpoint, or lease, so the next backup still reads every change status counted. A scheduler can run it before each backup to skip mailboxes with nothing pending.
 
 - **Delta items, not stored changes.** `Pending` counts what each calendar's delta reports: events created or changed, and events deleted. That is what the next backup reads, which can exceed what it stores. An event created and deleted since the last backup counts once and leaves the snapshot unchanged.
-- **Bounded cost.** Status sends one request to list the calendars, then reads at most 5 delta pages per calendar, the cap `outlook status` uses. A calendar with more pending changes shows the count it reached followed by `+` (`pendingCapped` in the SDK). Attachments are never downloaded.
+- **Bounded cost.** Status sends one request to list the calendars, then reads at most 5 delta pages per calendar, the cap `outlook status` uses. A calendar with more pending changes shows the count it reached followed by `+` (`pendingCapped` in the SDK) and is never reported up to date. Attachments are never downloaded.
 - **No date window.** The delta covers the whole calendar, so an edit to an event years away counts the same as one this week.
 - **Same calendars as the backup.** Read-only calendars such as Birthdays are not checked; the default calendar always is.
 - **`never backed up`.** A calendar with no usable checkpoint: the mailbox was never backed up, the calendar is new, or `delete -s` or `quarantine` removed the checkpoint. The next backup reads it in full.
@@ -388,7 +389,7 @@ atlas calendar delete -m user@example.com -s cal-snap-123
 Without `-s`, every calendar backup for the mailbox is removed, manifests before the event and attachment objects they list. With `-s`, Atlas removes that snapshot's manifest and the mailbox's sync checkpoints, and keeps the event and attachment objects other snapshots share. Each snapshot is complete, so deleting any one leaves the others whole. The next backup reads every calendar in full and captures again what the deleted snapshot held. `atlas delete --purge` removes calendar data together with the rest of the tenant bucket.
 
 ::: danger Irreversible
-Deletion cannot be undone. Objects written under an Object Lock retention request (`--retention-days`, `--lock-mode`) stay until the retention period ends. See [Erasure](/security#erasure).
+Deletion cannot be undone. Objects written under an Object Lock retention request (`--retention-days`, `--lock-mode`) stay until the retention period ends. See [Erasure](/security#erasure). The next backup then reads everything again and builds on none of the snapshots that stayed, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ### prune
@@ -450,7 +451,7 @@ See [Exit codes](/reference/cli#exit-codes) for the full list.
 | The run is interrupted (Ctrl+C, crash, process stop) | Writes neither a snapshot nor new sync checkpoints. The next run repeats the same changes; nothing is half-recorded    | Run the backup again              |
 | A newer snapshot manifest cannot be read          | Reads every calendar in full, writes a fresh snapshot, names the key, exits `9`                                          | Quarantine the key                |
 | A restore write fails for an event with attachments or recurrence | Reports the error. The event keeps its pending tag                                                        | Rerun the restore. It recreates the event in full |
-| A restore cannot list the events of a target calendar after retries | Reports each of that calendar's events as failed, naming the listing error, and does not list it again. Other calendars restore. Exits `2` | Rerun the restore once Exchange answers |
+| A restore cannot list the events of a target calendar after retries, or the listing ends early | Reports each of that calendar's events as failed, naming the listing error, and does not list it again. Other calendars restore. Exits `2` | Rerun the restore once Exchange answers |
 | Ctrl+C during a restore                           | An event create, update, or delete already sent finishes and the event is counted. The run then stops and exits `2`. A second Ctrl+C exits `130` at once | Rerun the restore. Events already restored are skipped |
 | Missing permission or unlicensed mailbox          | Ends the backup or restore. Exits `4`                                                                                     | Fix consent or licensing          |
 

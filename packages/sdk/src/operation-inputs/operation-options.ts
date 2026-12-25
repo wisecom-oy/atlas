@@ -29,8 +29,21 @@ export function adapt_operation_options<T extends SdkOperationOptions>(
   };
 }
 
+/**
+ * Adapts options the port marks mandatory when they name no snapshot, failing at the call boundary
+ * when no options object was given. Which fields are needed is the service's decision.
+ */
+export function adapt_provided_operation_options<T extends SdkOperationOptions>(
+  options: T | undefined,
+  method: string,
+): AdaptedOperationOptions<T> {
+  const adapted = typeof options === 'object' ? adapt_operation_options(options) : undefined;
+  if (adapted === undefined) throw new TypeError(`${method} requires an options object`);
+  return adapted;
+}
+
 /** Options whose port contract requires a snapshot to act on. */
-type SnapshotScopedOptions = SdkOperationOptions & { readonly snapshotId?: string };
+type SnapshotScopedOptions = SdkOperationOptions & { readonly snapshotId: string };
 
 /**
  * Adapts options that the port marks mandatory, failing at the call boundary when they are absent.

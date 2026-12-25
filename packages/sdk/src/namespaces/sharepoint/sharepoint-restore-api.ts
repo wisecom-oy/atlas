@@ -1,7 +1,10 @@
 import type { SharePointApi, SharePointRestoreUseCase } from '@wisecom/atlas-types';
 import { SHAREPOINT_RESTORE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
-import { adapt_required_operation_options } from '@/operation-inputs/operation-options';
+import {
+  adapt_provided_operation_options,
+  adapt_required_operation_options,
+} from '@/operation-inputs/operation-options';
 import { split_target_tenant, with_restore_side } from '@/restore-target/target-tenant';
 import { resolve_sharepoint_restore_target } from '@/restore-target/drive-restore-target';
 import type { SharePointApiScope } from '@/namespaces/sharepoint/sharepoint-api-scope';
@@ -38,7 +41,7 @@ export function build_sharepoint_restore_api(
         await version_restore.restore_sharepoint_version(
           tenant_id,
           site_id,
-          adapt_required_operation_options(options, 'sharepoint.restoreVersion()'),
+          adapt_provided_operation_options(options, 'sharepoint.restoreVersion()'),
         ),
       );
     },

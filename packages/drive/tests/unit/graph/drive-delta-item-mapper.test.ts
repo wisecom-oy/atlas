@@ -16,6 +16,18 @@ describe('drive delta item mapping (#580)', () => {
     expect(classify_drive_item_kind({ package: { type: 'oneNote' } }, false)).toBe('folder');
   });
 
+  it('carries the id of the containing folder, which a deletion keeps (#1160)', () => {
+    const parent = { id: 'folder-1', path: '/drives/d/root:/Projects' };
+    const live = map_drive_delta_item(
+      { id: 'f', name: 'a', file: {}, parentReference: parent },
+      'd',
+    );
+    const root = map_drive_delta_item({ id: 'r', name: 'root', folder: {}, root: {} }, 'd');
+
+    expect(live).toMatchObject({ parent_id: 'folder-1', parent_path: '/Projects' });
+    expect(root).not.toHaveProperty('parent_id');
+  });
+
   it('marks the drive root and items that carry a shared facet, empty or not', () => {
     const root = map_drive_delta_item({ id: 'r', name: 'root', folder: {}, root: {} }, 'd');
     const unshared = map_drive_delta_item({ id: 'f', name: 'a', file: {}, shared: {} }, 'd');

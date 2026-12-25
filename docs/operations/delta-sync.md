@@ -38,10 +38,12 @@ Atlas falls back to a full backup of a folder, drive, or library whenever its ch
 
 | Situation | What Atlas does |
 | --- | --- |
-| You pass `--full` | Ignores every saved checkpoint. Use it for a periodic audit, or when you suspect a checkpoint is damaged |
+| You pass `--full` | Ignores every saved checkpoint and writes a new snapshot, also when nothing changed. Use it for a periodic audit, or when you suspect a checkpoint is damaged |
+| The owner was deleted, but some snapshots are still there | Object Lock kept them, or the deletion was interrupted. Atlas builds on none of them and reads everything. See [After deleting an owner](#after-an-owner-delete) |
 | The checkpoint expired or was rejected | Microsoft Graph returns `syncStateNotFound`, `resyncRequired`, or `syncStateInvalid`. Atlas reads the folder in full and logs a warning |
 | The previous run stored nothing (stale-delta safeguard) | A saved Outlook checkpoint returns no items, but the previous manifest has no entries, so the earlier run was interrupted before it stored anything. Atlas discards the checkpoint and reads the folder in full |
 | The snapshot the checkpoint belongs to is gone | The snapshot was deleted or quarantined, or the whole backup of the owner was removed. Resuming would skip every change it held, so Atlas reads every folder, drive, or library in full |
+| First OneDrive or SharePoint backup by a release that tracks folders | The checkpoint was saved without a [folder index](#renamed-and-moved-folders). Atlas lists each drive or library in full once and downloads only what changed |
 | First backup of a mailbox whose snapshots use mutable message IDs | Mixing ID formats breaks correlation, so this one run is full and records `id_format: immutable` in its manifest. It happens once per mailbox. See [Immutable message IDs](#immutable-message-ids) |
 
 Checkpoints expire after a period of inactivity, which breaks the incremental chain. When Outlook rejects a checkpoint after some of its pages were already stored, the full read skips those messages and keeps the removals they carried.
@@ -66,6 +68,20 @@ A deleted file can come back with the same ID, for example from the recycle bin.
 
 Atlas 7.6.1 and earlier could take a returned file with an unchanged eTag for an unchanged file, and left it recorded as deleted. This can still happen once for a deletion that one of those versions recorded. Run one `--full` backup if such a file is missing from the newest snapshot.
 
+### Renamed and moved folders (OneDrive and SharePoint) {#renamed-and-moved-folders}
+
+When a folder is renamed or moved, Microsoft Graph reports the folder and not the files below it. Atlas keeps the ID, name, and parent of every folder in the delta cursor, works out which backed-up files the change affects, and records each of them as `moved` in the next snapshot. The new entry points at the content already stored, so nothing is downloaded again.
+
+- A folder renamed several times between two runs is recorded once, under its last name. A new folder that takes the old name is kept apart, because folders are matched by ID.
+- A file edited in the same window is downloaded as usual and recorded at its new path. A deleted file stays deleted.
+- `atlas onedrive list-versions` and `atlas sharepoint list-versions` list a moved file's new location as a row with unchanged content.
+- When an earlier snapshot the run needs cannot be read, Atlas logs a warning, and the next run lists the drive in full and downloads the affected files again.
+- In a OneDrive backup with `--folder`, a folder that enters or leaves the scope is handled as described in [One folder instead of the whole drive](/onedrive-backup#folder-scope).
+
+A cursor saved by an earlier Atlas has no folder index, and its snapshots can already hold old paths. The first run after upgrading therefore lists each drive or library in full once and corrects those paths. Unchanged files are not downloaded again. The cost is the listing requests of a first backup, plus the permissions of shared items and the colours of folders, read 20 per request. If an earlier 7.x release writes the cursor in between, the next run by a newer one repeats the listing.
+
+The index adds about 120 bytes per folder to the cursor.
+
 ::: details How a checkpoint is matched to its snapshot
 **Outlook, Contacts, and Calendar** cursors record the snapshot that was newest when they were saved. When that snapshot is no longer the newest readable manifest, Atlas ignores the checkpoints and reads every folder in full.
 
@@ -78,7 +94,7 @@ Cursors written before 7.0 record no snapshot. They are trusted while any manife
 
 A full run, whether you asked for it with `--full` or Atlas fell back to one, costs what a first backup costs in Microsoft 365 requests and time. For Outlook, Microsoft Graph lists every message again at one delta page per 10 messages by default (`--page-size`), and Atlas fetches each message's MIME with one `/$value` request plus one reaction `$batch` per page. The content must be read before it can be hashed.
 
-Storage barely grows. Each unique message or file is stored once, so content already in the bucket costs one `HEAD` request and no upload. The run always writes a snapshot, and for Outlook that manifest lists every message of the selected folders, so it is as large as the first backup's.
+Storage barely grows. Each unique message or file is stored once, so content already in the bucket costs one `HEAD` request and no upload. A `--full` run that finishes without errors always writes a snapshot, unless the owner holds nothing to back up, and for Outlook that manifest lists every message of the selected folders, so it is as large as the first backup's.
 
 A full read records no deletions for Outlook, because Microsoft 365 reports what exists, not what was deleted. See [Deleted and moved messages](#deleted-and-moved-messages-outlook).
 
@@ -92,7 +108,17 @@ A full read records no deletions for Outlook, because Microsoft 365 reports what
 | Outlook | Resumes from the checkpoints in the remaining newest snapshot, so it reads only the changes since that snapshot, including those the deleted one held. Only the newest snapshot can be deleted, so those checkpoints are always the right base |
 | OneDrive, SharePoint | Reads every drive or library in full. Only the newest snapshot can be deleted, because newer ones are built on it. Every existing file gets an entry in the new snapshot, stored content is not uploaded again, and files the remaining snapshots list that are gone are recorded as deleted. See [`delete -s`](/reference/cli#drive-snapshot-delete) |
 
-`delete -m`, and `delete` without `-s` on OneDrive and SharePoint, remove the cursor with the rest of the owner's data, so the next backup is a full backup on every workload.
+### After deleting an owner {#after-an-owner-delete}
+
+`delete -m`, `delete --team`, and `delete` without `-s` on OneDrive and SharePoint remove the cursor with the rest of the owner's data, so the next backup is a full backup on every workload.
+
+That also holds when the deletion left snapshots behind, because [Object Lock](/operations/immutability) kept them or because the command was interrupted. Such a snapshot still lists items, but the older snapshots and part of the content behind it are gone, so a backup that resumed from it would skip every item only the deleted snapshots recorded.
+
+Atlas therefore writes an [erasure record](/operations/storage-layout#erasure-records) before it deletes the first object. The record names the snapshots that existed at that moment. A later backup treats them as if they did not exist: it resumes no checkpoint, carries over no entry, captures the version history of OneDrive and SharePoint files again, and writes a snapshot that restores every item the owner holds. The run after that is incremental again.
+
+::: warning Owners deleted with Atlas 7.6.1 or earlier
+Those deletions wrote no erasure record. If one reported retained objects or was interrupted, and backups of the owner continued, run one `backup --full` for that owner.
+:::
 
 ## Deleted and moved messages (Outlook)
 

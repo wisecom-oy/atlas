@@ -100,7 +100,7 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
         operation: 'backup',
       });
       const ports = this.backup_ports();
-      const start = await resolve_backup_resume(ports, tenant_ctx, owner_id, options);
+      const start = await resolve_backup_resume(ports, tenant_ctx, lease, owner_id, options);
       const drives = await list_scan_targets(ports.connector, tenant_id, owner_id);
       progress = options.create_progress?.(
         drives.map((drive) => ({ name: drive.drive_name, total_items: 0 })),

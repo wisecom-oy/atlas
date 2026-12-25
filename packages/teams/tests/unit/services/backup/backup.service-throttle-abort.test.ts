@@ -39,7 +39,13 @@ function service_with_throttled_team_get(): TeamsBackupService {
     'teams',
   );
   const factory = {
-    create: vi.fn(async () => ({ destroy: vi.fn() }) as unknown as TenantContext),
+    create: vi.fn(
+      async () =>
+        ({
+          storage: { exists: async () => false },
+          destroy: vi.fn(),
+        }) as unknown as TenantContext,
+    ),
   } as unknown as TenantContextFactory;
   return new TeamsBackupService(
     factory,

@@ -100,7 +100,7 @@ atlas teams list-teams
 | `--team <id>`          | Team to back up. Repeat for several teams                                              | None           |
 | `--all`                | Back up every team in the tenant                                                       | `false`        |
 | `--channel <id>`       | Back up only this channel. Needs exactly one `--team`, not allowed with `--all`        | All channels   |
-| `--full`               | Ignore saved sync checkpoints and cached files folders, and read every channel in full | `false`        |
+| `--full`               | Ignore saved sync checkpoints and cached files folders, read every channel in full, and write a snapshot even when nothing changed | `false`        |
 | `--concurrency <n>`    | Channels backed up at once within a team, 1 to 16                                      | `4`            |
 | `--retention-days <n>` | Lock the backup data this run writes for `n` days with Object Lock                     | Off            |
 | `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days`                              | `governance`   |
@@ -143,7 +143,7 @@ Lists the snapshots stored for one team, newest first.
 atlas teams list-snapshots --team <team-id>
 ```
 
-The Coverage column shows `Incomplete` when the snapshot records channels that failed or were only partly captured. The snapshot index names them in `incomplete_channel_ids`. An affected channel can have a partial shard, an older shard, or no shard yet. A later successful read clears that channel's marker in the next snapshot. Older indexes have no recorded coverage.
+The Coverage column shows `Incomplete` when the snapshot records channels that failed or were only partly captured, including a channel that Ctrl+C stopped partway. The snapshot index names them in `incomplete_channel_ids`. An affected channel can have a partial shard, an older shard, or no shard yet. A later successful read clears that channel's marker in the next snapshot. Older indexes have no recorded coverage, and Atlas 7.6.1 and earlier did not mark a channel stopped by Ctrl+C.
 
 An index Atlas cannot read is named with its storage key and the `atlas teams quarantine` command, the rest of the list still prints, and the command exits `9`. One written by a newer Atlas format is named in a warning to upgrade Atlas, and the command also exits `9`. See [Unreadable snapshots](#unreadable-snapshots).
 
@@ -174,6 +174,7 @@ Writes one snapshot, or one channel of it, as a zip archive that opens in a brow
 | `-s, --snapshot <id>` | Snapshot to save                            | Required                              |
 | `--channel <id>`      | Save only this channel                      | All channels                          |
 | `--output <path>`     | Zip file to write                           | `teams-<snapshot-id>-<timestamp>.zip` |
+| `--output-mode <octal>` | Permissions of the archive, such as `640`   | `600`, owner only                     |
 | `-y, --yes`           | Overwrite an existing output without asking | `false`                               |
 | `-t, --tenant <id>`   | Override the tenant ID from config          | Config default                        |
 
@@ -294,7 +295,7 @@ atlas teams delete --team <team-id> -s <snapshot-id>
 A full delete removes, in order, the channel cursors, snapshot indexes, channel shards, then message and image objects, and finally the quarantined copies of the team's indexes. With `-s`, only that snapshot's index is deleted. Its shards and messages stay, because later snapshots can reference them.
 
 ::: danger Irreversible
-Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. Atlas cannot erase one person's messages from a team backup; see [Erasure](/security#erasure).
+Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. Atlas cannot erase one person's messages from a team backup; see [Erasure](/security#erasure). The next backup then reads everything again and builds on none of the snapshots that stayed, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ### prune
@@ -375,6 +376,8 @@ The channel listing asks for 50 threads per page with replies included. When the
 ## Stopping and resuming a run
 
 Ctrl+C stops the run and exits `2`. Threads already stored are kept. The thread in flight is not recorded as a failure, and the request in flight still completes on Microsoft's side, with its result dropped. The interrupted channel keeps its previous sync checkpoint and its read progress, so the next run resumes it. Channels not reached carry forward unchanged.
+
+When the stop leaves the interrupted channel partly read, the snapshot holds the threads stored so far and marks the channel incomplete. The run that finishes the read clears the marker, also when it finds nothing new. A channel stopped before anything in it changed keeps its previous entry and marker, like a channel not reached.
 
 Ctrl+C while `--all` lists the tenant's teams ends the command with exit `2` before any team starts. Ctrl+C during the team and channel lookups ends the run before any channel is read, with `Status: UNHEALTHY` and exit `2`. A second Ctrl+C exits at once with status `130`. Nothing from that run is referenced: the index is not written, no checkpoint moves, and objects already uploaded stay in storage unreferenced.
 
@@ -469,7 +472,7 @@ atlas teams backup --team <team-id> --channel <channel-id> --full
 A channel shard holds one channel's threads for a snapshot. It is unreadable when it is missing, cannot be decrypted or parsed, or does not match the team, channel, and content name in its key. Shards are not quarantined.
 
 - **Without `--full`.** The backup needs the shard as its baseline, so it fails that channel, keeps the channel's previous index entry, and exits `2`. The channel error names the shard's key and the command above.
-- **With `--full`.** Atlas warns with the shard's key, reads the channel from Microsoft 365 as if it had no previous shard, and writes a new shard and index entry. If the rebuilt shard has the same content and nothing else changed, the run writes no new snapshot, prints `Repaired N unreadable channel shard(s) in place; no new snapshot needed.`, and exits `0`.
+- **With `--full`.** Atlas warns with the shard's key, reads the channel from Microsoft 365 as if it had no previous shard, and writes a new shard, index entry, and snapshot. If the rebuilt shard has the same content, it replaces the damaged object, so older snapshots that name it read again. The run then also prints `Repaired N unreadable channel shard(s) in place.` and exits `0`.
 
 ::: warning What a rebuild cannot recover
 The new shard holds what Microsoft 365 returns in that run. Threads that only the unreadable shard recorded, such as threads already removed from Teams, are not carried forward. They remain in older snapshots whose shards are intact. A snapshot that names the unreadable shard stays unreadable for that channel unless the rebuilt shard has the same content.

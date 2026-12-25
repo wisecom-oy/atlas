@@ -537,6 +537,7 @@ if (result.integrityFailures.length > 0) console.warn(result.integrityFailures);
 | `messageRef`              | `string`   | Save one message by index or ID. `save` only                                         |
 | `startDate`, `endDate`    | `Date`     | Include snapshots on or after, and on or before, these dates                         |
 | `outputPath`              | `string`   | Output zip path. Default `Restore-<timestamp>.zip`                                   |
+| `outputMode`              | `number`   | POSIX mode of the archive, such as `0o640`. Default `0o600`, owner only. See [File mode](#file-mode) |
 | `output`                  | `Writable` | Stream the archive here instead of a file. See [Streaming exports](#streaming-exports) |
 | `skipIntegrityCheck`      | `boolean`  | Skip the SHA-256 check of each object. Default `false`                               |
 | `includeRecoverableItems` | `boolean`  | Also export entries captured from Recoverable Items                                  |
@@ -713,6 +714,7 @@ OneDrive returns one result; SharePoint returns an array with one result per sit
 
 - **`noSnapshotReason`** is set only when a completed run created no snapshot: `'no_changes'` when content exists and nothing changed, `'no_content'` when the drive or site holds nothing to protect. It is absent when a snapshot was created. Interrupted or unhealthy runs report `interrupted` and `errors` instead.
 - **`cursorUpdated`** is `true` when the run saved its sync checkpoint, the position the next run resumes from. A completed run saves it whether or not it created a snapshot, and so does a run that recorded failed files or was cancelled after its scan started; in that case only the drives and libraries it finished advance. It is `false` when the run was cancelled before its scan started, for example with an already-aborted signal or while the drive, library, or subsite list was loading, including a throttle wait on that list. Nothing was read or stored, and the next run resumes from the previous checkpoint.
+- **`folderScope` without a match.** When no folder of the owner's drives has the path, the call resolves with a line in `summary.errors` and `healthy: false`, on every run until the path matches. See [One folder instead of the whole drive](/onedrive-backup#folder-scope).
 - **A deleted or quarantined snapshot.** A backup whose saved checkpoint names a snapshot that no longer exists reads in full and says why in `summary.warnings`. Until that run, `checkStatus` reports `isUpToDate: false`.
 - **`objectLock`** holds the `mode` and `retentionDays` the run requested and the `mode` and `retainUntil` it stamped on each object. It is set whenever the run requested retention, also when it created no snapshot, and `snapshot.objectLock` holds the same when it did. A run cancelled before its scan started reports none. With `includeSubsites: true`, every site's result and snapshot carries it. See [Object Lock](#object-lock).
 - **Subsites.** With `includeSubsites: true`, a subsite listing that fails after retries adds its error to the root result's `summary.errors` and sets its `healthy` to `false`. A busy subsite is handled as described in [Concurrent operations](#concurrent-operations).
@@ -885,7 +887,7 @@ Pass either `fileRef` with `versionId`, or `before`. The result has `filesRestor
 await atlas.sharepoint.save(site, { snapshotId: 'sp-snap-123', outputPath: 'site.zip' });
 ```
 
-Options: `snapshotId` (required), `fileFilter`, `outputPath`, `output` (see [Streaming exports](#streaming-exports)), `skipIntegrityCheck`, `onProgress`, `signal`. The result has `snapshotId`, `filesSaved`, `filesSkipped`, `errors`, `integrityFailures`, `outputPath`, `totalBytes`, `interrupted`, `unreadableKeys`, and `unmatchedFileFilters`. `fileFilter` behaves as on restore.
+Options: `snapshotId` (required), `fileFilter`, `outputPath`, `outputMode` (see [File mode](#file-mode)), `output` (see [Streaming exports](#streaming-exports)), `skipIntegrityCheck`, `onProgress`, `signal`. The result has `snapshotId`, `filesSaved`, `filesSkipped`, `errors`, `integrityFailures`, `outputPath`, `totalBytes`, `interrupted`, `unreadableKeys`, and `unmatchedFileFilters`. `fileFilter` behaves as on restore.
 
 ### Drive listings and item metadata
 
@@ -1009,7 +1011,7 @@ if (run.snapshot) {
 | ---------------------- | ----------------------------------------------------------------------------------- |
 | `channelId`            | Back up only this channel                                                           |
 | `concurrency`          | Channels backed up at once, 1 to 16. Default 4                                      |
-| `forceFull`            | Read every channel in full                                                          |
+| `forceFull`            | Read every channel in full and write a snapshot even when nothing changed           |
 | `teamDisplayName`      | Team label recorded in the snapshot                                                 |
 | `objectLockRequest`    | See [Object Lock](#object-lock)                                                     |
 | `onProgress`, `signal` | See [Progress and cancellation](#progress-and-cancellation)                         |
@@ -1034,7 +1036,7 @@ The instance `tenantId` must be a GUID, not a domain, or `backup` throws `Config
 - `outcome` is `completed`, `incomplete`, `interrupted`, `failed`, or `not_started`. `readMode` is `full` or `delta`.
 - Each `processing` progress event of a Teams backup carries `etaMs`, the estimated time left.
 - `verify` takes `fast` to check existence only. Its result has `snapshotId`, `totalChecked`, `passed`, `failedStorageKeys`, `missingStorageKeys`, `unsupportedStorageKeys`, and `interrupted`.
-- `save` takes `snapshotId` (required), `channelId` to export one channel, and `outputPath` or `output`. Its result has `channelsSaved`, `messagesSaved`, `imagesInlined`, `hostedFiles`, `hostedMissing` (hosted contents the backup never captured), `incompleteChannelIds` (channels in the archive that the snapshot marks failed or partly captured), `errors`, `outputPath`, `totalBytes`, and `interrupted`. `errors` names items that are damaged, missing, or written by a newer Atlas. A storage failure rejects instead, with `StorageUnavailableError` when storage never answered, and leaves no archive.
+- `save` takes `snapshotId` (required), `channelId` to export one channel, and `outputPath` (with an optional `outputMode`, see [File mode](#file-mode)) or `output`. Its result has `channelsSaved`, `messagesSaved`, `imagesInlined`, `hostedFiles`, `hostedMissing` (hosted contents the backup never captured), `incompleteChannelIds` (channels in the archive that the snapshot marks failed or partly captured), `errors`, `outputPath`, `totalBytes`, and `interrupted`. `errors` names items that are damaged, missing, or written by a newer Atlas. A storage failure rejects instead, with `StorageUnavailableError` when storage never answered, and leaves no archive.
 - `status()` returns per team `teamId`, `teamDisplayName`, `lastBackupAt`, `lastSnapshotId`, `totalChannels`, `failedRootCount` and `pendingRecheckCount` (the `Failed roots` and `Pending rechecks` columns of `atlas teams status`), and the damaged-object lists described in [Damaged stored objects](#damaged-stored-objects).
 
 See [Teams backup](../teams-backup.md#backup) for what each counter means and [Pacing](../teams-backup.md#pacing) for running many teams.
@@ -1066,13 +1068,13 @@ const run = await atlas.contacts.backup('user@example.com');
 await atlas.contacts.restore('user@example.com', { snapshotId: run.snapshot!.snapshotId });
 ```
 
-- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock). The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `warnings`, `healthy`, and `unreadableKeys`. `warnings` names a folder the listing left out that a direct read still found.
+- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. `forceFull` reads everything again and writes a snapshot even when nothing changed. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock). The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `warnings`, `healthy`, and `unreadableKeys`. `warnings` names a folder the listing left out that a direct read still found.
 - `restore` options: `snapshotId` (required), `targetMailboxId` to restore into another mailbox, `contactIds`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, and `unmatchedContactIds`. A contact the target already holds is skipped.
 - `contactIds` restores only those contacts, by the `contactId` of the snapshot's entries, and creates only the folders that hold one, with their parents. IDs the snapshot does not hold are returned in `unmatchedContactIds` while the others restore; treat the run as partial. When none matches, or the list is empty, the call rejects with `NotFoundError` before any Graph request. Omit it to restore the whole snapshot. See [Restore selected contacts](/contacts-backup#restore-selected-contacts).
 - A target folder whose contacts cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - `verify` takes `fast` and returns the same fields as [`outlook.verify`](#outlook-verify).
 - `getStats` returns `ownerId`, `snapshotCount`, `firstBackupAt` and `latestBackupAt` (ISO strings, absent when never backed up), `latestSnapshotId`, `totalContacts`, `totalSizeBytes`, `photoCount`, `photoSizeBytes`, `folders` (`folderId`, `folderName`, `contactCount`, `totalSizeBytes`, `photoCount`, `photoSizeBytes`), `monthlyBreakdown` (`month`, `snapshotCount`, `contactCount`, `sizeBytes`), and `aggregationUs`. The totals describe the newest snapshot and each month row the newest snapshot of that month, since every snapshot holds every contact. It reads the summary index and the newest manifest. It rejects with `UnreadableObjectsError` when either a manifest without a summary row or the newest manifest is damaged, and with `NotFoundError` when the newest manifest is removed while it reads. See [Calendar and Contacts statistics](/reference/cli#calendar-and-contacts-statistics).
-- `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors` (one line per contact or photo left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Contacts backup](/contacts-backup#save) for the archive layout.
+- `save` options: `snapshotId` (required), `outputPath` (with an optional `outputMode`, see [File mode](#file-mode)) or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors` (one line per contact or photo left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Contacts backup](/contacts-backup#save) for the archive layout.
 
 See [Contacts backup](/contacts-backup) for the storage layout and restore behaviour.
 
@@ -1103,7 +1105,7 @@ const run = await atlas.calendar.backup('user@example.com');
 if (!run.summary.healthy) console.warn(run.summary.warnings);
 ```
 
-- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock).
+- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. `forceFull` reads everything again and writes a snapshot even when nothing changed. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock).
 - The backup `summary` has `calendarsScanned`, `calendarsSkipped` (read-only calendars such as Birthdays), `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason` when no snapshot was written, `warnings` (for example item and reference attachments that are not captured), `attachmentsSkipped` (attachments the stored events carry but the backup does not capture), `errors`, `healthy`, and `unreadableKeys`. `healthy` is `false` when any event failed or `attachmentsSkipped` is above zero.
 - Each `listSnapshots` entry has `eventId`, `calendarId`, `eventType` (`singleInstance` or `seriesMaster`), `subject`, `startAt`, `endAt`, `isAllDay`, `recurrence` on series masters, `lastModifiedAt`, `storageKey`, `checksum`, `sizeBytes`, and `attachments`. `startAt` and `endAt` are Graph `dateTime` strings in UTC with no zone designator; an all-day event's are floating midnight dates with an exclusive end. Entries written by 7.4.0 or earlier have only `startAt`. See [Event entries](/calendar-backup#event-entries).
 - `restore` options: `snapshotId` (required), `targetMailboxId`, `eventIds`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`, and `unmatchedEventIds`. An event the target already holds is skipped.
@@ -1121,7 +1123,7 @@ if (result.unmatchedEventIds?.length) console.warn(result.unmatchedEventIds);
 ```
 - A target calendar whose events cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
 - Restore never sends meeting invitations: restored events carry no attendees, and the attendee list is written into the event body. See [why attendees are not re-invited](/calendar-backup#why-attendees-are-not-re-invited).
-- `save` options: `snapshotId` (required), `outputPath` or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings` (what the `.ics` files could not express; the stored JSON holds it), `errors` (one line per event or attachment left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Calendar backup](/calendar-backup#save) for the archive layout.
+- `save` options: `snapshotId` (required), `outputPath` (with an optional `outputMode`, see [File mode](#file-mode)) or `output` (a `Writable`, see [Streaming exports](#streaming-exports)), `onProgress`, `signal`. The result has `snapshotId`, `calendarsSaved`, `eventsSaved`, `attachmentsSaved`, `warnings` (what the `.ics` files could not express; the stored JSON holds it), `errors` (one line per event or attachment left out), `outputPath`, `totalBytes`, and `interrupted`. The call makes no Microsoft Graph request; pass an object ID to skip the mailbox lookup too. See [Calendar backup](/calendar-backup#save) for the archive layout.
 
 See [Calendar backup](/calendar-backup) for the storage layout and restore behaviour.
 
@@ -1199,7 +1201,11 @@ if (check.conditionalWrites.support !== 'supported') {
 }
 ```
 
-The result has `bucket`, `reachable`, `versioningEnabled`, `objectLockEnabled`, `modeSupported`, `defaultRetention` (`{ mode, days?, years? }`), the request echoed as `requestedMode` and `requestedRetentionDays`, the `resolvedRetainUntil` it would apply, and `conditionalWrites`. `conditionalWrites` is always present: `{ support: 'supported' | 'ignored' | 'not_probed', detail?: string, violations?: string[] }`, whether the backend refuses a create-only write and a stale compare-and-swap, and accepts a compare-and-swap with the current ETag. `ignored` means at least one rule was broken; `violations` then lists which, as `'create_only'`, `'stale_if_match'`, or `'current_if_match'`, and in the default mode every method that writes throws `ConditionalWritesNotEnforcedError` for this bucket. The probe writes and removes one object under `_meta/storage-check/`, so it needs write access.
+The result has `bucket`, `bucketExists`, `reachable`, `versioningEnabled`, `objectLockEnabled`, `modeSupported`, `defaultRetention` (`{ mode, days?, years? }`), the request echoed as `requestedMode` and `requestedRetentionDays`, the `resolvedRetainUntil` it would apply, and `conditionalWrites`. `conditionalWrites` is always present: `{ support: 'supported' | 'ignored' | 'not_probed', detail?: string, violations?: string[] }`, whether the backend refuses a create-only write and a stale compare-and-swap, and accepts a compare-and-swap with the current ETag. `ignored` means at least one rule was broken; `violations` then lists which, as `'create_only'`, `'stale_if_match'`, or `'current_if_match'`, and in the default mode every method that writes throws `ConditionalWritesNotEnforcedError` for this bucket. The probe writes and removes one object under `_meta/storage-check/`, so it needs write access.
+
+`bucketExists` tells a missing bucket from one without versioning or Object Lock. When it is `false`, `versioningEnabled`, `objectLockEnabled`, and `modeSupported` are `false` too, because there was nothing to probe, and `reachable` stays `true`, because the endpoint answered. It is absent when the endpoint does not implement `HeadBucket`.
+
+Every call asks the backend again, so a bucket created or reconfigured since the last call is reported as it is now. Backups on the same instance use the refreshed answer.
 
 `writerExclusion` names what keeps two writers off one owner: `'storage_lease'` by default, or `'host_exclusion'` when the instance has an [`ownerExclusion`](#exclusion-supplied-by-the-host). In `host_exclusion` mode the probe result is reported but does not stop any write. Results from Atlas 7.3.0 and later always carry it; the type marks it optional so a hand-written result keeps compiling.
 
@@ -1384,7 +1390,7 @@ Each result has `lastBackupAt`, `lastSnapshotId`, `isUpToDate`, `totalPendingCha
 | ------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `pendingNew`, `pendingRemoved` | Each Outlook folder, contact folder, or calendar | Items the delta reports as added or changed, and as removed, since the last backup. This is what the next backup reads, which can exceed what it stores: an item created and deleted in between counts once |
 | `pendingChanges`   | Each drive or library               | Changed files. Counts files only, as backup does, and is exact                                               |
-| `pendingCapped`    | Each folder or calendar, and the Outlook, Calendar, and Contacts results | The check stopped at 5 delta pages (of 50 messages for Outlook), so the pending counts are a lower bound |
+| `pendingCapped`    | Each folder or calendar, and the Outlook, Calendar, and Contacts results | The check stopped at 5 delta pages (of 50 messages for Outlook), so the pending counts are a lower bound. The row and the result are not up to date, even when the counts are `0` |
 | `checkpointExpired` | Each calendar or contact folder    | Graph rejected the saved sync link as expired. The next backup re-reads the row in full, the counts are its current contents, and the row is not up to date |
 | `peekError`        | Each folder, drive, or library      | `<ErrorClass>: <message>` when the check failed for another reason. The row and the result are not up to date |
 | `failedItems`      | Each drive or library               | Files of that drive in the list of failed files                                                              |
@@ -1490,6 +1496,20 @@ const result = await atlas.outlook.backup('user@example.com', {
 
 Both return `interrupted: true` and keep the snapshot written so far. `hardStopSignal` trades re-reading one folder for a faster exit; use it when the deadline matters more than the lost work. OneDrive and SharePoint need no escalation signal.
 
+## File mode
+
+A `save` to `outputPath` creates the archive with mode `0600`, so only the account that runs Atlas can read it. Pass `outputMode` to share it:
+
+```ts
+await atlas.contacts.save('user@example.com', {
+  snapshotId,
+  outputPath: '/srv/exports/contacts.zip',
+  outputMode: 0o640, // owner writes, group reads
+});
+```
+
+The umask does not change `outputMode`. A value outside `0` to `0o777` is rejected with `ConfigError`, which catches decimal `640`. An archive that replaces an existing file does not keep that file's mode. `outputMode` has no effect on Windows, where the directory's access control list decides. See [Exports leave the encryption boundary](/security#exports-leave-the-encryption-boundary).
+
 ## Streaming exports
 
 Every `save`, and Outlook `saveMailbox`, accepts an `output` stream instead of `outputPath`. The archive goes straight to its consumer and is never staged on local disk. Use it on read-only or ephemeral filesystems, and for exports large enough that writing them twice costs real time.
@@ -1536,6 +1556,7 @@ Any Node.js `Writable` works: an HTTP response, an upload stream, or a compresso
 | Failed run                          | The stream is destroyed, not ended, including failures during setup before any bytes are written           |
 | Interrupted run                     | The stream is destroyed without finalizing the archive. The result reports `interrupted: true`             |
 | `output` together with `outputPath` | Rejected with `ConfigError`. Atlas writes one archive, and dropping either value would lose the export     |
+| `output` together with `outputMode` | Rejected with `ConfigError`. A stream has no file mode                                                     |
 | The consumer disconnects            | See [When the consumer disconnects](#when-the-consumer-disconnects)                                       |
 
 A destroyed stream is deliberate: ending it would hand the consumer a short archive that opens like a complete one. Over HTTP the client sees the transfer break, so treat a body without a completed request as a failed export. Headers are already sent, so the status code cannot report the failure. Check the result, or its absence, on the server.
@@ -2009,7 +2030,7 @@ for (const key of status.unreadableKeys ?? []) {
 
 | Call                                                 | What it does                                                                                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listSnapshots`, `listMailboxes`, `listFileVersions` | Rejects with `UnreadableObjectsError`. `unreadable_keys` names the damaged objects, `partial_result` holds everything readable, in the call's camelCase shape      |
+| `listSnapshots`, `listMailboxes`, `listFileVersions` | Rejects with `UnreadableObjectsError`. `unreadable_keys` names the damaged objects, `partial_result` holds everything readable, in the call's camelCase shape. It is not enumerable, so logging or serialising the error leaves the rows out |
 | Calendar, Contacts, and Teams `getSnapshot`          | Rejects with `UnreadableObjectsError` naming the key only when the requested manifest or index is damaged                                                         |
 | Calendar and Contacts `getStats`                     | Rejects with `UnreadableObjectsError` naming the newest manifest, or a manifest without a summary row, when it is damaged. Rejects with `NotFoundError` when the newest manifest is removed while it reads |
 | `checkStatus`, `checkMailboxStatus`                  | Resolves. `unreadableKeys` names the damaged manifests, and `lastSnapshotId` is the newest readable one                                                          |
@@ -2057,7 +2078,7 @@ try {
 | `MissingGraphPermissionsError`      | `ATLAS_AUTH_DENIED`          | Subclass of `AuthError`: Graph answered 403 with a missing-grant code and nothing showed the grant working. `permissions` names what to grant                    |
 | `GraphAccessRefusedError`           | `ATLAS_ACCESS_REFUSED`       | Graph refused one site, drive, or owner. Permanent for that resource, not an `AuthError`. See [Graph failures](#graph-failures)                                  |
 | `GraphUnavailableError`             | `ATLAS_GRAPH_UNAVAILABLE`    | Graph answered 408, 500, 502, 503, or 504, answered 200 with a JSON body that did not parse, or the connection failed or timed out, until retries ran out. Also a run's [first read](/operations/reliability#first-reads-of-a-run) that answered a 404, 400, or other 4xx on all 3 reads for an owner that exists, with `status_code` and `graph_code` naming it. Also covers a Graph token request that Microsoft Entra ID did not answer, or answered with 408, 429, a 5xx, or `temporarily_unavailable`, until retries ran out. Transient. See [Graph failures](#graph-failures) |
-| `ListingIncompleteError`            | `ATLAS_LISTING_INCOMPLETE`   | A listing of calendars, contact folders, mail folders, or teams held fewer items than Microsoft Graph's `@odata.count`, or carried no count, or a calendar listing left out the mailbox's default calendar. The backup stopped before it read or wrote anything. See [Unit listings that end early](/operations/reliability#unit-listings) |
+| `ListingIncompleteError`            | `ATLAS_LISTING_INCOMPLETE`   | A listing of calendars, contact folders, mail folders, or teams held fewer items than Microsoft Graph's `@odata.count`, or carried no count, or a calendar listing left out the mailbox's default calendar. The backup stopped before it read or wrote anything. A Calendar or Contacts restore does not throw it: it reports it in `errors` for each entry of the target calendar or folder it could not list in full. See [Unit listings that end early](/operations/reliability#unit-listings) |
 | `ThrottledError`                    | `ATLAS_THROTTLED`            | Graph kept throttling (429, or SharePoint's 509) until retries ran out. See `retry_after_ms` below                                                              |
 | `MailboxNotLicensedError`           | `ATLAS_MAILBOX_NOT_LICENSED` | No Exchange Online license, so Graph does not serve the mailbox                                                                                                 |
 | `NotFoundError`                     | `ATLAS_NOT_FOUND`            | Snapshot, mailbox, drive, site, or object does not exist, or a folder, file, or message selector matched nothing. For a mailbox or drive owner, only after the 404 repeated on 3 reads, or on Graph's "no OneDrive" answer |

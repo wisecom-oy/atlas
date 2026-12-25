@@ -12,7 +12,8 @@ import {
   MAILBOX_DELTA_CURSOR_REPOSITORY_TOKEN,
 } from '@wisecom/atlas-types';
 import { peek_folder_or_record_error } from '@/services/status/folder-delta-peek';
-import { resumable_delta_links } from '@/services/shared/resumable-delta-links';
+import { load_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
+import { resume_since_erasure } from '@/services/shared/resumable-delta-links';
 import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
 /** The status row for a folder with no saved delta link. */
@@ -57,9 +58,11 @@ export class MailboxStatusService implements StatusUseCase {
       // treats them as "no saved state" — every folder reports pending.
       // Delta links live in the cursor as of #370; a mailbox last backed up by an older release
       // still has them only in its head manifest. A cursor that outlived its snapshot is not
-      // resumed by the next backup, so every folder reports pending (issues #703, #704).
+      // resumed by the next backup, so every folder reports pending (issues #703, #704), and nor is
+      // anything from before an erasure of the mailbox (issue #1154).
       const cursor = await this._cursors.load(ctx, owner_id);
-      const saved_links = resumable_delta_links(cursor, previous, (head) =>
+      const erasure = await load_owner_erasure(ctx.storage, { workload: 'outlook', owner_id });
+      const { saved_links } = resume_since_erasure(erasure, latest, cursor, (head) =>
         head?.id_format === 'immutable' ? head.delta_links : {},
       );
 

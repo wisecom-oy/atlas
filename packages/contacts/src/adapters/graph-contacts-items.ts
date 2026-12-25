@@ -8,6 +8,7 @@ import {
   CREATE_ONCE,
   WRITE_FINISHES_ONCE_SENT,
   IMMUTABLE_ID_PREFER,
+  collect_item_listing,
   collect_pages,
   graph_call,
   is_not_found,
@@ -47,15 +48,23 @@ function contact_url(mailbox_id: string, folder_id: string, contact_id: string):
 /**
  * Lists every contact currently in a folder under its immutable id, which is the id a backup
  * records, with the fields restore matches on and the Atlas source tag.
+ *
+ * @throws ListingIncompleteError when the listing ends before every contact was listed.
  */
 export async function list_folder_contacts(
   client: Client,
   mailbox_id: string,
   folder_id: string,
 ): Promise<GraphContactPayload[]> {
-  return collect_pages<GraphContactPayload>(
+  const contacts = {
+    url: folder_contacts_url(mailbox_id, folder_id),
+    query: MATCH_QUERY,
+    item_class: 'IPM.Contact',
+    listing: 'contacts in the target folder',
+  };
+  return collect_item_listing<GraphContactPayload>(
     client,
-    `${folder_contacts_url(mailbox_id, folder_id)}?${MATCH_QUERY}`,
+    contacts,
     CONTACTS_READ,
     IMMUTABLE_ID_PREFER,
   );

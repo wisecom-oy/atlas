@@ -32,13 +32,21 @@ atlas onedrive restore -o user@example.com -s od-snap-1735689600000-a1b2c3
 | Version history           | Earlier versions Microsoft 365 returns for each file                      |
 | Folder structure          | Paths recorded in the snapshot                                            |
 | OneNote notebooks         | Section files and table of contents, as ordinary files ([details](#onenote-notebooks)) |
-| Moves, renames, deletions | Recorded as changes on the next run                                       |
+| Moves, renames, deletions | Recorded as changes on the next run, including every file below a renamed or moved folder ([details](/operations/delta-sync#renamed-and-moved-folders)) |
 | Sharing                   | Each file's and folder's own permissions, without link URLs ([details](#sharing)) |
 | Folder colours            | Each folder's colour, captured but not restored ([details](#folder-colours)) |
 
 Restores do not recreate file authors or folder colours, and reapply sharing only when asked. See [what a drive restore rebuilds, and what it cannot](/security#what-a-drive-restore-rebuilds-and-what-it-cannot).
 
+### One folder instead of the whole drive {#folder-scope}
+
 To back up one folder tree instead of the whole drive, pass `--folder /Projects` to `backup`. Changing the folder scope forces a full backup.
+
+The scope is a path, compared with upper and lower case, and the snapshot follows what is at that path:
+
+- **A folder moved or renamed into the scope** is backed up with everything in it. Microsoft Graph reports only the folder, so the run lists the whole drive once more to find its files. Files already backed up are not downloaded again.
+- **A file or folder moved out of the scope** is recorded as deleted in the next snapshot. Earlier snapshots keep it.
+- **A scope that matches no folder**, because the folder was renamed, moved, or deleted, or the path is mistyped, is an error. Every run reports it, ends `UNHEALTHY`, and exits `2` until the path matches again. Files of a renamed or moved folder stay in the snapshot as they were last backed up.
 
 ### OneNote notebooks
 
@@ -151,6 +159,7 @@ Writes a snapshot to a local zip archive instead of uploading to Microsoft 365. 
 | `-s, --snapshot <id>`      | Snapshot to save from                    | Required       |
 | `--file-filter <paths...>` | Save only the given files, by ID or path | All files      |
 | `--output <path>`          | Output zip file path                     | Auto-generated |
+| `--output-mode <octal>`    | Permissions of the archive, such as `640` | `600`, owner only |
 | `-y, --yes`                | Overwrite existing output, no prompt     | `false`        |
 | `--skip-verify`            | Skip SHA-256 checks while saving         | `false`        |
 | `-t, --tenant <id>`        | Tenant identifier                        | Config default |
@@ -230,7 +239,7 @@ atlas onedrive delete -o user@example.com -s od-snap-123
 `-s` accepts only the owner's newest snapshot, because each snapshot builds on the ones before it. For an older snapshot Atlas exits with code `11` and deletes nothing. Deleting the newest snapshot also removes the sync checkpoint, so the next backup reads every drive in full and captures again what that snapshot held. See [what `-s` does](/reference/cli#drive-snapshot-delete).
 
 ::: danger Deletion is permanent
-Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`.
+Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`. The next backup reads everything again, also when some snapshots were kept, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ## Where restored files land
@@ -295,7 +304,7 @@ Direct grants use `invite`, by object ID and then by address, with `sendInvitati
 
 ### First backup after upgrading
 
-Sync checkpoints saved before sharing was captured do not mark which items are shared. The first backup after upgrading detects this and lists each drive in full once.
+Sync checkpoints saved before sharing was captured do not mark which items are shared, and those saved before folders were tracked hold no [folder index](/operations/delta-sync#renamed-and-moved-folders). The first backup after upgrading detects either and lists each drive in full once.
 
 - Unchanged files are not downloaded again.
 - Files deleted since the last run are still recorded as deleted. A listing that Microsoft Graph ends early fails the drive and records no deletions. See [Deletions found by a full read](/operations/delta-sync#drive-full-read-deletions).
@@ -324,7 +333,7 @@ Microsoft Graph refuses every write to these columns with `403 accessDenied` (`F
 
 ### Colours after upgrading
 
-The one-time full listing described in [First backup after upgrading](#first-backup-after-upgrading) reads every folder's colour. A drive whose sync checkpoint was already past that listing records a folder's colour the next time the folder comes back in the change listing, which happens when the folder or anything inside it changes. Atlas does not list such drives in full again to pick up colours sooner.
+The one-time full listing described in [First backup after upgrading](#first-backup-after-upgrading) reads every folder's colour. So does the one-time listing that builds the [folder index](/operations/delta-sync#renamed-and-moved-folders), for a drive whose sync checkpoint was already past the first one.
 
 ## Rolling a file back to an earlier version
 

@@ -101,7 +101,7 @@ export class SharePointBackupService implements SharePointBackupUseCase {
         operation: 'backup',
       });
       const ports = this.backup_ports();
-      const start = await resolve_backup_resume(ports, tenant_ctx, site_id, options);
+      const start = await resolve_backup_resume(ports, tenant_ctx, lease, site_id, options);
       const libraries = await list_scan_targets(ports.connector, tenant_id, site_id);
       emit_operation_progress(options, {
         operation: 'backup',
