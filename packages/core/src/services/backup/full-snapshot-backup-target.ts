@@ -106,8 +106,12 @@ export interface FullSnapshotContainers<M, G, R> {
    * only recorded as removed once Graph confirms it gone. Omitted, the listing is believed.
    */
   readonly find_unlisted?: FindUnlistedContainer<G> | undefined;
-  /** Whether the run reads a listed container. Omitted, every listed container is read. */
-  readonly is_backed_up?: ((container: G) => boolean) | undefined;
+  /**
+   * Whether the run reads a listed container. `in_previous_snapshot` tells a container the
+   * previous snapshot records from one the run would back up for the first time. Omitted, every
+   * listed container is read.
+   */
+  readonly is_backed_up?: ((container: G, in_previous_snapshot: boolean) => boolean) | undefined;
   /** The container's name in the progress rows. */
   readonly progress_label: (container: G) => string;
   readonly record_of: (container: G) => R;

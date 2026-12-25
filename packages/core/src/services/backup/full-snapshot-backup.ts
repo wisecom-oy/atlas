@@ -12,6 +12,7 @@ import type {
   FullSnapshotBackupResult,
   FullSnapshotBackupStore,
   FullSnapshotBackupTarget,
+  FullSnapshotContainers,
   FullSnapshotManifestShape,
 } from '@/services/backup/full-snapshot-backup-target';
 import {
@@ -78,14 +79,20 @@ function loop_state<M extends FullSnapshotManifestShape<E>, E, K>(
 }
 
 /** Splits the listed containers into those the run reads and those the workload skips. */
-function partition_containers<G>(
+function partition_containers<M, G extends BackupContainer, R>(
   listed: readonly G[],
-  is_backed_up: ((container: G) => boolean) | undefined,
+  previous: M | undefined,
+  containers: FullSnapshotContainers<M, G, R>,
 ): { readonly read: readonly G[]; readonly skipped: readonly G[] } {
+  const { is_backed_up } = containers;
   if (is_backed_up === undefined) return { read: listed, skipped: [] };
+  const recorded = previous === undefined ? [] : containers.container_records_of(previous);
+  const recorded_ids = new Set(recorded.map(containers.record_id_of));
+  const is_read = (container: G): boolean =>
+    is_backed_up(container, recorded_ids.has(container.id));
   return {
-    read: listed.filter(is_backed_up),
-    skipped: listed.filter((container) => !is_backed_up(container)),
+    read: listed.filter(is_read),
+    skipped: listed.filter((container) => !is_read(container)),
   };
 }
 
@@ -135,7 +142,7 @@ async function run_backup<
     },
     await containers.list(tenant_id, mailbox_id),
   );
-  const { read, skipped } = partition_containers(listed.containers, containers.is_backed_up);
+  const { read, skipped } = partition_containers(listed.containers, latest.manifest, containers);
   const reporter: BackupProgressReporter = resolve_full_snapshot_progress(
     options,
     read,
