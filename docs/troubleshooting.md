@@ -396,7 +396,7 @@ Generic `500` and `503` replies carry no capacity signal and retain their normal
 
 ## Decryption failures
 
-A decryption failure means the passphrase does not match the one that protected the tenant's data, or the stored key or data is damaged. Atlas never generates a key over an existing one, so a damaged key cannot be replaced in place.
+A decryption failure means the passphrase does not match the one that protected the tenant's data, or the stored key or data is damaged. Atlas never generates a key over an existing one, or into a bucket that already holds backups, so a damaged or lost key has to be recovered.
 
 ### Wrong passphrase
 
@@ -442,6 +442,50 @@ The passphrase is correct and `ATLAS_WRONG_PASSPHRASE` persists, so `_meta/dek.e
 ::: danger No replica, no recovery
 Without an intact copy of `_meta/dek.enc`, the data encrypted under that key cannot be read.
 :::
+
+### Missing data key
+
+```
+The data key of tenant <tenant-id> is missing: _meta/dek.enc does not exist, but the bucket holds data encrypted with it, such as <object-key>. Nothing was written.
+```
+
+The bucket holds backups but no `_meta/dek.enc`. Something removed the key object, or a copy of the bucket left it out. Every backup, and every command that decrypts, stops with `ATLAS_NOT_FOUND` (exit `7`) and writes nothing. In the SDK the error is `DataKeyMissingError`. Atlas does not create a new key here, because a new key opens none of the existing backups and the loss would go unnoticed.
+
+Recover the key first, and do not delete backups or purge the bucket until you have. Deletes need no key, so they still work.
+
+1. Stop scheduled runs. If a tool is still copying into the bucket, let it finish.
+2. List the versions of the key object:
+
+   ```bash
+   aws s3api list-object-versions --bucket <bucket> --prefix _meta/dek.enc
+   ```
+
+3. Put the key back, by the first route that applies:
+
+   | What you find | What to do |
+   | --- | --- |
+   | A delete marker with `IsLatest: true` over an older version | Remove the marker, and the version under it is current again: `aws s3api delete-object --bucket <bucket> --key _meta/dek.enc --version-id <marker-version-id>` |
+   | No version, but a replica or another copy of the bucket | Copy the object to the same path: `aws s3 cp s3://<replica-bucket>/_meta/dek.enc s3://<bucket>/_meta/dek.enc` |
+   | Neither | The existing backups cannot be read. See [Start fresh without the key](#start-fresh-without-the-key) |
+
+4. Run a verify command, such as `atlas outlook verify -m <mailbox> -s <snapshot-id>`, then the backup. It continues from where the last one ended.
+
+- **Give the marker's version ID.** A `delete-object` that names the key's own version deletes the key for good.
+- **Time limit.** In a bucket Atlas created, a deleted key's version expires after 30 days. See [Old versions of overwritten objects](/operations/storage-layout#noncurrent-versions). Without versioning, a deleted key is gone at once and only another copy helps.
+- **Object Lock** on the key keeps its version for the retention period, but does not stop a delete from placing a marker over it. The marker itself is not locked, so you can remove it.
+- **Passphrase.** The recovered key opens with the passphrase it was wrapped under. If that changed since, configure the older passphrase, then [re-wrap](/reference/cli#keys-rewrap).
+- **Releases up to 7.6.1 stored a new key.** They created a new `_meta/dek.enc` in this situation. If older snapshots stopped decrypting after such a run, look for the original among the noncurrent versions of the key before they expire. Snapshots written since then may need the new key, so save a copy of both.
+
+#### Start fresh without the key
+
+No option makes a new key over existing backups. Records in the same bucket that only the lost key opens would make later backups fail, or write snapshots that cannot be restored. Start with an empty bucket instead:
+
+| Route | Cost |
+| --- | --- |
+| **A new bucket.** Create it, name it with [`ATLAS_S3_BUCKET`](/configuration#bucket-override), the profile's `bucket`, or the SDK's `s3Bucket`, and back up | The old bucket stays as it is, in case the key turns up. You pay for both |
+| **The same bucket, emptied.** Run [`atlas delete --purge`](/reference/cli#atlas-delete), which works without the key, then back up | Deletes every backup, so a key found later has nothing to open |
+
+Either way, the next backup of each owner reads everything from Microsoft 365 again, and what only the old backups held is lost: deleted items, older versions, and departed users. Objects under Object Lock survive a purge until their retention ends, and Atlas refuses the bucket until then. Use a new bucket in that case.
 
 ### Authentication failure on an object
 

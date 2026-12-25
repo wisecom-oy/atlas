@@ -58,6 +58,31 @@ const PREFIXED_WORKLOADS: Record<
   calendar: ['calendar', CALENDAR_CLASSES],
 };
 
+/**
+ * Classes that hold backup data. `staging` holds unfinished uploads no manifest names, and `_meta`
+ * holds leases, erasure records, cursors and indexes: plaintext, or rebuilt by the next backup.
+ */
+const BACKUP_DATA_CLASSES: ReadonlySet<StorageKeyClass> = new Set([
+  'data',
+  'attachments',
+  'manifests',
+  'index',
+]);
+
+/** Every key prefix that holds backup data, across all workloads. */
+export function backup_data_prefixes(): string[] {
+  const under = (tree: string, classes: Record<string, StorageKeyClass>): string[] =>
+    Object.entries(classes)
+      .filter(([, key_class]) => BACKUP_DATA_CLASSES.has(key_class))
+      .map(([segment]) => `${tree}${segment}/`);
+  return [
+    ...under('', OUTLOOK_CLASSES),
+    ...Object.entries(PREFIXED_WORKLOADS).flatMap(([tree, [, classes]]) =>
+      under(`${tree}/`, classes),
+    ),
+  ];
+}
+
 const BUCKET_LEVEL: StorageKeyClassification = { workload: 'bucket', key_class: 'other' };
 
 /**

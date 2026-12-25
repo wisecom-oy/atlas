@@ -1,3 +1,4 @@
+import { DataKeyMissingError } from '@wisecom/atlas-types';
 import type {
   BackupUseCase,
   MailboxBackupOutcome,
@@ -26,12 +27,14 @@ export interface TenantBackupPass {
 
 /**
  * What the workers of one tenant backup share and update: the mailboxes not yet taken, every
- * outcome, the storage-full error that stops the run, and the counts the totals are built from.
+ * outcome, the errors that stop the whole run, and the counts the totals are built from.
  */
 export interface TenantBackupTally {
   readonly pending: TenantMailbox[];
   readonly outcomes: MailboxBackupOutcome[];
   capacity: StorageFullError | undefined;
+  /** The tenant's data key is lost, so every other mailbox would be refused too (issue #1216). */
+  missing_key: DataKeyMissingError | undefined;
   done_count: number;
   error_count: number;
   stored: number;
@@ -47,6 +50,7 @@ export function create_tenant_backup_tally(
     pending: [...mailboxes],
     outcomes,
     capacity: undefined,
+    missing_key: undefined,
     done_count: 0,
     error_count: outcomes.length,
     stored: 0,
@@ -69,14 +73,15 @@ export async function run_mailbox_workers(
 
 /**
  * Takes mailboxes off the queue one at a time and backs each up, until the queue is empty, storage
- * is full or the run is interrupted. A mailbox that fails is recorded and the next one is taken.
+ * is full, the data key is missing or the run is interrupted. A mailbox that fails is recorded and
+ * the next one is taken.
  */
 async function run_mailbox_worker(
   pass: TenantBackupPass,
   tally: TenantBackupTally,
   slot: number,
 ): Promise<void> {
-  while (!tally.capacity && tally.pending.length > 0 && !pass.should_interrupt()) {
+  while (!is_run_stopped(tally) && tally.pending.length > 0 && !pass.should_interrupt()) {
     const mailbox = tally.pending.shift()!;
     pass.progress?.mark_mailbox_active(slot, mailbox.mail);
 
@@ -93,6 +98,10 @@ async function run_mailbox_worker(
 
     report_tenant_totals(pass, tally);
   }
+}
+
+function is_run_stopped(tally: TenantBackupTally): boolean {
+  return tally.capacity !== undefined || tally.missing_key !== undefined;
 }
 
 /** The options one mailbox's backup runs with, its progress routed to the worker's slot. */
@@ -137,7 +146,7 @@ function record_mailbox_success(
 
 /**
  * Counts a mailbox that failed, marks its slot failed, records and logs the error, and keeps the
- * first storage-full error so the workers stop taking mailboxes.
+ * first error that stops the whole run, so the workers stop taking mailboxes.
  */
 function record_mailbox_failure(
   pass: TenantBackupPass,
@@ -147,6 +156,7 @@ function record_mailbox_failure(
   err: unknown,
 ): void {
   tally.capacity ??= find_storage_full_error(err);
+  if (err instanceof DataKeyMissingError) tally.missing_key ??= err;
   const msg = err instanceof Error ? err.message : String(err);
   tally.error_count++;
   pass.progress?.mark_mailbox_error(slot, mailbox.mail, msg);

@@ -4,6 +4,7 @@ import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared
 import { is_tls_certificate_failure } from '@wisecom/atlas-core/services/shared/error-classification/tls-certificate-failure';
 import {
   AtlasError,
+  DataKeyMissingError,
   GraphUnavailableError,
   SnapshotChainGapError,
   StorageFullError,
@@ -202,6 +203,12 @@ function log_remediation(error: AtlasError): void {
     logger.error(
       'Use the original encryption passphrase for this tenant. Do not replace or pad it, or ' +
         'delete the wrapped data key. If the passphrase is correct, investigate possible corruption.',
+    );
+  }
+  if (error instanceof DataKeyMissingError) {
+    logger.error(
+      'Do not purge the bucket while the key may still be recovered. See ' +
+        'docs/troubleshooting.md, "Missing data key", for the recovery steps.',
     );
   }
   if (error.code === 'ATLAS_THROTTLED') {

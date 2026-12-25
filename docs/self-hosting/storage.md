@@ -308,7 +308,7 @@ AWS cannot disable Object Lock once it is on. Atlas never makes this call itself
 Everywhere else, move the tenant to a new lock-capable bucket. Atlas names the bucket `atlas-<tenant_id>` on whichever endpoint it uses, and bucket names are unique per endpoint (across all of AWS S3), so the new bucket must be on a different endpoint. Migrate one tenant at a time:
 
 1. **Create a lock-capable bucket** named `atlas-<tenant_id>` on the new endpoint: `aws s3api create-bucket --bucket atlas-<tenant_id> --object-lock-enabled-for-bucket`, or `mc mb --with-lock` for MinIO.
-2. **Copy into it.** Stop scheduled backups, then run `rclone copy legacy:atlas-<tenant_id> new:atlas-<tenant_id> --checksum` or `mc mirror legacy/atlas-<tenant_id> new/atlas-<tenant_id>`. Every object must keep its path, including `_meta/dek.enc`, because each object is encrypted with its location as associated data. See [Replica setup](/self-hosting/replication#rclone-or-mc-mirror).
+2. **Copy into it.** Stop scheduled backups, then run `rclone copy legacy:atlas-<tenant_id> new:atlas-<tenant_id> --checksum` or `mc mirror legacy/atlas-<tenant_id> new/atlas-<tenant_id>`. Every object must keep its path, including `_meta/dek.enc`, because each object is encrypted with its location as associated data. Atlas refuses a backup into a copy that has data but not yet the key. See [Replica setup](/self-hosting/replication#rclone-or-mc-mirror).
 3. **Point Atlas at the new endpoint.** Atlas finds the bucket from the tenant ID alone, so cutover changes the endpoint and keys, not the bucket name: `atlas config set s3.endpoint <new-endpoint>`, `s3.access-key`, and `s3.secret-key`. Atlas no longer reads the old bucket.
 4. **Verify.** `atlas storage-check -t <id>` should report `lock-capable`. Then run the verify command for each workload, such as `atlas outlook verify -m <mailbox> -s <snapshot-id>`.
 5. **Retire the old bucket** after one full backup cycle has succeeded against the new one.
@@ -318,6 +318,8 @@ Until a tenant is migrated, its legacy bucket keeps working for backups. Only `-
 ## Protecting the tenant data key
 
 Each tenant bucket stores its wrapped data key at `_meta/dek.enc`. Overwriting it would make every object encrypted with it permanently unreadable, so Atlas writes it once, create-only (`If-None-Match: *`). If two processes set up the same tenant at once, the second write fails with `412 Precondition Failed` and that process uses the key already stored.
+
+Atlas creates a key only in a bucket that holds no backups. If the key object is lost, every backup into the bucket stops with exit `7` until you put it back or start with an empty bucket. See [Missing data key](/troubleshooting#missing-data-key).
 
 Add a bucket policy that blocks overwrites, so a buggy or outdated client cannot replace the key. This example is for AWS S3, using the [`s3:if-none-match` condition key](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes-enforce.html):
 
