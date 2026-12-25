@@ -94,6 +94,7 @@ export class RestoreService implements RestoreUseCase {
         owner_id: source_mailbox,
         entries,
         recorded_folders,
+        chain_report,
       } = await resolve_snapshot_entries(
         ctx,
         this._manifests,
@@ -106,7 +107,7 @@ export class RestoreService implements RestoreUseCase {
         owner_id: source_mailbox,
         operation: 'restore',
       } as const;
-      return await run_with_owner_lease_when_writable(this._leases, ctx, scope, (leased) =>
+      const restore = (leased: TenantContext): Promise<RestoreResult> =>
         this.restore_resolved_snapshot(
           {
             ctx: leased,
@@ -118,8 +119,9 @@ export class RestoreService implements RestoreUseCase {
           },
           entries,
           recorded_folders,
-        ),
-      );
+        );
+      const result = await run_with_owner_lease_when_writable(this._leases, ctx, scope, restore);
+      return { ...result, ...chain_report };
     } finally {
       ctx.destroy();
     }
@@ -210,6 +212,7 @@ export class RestoreService implements RestoreUseCase {
       snapshot_count,
       entries: filtered,
       recorded_folders,
+      chain_report,
     } = await resolve_mailbox_entries(
       ctx,
       this._manifests,
@@ -224,12 +227,12 @@ export class RestoreService implements RestoreUseCase {
 
     if (filtered.length === 0) {
       logger.warn('No entries to restore after filtering');
-      return this.finish_empty_result('mailbox', options);
+      return { ...this.finish_empty_result('mailbox', options), ...chain_report };
     }
 
     logger.info(`Aggregated ${snapshot_count} snapshots -- ${filtered.length} unique messages`);
 
-    return this.restore_batch(
+    const restored = await this.restore_batch(
       {
         ctx,
         tenant_id,
@@ -241,6 +244,7 @@ export class RestoreService implements RestoreUseCase {
       filtered,
       recorded_folders,
     );
+    return { ...restored, ...chain_report };
   }
 
   /** Restores a batch of messages with dashboard progress. */

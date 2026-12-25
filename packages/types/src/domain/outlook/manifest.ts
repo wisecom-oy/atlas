@@ -1,4 +1,6 @@
+import type { SnapshotChainLink } from '@/domain/shared/snapshot-chain';
 import type { ExcludedFolder, MailFolder } from '@/ports/outlook/connector.port';
+
 /** Mailbox purpose from Graph mailboxSettings.userPurpose. 'shared' identifies shared mailboxes. */
 export type MailboxPurpose = 'user' | 'linked' | 'shared' | 'room' | 'equipment' | 'others';
 
@@ -46,7 +48,7 @@ export interface OpenMessageLocations {
   readonly awaited_removals: readonly AwaitedFolderRemovals[];
 }
 
-export interface Manifest {
+export interface Manifest extends SnapshotChainLink {
   readonly id: string;
   readonly tenant_id: string;
   /** Entra object ID (UUID) of the mailbox owner; used as the storage partition key. */
@@ -108,10 +110,16 @@ export interface Manifest {
    */
   readonly unfinished_folder_ids?: string[] | undefined;
   /**
-   * Set only by a prune, on the baseline it writes. It also marks that baseline: the manifest holds
+   * Set on a manifest that others were folded into: the baseline a prune writes, and the manifest
+   * of a full run that carried older messages over. It also marks that manifest: it holds
    * everything older ones did, so a reader needs none behind it.
    */
   readonly open_locations?: OpenMessageLocations | undefined;
+  /**
+   * The entries a full run repeated from older snapshots because it could not list or store them.
+   * The next run compares them with that full read, which did not show them (issue #1217).
+   */
+  readonly carried_object_ids?: string[] | undefined;
   readonly entries: ManifestEntry[];
 }
 

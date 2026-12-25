@@ -99,6 +99,11 @@ export function stored_count(
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
+/** The row field that repeats a manifest's `builds_on`; empty when it is absent or malformed. */
+export function summary_link(builds_on: unknown): Pick<SnapshotSummary, 'builds_on'> {
+  return typeof builds_on === 'string' || builds_on === null ? { builds_on } : {};
+}
+
 /** Orders summaries newest first by `created_at`. */
 export function newest_summaries_first<T extends SnapshotSummary>(summaries: T[]): T[] {
   return summaries.sort((a, b) => b.created_at.getTime() - a.created_at.getTime());

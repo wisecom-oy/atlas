@@ -90,6 +90,7 @@ export async function resolve_backup_resume(
     unit: 'library',
     force_full: options.force_full === true,
     erased_reason: since_erasure.erased_reason,
+    missing_snapshot_ids: since_erasure.head.missing_snapshot_ids,
   });
   return { retention, head: since_erasure.head, resume };
 }

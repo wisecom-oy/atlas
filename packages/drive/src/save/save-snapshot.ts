@@ -82,6 +82,7 @@ export async function save_drive_snapshot<TManifest extends DriveChainManifest>(
         ctx,
         owner_id,
         options.snapshot_id,
+        options,
       );
       const selection = select_drive_entries(
         restorable_entries(chain.entries),
@@ -91,22 +92,25 @@ export async function save_drive_snapshot<TManifest extends DriveChainManifest>(
       if (selection.entries.length === 0) {
         const interrupted = finish_operation_progress(options, 'save', workload, 0, 0);
         await settle_empty_save_target(target, interrupted);
-        return with_unreadable_keys(
-          empty_save_result(options.snapshot_id, options.output_path ?? '', interrupted),
-          chain.unreadable_keys,
+        const empty = empty_save_result(
+          options.snapshot_id,
+          options.output_path ?? '',
+          interrupted,
         );
+        return with_unreadable_keys({ ...empty, ...chain.chain_report }, chain.unreadable_keys);
       }
 
+      const saved = await write_drive_snapshot_to_archive(
+        workload,
+        ctx,
+        target,
+        resolved_output_path,
+        selection.entries,
+        options,
+      );
       return with_unreadable_keys(
         with_unmatched_file_filters(
-          await write_drive_snapshot_to_archive(
-            workload,
-            ctx,
-            target,
-            resolved_output_path,
-            selection.entries,
-            options,
-          ),
+          { ...saved, ...chain.chain_report },
           selection.unmatched_filters,
         ),
         chain.unreadable_keys,

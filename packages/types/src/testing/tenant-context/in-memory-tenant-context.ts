@@ -1,4 +1,11 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, type Hmac } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  type DecipherGCM,
+  type Hmac,
+} from 'node:crypto';
 import { Readable } from 'node:stream';
 import type {
   ObjectStorage,
@@ -137,12 +144,19 @@ export function in_memory_tenant_context(tenant_id = 'tenant-test'): InMemoryTen
     return Buffer.concat([iv, cipher.getAuthTag(), body]);
   };
 
-  const decrypt = (payload: Buffer, storage_key: string): Buffer => {
-    const decipher = createDecipheriv('aes-256-gcm', key, payload.subarray(0, 12), {
-      authTagLength: 16,
-    });
+  const create_decipher = (iv: Buffer, auth_tag: Buffer, storage_key: string): DecipherGCM => {
+    const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
     decipher.setAAD(Buffer.from(storage_key, 'utf-8'));
-    decipher.setAuthTag(payload.subarray(12, 28));
+    decipher.setAuthTag(auth_tag);
+    return decipher;
+  };
+
+  const decrypt = (payload: Buffer, storage_key: string): Buffer => {
+    const decipher = create_decipher(
+      payload.subarray(0, 12),
+      payload.subarray(12, 28),
+      storage_key,
+    );
     return Buffer.concat([decipher.update(payload.subarray(28)), decipher.final()]);
   };
 
@@ -154,9 +168,7 @@ export function in_memory_tenant_context(tenant_id = 'tenant-test'): InMemoryTen
     create_cipher: () => {
       throw new Error('in_memory_tenant_context: streaming cipher is not supported');
     },
-    create_decipher: () => {
-      throw new Error('in_memory_tenant_context: streaming decipher is not supported');
-    },
+    create_decipher,
     create_content_hmac: (): Hmac => createHmac('sha256', hmac_key),
     destroy: () => {
       destroyed++;

@@ -17,6 +17,7 @@ import {
 } from '@wisecom/atlas-types';
 import {
   drive_state_since_erasure,
+  explain_chain_gap,
   explain_outlived_cursor,
 } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import { load_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
@@ -54,9 +55,11 @@ export class SharePointStatusService implements SharePointStatusUseCase {
       });
       // The next backup does not resume a cursor that outlived its snapshot, so neither does the
       // peek: every library then reports as not backed up (issue #725).
+      const since_erasure = drive_state_since_erasure(erasure, latest, stored_cursor);
       const outlived =
-        drive_state_since_erasure(erasure, latest, stored_cursor).erased_reason ??
-        (await explain_outlived_cursor(ctx, SHAREPOINT_KEYS, site_id, stored_cursor));
+        since_erasure.erased_reason ??
+        (await explain_outlived_cursor(ctx, SHAREPOINT_KEYS, site_id, stored_cursor)) ??
+        explain_chain_gap(since_erasure.head.missing_snapshot_ids);
       const previous_cursor = outlived === undefined ? stored_cursor : undefined;
       const failed_items = previous_cursor?.failed_items ?? {};
       const previous_manifest = latest.manifest;

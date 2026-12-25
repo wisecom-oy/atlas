@@ -721,6 +721,35 @@ A manifest or index that fails stops the run before the owner's delta cursor is 
 
 A refused write stores nothing, so `quarantine` does not apply to it.
 
+## An older snapshot is missing
+
+```
+Snapshot od-snap-1767398400000-c3d4e5 cannot be resolved: 1 older OneDrive snapshot(s) its chain builds on are missing: onedrive/manifests/<owner-id>/od-snap-1767312000000-b2c3d4.json
+```
+
+An Outlook, OneDrive, or SharePoint snapshot holds one run's changes, so a restore needs the older snapshots it was built on. The manifest of one of them is no longer in the bucket. Restoring without it would leave out files or messages and bring back deleted ones, so `restore`, `save`, and `verify` refuse the snapshot with `ATLAS_CONTENT_UNREADABLE` (exit `9`). Snapshots older than the missing one still restore.
+
+| Cause | What to do about it |
+| --- | --- |
+| A lifecycle rule that expires current objects by age | Remove the rule. Use [`prune`](/operations/retention), which folds old snapshots into the oldest kept one first |
+| Objects deleted with S3 tooling | In a versioned bucket, remove the delete marker or restore the previous version |
+| A bucket copied or restored only in part | Copy the missing `manifests/` objects again from the source |
+| `quarantine` of a damaged manifest | Expected. See [Damaged manifests and version indexes](#damaged-manifests-and-version-indexes) |
+
+`atlas prune` and `delete -s` never cause this.
+
+1. **Bring the manifest back** if a copy exists. The snapshots built on it restore again at once.
+2. **Run a backup.** It notices the gap, reads everything in full, and writes a snapshot that holds every current item and needs no older one. `status` reports the owner as not up to date until then.
+3. **Restore what is left of an older point in time** with `--allow-incomplete` when you need one that is refused. The command names the missing snapshot and exits `2`.
+
+If the backup warns that the new snapshot still builds on a missing one, it read less than earlier runs did. Run it once without `--folder`, and with the Junk Email and Recoverable Items options earlier runs used. A folder or drive that failed has the same effect, and the next run tries again.
+
+::: warning Snapshots from 7.6.1 and earlier
+These releases did not record what a snapshot was built on, so Atlas cannot see that one is missing between them. They restore as before, and `verify` says that they were not checked. Run one `backup --full` after the upgrade to get a snapshot that can be checked.
+
+Upgrade every machine that writes to the bucket. When 7.6.1 or earlier backs up or prunes a newer chain, or when the [summary index](/operations/storage-layout#snapshot-summary-index) is lost, Atlas can no longer tell a missing snapshot from a pruned one. It then warns that a snapshot may be incomplete instead of refusing it, also where nothing is missing. A `backup --full` ends the warning for the snapshots that follow.
+:::
+
 ## Damaged manifests and version indexes
 
 ```
@@ -754,11 +783,11 @@ atlas onedrive backup -o user@example.com --full
 | --- | --- |
 | Contacts, Calendar | Nothing to do. Quarantine removes the mailbox's delta cursor, so the next backup reads in full |
 | Teams | Nothing to do. Every index is complete on its own, and channels whose cursor no longer matches the older index are read in full |
-| Outlook | Run one `backup --full`. Snapshots taken after the quarantined manifest no longer include the changes it recorded |
-| OneDrive, SharePoint | Run one `backup --full` when newer snapshots exist. When the quarantined manifest was the newest, the next backup reads every drive or library in full by itself, because the cursor records the snapshot it was saved with. Cursors written before 7.0 record no snapshot, so run `backup --full` in either case until a 7.0 or later backup has run for that owner or site |
+| Outlook | Run one `backup --full` when newer snapshots were written by 7.6.1 or earlier, because those do not show that an older one is [missing](#an-older-snapshot-is-missing). Otherwise the next backup reads in full by itself |
+| OneDrive, SharePoint | Same as Outlook. When the quarantined manifest was the newest, the next backup reads every drive or library in full by itself, because the cursor records the snapshot it was saved with. Cursors written before 7.0 record no snapshot, so run `backup --full` in either case until a 7.0 or later backup has run for that owner or site |
 
 ::: warning Older points in time stay incomplete
-Quarantine cannot rebuild what the object held. Points in time before the next full backup stay incomplete for items first captured in the quarantined run.
+Quarantine cannot rebuild what the object held. Points in time between the quarantined run and the next full backup stay incomplete. Restoring them is refused unless you pass `--allow-incomplete`, except for snapshots written by 7.6.1 or earlier, which restore without the changes of the quarantined run.
 :::
 
 A quarantined object is kept, not destroyed. Its ciphertext stays bound to its original path, so it does not decrypt at the quarantine path. To retry it after repairing storage, copy it back to the original path. Owner deletion (`atlas <workload> delete -o`, `-m`, `--site`, or `--team`) removes the quarantined copies of that owner, and `atlas delete --purge` removes all of them.

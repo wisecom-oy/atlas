@@ -10,6 +10,8 @@ export interface ResumableMailboxState {
   /** The head manifest; undefined when an erasure of the mailbox covered it. */
   readonly previous: Manifest | undefined;
   readonly saved_links: Record<string, string>;
+  /** The newest manifest dates from before an erasure, so nothing stored is built on. */
+  readonly starts_over: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export function resume_since_erasure(
   return {
     previous,
     saved_links: cursor_dropped ? {} : resumable_delta_links(cursor, previous, legacy_links),
+    starts_over: since.starts_over,
   };
 }
 

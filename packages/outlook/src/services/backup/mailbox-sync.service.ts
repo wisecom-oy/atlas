@@ -33,6 +33,7 @@ import {
   sync_mailbox_folders,
 } from '@/services/backup/mailbox-folder-sync-loop';
 import { build_compared_run_manifest } from '@/services/backup/mailbox-run-manifest';
+import { gap_full_read_warning, link_manifest_to_chain } from '@/services/backup/run-chain-link';
 import { build_mailbox_sync_result } from '@/services/backup/mailbox-sync-result';
 import { build_interrupted_result } from '@/services/backup/outlook-interrupted-result';
 import type { BackupUseCase, SyncOptions, SyncResult } from '@wisecom/atlas-types';
@@ -119,17 +120,25 @@ export class MailboxSyncService implements BackupUseCase {
         plan,
       );
       const tally = create_mailbox_sync_tally(plan.folder_selection.selector_errors);
+      if (plan.missing_snapshot_ids.length > 0 && options.force_full !== true) {
+        tally.warnings.push(gap_full_read_warning(plan.missing_snapshot_ids));
+      }
 
       await sync_mailbox_folders(run, plan.folder_selection.folders, tally);
 
       const interrupted_before_persist = finish_mailbox_folder_progress(run, tally.processed);
       const chain = this.run_chain(run, plan);
-      const { manifest, uncompared_full_reads } = await build_compared_run_manifest(
+      const { manifest: compared, uncompared_full_reads } = await build_compared_run_manifest(
         chain,
         plan,
         tally,
         options,
       );
+      const { manifest, warning } = await link_manifest_to_chain(
+        { chain, plan, tally, options },
+        compared,
+      );
+      if (warning !== undefined) tally.warnings.push(warning);
       const persisted = await this.persist_run(lease, chain, plan, {
         manifest,
         uncompared_full_reads,

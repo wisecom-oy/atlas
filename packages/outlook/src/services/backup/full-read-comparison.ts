@@ -58,17 +58,20 @@ async function stored_messages(
 ): Promise<{ entry: ManifestEntry; stored_at: Date }[]> {
   const merge = new SnapshotChainMerge();
   const created_at: Date[] = [];
+  const carried_ids = new Set<string>();
   for (const { manifest_key } of chain.rows) {
     const manifest = await read_manifest_or_undefined(chain, manifest_key);
     if (manifest === undefined) continue;
     merge.add(manifest);
     created_at.push(manifest.created_at);
+    for (const object_id of manifest.carried_object_ids ?? []) carried_ids.add(object_id);
     // A prune's baseline holds everything older manifests do.
     if (manifest.open_locations !== undefined) break;
   }
   return Array.from(merge.located_entries(), ({ entry, position }) => ({
     entry,
-    stored_at: created_at[position]!,
+    // The run that carried a message over did not list it, so its own full read has to be compared.
+    stored_at: carried_ids.has(entry.object_id) ? new Date(0) : created_at[position]!,
   }));
 }
 

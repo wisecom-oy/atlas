@@ -2,6 +2,7 @@ export * from '@/domain/index';
 export * from '@/ports/index';
 export * from '@/errors/atlas-errors';
 export * from '@/errors/data-key-missing-error';
+export * from '@/errors/snapshot-chain-gap-error';
 export * from '@/errors/owner-busy-error';
 export * from '@/errors/unreadable-keys-attachment';
 export * from '@/errors/mime-unavailable-error';

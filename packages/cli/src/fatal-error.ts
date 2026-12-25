@@ -6,11 +6,13 @@ import {
   AtlasError,
   DataKeyMissingError,
   GraphUnavailableError,
+  SnapshotChainGapError,
   StorageFullError,
   UnreadableObjectsError,
   UnreadableStateError,
   type AtlasErrorCode,
 } from '@wisecom/atlas-types';
+import { log_chain_gap_hint } from '@/command-chain-gap';
 import { log_quarantine_hint, log_state_object_hint } from '@/command-unreadable-objects';
 
 const ATLAS_EXIT_CODES = {
@@ -194,7 +196,8 @@ function log_remediation(error: AtlasError): void {
     logger.error(`  Owners not attempted (${error.unattempted_owners.length}):`);
     for (const owner of error.unattempted_owners) logger.error(`    ${owner}`);
   }
-  if (error instanceof UnreadableObjectsError) log_quarantine_hint(error.unreadable_keys);
+  if (error instanceof SnapshotChainGapError) log_chain_gap_hint();
+  else if (error instanceof UnreadableObjectsError) log_quarantine_hint(error.unreadable_keys);
   if (error instanceof UnreadableStateError) log_state_object_hint(error);
   if (error.code === 'ATLAS_WRONG_PASSPHRASE') {
     logger.error(

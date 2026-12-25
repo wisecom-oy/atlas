@@ -1,7 +1,8 @@
 import type { Writable } from 'node:stream';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
+import type { ChainReadOptions, ChainReadReport } from '@/ports/shared/chain-read.port';
 
-export interface FileSaveOptions extends OperationControlOptions {
+export interface FileSaveOptions extends OperationControlOptions, ChainReadOptions {
   readonly snapshot_id: string;
   /** Only save specific files (by file ID or full path). An empty list is refused. */
   readonly file_filter?: string[];
@@ -21,7 +22,7 @@ export interface FileSaveOptions extends OperationControlOptions {
   readonly skip_integrity_check?: boolean;
 }
 
-export interface FileSaveResult {
+export interface FileSaveResult extends ChainReadReport {
   readonly snapshot_id: string;
   readonly files_saved: number;
   readonly files_skipped: number;

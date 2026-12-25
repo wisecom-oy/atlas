@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import type { ObjectStorage } from '@/ports/storage/object-storage.port';
 import type { TenantContext, TenantContextFactory } from '@/ports/tenant/context.port';
 import { crash_after_writes } from '@/testing/object-storage/crash-after-writes';
@@ -30,6 +31,8 @@ export interface VersionedTenantBucket {
 export function versioned_tenant_bucket(tenant_id = 'tenant-test'): VersionedTenantBucket {
   const bucket = in_memory_versioned_storage();
   const storage = Object.assign(bucket.storage, {
+    get_stream: async (key: string): Promise<NodeJS.ReadableStream> =>
+      Readable.from([await bucket.storage.get(key)]),
     list_stale: async (): Promise<string[]> => [],
     abort_incomplete_uploads: async (): Promise<number> => 0,
     validate_object_lock_policy: async (): Promise<void> => undefined,

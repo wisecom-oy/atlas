@@ -1,5 +1,7 @@
 import { NotFoundError } from '@wisecom/atlas-types';
 import type {
+  ChainReadOptions,
+  ChainReadReport,
   MailboxConnector,
   MailFolder,
   ManifestEntry,
@@ -17,7 +19,7 @@ import { list_selectable_folders } from '@/services/shared/recorded-folder-catal
 import { backfill_missing_folder_ids } from '@/services/restore/restore-execution-orchestrator';
 
 /** Entry filters shared by `restore -s` and `save -s`. */
-export interface SnapshotEntryFilter {
+export interface SnapshotEntryFilter extends ChainReadOptions {
   readonly message_ref?: string;
   readonly folder_name?: string;
   readonly include_recoverable_items?: boolean;
@@ -35,6 +37,7 @@ export interface ResolvedSnapshotEntries {
   readonly entries: ManifestEntry[];
   /** The folders the snapshot's chain records, which name the entries' folders. */
   readonly recorded_folders: readonly MailFolder[];
+  readonly chain_report: ChainReadReport;
 }
 
 /**
@@ -49,12 +52,12 @@ export async function resolve_snapshot_entries(
   filter: SnapshotEntryFilter,
 ): Promise<ResolvedSnapshotEntries> {
   const { tenant_id, snapshot_id } = snapshot;
-  const chain = await fold_snapshot_chain(manifests, ctx, snapshot_id);
+  const chain = await fold_snapshot_chain(manifests, ctx, snapshot_id, filter);
   // The policy runs on the selection, so its skip count names only what was asked for (#701).
   const selected = await select_requested_entries(ctx, connector, tenant_id, chain, filter);
   const entries = apply_recoverable_items_policy(selected, filter.include_recoverable_items);
-  const { target, recorded_folders } = chain;
-  return { owner_id: target.owner_id, entries, recorded_folders };
+  const { target, recorded_folders, chain_report } = chain;
+  return { owner_id: target.owner_id, entries, recorded_folders, chain_report };
 }
 
 /**

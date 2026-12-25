@@ -53,6 +53,7 @@ async function status_of_emptied_folder(answers: unknown[]): Promise<MailboxStat
     connector,
     {
       find_latest_readable: async () => latest_readable(HEAD_MANIFEST),
+      list_snapshot_summaries: async () => ({ summaries: [], unreadable_keys: [] }),
     } as unknown as ManifestRepository,
     { load: async () => undefined } as unknown as MailboxDeltaCursorRepository,
   );

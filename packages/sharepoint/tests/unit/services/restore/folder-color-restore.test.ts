@@ -119,6 +119,7 @@ describe('SharePoint restore of folder colours (#581)', () => {
       errors: [],
       outcome_unknown: [],
       interrupted: false,
+      chain_unverified: true,
     });
   });
 });

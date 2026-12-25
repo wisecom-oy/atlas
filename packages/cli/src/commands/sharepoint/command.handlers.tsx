@@ -1,5 +1,6 @@
 import type { Container } from 'inversify';
 import { Box } from 'ink';
+import { note_unverified_chain } from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
@@ -68,6 +69,7 @@ export interface SharePointRestoreCommandOptions extends SharePointTenantOptions
   inPlace?: boolean;
   name?: string;
   restorePermissions?: boolean;
+  allowIncomplete?: boolean;
 }
 
 const BACKUP_INTERRUPT_MESSAGE =
@@ -271,6 +273,7 @@ export async function execute_sharepoint_restore(
         ...(options.inPlace === true ? { in_place: true } : {}),
         ...(options.name ? { rename_to: options.name } : {}),
         ...(options.restorePermissions === true ? { restore_permissions: true } : {}),
+        ...(options.allowIncomplete === true ? { allow_incomplete: true } : {}),
         should_interrupt: gate.should_interrupt,
         abort_signal: gate.abort_signal,
       }),
@@ -300,6 +303,7 @@ export async function execute_sharepoint_verify(
 
   await render_static_view(<Banner title={banner_title('sharepoint', 'Verify')} />);
   report_unreadable_keys(result.unreadable_keys);
+  note_unverified_chain(result);
   if (result.failed_file_ids.length === 0 && result.index_issues.length === 0) {
     logger.success(`All ${result.total_checked} entries passed verification`);
     return;
