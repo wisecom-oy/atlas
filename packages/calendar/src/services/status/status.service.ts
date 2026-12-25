@@ -69,7 +69,8 @@ export class CalendarStatusService implements CalendarStatusUseCase {
       const erasure = await load_owner_erasure(ctx.storage, owner);
       const resumed = state_since_erasure(erasure, latest, cursor);
       const listed = await this._connector.list_calendars(mailbox);
-      const recorded_ids = new Set(latest.manifest?.calendars.map((c) => c.calendar_id));
+      const recorded = resumed.latest.manifest?.calendars ?? [];
+      const recorded_ids = new Set(recorded.map((c) => c.calendar_id));
       const calendars = listed.filter((c) => is_backed_up_calendar(c, recorded_ids.has(c.id)));
       const by_id = new Map(calendars.map((calendar) => [calendar.id, calendar]));
       const peeks = await peek_delta_containers({
