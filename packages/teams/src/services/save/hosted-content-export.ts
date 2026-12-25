@@ -1,8 +1,8 @@
-import type { TeamsHostedRef } from '@wisecom/atlas-types';
+import { read_verified_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
+import { UnreadableContentError, type TeamsHostedRef } from '@wisecom/atlas-types';
 import type { HostedOwner } from '@/services/backup/hosted-reference-scanner';
 import type { SavedHostedFile, ThreadExportContext } from '@/services/save/export-types';
 import { hosted_archive_path, inline_image_type } from '@/services/save/hosted-file-path';
-import { read_verified_blob } from '@/services/save/message-blob-reader';
 import { error_message } from '@/services/shared/error-message';
 
 /**
@@ -22,8 +22,8 @@ export function owner_label(owner: HostedOwner): string {
 
 /**
  * Writes every hosted content of one message version to the archive, one file each, whatever its
- * type, and reads the image ones into data URIs for the page. An item that cannot be read is
- * reported and left out. An item the backup never captured is listed as missing.
+ * type, and reads the image ones into data URIs for the page. A damaged item is reported and left
+ * out; any other storage error propagates. An item the backup never captured is listed as missing.
  */
 export async function export_hosted_contents(
   context: ThreadExportContext,
@@ -38,8 +38,9 @@ export async function export_hosted_contents(
   for (const [id, ref] of Object.entries(hosted)) {
     let bytes: Buffer;
     try {
-      bytes = await read_verified_blob(ctx, ref);
+      bytes = await read_verified_content(ctx, ref.storage_key, ref.checksum);
     } catch (err) {
+      if (!(err instanceof UnreadableContentError)) throw err;
       tally.errors.push(`${label}: hosted content ${id}: ${error_message(err)}`);
       continue;
     }

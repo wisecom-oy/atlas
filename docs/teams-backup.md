@@ -222,12 +222,14 @@ A deleted message shows its last kept version, marked as deleted, or a tombstone
 
 | Problem                                                                                                               | Exit |
 | --------------------------------------------------------------------------------------------------------------------- | ---- |
-| A message, reply, or hosted file could not be read or failed its checksum. It is left out of the archive              | `1`  |
+| A channel, message, reply, or hosted file is missing from storage or damaged. It is left out of the archive           | `1`  |
 | Hosted content the backup never captured (`hosted_missing`). The `<img>` keeps its Graph URL and the summary lists it | `2`  |
 | Ctrl+C. The archive is still written with the channels finished so far                                                | `2`  |
 | A channel the snapshot marks incomplete. Its `messages.json` has `incomplete: true` and `team.json` lists it          | `2`  |
 
 The archive holds everything else in each case. An error takes precedence over a `2`.
+
+A storage failure is not damage. When storage stops answering, the export ends at the first read that fails after its retries, exits `3` with `ATLAS_STORAGE_UNAVAILABLE`, and writes no archive. A file an earlier export left at the output path stays as it was. Run the command again once storage answers. A read that storage refuses ends the export the same way, with exit `4` for a `401` or `403`.
 
 A channel is incomplete when a backup run failed on it or captured only part of it, and no later run has completed it. `atlas teams list-snapshots` shows such a snapshot as `Incomplete`. The archive holds the channel's last stored shard, which can be partial or from an earlier run, so messages can be missing. `team.json` lists these channels in `incomplete_channel_ids`, and the summary names them. An incomplete channel with no stored shard cannot be exported and exits `1`.
 
@@ -383,13 +385,19 @@ Ctrl+C while `--all` lists the tenant's teams ends the command with exit `2` bef
 
 A channel's read saves its progress after every page of 50 threads, encrypted, under `_meta/{team_id}/checkpoints/{channel_id}/`. If a run stops partway through a channel, by Ctrl+C or a crash, the next run continues from the last saved page. Inline images already stored are not downloaded again.
 
+Messages can change between the stop and the next run. After it finishes the resumed read, Atlas therefore asks Microsoft 365 once more what changed since the stopped run, usually with one extra request. The snapshot then holds the channel as it was when the new run started. If Microsoft 365 rejects that request because the link expired, Atlas reads the channel in full. A channel with no email address has no such link, so the next run lists its threads again from the start.
+
+::: warning A message posted and removed between the two runs
+Its content cannot be recovered, because no run saw it. Atlas records the removal when Microsoft 365 still reports it.
+:::
+
 ::: tip
 A crash can repeat the page that was in flight. Its Microsoft Graph reads run again, but its content is not stored twice and its images are not downloaded twice.
 :::
 
 | Situation                                                     | What Atlas does                                                                                |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Saved progress matches the run's baseline and sync checkpoint | Resumes                                                                                        |
+| Saved progress matches the run's baseline and sync checkpoint | Resumes, then reads what changed since the stop                                                |
 | A `--full` run finds progress from an incremental read        | Starts the channel from the beginning                                                          |
 | An incremental run finds progress from a full read            | Resumes it. A rejected checkpoint leaves this behind                                           |
 | Saved progress does not match, or cannot be read              | Deletes it with a warning and starts the channel from the beginning                            |

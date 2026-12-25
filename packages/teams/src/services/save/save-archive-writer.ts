@@ -43,7 +43,8 @@ export interface ArchiveWriteRequest {
 
 /**
  * Writes the archive channel by channel, then `team.json`, and publishes it. A stopped run keeps
- * what was written: a path target is published as a partial archive, a stream target is aborted.
+ * what was written: a path target is published as a partial archive, a stream target is aborted. An
+ * error that ends the run, such as storage not answering, publishes nothing.
  */
 export async function write_save_archive(request: ArchiveWriteRequest): Promise<TeamsSaveResult> {
   const { options, target, output_path, channels, index } = request;

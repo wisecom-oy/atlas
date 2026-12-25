@@ -12,7 +12,7 @@ export interface CalendarStatus {
   readonly pending_removed: number;
   /**
    * True when the peek stopped at its page cap before the end of the delta, so `pending_new` and
-   * `pending_removed` are a lower bound.
+   * `pending_removed` are a lower bound and the calendar is not up to date.
    */
   readonly pending_capped: boolean;
   /**

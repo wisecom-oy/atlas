@@ -36,9 +36,9 @@ import {
   resolve_stored_owner,
 } from '@/commands/shared/owner-resolution';
 import {
-  require_target_for_profile,
   resolve_restore_container,
   target_profile_items,
+  validate_restore_target,
 } from '@/commands/shared/restore-target-container';
 
 export interface CalendarTenantOptions {
@@ -153,7 +153,12 @@ export async function execute_calendar_restore(
   container: Container,
   options: CalendarRestoreCommandOptions,
 ): Promise<void> {
-  require_target_for_profile(options.targetProfile, options.target, '-T/--target');
+  validate_restore_target({
+    target_profile: options.targetProfile,
+    target: options.target,
+    flag: '-T/--target',
+    default_destination: 'the source mailbox',
+  });
   const restore_container = resolve_restore_container(container, options.targetProfile);
   const tenant_id = resolve_tenant_id(container, options);
   const mailbox = await resolve_owner(container, tenant_id, options.mailbox);

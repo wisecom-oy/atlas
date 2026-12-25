@@ -259,7 +259,7 @@ atlas contacts status -m user@example.com
 Status reads each folder's `contacts/delta` from its saved sync checkpoint, the same request the backup sends, and discards the checkpoint Microsoft Graph returns. It writes no snapshot, checkpoint, or lease, so the next backup still reads every change status counted. A scheduler can run it before each backup to skip mailboxes with nothing pending.
 
 - **Delta items, not stored changes.** `Pending` counts what each folder's delta reports: contacts created or changed, and contacts deleted. That is what the next backup reads, which can exceed what it stores. A contact created and deleted since the last backup counts once and leaves the snapshot unchanged.
-- **Bounded cost.** Status lists the folders, then reads at most 5 delta pages per folder, the cap `outlook status` uses. A folder with more pending changes shows the count it reached followed by `+` (`pendingCapped` in the SDK). Photos are not read.
+- **Bounded cost.** Status lists the folders, then reads at most 5 delta pages per folder, the cap `outlook status` uses. A folder with more pending changes shows the count it reached followed by `+` (`pendingCapped` in the SDK) and is never reported up to date. Photos are not read.
 - **`never backed up`.** A folder with no usable checkpoint: the mailbox was never backed up, the folder is new, or `delete -s` or `quarantine` removed the checkpoint. The next backup reads it in full.
 - **An expired checkpoint.** When Microsoft Graph rejects the saved link, the folder shows `checkpoint expired, full re-read pending` and is never reported up to date (`checkpointExpired` in the SDK). Status then reads the folder from the start, as the backup would, so its contacts count as pending up to the page cap. The rejected request costs one extra call.
 
@@ -358,7 +358,7 @@ See [Exit codes](/reference/cli#exit-codes) for the full list.
 | A newer snapshot manifest cannot be read        | Reads every folder in full, writes a fresh snapshot, names the key, exits `9`                                    | Quarantine the key                              |
 | A stored object fails its SHA-256 on restore    | Reports an error naming the contact, continues. Exits `2`                                                        | Run `verify` on the snapshot                    |
 | A photo upload fails on restore                 | Counts the contact as restored and reports the photo failure separately                                          | Check the reported contact                      |
-| A restore cannot list the contacts of a target folder after retries | Reports each of that folder's contacts as failed, naming the listing error, and does not list it again. Other folders restore. Exits `2` | Rerun the restore once Exchange answers |
+| A restore cannot list the contacts of a target folder after retries, or the listing ends early | Reports each of that folder's contacts as failed, naming the listing error, and does not list it again. Other folders restore. Exits `2` | Rerun the restore once Exchange answers |
 | Ctrl+C during a restore                         | A contact, folder, or photo write already sent finishes and the contact is counted. The run then stops and exits `2`. A second Ctrl+C exits `130` at once | Rerun the restore. Contacts already restored are skipped |
 | Missing permission or unlicensed mailbox        | Ends the backup or restore. Exits `4`                                                                            | Fix consent or licensing                        |
 
