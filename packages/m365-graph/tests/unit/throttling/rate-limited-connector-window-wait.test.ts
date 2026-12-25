@@ -55,6 +55,9 @@ function timers_hold_process(): boolean {
   );
 }
 
+/** A read still parked when `afterEach` shuts the connector down is rejected (issue #1136). */
+const rejected_at_teardown = (): void => undefined;
+
 /** Reads one message the way the backup does: its MIME, then its reactions. */
 async function read_message(message_id: string): Promise<void> {
   await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, message_id);
@@ -88,7 +91,7 @@ describe('RateLimitedGraphConnector waiting on the request window', () => {
     let second_read = false;
     void read_message('m2').then(() => {
       second_read = true;
-    });
+    }, rejected_at_teardown);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(second_read).toBe(false);
@@ -100,7 +103,7 @@ describe('RateLimitedGraphConnector waiting on the request window', () => {
     let second_read = false;
     void read_message('m2').then(() => {
       second_read = true;
-    });
+    }, rejected_at_teardown);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(timers_hold_process()).toBe(true);
@@ -122,7 +125,7 @@ describe('RateLimitedGraphConnector waiting on the request window', () => {
     let second_read = false;
     void read_message('m2').then(() => {
       second_read = true;
-    });
+    }, rejected_at_teardown);
     await vi.advanceTimersByTimeAsync(0);
 
     connector.release_process_hold();
@@ -137,7 +140,9 @@ describe('RateLimitedGraphConnector waiting on the request window', () => {
     connector.release_process_hold();
     await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: 'mailbox-b' }, 'm1');
     await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: 'mailbox-b' }, 'm2');
-    void connector.fetch_mime({ tenant_id: TENANT, mailbox_id: 'mailbox-b' }, 'm3');
+    void connector
+      .fetch_mime({ tenant_id: TENANT, mailbox_id: 'mailbox-b' }, 'm3')
+      .catch(rejected_at_teardown);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(timers_hold_process()).toBe(false);

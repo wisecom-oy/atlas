@@ -71,9 +71,11 @@ describe('request windows once a CLI command has ended', () => {
     const connector = container.get<RateLimitedGraphConnector>(MAILBOX_CONNECTOR_TOKEN);
     await connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'm1');
     let parked_read_done = false;
-    void connector.fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'm2').then(() => {
-      parked_read_done = true;
-    });
+    const parked_read = connector
+      .fetch_mime({ tenant_id: TENANT, mailbox_id: MAILBOX }, 'm2')
+      .then(() => {
+        parked_read_done = true;
+      });
     await vi.advanceTimersByTimeAsync(0);
 
     expect(holds_process()).toBe(true);
@@ -83,6 +85,7 @@ describe('request windows once a CLI command has ended', () => {
     expect(holds_process()).toBe(false);
     expect(parked_read_done).toBe(false);
     connector.shutdown();
+    await expect(parked_read).rejects.toThrow('The run was cancelled');
   });
 
   it('does not build a mailbox connector the command never used', () => {
