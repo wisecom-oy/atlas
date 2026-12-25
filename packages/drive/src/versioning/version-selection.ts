@@ -48,6 +48,11 @@ export function select_versions_to_restore(
   if (options.file_ref === undefined && options.before === undefined) {
     throw new Error('Pass a file reference with --version, or --before for a bulk rollback');
   }
+  // Every comparison with NaN is false, so an invalid cutoff would exclude no version and select
+  // the newest one of every file (issue #1211).
+  if (options.before !== undefined && Number.isNaN(options.before.getTime())) {
+    throw new Error('Versions cannot be selected: before is not a valid date');
+  }
 
   if (options.file_ref !== undefined) {
     return select_for_one_file(indexes, options);

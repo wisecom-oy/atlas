@@ -33,6 +33,20 @@ describe('select_versions_to_restore', () => {
     expect(() => select_versions_to_restore([], {})).toThrow(/file reference|--before/);
   });
 
+  // Issue #1211: every comparison with NaN is false, so an invalid cutoff used to exclude nothing
+  // and select the newest version of every file, the ones from after the incident included.
+  it.each([
+    ['a bulk rollback', {}],
+    ['one file', { file_ref: 'file-1' }],
+    ['one exact version', { file_ref: 'file-1', version_id: '1.0' }],
+  ])('refuses an invalid cutoff for %s', (_scope, scope) => {
+    const indexes = [index('file-1', [version()])];
+
+    expect(() =>
+      select_versions_to_restore(indexes, { ...scope, before: new Date('not a date') }),
+    ).toThrow(/before is not a valid date/);
+  });
+
   it('selects one exact version by id', () => {
     const indexes = [
       index('file-1', [

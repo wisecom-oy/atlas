@@ -882,7 +882,7 @@ if (result.filesSkipped > 0) {
 | `placement`            | `'copy'` (default) writes a sibling file. `'in-place'` uploads over the original |
 | `onProgress`, `signal` | See [Progress and cancellation](#progress-and-cancellation)                      |
 
-Pass either `fileRef` with `versionId`, or `before`. The result has `filesRestored`, `filesSkipped`, `errors`, `interrupted`, the `placement` used, and `restored`, an array of `{ fileId, versionId, lastModifiedAt, sizeBytes, restoredTo }`.
+Pass either `fileRef` with `versionId`, or `before`. An invalid `Date`, or a `before` that is not a `Date` such as an ISO string, rejects with a `TypeError` before storage is read or Graph is called. The result has `filesRestored`, `filesSkipped`, `errors`, `interrupted`, the `placement` used, and `restored`, an array of `{ fileId, versionId, lastModifiedAt, sizeBytes, restoredTo }`.
 
 - A file with no version at or before the cutoff appears in `errors` and counts as skipped, so a partial rollback is visible.
 - Neither placement destroys data. `'copy'` never touches the live file. `'in-place'` uploads a new version, and Microsoft 365 keeps the replaced content in the file's own version history.

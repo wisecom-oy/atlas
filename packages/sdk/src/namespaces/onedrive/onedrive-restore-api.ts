@@ -1,10 +1,8 @@
 import type { OneDriveApi, OneDriveRestoreUseCase } from '@wisecom/atlas-types';
 import { ONEDRIVE_RESTORE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
-import {
-  adapt_provided_operation_options,
-  adapt_required_operation_options,
-} from '@/operation-inputs/operation-options';
+import { adapt_required_operation_options } from '@/operation-inputs/operation-options';
+import { adapt_version_restore_options } from '@/operation-inputs/version-restore-options';
 import { split_target_tenant, with_restore_side } from '@/restore-target/target-tenant';
 import { resolve_onedrive_restore_target } from '@/restore-target/drive-restore-target';
 import type { OneDriveApiScope } from '@/namespaces/onedrive/onedrive-api-scope';
@@ -36,14 +34,9 @@ export function build_onedrive_restore_api(
       );
     },
     async restoreVersion(owner_input, options) {
+      const adapted = adapt_version_restore_options(options, 'onedrive.restoreVersion()');
       const owner_id = await resolve_owner_id(owner_input);
-      return camelize(
-        await version_restore.restore_onedrive_version(
-          tenant_id,
-          owner_id,
-          adapt_provided_operation_options(options, 'onedrive.restoreVersion()'),
-        ),
-      );
+      return camelize(await version_restore.restore_onedrive_version(tenant_id, owner_id, adapted));
     },
   };
 }
