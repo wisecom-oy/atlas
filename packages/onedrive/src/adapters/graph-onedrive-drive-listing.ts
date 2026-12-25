@@ -1,5 +1,6 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
 import {
+  graph_status_of,
   is_no_onedrive_answer,
   no_onedrive_message,
   read_owner_listing,
@@ -33,9 +34,14 @@ export async function list_owner_drives(
 ): Promise<OneDriveDrive[]> {
   return read_owner_listing(
     client,
-    { owner_id, listing: 'drives', is_conclusive: is_no_onedrive_answer },
+    { owner_id, listing: 'drives', is_conclusive: is_final_drive_answer },
     () => read_drives(client, owner_id),
   );
+}
+
+/** The answers a second read would not change: no OneDrive, or a locked or archived one (#1168). */
+function is_final_drive_answer(err: unknown): boolean {
+  return is_no_onedrive_answer(err) || graph_status_of(err) === 423;
 }
 
 /** One read of `GET /users/{id}/drives`, and of the default drive when it lists none. */

@@ -67,6 +67,8 @@ Add these application permissions to the Atlas app registration in Microsoft Ent
 
 If a permission is missing, the run stops before it touches any files with `MissingGraphPermissionsError` (`ATLAS_AUTH_DENIED`, exit `4`). The message names the HTTP status, the Microsoft Graph error code, and the permissions to grant.
 
+If the app holds the permission and Microsoft 365 refuses this one OneDrive, or the OneDrive is locked or archived, the run fails with `GraphAccessRefusedError` (`ATLAS_ACCESS_REFUSED`, exit `4`) instead, and other owners are unaffected. See [One mailbox or OneDrive refused](/troubleshooting#mailbox-or-onedrive-refused) and [Site or OneDrive locked or archived](/troubleshooting#site-or-onedrive-locked).
+
 An owner who has never opened OneDrive has no drive. Microsoft Graph answers the drive listing with `404 ResourceNotFound` ("User's mysite not found."), and the run ends at once with `NotFoundError` (`ATLAS_NOT_FOUND`, exit `7`), see [no drive is provisioned](/troubleshooting#onedrive-no-drive-is-provisioned). Any other `404` or `400` on the listing is read again, 3 reads in about 6 s. One that persists for an owner who exists ends the run with `GraphUnavailableError` (`ATLAS_GRAPH_UNAVAILABLE`, exit `3`) before anything is written. See [The first read of a run](/operations/reliability#first-reads-of-a-run).
 
 ## Commands

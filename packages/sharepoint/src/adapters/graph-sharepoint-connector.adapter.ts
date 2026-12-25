@@ -156,6 +156,7 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
     } catch (err) {
       await SHAREPOINT_DOWNLOAD_EXECUTOR.rethrow_if_access_denied(this._client, err, {
         label: `item ${item_id} in library ${drive_id}`,
+        is_item: true,
         site_id,
         drive_id,
       });
