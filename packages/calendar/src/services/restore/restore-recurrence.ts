@@ -169,7 +169,9 @@ async function apply_exceptions(
     waiting = refused.map((move) => move.exception).reverse();
   }
   for (const { exception, refusal } of refused) {
-    await attempt(failures, exception_label(exception), () => Promise.reject(refusal));
+    await attempt(failures, exception_label(exception), async () => {
+      throw refusal;
+    });
   }
 }
 
