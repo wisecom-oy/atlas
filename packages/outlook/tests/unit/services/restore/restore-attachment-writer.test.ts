@@ -126,6 +126,8 @@ describe('restore_entry_attachments', () => {
     const warned = warn.mock.calls.map((call) => String(call[0])).join('\n');
     expect(warned).toContain('not captured by the backup');
     expect(warned).not.toContain('too large');
+    // Issue #1145: a run log carries no attachment names.
+    expect(warned).not.toContain('report.pdf');
     warn.mockRestore();
   });
 

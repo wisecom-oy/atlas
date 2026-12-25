@@ -3,6 +3,7 @@ import { save_json_entry } from '@/services/save/save-entry-writer';
 import type { EntryResult } from '@/services/save/save-entry-writer';
 import type { SaveArchive } from '@/services/save/save-zip-writer';
 import type { AttachmentEntry, ManifestEntry, TenantContext } from '@wisecom/atlas-types';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 interface AppendedEml {
@@ -102,6 +103,23 @@ async function write_entry(
 describe('save_json_entry attachment failures', () => {
   beforeEach(() => {
     appended.length = 0;
+  });
+
+  it('warns without the attachment name or an ID, which the result carries (issue #1145)', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const ctx = make_context({ 'content/broken': Buffer.from('x') }, new Set(['content/broken']));
+
+    const result = await write_entry(
+      ctx,
+      make_entry([make_attachment('att-1', 'payslip.pdf', 'content/broken')]),
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const warned = String(warn.mock.calls[0]?.[0]);
+    expect(warned).toContain('not saved intact: Unsupported state');
+    expect(warned).not.toMatch(/payslip|att-1|msg-json/);
+    expect(result.integrity_failures).toEqual(['message:msg-json attachment:att-1']);
+    warn.mockRestore();
   });
 
   it('records the one attachment that fails to decrypt and still writes the rest of the message', async () => {

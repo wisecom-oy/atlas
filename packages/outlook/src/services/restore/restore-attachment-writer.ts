@@ -63,9 +63,8 @@ export async function restore_entry_attachments(
   for (const [index, att] of attachments.entries()) {
     const state = attachment_content_state(att);
     if (state === 'missing') {
-      logger.warn(
-        `Attachment "${att.name}" was not restored: its content was not captured by the backup`,
-      );
+      logger.warn('An attachment was not restored: its content was not captured by the backup');
+      logger.debug(`Attachment without captured content: ${att.attachment_id}`);
       skipped++;
       continue;
     }

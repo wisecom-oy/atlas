@@ -1,6 +1,7 @@
 import { WriteOutcomeUnknownError } from '@wisecom/atlas-types';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { restore_parent_path } from '@wisecom/atlas-drive/restore/restore-destination';
+import { format_bytes } from '@wisecom/atlas-drive/shared/format-bytes';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   DriveRef,
@@ -77,7 +78,8 @@ export async function restore_sharepoint_file_entry(
       return 'skipped';
     }
     const item_id = await upload_content(connector, entry, target, parent_id, read.content);
-    logger.info(`Restored: ${target_path}/${target.file_name} (drive: ${target.library.drive_id})`);
+    logger.info(`Restored a file (${format_bytes(entry.size_bytes)})`);
+    logger.debug(`Restored file ${entry.file_id}`);
     await apply_restored_file_permissions(sharing, target.library.drive_id, item_id, entry);
     return 'restored';
   } catch (err) {

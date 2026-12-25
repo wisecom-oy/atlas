@@ -89,9 +89,8 @@ export async function sync_file_versions(
 
   const outcome = await capture_new_versions(scope, item, versions, history);
   if (outcome.new_versions_stored > 0) {
-    logger.info(
-      `Stored ${outcome.new_versions_stored} historical version(s) for ${item.file_name}`,
-    );
+    logger.info(`Stored ${outcome.new_versions_stored} historical version(s) of a file`);
+    logger.debug(`Stored historical versions of item ${item.item_id}`);
   }
   return outcome;
 }
