@@ -262,11 +262,10 @@ describe('OneDriveSaveService', () => {
       expect(result.files_saved).toBe(1);
     });
 
-    it('skips files when decrypt fails', async () => {
-      const entries = [make_entry()];
-      const manifest = make_manifest(entries);
-      vi.mocked(mock_manifests.find_by_snapshot).mockResolvedValue(manifest);
-      vi.mocked(mock_context.storage.get).mockRejectedValue(new Error('S3 timeout'));
+    it('skips a file whose object is missing', async () => {
+      const missing = Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
+      vi.mocked(mock_manifests.find_by_snapshot).mockResolvedValue(make_manifest([make_entry()]));
+      vi.mocked(mock_context.storage.get).mockRejectedValue(missing);
 
       const result = await service.save_snapshot('test-tenant', 'owner-1', {
         snapshot_id: 'od-snap-1',

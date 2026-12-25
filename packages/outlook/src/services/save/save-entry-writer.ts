@@ -1,5 +1,10 @@
-import type { TenantContext } from '@wisecom/atlas-types';
-import type { ManifestEntry, AttachmentEntry } from '@wisecom/atlas-types';
+import { read_decrypted_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
+import {
+  UnreadableContentError,
+  type AttachmentEntry,
+  type ManifestEntry,
+  type TenantContext,
+} from '@wisecom/atlas-types';
 import { build_eml, build_eml_filename, deduplicate_filename } from '@/services/save/eml-builder';
 import { verify_checksum } from '@/services/save/save-integrity-validator';
 import type { SaveArchive } from '@/services/save/save-zip-writer';
@@ -49,7 +54,9 @@ export async function save_mime_entry(
 
 /**
  * Writes a legacy Graph JSON entry by decrypting its separately stored
- * attachments and reconstructing an EML from them.
+ * attachments and reconstructing an EML from them. A message that cannot be
+ * parsed or rebuilt throws an `UnreadableContentError`. A damaged attachment is
+ * recorded and left out, and any other storage error propagates.
  */
 export async function save_json_entry(
   ctx: TenantContext,
@@ -59,17 +66,47 @@ export async function save_json_entry(
   slot: ArchiveFolderSlot,
   result: EntryResult,
 ): Promise<void> {
-  const message_json = JSON.parse(plaintext.toString('utf-8')) as Record<string, unknown>;
+  const message_json = parse_message_json(plaintext);
   const attachments = await decrypt_entry_attachments(ctx, entry, skip_integrity, result);
 
-  const eml_buffer = build_eml(message_json, attachments);
+  const eml = rebuild_eml(message_json, attachments);
+  const filename = deduplicate_filename(eml.filename, slot.used_names);
+
+  await add_eml_to_archive(slot.archive, slot.folder_name, filename, eml.content);
+  result.attachment_count = attachments.length;
+}
+
+function parse_message_json(plaintext: Buffer): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(plaintext.toString('utf-8'));
+  } catch (err) {
+    throw new UnreadableContentError('stored message is not valid JSON', { cause: err });
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new UnreadableContentError('stored message is not a JSON object');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+/** Builds the EML and its file name. Fields of the wrong type are damage to this message. */
+function rebuild_eml(
+  message_json: Record<string, unknown>,
+  attachments: DecryptedAttachment[],
+): { content: Buffer; filename: string } {
   const received = message_json['receivedDateTime'] as string | undefined;
   const subject = message_json['subject'] as string | undefined;
-  const raw_filename = build_eml_filename(received, subject);
-  const filename = deduplicate_filename(raw_filename, slot.used_names);
-
-  await add_eml_to_archive(slot.archive, slot.folder_name, filename, eml_buffer);
-  result.attachment_count = attachments.length;
+  try {
+    return {
+      content: build_eml(message_json, attachments),
+      filename: build_eml_filename(received, subject),
+    };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new UnreadableContentError(`stored message does not convert to EML: ${reason}`, {
+      cause: err,
+    });
+  }
 }
 
 async function decrypt_entry_attachments(
@@ -102,12 +139,10 @@ async function decrypt_entry_attachments(
         ...(att.content_id ? { content_id: att.content_id } : {}),
       });
     } catch (err) {
-      record_attachment_failure(
-        result,
-        entry.object_id,
-        att,
-        err instanceof Error ? err.message : String(err),
-      );
+      // The message is written without a damaged attachment, but never without one that storage did
+      // not hand over: that archive would pass an outage off as damage (issue #1209).
+      if (!(err instanceof UnreadableContentError)) throw err;
+      record_attachment_failure(result, entry.object_id, att, err.message);
     }
   }
 
@@ -121,8 +156,7 @@ async function decrypt_and_verify_attachment(
   skip_integrity: boolean,
   result: EntryResult,
 ): Promise<Buffer> {
-  const ciphertext = await ctx.storage.get(att.storage_key);
-  const plaintext = ctx.decrypt(ciphertext, att.storage_key);
+  const plaintext = await read_decrypted_content(ctx, att.storage_key);
 
   if (!skip_integrity && att.checksum) {
     if (!verify_checksum(plaintext, att.checksum)) {
