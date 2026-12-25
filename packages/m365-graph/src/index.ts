@@ -74,6 +74,10 @@ export {
   with_collection_count,
 } from '@/listing/graph-counted-listing';
 export {
+  assert_item_listing_complete,
+  item_class_count_url,
+} from '@/listing/graph-item-class-count';
+export {
   create_repeated_listing_filter,
   drop_repeated_listings,
 } from '@/listing/graph-listing-repeats';
