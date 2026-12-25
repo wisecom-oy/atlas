@@ -226,7 +226,10 @@ export class RateLimitedGraphConnector implements MailboxConnector {
     this._factory.release_process_hold();
   }
 
-  /** Shuts down all per-mailbox limiters. */
+  /**
+   * Shuts down every mailbox's request window, for once the instance is disposed. A call still
+   * waiting to be sent, and every later one, is rejected and never sent.
+   */
   shutdown(): void {
     this._factory.shutdown_all();
     this._limiters.clear();
