@@ -1,7 +1,12 @@
 import { inject, injectable } from 'inversify';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
-import type { RestoreConnector, AttachmentUpload, UploadSession } from '@wisecom/atlas-types';
+import type {
+  AttachmentBodyLink,
+  AttachmentUpload,
+  RestoreConnector,
+  UploadSession,
+} from '@wisecom/atlas-types';
 import type { MailboxRef, MailFolder, WellKnownMailFolder } from '@wisecom/atlas-types';
 import {
   rethrow_if_access_denied,
@@ -12,6 +17,7 @@ import {
 } from '@wisecom/atlas-m365-graph';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { create_folder_reader } from '@/adapters/graph-mail-folder-listing';
+import { rethrow_if_create_too_large } from '@/adapters/graph-create-size-refusal';
 import { message_attachment_commit_target } from '@/adapters/graph-message-attachment-count';
 import {
   find_child_folder_by_name,
@@ -132,6 +138,7 @@ export class GraphRestoreConnector implements RestoreConnector {
     } catch (err) {
       rethrow_if_mailbox_not_licensed(err);
       rethrow_if_access_denied(err);
+      rethrow_if_create_too_large(err, message_body);
       throw err;
     }
   }
@@ -168,16 +175,18 @@ export class GraphRestoreConnector implements RestoreConnector {
     } catch (err) {
       rethrow_if_mailbox_not_licensed(err);
       rethrow_if_access_denied(err);
+      rethrow_if_create_too_large(err, payload);
       throw err;
     }
   }
 
-  /** Opens an upload session for a large attachment. */
+  /** Opens an upload session for a large attachment, inline in the body when `body_link` says so. */
   async create_upload_session(
     mailbox: MailboxRef,
     message_id: string,
     file_name: string,
     file_size: number,
+    body_link?: AttachmentBodyLink,
   ): Promise<UploadSession> {
     const url = `/users/${mailbox.mailbox_id}/messages/${message_id}/attachments/createUploadSession`;
     const payload = {
@@ -185,6 +194,8 @@ export class GraphRestoreConnector implements RestoreConnector {
         attachmentType: 'file',
         name: file_name,
         size: file_size,
+        ...(body_link ? { isInline: body_link.is_inline } : {}),
+        ...(body_link?.content_id ? { contentId: body_link.content_id } : {}),
       },
     };
 
@@ -268,6 +279,7 @@ export class GraphRestoreConnector implements RestoreConnector {
       message_id,
       attachment.name,
       attachment.content.length,
+      attachment,
     );
 
     let offset = 0;

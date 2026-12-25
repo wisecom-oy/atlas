@@ -10,6 +10,7 @@
  * looked up: the extra GET is only paid under folders that already existed.
  */
 import type {
+  AttachmentBodyLink,
   AttachmentUpload,
   MailboxRef,
   MailFolder,
@@ -101,8 +102,9 @@ export class FolderReusingRestoreConnector implements RestoreConnector {
     message_id: string,
     file_name: string,
     file_size: number,
+    body_link?: AttachmentBodyLink,
   ): Promise<UploadSession> {
-    return this._inner.create_upload_session(mailbox, message_id, file_name, file_size);
+    return this._inner.create_upload_session(mailbox, message_id, file_name, file_size, body_link);
   }
 
   /** Passes through to the wrapped connector. */

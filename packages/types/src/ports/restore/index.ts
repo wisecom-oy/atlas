@@ -1,5 +1,6 @@
 export type {
   RestoreConnector,
+  AttachmentBodyLink,
   AttachmentUpload,
   UploadSession,
 } from '@/ports/restore/connector.port';
