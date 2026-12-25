@@ -13,8 +13,7 @@ import { S3MailboxDeltaCursorRepository } from '@/adapters/s3-mailbox-delta-curs
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 import { MailboxSyncService } from '@/services/backup/mailbox-sync.service';
 import { count_objects_by_snapshot } from '@/services/catalog/snapshot-object-count';
-import { load_snapshot_chain } from '@/services/shared/manifest-chain';
-import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+import { fold_snapshot_chain } from '@/services/shared/manifest-chain';
 import {
   simulated_mailbox_connector,
   type RequestGate,
@@ -71,12 +70,10 @@ export class SimulatedBackupChain {
     const ctx = this.fresh_context();
     const { summaries } = await this._manifests.list_snapshot_summaries(ctx, OWNER);
     const head = summaries.reduce((a, b) => (b.created_at > a.created_at ? b : a));
-    const merged = merge_snapshot_entries(
-      await load_snapshot_chain(this._manifests, ctx, head.snapshot_id),
-    );
+    const { entries } = await fold_snapshot_chain(this._manifests, ctx, head.snapshot_id);
     return {
       snapshot_id: head.snapshot_id,
-      messages: merged.map((entry) => `${entry.object_id}@${entry.folder_id}`).sort(),
+      messages: entries.map((entry) => `${entry.object_id}@${entry.folder_id}`).sort(),
       listed_count: count_objects_by_snapshot(summaries).get(head.snapshot_id),
     };
   }

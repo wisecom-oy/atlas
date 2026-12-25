@@ -212,7 +212,7 @@ Methods accept the same identifiers as the CLI and normalize them the same way.
 
 - A failed lookup throws, so a mistyped address fails instead of addressing an empty scope. Lookups are cached per instance. `resolveUser` and `resolveSite` are available on their own.
 - An owner address Microsoft Graph answers `404` for, after 3 reads in about 6 s, resolves to its entry in the identity registry when one exists. A Graph outage that spends the lookup's retry budget throws `GraphUnavailableError` or `ThrottledError` rather than falling back, because the method's next Graph call would spend a second budget on the same outage.
-- Methods that only read stored backups (`verify`, `save`, `saveMailbox`, `listSnapshots`, `getSnapshot`, `listSnapshotSummaries`, `listFileVersions`, `listPermissions`, `getStats`, `getMailboxStats`) wait at most 15 s for Graph when the identity registry holds the address, then use the registry entry and log a warning. See [Owner lookup](/operations/reliability#owner-lookup).
+- Methods that only read stored backups (`verify`, `save`, `saveMailbox`, `listSnapshots`, `getSnapshot`, `listSnapshotSummaries`, `listSnapshotItems`, `listFileVersions`, `listPermissions`, `getStats`, `getMailboxStats`) wait at most 15 s for Graph when the identity registry holds the address, then use the registry entry and log a warning. See [Owner lookup](/operations/reliability#owner-lookup).
 - Backups record the resolved email and display name in the snapshot, so later listings show readable owners. Object paths always use the object ID.
 - A restore target (`targetMailbox`, `targetMailboxId`, `targetOwnerId`) is a live user, so it is looked up through Microsoft Graph alone, as the CLI's `--target` and `--target-owner` are. It never falls back to the identity registry and is never recorded in it, and a `404` rejects with `NotFoundError` naming the target before anything is written.
 - Object IDs and site IDs are lowercased before they become part of an object path, so two spellings of one ID address one tree. Graph item IDs (`fileId`, `itemId`) are case-sensitive and never changed. `fileFilter` compares them case-insensitively.
@@ -325,6 +325,7 @@ Options shared by every long-running method are documented once:
 | `output`                      | Every `save`, and Outlook `saveMailbox`                                    | [Streaming exports](#streaming-exports)                |
 | `quarantine(storageKey)`      | Every workload                                                             | [Damaged stored objects](#damaged-stored-objects)      |
 | `listSnapshotSummaries`       | Outlook, OneDrive, SharePoint, Contacts, Calendar                          | [Snapshot summaries](#snapshot-summaries)              |
+| `listSnapshotItems`           | Outlook, OneDrive, SharePoint                                              | [Snapshot items](#snapshot-items)                      |
 
 ## Outlook
 
@@ -341,6 +342,7 @@ Options shared by every long-running method are documented once:
 | `listMailboxes()`                     | `atlas outlook list`       | List backed-up mailboxes                                                                            |
 | `listSnapshots(mailboxId)`            | _(none)_                   | List a mailbox's snapshot manifests, entries included. Decrypts every manifest                      |
 | `listSnapshotSummaries(mailboxId)`    | `atlas outlook list -m`    | List a mailbox's snapshots without entries. See [Snapshot summaries](#snapshot-summaries)           |
+| `listSnapshotItems(snapshotId, options?)` | _(none)_               | Page through every message a snapshot holds. See [Snapshot items](#snapshot-items)                  |
 | `getSnapshotDetail(snapshotId)`       | `atlas outlook list -s`    | Read one snapshot manifest with its folders and entries, or `undefined`                             |
 | `readMessage(snapshotId, messageRef)` | `atlas outlook read`       | Read one stored message, or `undefined`                                                             |
 | `checkMailboxStatus(mailboxId)`       | `atlas outlook status`     | Count pending changes without moving the sync checkpoint. See [Status results](#status-results)     |
@@ -582,7 +584,7 @@ const inboxEntries = snapshot?.entries.filter((entry) => entry.folderId === inbo
 ```
 
 - **`listMailboxes()`** returns one `MailboxSummary` per backed-up mailbox: `ownerId`, `ownerEmail`, `mailboxPurpose`, `snapshotCount`, `totalObjects`, `totalSizeBytes`, `lastBackupAt`. `totalObjects` counts the messages in the latest snapshot's chain, after recorded removals.
-- **`listSnapshots(mailboxId)`** decrypts every manifest. Use [`listSnapshotSummaries`](#snapshot-summaries) unless you need the entries.
+- **`listSnapshots(mailboxId)`** decrypts every manifest. Use [`listSnapshotSummaries`](#snapshot-summaries) to list snapshots and [`listSnapshotItems`](#snapshot-items) to read what one holds.
 - **`readMessage(snapshotId, messageRef)`** returns `raw` (the stored bytes; RFC 5322 MIME when `payloadFormat` is `'mime'`), `attachments`, and for legacy entries `message`, the parsed Microsoft Graph JSON payload. An attachment with `contentMissing: true`, or with no `storageKey` and a `sizeBytes` above 0, had content the backup did not capture; one with no `storageKey` and `sizeBytes` 0 is empty.
 
 #### Snapshot folders
@@ -665,6 +667,7 @@ Each returns `deletedObjects`, `deletedManifests`, `retainedObjects`, `retainedM
 | `save(id, options)`                            | `save`                                 | Export a snapshot as a zip archive. `options.snapshotId` is required                |
 | `listSnapshots(id)`                            | _(none)_                               | Snapshot manifests, entries included. Decrypts every manifest                       |
 | `listSnapshotSummaries(id)`                    | `list-snapshots`                       | Snapshots without entries. See [Snapshot summaries](#snapshot-summaries)            |
+| `listSnapshotItems(id, snapshotId, options?)`  | _(none)_                               | Page through every item a snapshot holds. See [Snapshot items](#snapshot-items)      |
 | `listFileVersions(id, fileRef)`                | `list-versions`                        | Stored versions of one file                                                         |
 | `listPermissions(id, snapshotId?)`             | `list-permissions`                     | Who had access to which file or folder, and folder colours, at a snapshot. See [Sharing](#sharing) |
 | `checkStatus(id)`                              | `status`                               | Pending changes per drive or library. See [Status results](#status-results)         |
@@ -895,7 +898,7 @@ Options: `snapshotId` (required), `fileFilter`, `outputPath`, `outputMode` (see 
 
 ### Drive listings and item metadata
 
-There is no `getSnapshotDetail` for drives. Find a snapshot with `listSnapshots` and filter by `snapshotId`:
+There is no `getSnapshotDetail` for drives. [`listSnapshotItems`](#snapshot-items) pages through everything a snapshot holds. For the changes one run recorded, find its manifest with `listSnapshots`:
 
 ```ts
 const snapshot = (await atlas.onedrive.listSnapshots('owner-id')).find(
@@ -1359,7 +1362,7 @@ const snapshots = await atlas.onedrive.listSnapshotSummaries('user@example.com')
 const newest = snapshots[0]; // { snapshotId, createdAt, manifestKey, entryCount, totalFiles, totalSizeBytes, ... }
 ```
 
-`listSnapshotSummaries` on `atlas.outlook`, `atlas.onedrive`, `atlas.sharepoint`, `atlas.contacts`, and `atlas.calendar` returns an owner's snapshots newest first from its [snapshot summary index](/operations/storage-layout#snapshot-summary-index): one storage listing and one small read, whatever the number of snapshots. `listSnapshots` returns whole manifests and decrypts every one, so use it only when you need the entries.
+`listSnapshotSummaries` on `atlas.outlook`, `atlas.onedrive`, `atlas.sharepoint`, `atlas.contacts`, and `atlas.calendar` returns an owner's snapshots newest first from its [snapshot summary index](/operations/storage-layout#snapshot-summary-index): one storage listing and one small read, whatever the number of snapshots. `listSnapshots` returns whole manifests and decrypts every one. To read what a snapshot holds, use [`listSnapshotItems`](#snapshot-items).
 
 | Field                              | On                            | Meaning                                                                |
 | ---------------------------------- | ----------------------------- | ---------------------------------------------------------------------- |
@@ -1378,6 +1381,46 @@ const newest = snapshots[0]; // { snapshotId, createdAt, manifestKey, entryCount
 | `siteUrl`, `siteDisplayName`       | SharePoint                    | Site labels recorded at backup time                                    |
 
 A summary row stands in for its manifest without decrypting it, so a manifest damaged after its row was written is still listed. A manifest with no row that cannot be decrypted is reported through the partial result described in [Damaged stored objects](#damaged-stored-objects). Run `verify` to check manifests at rest.
+
+## Snapshot items
+
+```ts
+for await (const page of atlas.outlook.listSnapshotItems('snapshot-id')) {
+  for (const message of page) console.log(message.objectId, message.subject);
+}
+
+const pages = atlas.onedrive.listSnapshotItems('user@example.com', 'od-snap-123', { pageSize: 200 });
+```
+
+`listSnapshotItems` on `atlas.outlook`, `atlas.onedrive`, and `atlas.sharepoint` yields every message, file, and folder entry a snapshot holds, which is what a restore of it selects from. A manifest records only what one run changed, so Atlas folds the snapshot's manifest with every older one of the same owner: each item appears once, as its newest entry, and deleted items are left out.
+
+| Option     | Default | Meaning                                                                          |
+| ---------- | ------- | -------------------------------------------------------------------------------- |
+| `pageSize` | 1,000   | Most items in one page. A whole number of at least 1, or the call rejects with `TypeError` |
+
+- **The first page does the work.** Atlas reads the whole chain before it yields, then reads nothing more from storage. Errors therefore arrive with the first page: `NotFoundError` for an unknown snapshot, and `UnreadableObjectsError` when the chain may need a damaged manifest.
+- **Pages are released as you go.** Atlas drops its reference to a page once it is yielded, so keep only what you need from it.
+- **Recoverable Items are included** for Outlook, marked `recoverableItems: true`. A restore or save leaves them out unless asked.
+
+### Memory
+
+`listSnapshotItems`, every `restore`, and every `save` read a chain one manifest at a time and keep only the newest entry of each item. Peak memory depends on how many items the snapshot holds and on its largest manifest, not on the number of snapshots.
+
+Measured on Node.js 26 through the SDK against MinIO, for a mailbox or drive with one full manifest and 30 daily ones, in a container limited to 2 GiB. The figures are the peak memory of the whole process until the items are selected.
+
+| Items in the snapshot | Outlook  | OneDrive |
+| --------------------- | -------- | -------- |
+| 100,000               | 520 MB   | 530 MB   |
+| 200,000               | 800 MB   | 810 MB   |
+| 300,000               | 1,100 MB | 980 MB   |
+
+Plan about **300 MB per 100,000 items** on top of 250 MB for the process. Subjects, sender names, or file names outside Latin-1 add about a quarter. SharePoint uses the same code and entry format as OneDrive.
+
+`listSnapshots` returns every entry of every manifest, so its memory also grows with the number of snapshots: the result alone takes about 85 MB per 100,000 Outlook entries and 145 MB per 100,000 OneDrive entries. For a drive with four full manifests of 100,000 files, `listSnapshots` peaked at 1,220 MB and `listSnapshotItems` at 710 MB.
+
+::: warning A save needs more than its selection
+The ZIP writer keeps a record of every file it has written until the archive is closed. A complete save of 100,000 small items peaked at about 1.2 GB in a 2 GiB container and ran out of heap in a 1 GiB one. Export a large mailbox by folder, or give the process more memory. Node.js derives its heap limit from the container's memory. Raise it with `NODE_OPTIONS=--max-old-space-size=<MB>`.
+:::
 
 ## Status results
 
@@ -2035,6 +2078,7 @@ for (const key of status.unreadableKeys ?? []) {
 | Call                                                 | What it does                                                                                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `listSnapshots`, `listMailboxes`, `listFileVersions` | Rejects with `UnreadableObjectsError`. `unreadable_keys` names the damaged objects, `partial_result` holds everything readable, in the call's camelCase shape. It is not enumerable, so logging or serialising the error leaves the rows out |
+| `listSnapshotItems`                                  | Rejects with `UnreadableObjectsError` on the first page when the snapshot's chain may need the damaged manifest. No `partial_result`                              |
 | Calendar, Contacts, and Teams `getSnapshot`          | Rejects with `UnreadableObjectsError` naming the key only when the requested manifest or index is damaged                                                         |
 | Calendar and Contacts `getStats`                     | Rejects with `UnreadableObjectsError` naming the newest manifest, or a manifest without a summary row, when it is damaged. Rejects with `NotFoundError` when the newest manifest is removed while it reads |
 | `checkStatus`, `checkMailboxStatus`                  | Resolves. `unreadableKeys` names the damaged manifests, and `lastSnapshotId` is the newest readable one                                                          |

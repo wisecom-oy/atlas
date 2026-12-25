@@ -12,8 +12,7 @@ import { S3MailboxDeltaCursorRepository } from '@/adapters/s3-mailbox-delta-curs
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 import { MailboxSyncService } from '@/services/backup/mailbox-sync.service';
 import { DeletionService } from '@/services/deletion/deletion.service';
-import { load_snapshot_chain } from '@/services/shared/manifest-chain';
-import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+import { fold_snapshot_chain } from '@/services/shared/manifest-chain';
 import { MailboxStatusService } from '@/services/status/mailbox-status.service';
 import { make_message } from './mailbox-sync.fixtures';
 
@@ -70,9 +69,9 @@ function rig() {
   const restorable = async (): Promise<string[]> => {
     const { manifest } = await manifests.find_latest_readable(bucket.ctx, OWNER);
     if (manifest === undefined) return [];
-    const chain = await load_snapshot_chain(manifests, bucket.ctx, manifest.snapshot_id);
+    const { entries } = await fold_snapshot_chain(manifests, bucket.ctx, manifest.snapshot_id);
     const found: string[] = [];
-    for (const entry of merge_snapshot_entries(chain)) {
+    for (const entry of entries) {
       if (await bucket.storage.exists(entry.storage_key)) found.push(entry.object_id);
     }
     return found.sort();

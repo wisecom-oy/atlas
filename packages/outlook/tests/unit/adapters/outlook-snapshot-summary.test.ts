@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Manifest } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
-import { load_snapshot_chain } from '@/services/shared/manifest-chain';
+import { visit_snapshot_chain } from '@/services/shared/manifest-chain';
 import { S3OutlookManifestRepository } from '@/adapters/s3-outlook-manifest-repository.adapter';
 
 const OWNER = '00000000-0000-0000-0000-00000000abcd';
@@ -82,9 +82,10 @@ describe('Outlook snapshot summary index (#625)', () => {
   it('loads a chain without decrypting snapshots newer than the target', async () => {
     const { harness, repo, manifest_reads } = await three_snapshots();
 
-    const chain = await load_snapshot_chain(repo, harness.ctx, 'snap-2');
+    const visited: string[] = [];
+    await visit_snapshot_chain(repo, harness.ctx, 'snap-2', (m) => visited.push(m.snapshot_id));
 
-    expect(chain.map((m) => m.snapshot_id)).toEqual(['snap-2', 'snap-1']);
+    expect(visited).toEqual(['snap-2', 'snap-1']);
     expect(manifest_reads()).not.toContain(`manifests/${OWNER}/snap-3.json`);
   });
 

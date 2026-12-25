@@ -130,7 +130,7 @@ describe('an attachment that fails to authenticate (issue #341)', () => {
         target_mailbox: 'user@test.com',
         snapshot_id: 'snap-1',
         entry: make_entry(),
-        manifests: [],
+        recorded_folders: [],
       },
       {
         created: true,

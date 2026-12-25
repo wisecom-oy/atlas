@@ -6,7 +6,7 @@ import type { TenantContextFactory, TenantContext } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
 import type { MailboxConnector, OwnerLeasePort } from '@wisecom/atlas-types';
 import type { RestoreConnector } from '@wisecom/atlas-types';
-import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
+import type { MailFolder, ManifestEntry } from '@wisecom/atlas-types';
 import {
   open_restore_root,
   parse_restore_destination,
@@ -93,7 +93,7 @@ export class RestoreService implements RestoreUseCase {
       const {
         owner_id: source_mailbox,
         entries,
-        manifests,
+        recorded_folders,
       } = await resolve_snapshot_entries(
         ctx,
         this._manifests,
@@ -117,7 +117,7 @@ export class RestoreService implements RestoreUseCase {
             options,
           },
           entries,
-          manifests,
+          recorded_folders,
         ),
       );
     } finally {
@@ -129,7 +129,7 @@ export class RestoreService implements RestoreUseCase {
   private async restore_resolved_snapshot(
     restore: MailboxRestoreScope,
     entries: ManifestEntry[],
-    manifests: readonly Manifest[],
+    recorded_folders: readonly MailFolder[],
   ): Promise<RestoreResult> {
     const { snapshot_id, options } = restore;
 
@@ -146,11 +146,11 @@ export class RestoreService implements RestoreUseCase {
         connector: this._connector,
         restore_connector: this._restore_connector,
         entry: entries[0]!,
-        manifests,
+        recorded_folders,
       });
     }
 
-    return this.restore_batch(restore, entries, manifests);
+    return this.restore_batch(restore, entries, recorded_folders);
   }
 
   /**
@@ -207,9 +207,9 @@ export class RestoreService implements RestoreUseCase {
     );
 
     const {
-      manifests,
+      snapshot_count,
       entries: filtered,
-      folder_manifests,
+      recorded_folders,
     } = await resolve_mailbox_entries(
       ctx,
       this._manifests,
@@ -217,7 +217,7 @@ export class RestoreService implements RestoreUseCase {
       { tenant_id, owner_id },
       options,
     );
-    if (manifests.length === 0) {
+    if (snapshot_count === 0) {
       logger.warn('No snapshots found for this mailbox in the given date range');
       return this.finish_empty_result('mailbox', options);
     }
@@ -227,7 +227,7 @@ export class RestoreService implements RestoreUseCase {
       return this.finish_empty_result('mailbox', options);
     }
 
-    logger.info(`Aggregated ${manifests.length} snapshots -- ${filtered.length} unique messages`);
+    logger.info(`Aggregated ${snapshot_count} snapshots -- ${filtered.length} unique messages`);
 
     return this.restore_batch(
       {
@@ -239,7 +239,7 @@ export class RestoreService implements RestoreUseCase {
         options,
       },
       filtered,
-      folder_manifests,
+      recorded_folders,
     );
   }
 
@@ -247,13 +247,13 @@ export class RestoreService implements RestoreUseCase {
   private async restore_batch(
     restore: MailboxRestoreScope,
     entries: ManifestEntry[],
-    manifests: readonly Manifest[],
+    recorded_folders: readonly MailFolder[],
   ): Promise<RestoreResult> {
     const { ctx, tenant_id, target_mailbox, options } = restore;
     // Backfilled first, so the folder map knows every folder it must name.
     await backfill_missing_folder_ids(ctx, entries);
     const folder_map = await resolve_folder_paths(
-      { connector: this._connector, tenant_id, owner_id: restore.source_mailbox, manifests },
+      { connector: this._connector, tenant_id, owner_id: restore.source_mailbox, recorded_folders },
       entries,
     );
 

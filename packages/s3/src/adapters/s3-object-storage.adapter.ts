@@ -126,7 +126,7 @@ export class S3ObjectStorage implements ObjectStorage {
     const stream = response.Body;
     if (!stream) throw new Error(`Empty response body for key ${key}`);
 
-    return Buffer.from(await stream.transformToByteArray());
+    return as_buffer(await stream.transformToByteArray());
   }
 
   /** Reads one specific version of an object. */
@@ -136,7 +136,7 @@ export class S3ObjectStorage implements ObjectStorage {
     );
     const stream = response.Body;
     if (!stream) throw new Error(`Empty response body for key ${key} version ${version_id}`);
-    return Buffer.from(await stream.transformToByteArray());
+    return as_buffer(await stream.transformToByteArray());
   }
 
   /** Returns a readable stream for an object. */
@@ -158,7 +158,7 @@ export class S3ObjectStorage implements ObjectStorage {
     const stream = response.Body;
     if (!stream) throw new Error(`Empty response body for key ${key}`);
 
-    const data = Buffer.from(await stream.transformToByteArray());
+    const data = as_buffer(await stream.transformToByteArray());
     const etag = response.ETag ?? '';
     return { data, etag };
   }
@@ -354,4 +354,9 @@ export class S3ObjectStorage implements ObjectStorage {
     if (!probe.mode_supported)
       throw new ObjectLockModeRejectedError(this._bucket, policy.mode ?? 'UNKNOWN');
   }
+}
+
+/** Views a body's bytes as a Buffer. `Buffer.from(bytes)` would copy an object of any size again. */
+function as_buffer(bytes: Uint8Array): Buffer {
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }

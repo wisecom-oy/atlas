@@ -7,7 +7,8 @@ import type {
   OutlookSnapshotListing,
   ReadMessageResult,
 } from '@/ports/catalog/use-case.port';
-import type { Manifest } from '@/domain/outlook/manifest';
+import type { SnapshotItemPageOptions } from '@/ports/catalog/snapshot-item-page.port';
+import type { Manifest, ManifestEntry } from '@/domain/outlook/manifest';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
 import type { MailboxStats } from '@/domain/stats/stats';
@@ -59,6 +60,7 @@ export type OutlookRestoreResult = Camelize<RestoreResult>;
 export type OutlookSaveResult = Camelize<SaveResult>;
 export type OutlookMailboxSummary = Camelize<MailboxSummary>;
 export type OutlookSnapshotManifest = Camelize<Manifest>;
+export type OutlookSnapshotItem = Camelize<ManifestEntry>;
 export type OutlookSdkSnapshotSummary = Camelize<OutlookSnapshotListing>;
 export type OutlookReadMessageResult = Camelize<ReadMessageResult>;
 export type OutlookDeletionResult = Camelize<DeletionResult>;
@@ -82,6 +84,18 @@ export interface OutlookApi {
   listSnapshots(mailboxId: string): Promise<OutlookSnapshotManifest[]>;
   /** Snapshots from the mailbox's summary index, newest first, without decrypting each manifest. */
   listSnapshotSummaries(mailboxId: string): Promise<OutlookSdkSnapshotSummary[]>;
+  /**
+   * The messages a snapshot holds, in pages: the newest entry of each, merged from the snapshot and
+   * every older one, as `restore` and `save` select them.
+   *
+   * The chain is read before the first page, one manifest at a time, and items already handed out
+   * are released, so it needs memory for the current messages only (issue #1169). `listSnapshots`
+   * holds every entry of every snapshot. Nothing is read until the result is iterated.
+   */
+  listSnapshotItems(
+    snapshotId: string,
+    options?: SnapshotItemPageOptions,
+  ): AsyncIterable<OutlookSnapshotItem[]>;
   getSnapshotDetail(snapshotId: string): Promise<OutlookSnapshotManifest | undefined>;
   readMessage(
     snapshotId: string,

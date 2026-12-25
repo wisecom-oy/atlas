@@ -16,8 +16,8 @@ export interface OrderedSnapshot {
  * manifest's `created_at` is inside its ciphertext, so a damaged manifest of the owner makes the
  * order unknowable: the delete is refused until that manifest is quarantined.
  *
- * Ties count as newer, matching `load_snapshot_chain` and `select_drive_manifest_chain`, which
- * fold a same-time manifest into the target's chain.
+ * Ties count as newer, matching `select_older_snapshots`, which puts a same-time manifest into the
+ * target's chain.
  *
  * @param list_owner_manifests Every manifest of the owner; rejects with `UnreadableObjectsError`
  *   when one is damaged.

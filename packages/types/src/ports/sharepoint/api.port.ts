@@ -14,9 +14,11 @@ import type {
 } from '@/ports/sharepoint/restore.port';
 import type {
   SharePointFileVersionRecord,
+  SharePointManifestEntry,
   SharePointSnapshotManifest,
 } from '@/domain/sharepoint/manifest';
 import type { SharePointSnapshotSummary } from '@/domain/shared/snapshot-summary';
+import type { SnapshotItemPageOptions } from '@/ports/catalog/snapshot-item-page.port';
 import type { FileSaveOptions, FileSaveResult } from '@/ports/save/file-save.port';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
@@ -57,6 +59,7 @@ export type SharePointSdkRestoreResult = Camelize<SharePointRestoreResult>;
 export type SharePointSdkVersionRestoreResult = Camelize<DriveVersionRestoreResult>;
 export type SharePointSdkSaveResult = Camelize<FileSaveResult>;
 export type SharePointSdkSnapshotManifest = Camelize<SharePointSnapshotManifest>;
+export type SharePointSdkSnapshotItem = Camelize<SharePointManifestEntry>;
 export type SharePointSdkSnapshotSummary = Camelize<SharePointSnapshotSummary>;
 export type SharePointSdkPermissionListing = Camelize<DrivePermissionListing>;
 export type SharePointSdkFileVersion = Camelize<SharePointFileVersionRecord>;
@@ -94,6 +97,16 @@ export interface SharePointApi {
   listSnapshots(siteId: string): Promise<SharePointSdkSnapshotManifest[]>;
   /** Snapshots from the site's summary index, newest first, without decrypting each manifest. */
   listSnapshotSummaries(siteId: string): Promise<SharePointSdkSnapshotSummary[]>;
+  /**
+   * The live files and folders a snapshot holds, in pages: the newest entry of each, merged from
+   * the snapshot and every older one. Needs far less memory than `listSnapshots`; see
+   * `OutlookApi.listSnapshotItems`.
+   */
+  listSnapshotItems(
+    siteId: string,
+    snapshotId: string,
+    options?: SnapshotItemPageOptions,
+  ): AsyncIterable<SharePointSdkSnapshotItem[]>;
   listFileVersions(siteId: string, fileRef: string): Promise<SharePointSdkFileVersion[]>;
   /** Captured non-inherited permissions per item at a snapshot, the newest when snapshotId is absent. */
   listPermissions(siteId: string, snapshotId?: string): Promise<SharePointSdkPermissionListing>;

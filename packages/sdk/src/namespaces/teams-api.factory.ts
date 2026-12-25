@@ -22,7 +22,7 @@ import {
 } from '@wisecom/atlas-types';
 import { with_camelized_outage_result } from '@/rejection-results/outage-partial-result';
 import { with_camelized_partial_result } from '@/rejection-results/partial-listing';
-import { camelize } from '@wisecom/atlas-types/public/case-convert';
+import { camelize, camelize_in_place } from '@wisecom/atlas-types/public/case-convert';
 import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import {
   adapt_operation_options,
@@ -127,7 +127,7 @@ function build_teams_catalog_api(
       return catalog.list_teams(tenant_id);
     },
     async listSnapshots(team_id) {
-      return camelize(await catalog.list_teams_snapshots(tenant_id, team_id));
+      return camelize_in_place(await catalog.list_teams_snapshots(tenant_id, team_id));
     },
     async getSnapshot(team_id, snapshot_id) {
       return camelize(await catalog.get_teams_snapshot(tenant_id, team_id, snapshot_id));

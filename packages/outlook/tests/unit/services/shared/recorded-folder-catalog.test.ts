@@ -43,7 +43,7 @@ function source(manifests: Manifest[], live: MailFolder[] | Error = []): SourceF
     connector: { list_mail_folders } as unknown as MailboxConnector,
     tenant_id: 't',
     owner_id: 'source-owner',
-    manifests,
+    recorded_folders: manifests.flatMap((manifest) => manifest.folders ?? []),
   };
 }
 

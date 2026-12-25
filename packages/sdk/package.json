@@ -41,6 +41,7 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
+    "test:scale": "vitest run --config vitest.scale.config.ts",
     "lint": "eslint --max-warnings 0 src/ tests/",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
   },

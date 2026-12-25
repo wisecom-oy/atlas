@@ -1,33 +1,60 @@
 import type {
+  MailFolder,
   Manifest,
   ManifestEntry,
   ManifestRepository,
   TenantContext,
 } from '@wisecom/atlas-types';
 import { NotFoundError, UnreadableObjectsError } from '@wisecom/atlas-types';
-import { read_chain_manifests } from '@wisecom/atlas-core/services/shared/snapshot-manifests/chain-manifest-reads';
+import {
+  select_older_snapshots,
+  visit_chain_manifests,
+} from '@wisecom/atlas-core/services/shared/snapshot-manifests/chain-manifest-reads';
+import { RecordedFolderList } from '@/services/shared/recorded-folder-list';
+import { SnapshotChainMerge } from '@/services/shared/snapshot-chain-merge';
 
-/**
- * Loads a snapshot's manifest plus every older manifest of the same mailbox, target first, then
- * newest-first. An Outlook manifest holds only that run's delta, so this chain is what a snapshot
- * actually contains. Verify, restore and save all read it, so the three cannot drift (issue #432).
- * Only the target's own `manifests/{owner_id}/` prefix is read, never the whole tenant (issue #510),
- * and the mailbox's summary index picks the older manifests, so newer ones are never decrypted
- * (#625).
- */
-export async function load_snapshot_chain(
-  manifests: ManifestRepository,
-  ctx: TenantContext,
-  snapshot_id: string,
-): Promise<Manifest[]> {
-  const target = await manifests.find_by_snapshot(ctx, snapshot_id);
-  if (!target) throw new NotFoundError(`No manifest found for snapshot ${snapshot_id}`);
-  return [target, ...(await load_older_manifests(manifests, ctx, target))];
+/** What a snapshot actually contains: its whole chain, folded. */
+export interface FoldedSnapshotChain {
+  /** The snapshot's own manifest. */
+  readonly target: Manifest;
+  /** The live messages, each with its newest entry; see `SnapshotChainMerge`. */
+  readonly entries: ManifestEntry[];
+  /** Every folder the chain records, as the newest manifest naming it does. */
+  readonly recorded_folders: MailFolder[];
+  readonly manifest_count: number;
 }
 
 /**
- * Reads the manifests the summary index places at or before the target, newest first, refusing
- * when one the chain may need is damaged.
+ * Folds a snapshot's manifest and every older manifest of the same mailbox, one at a time. An
+ * Outlook manifest holds only that run's delta, so this chain is what a snapshot actually
+ * contains. Verify, restore, save and read all use it, so they cannot drift (issue #432).
+ *
+ * Memory holds the live messages and one manifest, never the whole chain (issue #1169).
+ */
+export async function fold_snapshot_chain(
+  manifests: ManifestRepository,
+  ctx: TenantContext,
+  snapshot_id: string,
+): Promise<FoldedSnapshotChain> {
+  const merge = new SnapshotChainMerge();
+  const folders = new RecordedFolderList();
+  let manifest_count = 0;
+  const target = await visit_snapshot_chain(manifests, ctx, snapshot_id, (manifest) => {
+    merge.add(manifest);
+    folders.add(manifest);
+    manifest_count++;
+  });
+  return { target, entries: merge.entries(), recorded_folders: folders.list(), manifest_count };
+}
+
+/**
+ * Passes a snapshot's manifest and then every older manifest of the same mailbox to `visit`, newest
+ * first, and returns the snapshot's own. Only the target's own `manifests/{owner_id}/` prefix is
+ * read, never the whole tenant (issue #510), and the mailbox's summary index picks the older
+ * manifests, so newer ones are never decrypted (#625).
+ *
+ * Rejects when a manifest the chain may need is damaged. What was visited is then not a whole
+ * chain and must be discarded.
  *
  * A damaged manifest without a row has its `created_at` inside the ciphertext, and an Outlook
  * snapshot id carries no time, so nothing says whether it is older than the target. If it is, the
@@ -36,26 +63,26 @@ export async function load_snapshot_chain(
  * refused with every damaged key named rather than resolved without them (issue #631). A listed
  * manifest that is gone by the time it is read is refused the same way (issue #714).
  */
-export async function load_older_manifests(
+export async function visit_snapshot_chain(
   manifests: ManifestRepository,
   ctx: TenantContext,
-  target: Manifest,
-): Promise<Manifest[]> {
+  snapshot_id: string,
+  visit: (manifest: Manifest) => void,
+): Promise<Manifest> {
+  const target = await manifests.find_by_snapshot(ctx, snapshot_id);
+  if (!target) throw new NotFoundError(`No manifest found for snapshot ${snapshot_id}`);
   const listing = await manifests.list_snapshot_summaries(ctx, target.owner_id);
   if (listing.unreadable_keys.length > 0) {
     throw chain_refusal(target.snapshot_id, listing.unreadable_keys);
   }
-  const cutoff = target.created_at.getTime();
-  const older_keys = listing.summaries
-    .filter((s) => s.snapshot_id !== target.snapshot_id && s.created_at.getTime() <= cutoff)
-    .map((s) => s.manifest_key);
-  const read = await read_chain_manifests(older_keys, (key) =>
-    manifests.read_manifest_at(ctx, key),
+  visit(target);
+  const { refused_keys, first_error } = await visit_chain_manifests(
+    select_older_snapshots(listing.summaries, target),
+    (key) => manifests.read_manifest_at(ctx, key),
+    visit,
   );
-  if (read.refused_keys.length > 0) {
-    throw chain_refusal(target.snapshot_id, read.refused_keys, read.first_error);
-  }
-  return read.manifests.sort((a, b) => b.created_at.getTime() - a.created_at.getTime());
+  if (refused_keys.length > 0) throw chain_refusal(target.snapshot_id, refused_keys, first_error);
+  return target;
 }
 
 /** The error a chain that may need damaged, or needs missing, manifests is refused with. */
@@ -71,7 +98,7 @@ function chain_refusal(snapshot_id: string, keys: string[], cause?: Error): Unre
  * Finds a message in a snapshot's merged chain. A 1-based index counts the target manifest, the
  * list `outlook list -s` prints, so an index never means a different message between commands. An
  * `object_id` matches anywhere in the chain, which is how a message carried over from an earlier
- * run is addressed. `merged` comes from `merge_snapshot_entries`, so removed messages never match.
+ * run is addressed. `merged` comes from `fold_snapshot_chain`, so removed messages never match.
  */
 export function resolve_message_ref(
   target: Manifest,

@@ -32,6 +32,8 @@ export type {
   StorageKeyClass,
 } from '@wisecom/atlas-types';
 
+export type { SnapshotItemPageOptions } from '@wisecom/atlas-types';
+
 export type {
   OutlookApi,
   OutlookBackupOptions,
@@ -43,6 +45,7 @@ export type {
   OutlookSaveOptions,
   OutlookSaveResult,
   OutlookMailboxSummary,
+  OutlookSnapshotItem,
   OutlookSnapshotManifest,
   OutlookSdkSnapshotSummary,
   OutlookReadMessageResult,
@@ -66,6 +69,7 @@ export type {
   OneDriveSdkSaveOptions,
   OneDriveSdkSaveResult,
   OneDriveSdkSnapshotManifest,
+  OneDriveSdkSnapshotItem,
   OneDriveSdkSnapshotSummary,
   OneDriveSdkFileVersion,
   OneDriveSdkPermissionListing,
@@ -125,6 +129,7 @@ export type {
   SharePointSdkSaveOptions,
   SharePointSdkSaveResult,
   SharePointSdkSnapshotManifest,
+  SharePointSdkSnapshotItem,
   SharePointSdkSnapshotSummary,
   SharePointSdkFileVersion,
   SharePointSdkPermissionListing,
