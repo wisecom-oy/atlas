@@ -44,13 +44,27 @@ export interface ParsedMimeMessage {
   readonly meeting_schedule?: MeetingSchedule;
 }
 
+/** How `parse_mime_message` returns the HTML body. */
+export interface MimeParseOptions {
+  /**
+   * Leaves the body's `cid:` links as written, for a caller that also delivers the attachments they
+   * name. By default a link to an image part becomes a `data:` URI, so the body displays on its own.
+   */
+  readonly keep_cid_links?: boolean;
+}
+
 /** Parses RFC 5322 MIME bytes into the fields Atlas needs for restore and display. */
-export async function parse_mime_message(mime: Buffer): Promise<ParsedMimeMessage> {
-  // cid: links are kept so the attachments the body references can be identified, then inlined
-  // as data: URIs below exactly as simpleParser does by default (issue #474).
+export async function parse_mime_message(
+  mime: Buffer,
+  options: MimeParseOptions = {},
+): Promise<ParsedMimeMessage> {
+  // The parser always keeps cid: links, so the attachments the body references can be identified
+  // (issue #474). They are inlined as data: URIs below, as simpleParser does by default.
   const parsed = await parse_with_readable_header_block(mime);
   const from = flatten_addresses(parsed.from)[0];
   const html = typeof parsed.html === 'string' ? parsed.html : undefined;
+  const body_html =
+    html && options.keep_cid_links !== true ? inline_cid_images(html, parsed.attachments) : html;
   const referenced_cids = new Set([...(html ?? '').matchAll(CID_LINK)].map((m) => m[1]!));
   const calendar = await separate_meeting_calendar_parts(mime, parsed);
   const meeting_response = calendar.meeting_part && read_meeting_response(calendar.meeting_part);
@@ -66,7 +80,7 @@ export async function parse_mime_message(mime: Buffer): Promise<ParsedMimeMessag
     ...(parsed.date ? { date: parsed.date.toISOString() } : {}),
     ...(parsed.messageId ? { message_id: parsed.messageId } : {}),
     ...(parsed.text ? { text: parsed.text } : {}),
-    ...(html ? { html: inline_cid_images(html, parsed.attachments) } : {}),
+    ...(body_html ? { html: body_html } : {}),
     headers: flatten_header_lines(parsed),
     attachments: calendar.attachments.map((a) => normalize_attachment(a, referenced_cids)),
     ...(meeting_response ? { meeting_response } : {}),

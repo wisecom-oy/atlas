@@ -9,6 +9,9 @@ export interface AttachmentUpload {
   readonly content_id?: string;
 }
 
+/** How the message body shows an attachment: whether it is inline, and the `cid:` name it has. */
+export type AttachmentBodyLink = Pick<AttachmentUpload, 'is_inline' | 'content_id'>;
+
 export interface UploadSession {
   readonly upload_url: string;
   readonly expiration: string;
@@ -57,12 +60,16 @@ export interface RestoreConnector {
     attachment: AttachmentUpload,
   ): Promise<void>;
 
-  /** Opens an upload session for a large attachment (>=3 MB). */
+  /**
+   * Opens an upload session for a large attachment (>=3 MB). `body_link` gives the attachment its
+   * inline flag and content id; without it the attachment is a listed file.
+   */
   create_upload_session(
     mailbox: MailboxRef,
     message_id: string,
     file_name: string,
     file_size: number,
+    body_link?: AttachmentBodyLink,
   ): Promise<UploadSession>;
 
   /** Uploads a chunk to an active upload session. */
