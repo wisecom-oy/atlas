@@ -16,6 +16,7 @@ export interface OneDriveRestoreOptions
    * email and resolve it in the tenant the restore writes to. Defaults to the source owner.
    */
   readonly target_owner_id?: string;
+  /** Only restore specific files (by file ID or full path). An empty list is refused. */
   readonly file_filter?: string[];
   readonly conflict_behavior?: OneDriveRestoreConflictBehavior;
   /**
