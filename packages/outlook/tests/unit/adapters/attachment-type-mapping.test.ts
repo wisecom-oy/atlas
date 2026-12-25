@@ -96,6 +96,8 @@ describe('map_attachments with unexpected input', () => {
     expect(warn_spy).toHaveBeenCalled();
     const warned = warn_spy.mock.calls.map((c) => c.join(' ')).join('\n');
     expect(warned).toContain('somethingNew');
+    // Issue #1145: a run log carries no attachment names.
+    expect(warned).not.toContain('mystery');
   });
 
   it('marks an unknown type as missing content and keeps the size Graph reported (#1073)', () => {
@@ -120,6 +122,7 @@ describe('map_attachments with unexpected input', () => {
 
     expect(mapped).toHaveLength(1);
     expect(warn_spy).toHaveBeenCalled();
+    expect(warn_spy.mock.calls.flat().join('\n')).not.toContain('budget.xlsx');
   });
 });
 

@@ -2,6 +2,7 @@ import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-lease
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apply_overrides, type Overrides } from '@wisecom/atlas-types/testing/apply-overrides';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   OneDriveConnector,
   OneDriveFileVersionIndex,
@@ -86,6 +87,18 @@ describe('OneDriveVersionRestoreService', () => {
 
   const restore = (options: Parameters<typeof service.restore_onedrive_version>[2]) =>
     service.restore_onedrive_version(TENANT_ID, OWNER_ID, options);
+
+  it('logs a restored version without its path or ID (issue #1145)', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+    given_versions({ file_id: 'file-1', owner_id: OWNER_ID, versions: [version()] });
+
+    await restore({ file_ref: 'file-1', version_id: '1.0' });
+
+    const logged = info.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(logged).toContain('Restored a file version (');
+    expect(logged).not.toMatch(/Report|Documents|file-1/);
+    info.mockRestore();
+  });
 
   it('writes a sibling copy by default and never touches the live file', async () => {
     given_versions({ file_id: 'file-1', owner_id: OWNER_ID, versions: [version()] });

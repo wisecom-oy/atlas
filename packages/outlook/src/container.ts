@@ -52,8 +52,10 @@ export function bind_outlook(container: Container): void {
     );
   }
   container.bind(GraphMailboxConnector).toSelf().inSingletonScope();
+  // Each mailbox it reads runs a request-window timer, so a disposed container must stop them, or
+  // every cross-tenant restore in a long-lived process leaves one behind (issue #1136).
   container
-    .bind(MAILBOX_CONNECTOR_TOKEN)
+    .bind<RateLimitedGraphConnector>(MAILBOX_CONNECTOR_TOKEN)
     .toDynamicValue((ctx) => {
       const inner = ctx.get(GraphMailboxConnector);
       const throttle = ctx.get<ThrottleCoordinator>(THROTTLE_COORDINATOR_TOKEN);
@@ -63,7 +65,8 @@ export function bind_outlook(container: Container): void {
         throttle,
       );
     })
-    .inSingletonScope();
+    .inSingletonScope()
+    .onDeactivation((connector) => connector.shutdown());
 
   container.bind(GraphRestoreConnector).toSelf().inSingletonScope();
   container

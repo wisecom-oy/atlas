@@ -127,7 +127,10 @@ describe('OneDrive restore refused for the whole drive (issue #871)', () => {
       .restore_onedrive('tenant-1', 'owner-1', { snapshot_id: 'snap-1' })
       .catch(() => undefined);
 
-    expect(logger.info).toHaveBeenCalledWith(expect.stringMatching(/^Restored: .*file-1\.docx$/));
+    const logged = vi.mocked(logger.info).mock.calls.map((call) => String(call[0]));
+    expect(logged.filter((line) => /^Restored a file \(/.test(line))).toHaveLength(1);
+    // Issue #1145: a run log carries no file names or drive IDs.
+    expect(logged.join('\n')).not.toMatch(/file-1|drive-1/);
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('OneDrive restore stopped after 1 file(s) restored'),
     );

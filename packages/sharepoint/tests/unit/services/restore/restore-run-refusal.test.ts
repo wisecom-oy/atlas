@@ -129,9 +129,10 @@ describe('SharePoint restore refused for the whole site (issue #871)', () => {
       .restore_sharepoint('tenant-1', 'site-1', { snapshot_id: 'sp-snap-1' })
       .catch(() => undefined);
 
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.stringMatching(/^Restored: .*file-1\.docx \(drive: drive-1\)$/),
-    );
+    const logged = vi.mocked(logger.info).mock.calls.map((call) => String(call[0]));
+    expect(logged.filter((line) => /^Restored a file \(/.test(line))).toHaveLength(1);
+    // Issue #1145: a run log carries no file names or drive IDs.
+    expect(logged.join('\n')).not.toMatch(/file-1|drive-1/);
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('SharePoint restore stopped after 1 file(s) restored'),
     );

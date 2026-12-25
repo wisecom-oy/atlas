@@ -3,6 +3,7 @@ import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/gra
 import type { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { folder_creator_noting_accepted } from '@wisecom/atlas-drive/restore/folder-path';
 import { restore_parent_path } from '@wisecom/atlas-drive/restore/restore-destination';
+import { format_bytes } from '@wisecom/atlas-drive/shared/format-bytes';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   DriveRef,
@@ -79,7 +80,8 @@ export async function restore_onedrive_file_entry(
     }
     const item_id = await upload_content(connector, entry, target, parent_id, read.content);
     target.refusals.record_accepted_write();
-    logger.info(`Restored: ${target_path}/${target.file_name}`);
+    logger.info(`Restored a file (${format_bytes(entry.size_bytes)})`);
+    logger.debug(`Restored file ${entry.file_id}`);
     await apply_restored_file_permissions(sharing, target.drive.drive_id, item_id, entry);
     return { restored: true };
   } catch (err) {
