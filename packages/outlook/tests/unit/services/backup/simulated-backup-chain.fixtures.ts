@@ -45,14 +45,21 @@ export class SimulatedBackupChain {
 
   constructor(private readonly _mailbox: SimulatedMailbox) {}
 
-  /** Runs one backup and returns how it ended: the result, or the error it rejected with. */
-  async backup(options: SyncOptions = {}, gate: RequestGate = () => undefined): Promise<unknown> {
+  /**
+   * Runs one backup and returns how it ended: the result, or the error it rejected with. It reads
+   * `mailbox` instead when one is given, for changes the simulated one cannot make.
+   */
+  async backup(
+    options: SyncOptions = {},
+    gate: RequestGate = () => undefined,
+    mailbox: SimulatedMailbox = this._mailbox,
+  ): Promise<unknown> {
     vi.setSystemTime(Date.now() + RUN_INTERVAL_MS);
     const ctx = { ...this._bucket.ctx, storage: gated_storage(this._bucket.ctx.storage, gate) };
     const factory = { create: async () => ctx } as unknown as TenantContextFactory;
     const service = new MailboxSyncService(
       factory,
-      simulated_mailbox_connector(this._mailbox, gate),
+      simulated_mailbox_connector(mailbox, gate),
       this._manifests,
       new S3MailboxDeltaCursorRepository(),
       stub_owner_leases().leases,

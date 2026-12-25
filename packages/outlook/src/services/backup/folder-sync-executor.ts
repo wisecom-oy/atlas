@@ -33,6 +33,8 @@ export interface FolderSyncResult {
    * captured in full; the delta link MUST NOT be persisted otherwise.
    */
   complete: boolean;
+  /** Whether the round was to list everything the folder holds, not what changed since a link. */
+  read_in_full: boolean;
   stored: number;
   deduplicated: number;
   attachments_stored: number;
@@ -150,17 +152,14 @@ export async function sync_single_folder(params: FolderSyncParams): Promise<Fold
   };
 
   let round = await read_delta_round(reader, params.prev_delta_link);
-  if (
-    is_stale_delta_read({
-      aborted: !round.stored_in_full,
-      prev_delta_link: params.prev_delta_link,
-      folder_processed: state.folder_processed,
-      folder_total: params.folder_total,
-      previous_manifest_entries: params.previous_manifest_entries ?? 0,
-    })
-  ) {
-    round = await read_delta_round(reader, undefined);
-  }
+  const is_stale = is_stale_delta_read({
+    aborted: !round.stored_in_full,
+    prev_delta_link: params.prev_delta_link,
+    folder_processed: state.folder_processed,
+    folder_total: params.folder_total,
+    previous_manifest_entries: params.previous_manifest_entries ?? 0,
+  });
+  if (is_stale) round = await read_delta_round(reader, undefined);
 
   // Set whenever any page or message is skipped; blocks delta-link persistence (issue #23).
   let aborted = !round.stored_in_full;
@@ -168,7 +167,8 @@ export async function sync_single_folder(params: FolderSyncParams): Promise<Fold
   // A connector that never called on_page returned the round's messages instead.
   if (!streamed) aborted = !(await store_folder_page(params, state, round.delta.messages));
 
-  return build_folder_sync_result(state, round.delta, aborted);
+  const read_in_full = !params.prev_delta_link || is_stale || round.delta.delta_reset;
+  return build_folder_sync_result(state, round.delta, { aborted, read_in_full });
 }
 
 /**
@@ -231,7 +231,7 @@ function report_paging_progress(
 function build_folder_sync_result(
   state: FolderSyncState,
   delta: DeltaSyncResult,
-  aborted: boolean,
+  round: { readonly aborted: boolean; readonly read_in_full: boolean },
 ): FolderSyncResult {
   const { stats, message_errors, message_losses } = state;
   return {
@@ -240,7 +240,8 @@ function build_folder_sync_result(
     removed_ids: delta.removed_ids,
     // A message stored without its MIME or attachments is not presented again by a delta link
     // that moved past it, so a failure holds the link back like an interrupt does.
-    complete: !aborted && message_errors.length === 0,
+    complete: !round.aborted && message_errors.length === 0,
+    read_in_full: round.read_in_full,
     stored: stats.stored,
     deduplicated: stats.deduplicated,
     attachments_stored: stats.att_stored,

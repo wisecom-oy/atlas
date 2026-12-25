@@ -5,7 +5,7 @@ import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-
 import { inject, injectable } from 'inversify';
 import type { TenantContextFactory } from '@wisecom/atlas-types';
 import type { HeldOwnerLease, OwnerLeasePort } from '@wisecom/atlas-types';
-import type { MailboxConnector, Manifest, ManifestRepository } from '@wisecom/atlas-types';
+import type { MailboxConnector, ManifestRepository } from '@wisecom/atlas-types';
 import type { MailboxDeltaCursorRepository } from '@wisecom/atlas-types';
 import {
   begin_operation_progress,
@@ -14,9 +14,10 @@ import {
 import type { MailboxSyncRun } from '@/services/backup/mailbox-sync-run';
 import {
   persist_mailbox_run,
+  type MailboxRunCommit,
   type MailboxRunOutcome,
 } from '@/services/backup/mailbox-run-persister';
-import { count_run_objects } from '@/services/backup/run-object-count';
+import { count_run_objects, type RunChain } from '@/services/backup/run-object-count';
 import {
   resolve_mailbox_sync_plan,
   type MailboxSyncPlan,
@@ -30,7 +31,7 @@ import {
   create_mailbox_sync_tally,
   sync_mailbox_folders,
 } from '@/services/backup/mailbox-folder-sync-loop';
-import { build_mailbox_run_manifest } from '@/services/backup/mailbox-run-manifest';
+import { build_compared_run_manifest } from '@/services/backup/mailbox-run-manifest';
 import { build_mailbox_sync_result } from '@/services/backup/mailbox-sync-result';
 import { build_interrupted_result } from '@/services/backup/outlook-interrupted-result';
 import type { BackupUseCase, SyncOptions, SyncResult } from '@wisecom/atlas-types';
@@ -119,8 +120,17 @@ export class MailboxSyncService implements BackupUseCase {
       await sync_mailbox_folders(run, plan.folder_selection.folders, tally);
 
       const interrupted_before_persist = finish_mailbox_folder_progress(run, tally.processed);
-      const manifest = build_mailbox_run_manifest(plan, tally, options);
-      const persisted = await this.persist_run(lease, run, plan, manifest);
+      const chain = this.run_chain(run, plan);
+      const { manifest, uncompared_full_reads } = await build_compared_run_manifest(
+        chain,
+        plan,
+        tally,
+        options,
+      );
+      const persisted = await this.persist_run(lease, chain, plan, {
+        manifest,
+        uncompared_full_reads,
+      });
       const interrupted = announce_mailbox_sync_end(
         run,
         tally.processed,
@@ -143,27 +153,28 @@ export class MailboxSyncService implements BackupUseCase {
    */
   private async persist_run(
     lease: HeldOwnerLease,
-    run: MailboxSyncRun,
+    chain: RunChain,
     plan: MailboxSyncPlan,
-    manifest: Manifest,
+    produced: Pick<MailboxRunCommit, 'manifest' | 'uncompared_full_reads'>,
   ): Promise<MailboxRunOutcome> {
-    const { ctx, owner_id } = run;
     const previous = plan.resume.previous;
-    const object_count = await count_run_objects(
-      {
-        ctx,
-        owner_id,
-        rows: plan.chain_rows.summaries,
-        read_manifest: (c, key) => this._manifests.read_manifest_at(c, key),
-      },
-      manifest,
-      previous,
-    );
-    return persist_mailbox_run({ manifests: this._manifests, cursors: this._cursors }, ctx, lease, {
-      manifest,
+    const object_count = await count_run_objects(chain, produced.manifest, previous);
+    const stores = { manifests: this._manifests, cursors: this._cursors };
+    return persist_mailbox_run(stores, chain.ctx, lease, {
+      ...produced,
       snapshot: plan.snapshot,
       previous,
       object_count,
     });
+  }
+
+  /** The mailbox's snapshots before the run, as the run compares and counts them. */
+  private run_chain({ ctx, owner_id }: MailboxSyncRun, plan: MailboxSyncPlan): RunChain {
+    return {
+      ctx,
+      owner_id,
+      rows: plan.chain_rows.summaries,
+      read_manifest: (c, key) => this._manifests.read_manifest_at(c, key),
+    };
   }
 }

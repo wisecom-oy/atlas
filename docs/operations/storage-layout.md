@@ -132,7 +132,7 @@ The CLI's [tenant profiles](/configuration#tenant-profiles) share one S3 access 
 
 | Prefix | Contents | Notes |
 | --- | --- | --- |
-| `_meta/outlook-cursors/{owner_id}.json` | Delta cursor: one Graph delta link per mail folder | Encrypted, bound to its owner. Overwritten by every run |
+| `_meta/outlook-cursors/{owner_id}.json` | Delta cursor: one Graph delta link per mail folder, and the folders whose [full read](/operations/delta-sync#outlook-full-read-deletions) is still to be compared | Encrypted, bound to its owner. Overwritten by every run |
 | `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`), snapshot summary index (`summary.json`), and one hashed ID set per snapshot (`id-sets/`) | Lets backups and lists read one object, not the full history |
 | `_meta/outlook-manifests/snapshots/{snapshot}` | Pointer from a snapshot ID to its manifest | Direct lookup by snapshot ID |
 | `_meta/outlook-leases/{owner_id}.json` | Owner lease | See [Owner leases](#owner-leases) |

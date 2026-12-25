@@ -563,7 +563,7 @@ The copied checkpoints are never sent to Microsoft Graph, because Outlook folder
 | `atlas outlook backup --full` | Reads neither the cursor nor the latest manifest. Every selected folder is read in full, and the cursor is replaced with the checkpoints of the folders that finished. Also recovers from an unreadable cursor | Yes |
 | Delete `_meta/outlook-cursors/{owner_id}.json` | The next run resumes from the checkpoints in the mailbox's latest manifest. Changes since that snapshot are fetched again and deduplicate. A full read happens only when the mailbox has no manifest, or its manifest predates immutable IDs | No, when a manifest written after the copy carries them, which is the usual case |
 
-A `--full` run costs what a first backup costs in Microsoft Graph requests and time, but storage barely grows. See [What a full backup costs](/operations/delta-sync#what-a-full-run-costs). A full read records no removals, so a message deleted since the previous run stays restorable from older snapshots in the chain. See [Deleted and moved messages](/operations/delta-sync#deleted-and-moved-messages-outlook).
+A `--full` run costs what a first backup costs in Microsoft Graph requests and time, but storage barely grows. See [What a full backup costs](/operations/delta-sync#what-a-full-run-costs). The run also records messages deleted since the previous run, so the new snapshot no longer holds them. They stay restorable from older snapshots. See [Deletions found by a full read](/operations/delta-sync#outlook-full-read-deletions).
 
 ::: warning Do not combine `--full` with `--folder`
 `--full` starts the new cursor empty. With `--folder`, it holds checkpoints only for the selected folders, and the next unfiltered run reads every other folder in full.

@@ -34,6 +34,7 @@ export function failed_folder_result(
     removed_ids: [],
     delta_link: '',
     complete: false,
+    read_in_full: false,
     stored: 0,
     deduplicated: 0,
     attachments_stored: 0,

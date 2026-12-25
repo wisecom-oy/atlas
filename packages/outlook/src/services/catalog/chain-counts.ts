@@ -251,8 +251,9 @@ async function placed_sets_of_chain(
   return placed;
 }
 
-async function read_manifest_or_undefined(
-  read: IdSetRead,
+/** Reads one manifest of the chain; undefined when it is damaged. */
+export async function read_manifest_or_undefined(
+  read: Pick<IdSetRead, 'ctx' | 'read_manifest'>,
   key: string,
 ): Promise<Manifest | undefined> {
   try {
