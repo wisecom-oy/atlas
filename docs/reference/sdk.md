@@ -2029,7 +2029,7 @@ for (const key of status.unreadableKeys ?? []) {
 
 | Call                                                 | What it does                                                                                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listSnapshots`, `listMailboxes`, `listFileVersions` | Rejects with `UnreadableObjectsError`. `unreadable_keys` names the damaged objects, `partial_result` holds everything readable, in the call's camelCase shape      |
+| `listSnapshots`, `listMailboxes`, `listFileVersions` | Rejects with `UnreadableObjectsError`. `unreadable_keys` names the damaged objects, `partial_result` holds everything readable, in the call's camelCase shape. It is not enumerable, so logging or serialising the error leaves the rows out |
 | Calendar, Contacts, and Teams `getSnapshot`          | Rejects with `UnreadableObjectsError` naming the key only when the requested manifest or index is damaged                                                         |
 | Calendar and Contacts `getStats`                     | Rejects with `UnreadableObjectsError` naming the newest manifest, or a manifest without a summary row, when it is damaged. Rejects with `NotFoundError` when the newest manifest is removed while it reads |
 | `checkStatus`, `checkMailboxStatus`                  | Resolves. `unreadableKeys` names the damaged manifests, and `lastSnapshotId` is the newest readable one                                                          |
