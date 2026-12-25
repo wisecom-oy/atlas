@@ -62,7 +62,7 @@ A prune runs under the [owner lease](/reference/cli#run-leases), like `delete`. 
 3. **Remove what belonged to them.** Run version indexes and manifest entry parts of every snapshot older than the cut-off whose manifest is gone.
 4. **Sweep content.** Every version of every content object that no remaining manifest or version index references is deleted.
 
-Each step leaves a bucket where every kept snapshot restores. Until step 1 lands nothing has changed. After it, the older manifests are redundant: every kept snapshot already finds their contents in the baseline. A process that stops at any point, by a crash, a lost connection, or a cancelled `signal`, leaves a state the next run continues from. The next run folds the same chain into the same baseline, finds it already stored, skips step 1, and finishes the rest. The final bucket is the same as after an uninterrupted run.
+Each step leaves a bucket where every kept snapshot restores. Until step 1 lands nothing has changed. After it, the older manifests are redundant: every kept snapshot already finds their contents in the baseline, which records that it needs no older snapshot. Removing them therefore never shows as a missing snapshot. A process that stops at any point, by a crash, a lost connection, or a cancelled `signal`, leaves a state the next run continues from. The next run folds the same chain into the same baseline, finds it already stored, skips step 1, and finishes the rest. The final bucket is the same as after an uninterrupted run.
 
 ## What is removed
 
@@ -94,6 +94,7 @@ The baseline is written with the Object Lock retention its snapshot was original
 | Situation | What the prune does |
 | --- | --- |
 | A manifest of the owner cannot be read | Refuses with `UnreadableObjectsError` (exit `9`) before writing anything |
+| An older snapshot was [already missing](/troubleshooting#an-older-snapshot-is-missing) | Prunes, and the baseline keeps naming the missing snapshot. Snapshots built on it stay refused until a full backup |
 | The owner has quarantined manifests or version indexes | Removes old snapshots, sweeps no content, reports `quarantined_objects` |
 | A version index cannot be read | Removes old snapshots, sweeps no content, reports `unreadable_objects` |
 | A Teams channel shard or read checkpoint cannot be read, or was written by a newer release | Removes old snapshots, sweeps no content, reports `unreadable_objects` |

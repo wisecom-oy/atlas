@@ -79,7 +79,7 @@ What each code covers:
 **Storage capacity.** Exit `13` is for explicit S3 capacity refusals, including a `403 QuotaExceeded`. Atlas does not retry these requests. A backup covering multiple owners stops starting new owners and reports those it did not attempt. See [Storage full or over quota](/troubleshooting#storage-full-or-over-quota) for backend-specific recovery.
 
 - **`1`** also covers a command-reported failure without a typed exception: a failed verification, `storage-check` reporting an unready bucket, and `config validate` reporting a failed probe. It also covers a command that stopped before it finished, with nothing left that could complete it. Atlas prints `Atlas stopped before the command finished` and exits `1` rather than `0`, because work not yet committed was not saved. Rerun it and report the message, since it is an Atlas defect. A Microsoft Graph request whose TLS certificate did not verify also exits `1` on its first attempt, since retrying meets the same certificate; see [TLS certificate did not verify](/troubleshooting#tls-certificate-did-not-verify). `ATLAS_WRITE_REFUSED` means Atlas refused to store a manifest, index, or cursor it built; see [Refused and unconfirmed metadata writes](/troubleshooting#refused-and-unconfirmed-metadata-writes).
-- **`2`** covers item errors, skipped files, integrity failures, a soft interrupt (first Ctrl+C), a `--folder`, `--file-filter`, `--event`, or `--contact` value that matched nothing while others matched, an `onedrive backup --folder` path that matches no folder, a `keys rewrap` that left a tenant under the old passphrase, and a `keys purge-old-wrappers` that left an old wrapper. `ATLAS_LISTING_INCOMPLETE` means a listing of calendars, contact folders, mail folders, or teams held fewer items than Microsoft Graph counted, or a calendar listing left out the mailbox's default calendar; the backup stopped before it read or wrote anything, see [Unit listings that end early](/operations/reliability#unit-listings). Per-item failures already reported as partial stay `2`, and their messages are not reclassified.
+- **`2`** covers item errors, skipped files, integrity failures, a soft interrupt (first Ctrl+C), a `--folder`, `--file-filter`, `--event`, or `--contact` value that matched nothing while others matched, an `onedrive backup --folder` path that matches no folder, a restore or save that went on without a missing snapshot (`--allow-incomplete`), a `keys rewrap` that left a tenant under the old passphrase, and a `keys purge-old-wrappers` that left an old wrapper. `ATLAS_LISTING_INCOMPLETE` means a listing of calendars, contact folders, mail folders, or teams held fewer items than Microsoft Graph counted, or a calendar listing left out the mailbox's default calendar; the backup stopped before it read or wrote anything, see [Unit listings that end early](/operations/reliability#unit-listings). Per-item failures already reported as partial stay `2`, and their messages are not reclassified.
 - **`3`** means Microsoft Graph kept answering `408`, `429`, `500`, `502`, `503`, `504`, `509`, a `200` whose JSON body did not parse, or a network error through the retry budget, or the command met an unwrapped transient status or recognized network error. A backup stops at the first call that spends its budget while Microsoft Graph answers nothing else for the same owner either, after writing the snapshot of what it finished, even when that call was reading a folder, drive, or channel. When Microsoft Graph does answer, [only the item failed](/operations/reliability#one-failing-item) and the backup exits `2`. A restore or save does not stop: the item whose call spent its budget fails with this error on its error line, and the command exits `2`. A `2` from a restore or save can therefore also be a Microsoft 365 incident. For `ATLAS_GRAPH_UNAVAILABLE`, check Microsoft 365 service health first. A Graph token request that Microsoft Entra ID leaves unanswered, or answers with `408`, `429`, a `5xx`, or `temporarily_unavailable`, is retried the same way and also ends in `ATLAS_GRAPH_UNAVAILABLE`. After a `429` or `5xx`, token attempts are at least 60 s apart. A timeout does not prove a write was never committed, so inspect partial work before repeating a restore. `ATLAS_STORAGE_UNAVAILABLE` means the S3 endpoint never answered: the connection was refused or did not open within `ATLAS_S3_CONNECTION_TIMEOUT_MS`, or a request's socket stayed silent past `ATLAS_S3_IDLE_TIMEOUT_MS`, on each of `ATLAS_S3_MAX_ATTEMPTS` attempts. See [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries).
 - **`4`** also covers an unwrapped HTTP `401` or `403`. Atlas repeats a Graph `401` once with a newly issued token first, so only a `401` that survives a new token exits `4`. A Graph token request that Microsoft Entra ID refuses also exits `4` with `ATLAS_AUTH_DENIED`: a wrong or expired client secret, an unknown client ID, or a tenant that does not exist. Entra's answer, including its AADSTS code, is printed as the cause. See [AADSTS error codes](/troubleshooting#aadsts-error-codes). `ATLAS_ACCESS_REFUSED` means Graph refused one site, drive, or mailbox and Atlas did not attribute it to a missing grant, as with a SharePoint Embedded container, a mailbox an Exchange application access policy leaves out, or a locked or archived site. Retrying returns the same answer: leave a container out of the run, and check the per-site grant of an ordinary site. See [SharePoint: site refused while the root site is readable](/troubleshooting#sharepoint-site-refused-while-the-root-site-is-readable), [One mailbox or OneDrive refused](/troubleshooting#mailbox-or-onedrive-refused), and [Site or OneDrive locked or archived](/troubleshooting#site-or-onedrive-locked).
 - **`5`**: never pad the passphrase or delete the wrapped key. If the passphrase is correct, investigate possible corruption.
@@ -384,6 +384,7 @@ atlas outlook verify -m user@example.com -s <snapshot-id> --fast
 | `--fast`                      | Existence checks only (a `HeadObject` per referenced object). No download, decryption, or hashing.        |
 
 - **What is checked.** Verification reads the snapshot's merged manifest chain, the same view `restore` uses: the target manifest and every older manifest for the mailbox, deduplicated newest first. Every referenced object, including message bodies and attachments, is downloaded, decrypted, re-hashed with SHA-256, and compared with the manifest checksum. AES-256-GCM authentication rejects tampered ciphertext during decryption.
+- **Missing snapshots.** When an older snapshot this one was built on is gone, verification is refused with exit `9` and names it. See [Missing snapshots](#missing-snapshots).
 - **Older damage propagates.** A corrupt or missing object from an older run fails verification of every later snapshot that still references it.
 - **Ownership first.** Before any object is read, Atlas checks that the snapshot belongs to `-m`. An object ID is compared directly. An address is compared as typed, which matches snapshots v5 wrote under the address, and is otherwise looked up through Graph. A snapshot owned by another mailbox, or a missing snapshot, exits `7` and verifies nothing.
 - **Unverifiable entries.** An entry whose content was never stored, such as a large attachment skipped by a backup before v2.1.0, is reported as **unverifiable** and fails the run, because a restore cannot reproduce it. An empty attachment passes. See [Attachments without a stored object](#attachments-without-a-stored-object).
@@ -429,6 +430,7 @@ atlas outlook restore -m user@example.com -T other@example.com -f Inbox
 | `-t, --tenant <id>`           | Override the tenant ID from config                                           |
 | `--target-profile <name>`     | Tenant profile for the writes. Requires `-T`                                 |
 | `--include-recoverable-items` | Also include hard-deleted and hold-retained mail (excluded by default)       |
+| `--allow-incomplete`          | Go on without older snapshots that are missing, and exit `2`. See [Missing snapshots](#missing-snapshots) |
 
 The restore takes the mailbox's [owner lease](#run-leases), so it exits `12` while a backup, deletion, quarantine, or another restore of that mailbox runs.
 
@@ -595,6 +597,7 @@ atlas outlook save -m user@example.com --start-date 2026-01-01 --end-date 2026-0
 | `-y, --yes`                   | Overwrite an existing output file without asking                       |
 | `-t, --tenant <id>`           | Override the tenant ID from config                                     |
 | `--include-recoverable-items` | Also include hard-deleted and hold-retained mail (excluded by default) |
+| `--allow-incomplete`          | Go on without older snapshots that are missing, and exit `2`. See [Missing snapshots](#missing-snapshots) |
 
 The archive mirrors the Outlook folder hierarchy:
 
@@ -763,6 +766,20 @@ The purge sweeps the whole bucket rather than a fixed list of prefixes: Outlook,
 - Objects under Object Lock retention stay until retention ends and are reported as retained. See [Erasure](/security#erasure).
 - The purge streams the version listing and deletes up to 1,000 versions per `DeleteObjects` request, 4 requests at a time, so it holds about 6,000 version entries whatever the bucket size. Owner deletes work the same way. A backend without `DeleteObjects` falls back to one delete per version. See [Bulk deletes](/self-hosting/storage#bulk-deletes).
 
+## Missing snapshots
+
+An Outlook, OneDrive, or SharePoint snapshot holds one run's changes and records which snapshot it was built on. When the manifest of an older snapshot is gone, for example because a lifecycle rule expired it, `restore`, `save`, and `verify` refuse every snapshot built on it. They name the missing snapshot and exit `9`. So does `outlook read` with a full message ID. An `outlook restore -m` or `save -m` checks the snapshots in its date range.
+
+```bash
+atlas onedrive restore -o user@example.com -s <snapshot-id> --allow-incomplete
+```
+
+- **`--allow-incomplete`** restores or saves what the remaining snapshots hold. It names each missing snapshot, says that the result is incomplete, and exits `2`. Items only the missing snapshot recorded are left out. Items it recorded as deleted or changed come back in an older state. A damaged manifest is still refused.
+- **The next backup closes the gap.** It reads everything in full, warns why, and writes a snapshot that needs no older one. A run limited with `--folder`, or one that leaves out Junk Email or Recoverable Items that earlier runs captured, cannot do that. It warns, and the snapshot it writes is still refused.
+- **Older snapshots cannot be checked.** Atlas 7.6.1 and earlier did not record what a snapshot was built on. Those snapshots restore as before with the same exit codes, and `verify` prints one line saying that they were not checked for missing ones. A `backup --full` writes a snapshot that can be checked.
+
+See [A missing older snapshot](/troubleshooting#an-older-snapshot-is-missing) for causes and recovery.
+
 ## Damaged manifests and version indexes
 
 Move one damaged snapshot manifest, Teams snapshot index, or OneDrive or SharePoint version index out of the way, so later runs stop reporting it.
@@ -812,8 +829,8 @@ For Outlook, OneDrive, SharePoint, Contacts, and Calendar, `status`, `list -m`, 
 
 | Quarantined object                     | Effect                                                                                                                                         | Follow-up                                                                                                       |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Outlook manifest                       | That run's changes drop out of every later point in time, because each manifest holds only its own run's changes. The command warns             | Run one `backup --full`, so the newest snapshot holds every current item again                                  |
-| OneDrive or SharePoint manifest        | Same as Outlook                                                                                                                                | `backup --full` when newer snapshots exist. If the newest was quarantined, the next backup reads in full by itself and warns |
+| Outlook manifest                       | Later snapshots are built on it, so restoring them is refused with exit `9`. Later snapshots written by 7.6.1 or earlier restore without that run's changes. The command warns             | The next backup reads in full by itself when the later snapshots record what they were built on. Otherwise run one `backup --full` |
+| OneDrive or SharePoint manifest        | Same as Outlook                                                                                                                                | Same as Outlook. If the newest was quarantined, the next backup always reads in full by itself and warns |
 | Contacts or Calendar manifest          | Only that snapshot is lost; each snapshot is complete on its own. The mailbox's delta cursor is removed too                                     | None. The next backup reads every folder or calendar in full                                                    |
 | Teams snapshot index                   | The next backup compares against the newest readable index. A channel whose cursor pointed at the quarantined index's shard is read in full     | None. Channels unchanged since the older index resume                                                          |
 | OneDrive or SharePoint version index   | That run's versions leave `list-versions`, and `restore-version --before` can then pick an older version of those files. The command warns     | Check `list-versions` before a rollback                                                                         |
@@ -1102,6 +1119,7 @@ atlas onedrive restore -o user@example.com -s od-snap-123 --file-filter "/Docume
 | `--in-place`               | Restore to the original paths instead of a restore root                       |
 | `--name <filename>`        | Rename the restored file. Rejected unless exactly one file matches.           |
 | `--file-filter <paths...>` | Restore only specific files, by ID or path                                    |
+| `--allow-incomplete`       | Go on without older snapshots that are missing, and exit `2`. See [Missing snapshots](#missing-snapshots) |
 | `-c, --conflict <mode>`    | File conflict policy: `replace`, `rename`, or `fail` (default: `rename`)      |
 | `--restore-permissions`    | Reapply captured grants and recreate sharing links (default: off)             |
 | `-t, --tenant <id>`        | Override the tenant ID from config                                            |
@@ -1137,6 +1155,7 @@ atlas onedrive save -o user@example.com -s od-snap-123 --skip-verify
 | `-o, --owner <id>`         | User email or Entra object ID (required)       |
 | `-s, --snapshot <id>`      | OneDrive snapshot ID (required)                |
 | `--file-filter <paths...>` | Save only specific files, by ID or path        |
+| `--allow-incomplete`       | Go on without older snapshots that are missing, and exit `2`. See [Missing snapshots](#missing-snapshots) |
 | `--output <path>`          | Output zip file path (default: auto-generated) |
 | `--output-mode <octal>`    | Permissions of the archive, such as `640` (default: `600`, owner only) |
 | `-y, --yes`                | Overwrite an existing output without asking    |
@@ -1457,6 +1476,7 @@ atlas sharepoint restore --site https://contoso.sharepoint.com/sites/Engineering
 | `--in-place`                | Restore to the original paths instead of a restore root                       |
 | `--name <filename>`         | Rename the restored file. Rejected unless exactly one file matches.           |
 | `--file-filter <paths...>`  | Restore only specific files, by ID or path                                    |
+| `--allow-incomplete`        | Go on without older snapshots that are missing, and exit `2`. See [Missing snapshots](#missing-snapshots) |
 | `-c, --conflict <mode>`     | File conflict policy: `replace`, `rename`, or `fail` (default: `rename`)      |
 | `--restore-permissions`     | Reapply captured grants and recreate sharing links (default: off)             |
 | `-t, --tenant <id>`         | Override the tenant ID from config                                            |
@@ -1484,6 +1504,7 @@ atlas sharepoint save --site https://contoso.sharepoint.com/sites/Engineering -s
 | `--site <url-or-id>`       | SharePoint site URL or Graph site ID (required) |
 | `-s, --snapshot <id>`      | SharePoint snapshot ID (required)               |
 | `--file-filter <paths...>` | Save only specific files, by ID or path         |
+| `--allow-incomplete`       | Go on without older snapshots that are missing, and exit `2`. See [Missing snapshots](#missing-snapshots) |
 | `--output <path>`          | Output zip file path (default: auto-generated)  |
 | `--output-mode <octal>`    | Permissions of the archive, such as `640` (default: `600`, owner only) |
 | `-y, --yes`                | Overwrite an existing output without asking     |

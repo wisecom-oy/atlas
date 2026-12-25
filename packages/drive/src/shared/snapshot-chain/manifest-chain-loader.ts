@@ -1,5 +1,8 @@
 import type {
+  ChainReadOptions,
+  ChainReadReport,
   ReadableSnapshotSummaries,
+  SnapshotChainLink,
   SnapshotSummary,
   TenantContext,
 } from '@wisecom/atlas-types';
@@ -8,6 +11,7 @@ import {
   select_older_snapshots,
   visit_chain_manifests,
 } from '@wisecom/atlas-core/services/shared/snapshot-manifests/chain-manifest-reads';
+import { SnapshotChainCheck } from '@wisecom/atlas-core/services/shared/snapshot-manifests/snapshot-chain-check';
 
 /**
  * Manifest lookups for one owning segment. The two providers name the listing after what they own
@@ -32,7 +36,7 @@ export interface DriveManifestLookup<TManifest> {
 }
 
 /** What chain selection needs from a drive manifest. */
-export interface DriveChainLink {
+export interface DriveChainLink extends SnapshotChainLink {
   readonly snapshot_id: string;
   readonly created_at: Date;
 }
@@ -43,6 +47,8 @@ export interface DriveManifestChain<TManifest> {
   readonly target: TManifest;
   /** Damaged manifests newer than the target, which its chain never reads (issue #631). */
   readonly unreadable_keys: string[];
+  /** Snapshots the chain went on without, and whether it could be checked for them. */
+  readonly chain_report: ChainReadReport;
 }
 
 /**
@@ -58,7 +64,8 @@ export interface DriveManifestChain<TManifest> {
  * or before the target, or one whose key carries no epoch, may hold the newest state of some file
  * or the tombstone hiding a deleted one, so the chain is refused with its key named rather than
  * answered with older data (issue #631). A listed older manifest that is gone by the time it is
- * read is refused the same way (issue #714).
+ * read is refused the same way (issue #714), and so is a chain that builds on a snapshot whose
+ * manifest is no longer listed, unless `options` allows an incomplete result (issue #1217).
  */
 export async function visit_drive_manifest_chain<TManifest extends DriveChainLink>(
   manifests: DriveManifestLookup<TManifest>,
@@ -66,6 +73,7 @@ export async function visit_drive_manifest_chain<TManifest extends DriveChainLin
   owner_id: string,
   snapshot_id: string,
   visit: (manifest: TManifest) => void,
+  options: ChainReadOptions = {},
 ): Promise<DriveManifestChain<TManifest>> {
   const target = await manifests.find_by_snapshot(ctx, owner_id, snapshot_id);
   if (!target) {
@@ -77,14 +85,20 @@ export async function visit_drive_manifest_chain<TManifest extends DriveChainLin
   const needed = listing.unreadable_keys.filter((key) => !is_newer_than(key, target_time));
   if (needed.length > 0) throw chain_refusal(manifests.workload, snapshot_id, needed);
 
-  visit(target);
+  const check = new SnapshotChainCheck(listing);
+  const check_and_visit = (manifest: TManifest): void => {
+    check.add(manifest);
+    visit(manifest);
+  };
+  check_and_visit(target);
   const { refused_keys } = await visit_chain_manifests(
     select_older_snapshots(listing.summaries, target),
     (key) => manifests.read_manifest_at(ctx, key),
-    visit,
+    check_and_visit,
   );
   if (refused_keys.length > 0) throw chain_refusal(manifests.workload, snapshot_id, refused_keys);
-  return { target, unreadable_keys: listing.unreadable_keys };
+  const chain_report = check.settle({ workload: manifests.workload, snapshot_id }, options);
+  return { target, unreadable_keys: listing.unreadable_keys, chain_report };
 }
 
 /** The error a chain that needs damaged manifests is refused with. */

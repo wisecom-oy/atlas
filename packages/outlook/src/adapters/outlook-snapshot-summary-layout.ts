@@ -11,6 +11,7 @@ import {
 import {
   optional_string,
   stored_count,
+  summary_link,
   type SnapshotSummaryLayout,
 } from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-layout';
 import {
@@ -92,6 +93,7 @@ export function summarize_outlook_manifest(
     mailbox_purpose: manifest.mailbox_purpose,
     total_objects: manifest.total_objects,
     removed_count: manifest.removed_object_ids?.length ?? 0,
+    ...summary_link(manifest.builds_on),
     ...(object_lock ? { object_lock } : {}),
     aggregates: build_outlook_aggregates(manifest),
   };

@@ -74,23 +74,26 @@ export class SaveService implements SaveUseCase {
       }
       const ctx = await this._tenant_factory.create_readonly(tenant_id);
       try {
-        const { owner_id, entries, recorded_folders } = await resolve_snapshot_entries(
+        const selected = await resolve_snapshot_entries(
           ctx,
           this._manifests,
           this._connector,
           { tenant_id, snapshot_id },
           options,
         );
+        const { owner_id, entries, recorded_folders, chain_report } = selected;
         if (entries.length === 0) {
           logger.warn('No entries to save');
-          return await this.finish_empty_result(snapshot_id, options, target);
+          const empty = await this.finish_empty_result(snapshot_id, options, target);
+          return { ...empty, ...chain_report };
         }
 
-        return await this.save_batch(
+        const saved = await this.save_batch(
           { ctx, tenant_id, owner_id, snapshot_id, options, target, output_path },
           entries,
           recorded_folders,
         );
+        return { ...saved, ...chain_report };
       } finally {
         ctx.destroy();
       }
@@ -131,6 +134,7 @@ export class SaveService implements SaveUseCase {
           snapshot_count,
           entries: filtered,
           recorded_folders,
+          chain_report,
         } = await resolve_mailbox_entries(
           ctx,
           this._manifests,
@@ -144,16 +148,18 @@ export class SaveService implements SaveUseCase {
         }
         if (filtered.length === 0) {
           logger.warn('No entries to save after filtering');
-          return await this.finish_empty_result('mailbox', options, target);
+          const empty = await this.finish_empty_result('mailbox', options, target);
+          return { ...empty, ...chain_report };
         }
 
         logger.info(`Aggregated ${snapshot_count} snapshots -- ${filtered.length} unique messages`);
 
-        return await this.save_batch(
+        const saved = await this.save_batch(
           { ctx, tenant_id, owner_id, snapshot_id: 'mailbox', options, target, output_path },
           filtered,
           recorded_folders,
         );
+        return { ...saved, ...chain_report };
       } finally {
         ctx.destroy();
       }

@@ -2,8 +2,9 @@ import type { Writable } from 'node:stream';
 import type { OperationCost } from '@/domain/graph/cost';
 import type { TransferProgressReporter } from '@/ports/shared/transfer-progress.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
+import type { ChainReadOptions, ChainReadReport } from '@/ports/shared/chain-read.port';
 
-export interface SaveOptions extends OperationControlOptions {
+export interface SaveOptions extends OperationControlOptions, ChainReadOptions {
   readonly folder_name?: string;
   readonly message_ref?: string;
   readonly start_date?: Date;
@@ -35,7 +36,7 @@ export interface SaveOptions extends OperationControlOptions {
   ) => TransferProgressReporter;
 }
 
-export interface SaveResult {
+export interface SaveResult extends ChainReadReport {
   readonly snapshot_id: string;
   readonly saved_count: number;
   readonly attachment_count: number;

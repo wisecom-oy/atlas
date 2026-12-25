@@ -119,6 +119,17 @@ export function with_file_filter(command: Command, verb: string): Command {
   return command.option('--file-filter <paths...>', `only ${verb} specific files (by ID or path)`);
 }
 
+/**
+ * `--allow-incomplete`: go on without older snapshots whose manifests are missing. Off by default,
+ * so a result with items left out is never taken for a complete one (issue #1217).
+ */
+export function with_allow_incomplete(command: Command, verb: string): Command {
+  return command.option(
+    '--allow-incomplete',
+    `${verb} what is left when older snapshots this one builds on are missing (exits 2)`,
+  );
+}
+
 /** `-f, --folder`: one folder name, the arity every Outlook command now shares. */
 export function with_folder(command: Command, description: string): Command {
   return command.option('-f, --folder <name>', description);

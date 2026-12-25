@@ -5,6 +5,7 @@ import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
 import type { RestoreUseCase, RestoreResult, RestoreOptions } from '@wisecom/atlas-types';
 import { RESTORE_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core';
+import { is_missing_snapshots, report_missing_snapshots } from '@/command-chain-gap';
 import { report_run_outcome } from '@/command-run-outcome';
 import { run_interruptible } from '@/adapters/interruptible-run';
 import type { InterruptGate } from '@/adapters/interrupt-gate';
@@ -36,6 +37,7 @@ export interface OutlookRestoreOptions {
   startDate?: string;
   endDate?: string;
   includeRecoverableItems?: boolean;
+  allowIncomplete?: boolean;
 }
 
 const RESTORE_INTERRUPT_MESSAGE = 'Stopping after the current message; the restore will be partial';
@@ -138,6 +140,7 @@ async function execute_snapshot_restore(
     // The service applies the Recoverable Items policy in snapshot mode too, so dropping the flag
     // here turned `-s <id> --message <n> --include-recoverable-items` into "No entries" (#691).
     ...(options.includeRecoverableItems && { include_recoverable_items: true }),
+    ...(options.allowIncomplete && { allow_incomplete: true }),
     ...(options.target && { target_mailbox: options.target }),
     ...(options.destination !== undefined && { destination: options.destination }),
     create_progress: create_transfer_progress('restored'),
@@ -171,6 +174,7 @@ async function execute_mailbox_restore(
   const restore_options: RestoreOptions = {
     ...(options.folder && { folder_name: options.folder }),
     ...(options.includeRecoverableItems && { include_recoverable_items: true }),
+    ...(options.allowIncomplete && { allow_incomplete: true }),
     ...(start_date && { start_date }),
     ...(end_date && { end_date }),
     ...(options.target && { target_mailbox: options.target }),
@@ -201,7 +205,10 @@ function with_gate(options: RestoreOptions, gate: InterruptGate): RestoreOptions
  */
 async function report_restore_result(result: RestoreResult): Promise<void> {
   const clean =
-    result.errors.length === 0 && result.verification_warnings.length === 0 && !result.interrupted;
+    result.errors.length === 0 &&
+    result.verification_warnings.length === 0 &&
+    !result.interrupted &&
+    !is_missing_snapshots(result);
   if (clean) {
     const entries: SummaryEntry[] = [
       { label: 'messages restored', value: result.restored_count, color: 'green' },
@@ -233,4 +240,5 @@ async function report_restore_result(result: RestoreResult): Promise<void> {
     },
     'message',
   );
+  report_missing_snapshots(result);
 }

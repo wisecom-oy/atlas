@@ -1,5 +1,10 @@
 import type { Container } from 'inversify';
 import { Box } from 'ink';
+import {
+  is_missing_snapshots,
+  note_unverified_chain,
+  report_missing_snapshots,
+} from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
@@ -72,6 +77,7 @@ export interface OneDriveRestoreCommandOptions extends OneDriveTenantOptions {
   inPlace?: boolean;
   name?: string;
   restorePermissions?: boolean;
+  allowIncomplete?: boolean;
 }
 
 export interface OneDriveVerifyOptions extends OneDriveTenantOptions {
@@ -87,6 +93,7 @@ export interface OneDriveSaveCommandOptions extends OneDriveTenantOptions {
   output?: string;
   outputMode?: number;
   skipVerify?: boolean;
+  allowIncomplete?: boolean;
   yes?: boolean;
 }
 
@@ -221,6 +228,7 @@ export async function execute_onedrive_restore(
         ...(options.inPlace === true ? { in_place: true } : {}),
         ...(options.name ? { rename_to: options.name } : {}),
         ...(options.restorePermissions === true ? { restore_permissions: true } : {}),
+        ...(options.allowIncomplete === true ? { allow_incomplete: true } : {}),
         should_interrupt: gate.should_interrupt,
         abort_signal: gate.abort_signal,
       }),
@@ -248,6 +256,7 @@ export async function execute_onedrive_save(
     ...(options.output ? { output_path: options.output } : {}),
     ...(options.outputMode === undefined ? {} : { output_mode: options.outputMode }),
     ...(options.skipVerify ? { skip_integrity_check: true } : {}),
+    ...(options.allowIncomplete === true ? { allow_incomplete: true } : {}),
   });
 
   await render_static_view(
@@ -264,6 +273,7 @@ export async function execute_onedrive_save(
   report_skipped_items(result.files_skipped, 'File');
   report_unreadable_keys(result.unreadable_keys);
   report_unmatched_file_filters(result.unmatched_file_filters);
+  report_missing_snapshots(result);
   if (result.integrity_failures.length > 0)
     logger.warn(`Integrity failures: ${result.integrity_failures.length}`);
   if (result.errors.length > 0) {
@@ -272,7 +282,9 @@ export async function execute_onedrive_save(
     process.exitCode = EXIT_PARTIAL;
   } else {
     const size_mb = (result.total_bytes / (1024 * 1024)).toFixed(1);
-    logger.success(`Saved to ${result.output_path} (${size_mb} MB)`);
+    const saved = `Saved to ${result.output_path} (${size_mb} MB)`;
+    if (is_missing_snapshots(result)) logger.warn(saved);
+    else logger.success(saved);
   }
 }
 
@@ -292,6 +304,7 @@ export async function execute_onedrive_verify(
 
   await render_static_view(<Banner title={banner_title('onedrive', 'Verify')} />);
   report_unreadable_keys(result.unreadable_keys);
+  note_unverified_chain(result);
   if (result.failed_file_ids.length === 0 && result.index_issues.length === 0) {
     logger.success(`All ${result.total_checked} entries passed verification`);
     return;

@@ -9,6 +9,7 @@ import {
   finish_operation_progress,
 } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import type {
+  ChainReadReport,
   ReadableVersionIndexListing,
   TenantContext,
   TenantContextFactory,
@@ -25,7 +26,7 @@ import {
 } from '@/shared/snapshot-chain/manifest-chain';
 
 /** Both providers declare this shape; the shared flow builds it once. */
-export interface DriveVerificationResult {
+export interface DriveVerificationResult extends Pick<ChainReadReport, 'chain_unverified'> {
   readonly snapshot_id: string;
   readonly total_checked: number;
   readonly passed: number;
@@ -85,12 +86,8 @@ export async function verify_drive_snapshot<TManifest extends DriveChainManifest
     // The chain, not the single manifest: a snapshot inherits every file that last changed in an
     // earlier run, and verifying only the target would report those as checked when they were
     // never looked at (issue #173).
-    const { manifest, entries, unreadable_keys } = await load_drive_chain_entries(
-      deps.manifests,
-      ctx,
-      owner_id,
-      snapshot_id,
-    );
+    const chain = await load_drive_chain_entries(deps.manifests, ctx, owner_id, snapshot_id);
+    const { manifest, entries, unreadable_keys } = chain;
     // One read of the owning segment's merged version index instead of one lookup per entry: the
     // index is a handful of per-run objects since issue #161.
     const index_listing = await deps.list_indexes(ctx, manifest);
@@ -103,10 +100,11 @@ export async function verify_drive_snapshot<TManifest extends DriveChainManifest
       entries.length,
       tally.processed < entries.length,
     );
-    return with_unreadable_keys(build_verification_result(snapshot_id, tally, interrupted), [
-      ...unreadable_keys,
-      ...index_listing.unreadable_keys,
-    ]);
+    const result = {
+      ...build_verification_result(snapshot_id, tally, interrupted),
+      ...chain.chain_report,
+    };
+    return with_unreadable_keys(result, [...unreadable_keys, ...index_listing.unreadable_keys]);
   } finally {
     ctx.destroy();
   }

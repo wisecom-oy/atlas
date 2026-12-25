@@ -35,6 +35,7 @@ export function failed_folder_result(
     delta_link: '',
     complete: false,
     read_in_full: false,
+    listed_to_end: false,
     stored: 0,
     deduplicated: 0,
     attachments_stored: 0,

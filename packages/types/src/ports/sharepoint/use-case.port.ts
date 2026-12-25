@@ -1,3 +1,4 @@
+import type { ChainReadReport } from '@/ports/shared/chain-read.port';
 import type { DrivePermissionListing } from '@/ports/drive/permission-listing.port';
 import type {
   SharePointFileVersionRecord,
@@ -99,7 +100,7 @@ export interface SharePointSiteTreeBackupUseCase {
   ): Promise<SharePointBackupResult[]>;
 }
 
-export interface SharePointVerificationResult {
+export interface SharePointVerificationResult extends Pick<ChainReadReport, 'chain_unverified'> {
   readonly snapshot_id: string;
   readonly total_checked: number;
   readonly passed: number;

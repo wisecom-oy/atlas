@@ -1,5 +1,6 @@
 import { Box } from 'ink';
 import type { Container } from 'inversify';
+import { note_unverified_chain } from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import { report_failed_peeks } from '@/commands/shared/status-peek-outcome';
 import type { AtlasConfig } from '@wisecom/atlas-core';
@@ -172,6 +173,7 @@ function resolve_tenant_id(container: Container, options: { tenant?: string }): 
 
 function report_verification_result(result: VerificationResult): void {
   logger.info(`Verified merged state across ${result.manifests_in_chain} manifest(s) in the chain`);
+  note_unverified_chain(result);
 
   for (const id of result.unverifiable) {
     logger.warn(`  unverifiable (content not backed up): ${id}`);

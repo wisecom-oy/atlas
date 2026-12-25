@@ -1,6 +1,7 @@
 import type {
   ManifestObjectLockEffectivePolicy,
   ManifestObjectLockPolicy,
+  SnapshotChainLink,
   SnapshotSummary,
 } from '@wisecom/atlas-types';
 import {
@@ -10,6 +11,7 @@ import {
 import {
   optional_string,
   stored_count,
+  summary_link,
   type SnapshotSummaryLayout,
 } from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-layout';
 import {
@@ -19,7 +21,7 @@ import {
 } from '@/shared/manifest-store/drive-manifest-store';
 
 /** What a drive summary row is built from, which either provider's manifest supplies. */
-export interface DriveSummarizableManifest extends DriveStoredManifest {
+export interface DriveSummarizableManifest extends DriveStoredManifest, SnapshotChainLink {
   readonly total_files: number;
   readonly total_size_bytes: number;
   readonly entries: readonly unknown[];
@@ -68,6 +70,7 @@ export function build_drive_summary_layout<
         total_size_bytes: manifest.total_size_bytes,
         total_files: manifest.total_files,
         [owner_field]: fields[owner_field],
+        ...summary_link(manifest.builds_on),
       };
       for (const field of label_fields) row[field] = fields[field];
       const object_lock = summarize_manifest_object_lock(manifest.object_lock);

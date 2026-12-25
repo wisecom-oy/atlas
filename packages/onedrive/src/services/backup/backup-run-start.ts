@@ -97,6 +97,7 @@ export async function resolve_backup_resume(
     force_full: options.force_full === true,
     scope_changed: has_folder_scope_changed(stored_cursor, folder_scope),
     erased_reason: since_erasure.erased_reason,
+    missing_snapshot_ids: since_erasure.head.missing_snapshot_ids,
   });
   return { retention, head: since_erasure.head, folder_scope, resume };
 }

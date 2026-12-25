@@ -43,6 +43,7 @@ Atlas falls back to a full backup of a folder, drive, or library whenever its ch
 | The checkpoint expired or was rejected | Microsoft Graph returns `syncStateNotFound`, `resyncRequired`, or `syncStateInvalid`. Atlas reads the folder in full and logs a warning |
 | The previous run stored nothing (stale-delta safeguard) | A saved Outlook checkpoint returns no items, but the previous manifest has no entries, so the earlier run was interrupted before it stored anything. Atlas discards the checkpoint and reads the folder in full |
 | The snapshot the checkpoint belongs to is gone | The snapshot was deleted or quarantined, or the whole backup of the owner was removed. Resuming would skip every change it held, so Atlas reads every folder, drive, or library in full |
+| An older snapshot that newer ones were built on is gone | A lifecycle rule, a delete outside Atlas, or `quarantine` removed it. Atlas warns and reads everything in full, and the new snapshot needs no older one. See [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing) |
 | First OneDrive or SharePoint backup by a release that tracks folders | The checkpoint was saved without a [folder index](#renamed-and-moved-folders). Atlas lists each drive or library in full once and downloads only what changed |
 | First backup of a mailbox whose snapshots use mutable message IDs | Mixing ID formats breaks correlation, so this one run is full and records `id_format: immutable` in its manifest. It happens once per mailbox. See [Immutable message IDs](#immutable-message-ids) |
 

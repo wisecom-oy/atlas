@@ -67,7 +67,7 @@ export class VerificationService implements VerificationUseCase {
     }
     const ctx = await this._tenant_factory.create_readonly(tenant_id);
     try {
-      const { entries, manifest_count } = await fold_snapshot_chain(
+      const { entries, manifest_count, chain_report } = await fold_snapshot_chain(
         this._manifests,
         ctx,
         snapshot_id,
@@ -97,6 +97,7 @@ export class VerificationService implements VerificationUseCase {
         unverifiable,
         interrupted,
         manifests_in_chain: manifest_count,
+        ...chain_report,
       };
     } finally {
       ctx.destroy();

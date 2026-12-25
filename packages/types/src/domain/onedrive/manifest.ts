@@ -1,3 +1,4 @@
+import type { SnapshotChainLink } from '@/domain/shared/snapshot-chain';
 import type {
   DriveFileSystemInfo,
   DriveFolderColor,
@@ -22,7 +23,7 @@ export type OneDriveChangeType =
   | 'deleted'
   | 'permissions_changed';
 
-export interface OneDriveSnapshotManifest {
+export interface OneDriveSnapshotManifest extends SnapshotChainLink {
   readonly id: string;
   readonly tenant_id: string;
   readonly owner_id: string;

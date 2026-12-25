@@ -1,4 +1,6 @@
 import type {
+  ChainReadOptions,
+  ChainReadReport,
   MailFolder,
   Manifest,
   ManifestEntry,
@@ -10,6 +12,7 @@ import {
   select_older_snapshots,
   visit_chain_manifests,
 } from '@wisecom/atlas-core/services/shared/snapshot-manifests/chain-manifest-reads';
+import { SnapshotChainCheck } from '@wisecom/atlas-core/services/shared/snapshot-manifests/snapshot-chain-check';
 import { RecordedFolderList } from '@/services/shared/recorded-folder-list';
 import { SnapshotChainMerge } from '@/services/shared/snapshot-chain-merge';
 
@@ -22,6 +25,14 @@ export interface FoldedSnapshotChain {
   /** Every folder the chain records, as the newest manifest naming it does. */
   readonly recorded_folders: MailFolder[];
   readonly manifest_count: number;
+  /** Snapshots the chain went on without, and whether it could be checked for them. */
+  readonly chain_report: ChainReadReport;
+}
+
+/** The snapshot a chain was read for, and what its chain was missing. */
+export interface VisitedSnapshotChain {
+  readonly target: Manifest;
+  readonly chain_report: ChainReadReport;
 }
 
 /**
@@ -35,21 +46,28 @@ export async function fold_snapshot_chain(
   manifests: ManifestRepository,
   ctx: TenantContext,
   snapshot_id: string,
+  options: ChainReadOptions = {},
 ): Promise<FoldedSnapshotChain> {
   const merge = new SnapshotChainMerge();
   const folders = new RecordedFolderList();
   let manifest_count = 0;
-  const target = await visit_snapshot_chain(manifests, ctx, snapshot_id, (manifest) => {
+  const fold = (manifest: Manifest): void => {
     merge.add(manifest);
     folders.add(manifest);
     manifest_count++;
-  });
-  return { target, entries: merge.entries(), recorded_folders: folders.list(), manifest_count };
+  };
+  const visited = await visit_snapshot_chain(manifests, ctx, snapshot_id, fold, options);
+  return {
+    ...visited,
+    entries: merge.entries(),
+    recorded_folders: folders.list(),
+    manifest_count,
+  };
 }
 
 /**
  * Passes a snapshot's manifest and then every older manifest of the same mailbox to `visit`, newest
- * first, and returns the snapshot's own. Only the target's own `manifests/{owner_id}/` prefix is
+ * first. Only the target's own `manifests/{owner_id}/` prefix is
  * read, never the whole tenant (issue #510), and the mailbox's summary index picks the older
  * manifests, so newer ones are never decrypted (#625).
  *
@@ -61,28 +79,37 @@ export async function fold_snapshot_chain(
  * target's chain needs it: its messages, and the removals that hide deleted ones, exist nowhere
  * else. Leaving it out would restore a different mailbox than the one backed up, so the chain is
  * refused with every damaged key named rather than resolved without them (issue #631). A listed
- * manifest that is gone by the time it is read is refused the same way (issue #714).
+ * manifest that is gone by the time it is read is refused the same way (issue #714), and so is a
+ * chain that builds on a snapshot whose manifest is no longer listed, unless `options` allows an
+ * incomplete result (issue #1217).
  */
 export async function visit_snapshot_chain(
   manifests: ManifestRepository,
   ctx: TenantContext,
   snapshot_id: string,
   visit: (manifest: Manifest) => void,
-): Promise<Manifest> {
+  options: ChainReadOptions = {},
+): Promise<VisitedSnapshotChain> {
   const target = await manifests.find_by_snapshot(ctx, snapshot_id);
   if (!target) throw new NotFoundError(`No manifest found for snapshot ${snapshot_id}`);
   const listing = await manifests.list_snapshot_summaries(ctx, target.owner_id);
   if (listing.unreadable_keys.length > 0) {
     throw chain_refusal(target.snapshot_id, listing.unreadable_keys);
   }
-  visit(target);
+  const check = new SnapshotChainCheck(listing);
+  const check_and_visit = (manifest: Manifest): void => {
+    check.add(manifest);
+    visit(manifest);
+  };
+  check_and_visit(target);
   const { refused_keys, first_error } = await visit_chain_manifests(
     select_older_snapshots(listing.summaries, target),
     (key) => manifests.read_manifest_at(ctx, key),
-    visit,
+    check_and_visit,
   );
   if (refused_keys.length > 0) throw chain_refusal(target.snapshot_id, refused_keys, first_error);
-  return target;
+  const checked = { workload: 'Outlook', snapshot_id: target.snapshot_id };
+  return { target, chain_report: check.settle(checked, options) };
 }
 
 /** The error a chain that may need damaged, or needs missing, manifests is refused with. */
