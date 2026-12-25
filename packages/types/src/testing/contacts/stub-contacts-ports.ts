@@ -138,6 +138,9 @@ export function fake_connector(): FakeConnector {
     upload_contact_photo: async () => {
       throw new Error('upload_contact_photo not scripted');
     },
+    update_contact: async () => {
+      throw new Error('update_contact not scripted');
+    },
   });
   return { connector, script, delta_calls, mailboxes, found_folders };
 }

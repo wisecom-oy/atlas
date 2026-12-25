@@ -875,7 +875,7 @@ A restore skips events the target already holds (matching iCalUId, or an event A
 
 ## Contacts restore tags what it creates
 
-A contacts restore only creates contacts and folders. It never overwrites or deletes a contact. Each contact it creates carries a single-value extended property, `AtlasSourceContactId`, holding the Exchange id of the source contact, and a rerun skips any entry whose original or tagged copy is already in the target folder.
+A contacts restore only creates contacts and folders. It never overwrites or deletes a contact. Each contact it creates carries a single-value extended property, `AtlasSourceContactId`, holding the Exchange id of the source contact, and a rerun skips any entry whose original or tagged copy is already in the target folder. A second property, `AtlasContactPhotoState`, says whether the contact's photo was written. While it says `pending`, a rerun uploads the photo to that contact, unless it already has one, and changes nothing else on it.
 
 The tag holds an item id, not contact content, but anyone who can read the mailbox through Microsoft Graph or MAPI can see that a contact was restored and which source item it came from. That includes the target mailbox owner in a restore with `-T`. Removing or changing the tag only makes the next restore create that contact again.
 
