@@ -7,6 +7,7 @@ import {
   is_run_fatal_error,
   type RunFatalError,
 } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
+import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
 import { attachment_content_state } from '@/services/shared/attachment-content-state';
@@ -153,8 +154,10 @@ function record_failed_upload(
   failures: UploadFailures,
   name: string,
   remaining: number,
-  err: unknown,
+  thrown: unknown,
 ): UploadStop | undefined {
+  // The message was just created, so a refused attachment is its own failure (issue #1161).
+  const err = refused_item(thrown);
   if (is_active_run_cancelled()) {
     record_interrupted_upload(failures, name, remaining, err);
     return {};

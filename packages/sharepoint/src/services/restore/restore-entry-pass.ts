@@ -33,6 +33,7 @@ export async function restore_selected_files(
             },
             conflict: run.conflict,
             folder_ids: run.folder_ids,
+            refusals: run.refusals,
             root: run.restore_root,
             file_name: options.rename_to ?? entry.file_name,
           },
@@ -53,6 +54,10 @@ export async function restore_selected_files(
       current: entry.file_name,
     });
   }
+  const { missing_grant } = run.refusals;
+  if (missing_grant !== undefined && files_restored + files_skipped === restorable.length) {
+    stop_restore_on_refusal('sharepoint', files_restored, missing_grant);
+  }
   return { files_restored, files_skipped };
 }
 
@@ -64,7 +69,7 @@ export async function restore_selected_metadata(
   run: SharePointRestoreRun,
   files_done: boolean,
 ): Promise<boolean> {
-  const { tenant_id, target_site, restore_root, folder_ids, routing, errors } = run;
+  const { tenant_id, target_site, restore_root, folder_ids, refusals, routing, errors } = run;
   return (
     files_done &&
     (await restore_sharepoint_item_metadata(
@@ -75,6 +80,7 @@ export async function restore_selected_metadata(
         target_site,
         restore_root,
         folder_ids,
+        refusals,
         resolve_destination: (entry) => resolve_entry_destination(entry, routing, errors),
       },
       run.sharing,

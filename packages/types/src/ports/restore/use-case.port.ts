@@ -48,6 +48,10 @@ export interface RestoreResult {
   readonly snapshot_id: string;
   readonly restored_count: number;
   readonly attachment_count: number;
+  /**
+   * Messages that were not restored. A folder that could not be created counts as every message
+   * it held, though it has one line in `errors`.
+   */
   readonly error_count: number;
   readonly attachment_error_count: number;
   readonly errors: string[];

@@ -1,4 +1,6 @@
-import { describe, expect, it, vi, type Mock } from 'vitest';
+import { getEventListeners } from 'node:events';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { stalled_binary_response } from '@wisecom/atlas-types/testing/graph-traffic/stalled-binary-response';
 import { binary_graph_response } from '@wisecom/atlas-types/testing/graph-traffic/queued-graph-fetch';
 import {
   download_via_graph_content,
@@ -74,5 +76,50 @@ describe('download_via_graph_content', () => {
     await expect(download_via_graph_content(mock.client, make_item(4096))).rejects.toThrow(
       /expected 4096/,
     );
+  });
+});
+
+describe('download_via_graph_content on a cancelled run (issue #1135)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A client whose `/content` answers its headers and one chunk, then stalls. */
+  function stalled_client(): { client: DriveGraphClient; cancelled: () => boolean } {
+    const { response, cancelled } = stalled_binary_response(CONTENT_BODY);
+    const request = { option: () => request, responseType: () => ({ get: async () => response }) };
+    return { client: { api: () => request } as unknown as DriveGraphClient, cancelled };
+  }
+
+  it('ends a stalled body read at once, closes it and leaves nothing armed', async () => {
+    const { client, cancelled } = stalled_client();
+    const run = new AbortController();
+    const stop = new Error('Ctrl+C');
+    const settled = vi.fn();
+    const download = download_via_graph_content(client, make_item(1024 ** 3), run.signal);
+    download.then(settled, settled);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(settled).not.toHaveBeenCalled();
+
+    run.abort(stop);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(settled).toHaveBeenCalledExactlyOnceWith(stop);
+    expect(cancelled()).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(getEventListeners(run.signal, 'abort')).toHaveLength(0);
+  });
+
+  it('leaves no listener on the run after a download that finished', async () => {
+    const run = new AbortController();
+
+    await download_via_graph_content(make_client({}).client, make_item(), run.signal);
+
+    expect(getEventListeners(run.signal, 'abort')).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

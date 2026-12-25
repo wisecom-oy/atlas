@@ -64,6 +64,7 @@ function make_connector(refused: string): RestoreConnector {
 
 async function run(refused: string): Promise<{
   restored_count: number;
+  error_count: number;
   errors: readonly string[];
   created: readonly string[];
 }> {
@@ -96,7 +97,12 @@ async function run(refused: string): Promise<{
   );
 
   const created = vi.mocked(connector.create_mail_folder).mock.calls.map((call) => String(call[1]));
-  return { restored_count: result.restored_count, errors: result.errors, created };
+  return {
+    restored_count: result.restored_count,
+    error_count: result.error_count,
+    errors: result.errors,
+    created,
+  };
 }
 
 describe('a folder that cannot be created during outlook restore', () => {
@@ -114,6 +120,13 @@ describe('a folder that cannot be created during outlook restore', () => {
     const { errors } = await run('Projects');
 
     expect(errors[0]).toContain('2 message(s) not restored');
+  });
+
+  it('counts every message of the failed folder, so restored plus failed is the selection', async () => {
+    const { restored_count, error_count } = await run('Projects');
+
+    // 4 messages were selected (issue #1167).
+    expect([restored_count, error_count]).toEqual([2, 2]);
   });
 
   it('restores every folder when none of them refuse', async () => {

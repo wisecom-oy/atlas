@@ -19,9 +19,9 @@ import { render_static_view } from '@/ui/render';
 import { create_transfer_progress } from '@/ui/dashboards/transfer-progress-factory';
 import { resolve_owner } from '@/commands/shared/owner-resolution';
 import {
-  require_target_for_profile,
   resolve_restore_container,
   target_profile_items,
+  validate_restore_target,
 } from '@/commands/shared/restore-target-container';
 
 export interface OutlookRestoreOptions {
@@ -84,7 +84,12 @@ export async function execute_outlook_restore(
   options: OutlookRestoreOptions,
 ): Promise<void> {
   validate_restore_options(options);
-  require_target_for_profile(options.targetProfile, options.target, '-T/--target');
+  validate_restore_target({
+    target_profile: options.targetProfile,
+    target: options.target,
+    flag: '-T/--target',
+    default_destination: 'the source mailbox',
+  });
   const restore_container = resolve_restore_container(container, options.targetProfile);
 
   const tenant_id = options.tenant ?? container.get<AtlasConfig>(ATLAS_CONFIG_TOKEN).tenant_id;

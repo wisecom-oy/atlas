@@ -2,10 +2,12 @@ import type { OperationControlOptions } from '@wisecom/atlas-types';
 import type {
   FullSnapshotRestoreEntrySteps,
   FullSnapshotRestoreNames,
+  RestoreContainerMapping,
   RestoreEntryOutcome,
 } from '@/services/restore/full-snapshot-restore-target';
 import { is_full_snapshot_run_fatal } from '@/services/shared/full-snapshot/full-snapshot-run-fatal';
 import { is_active_run_cancelled } from '@/services/shared/graph-traffic/graph-request-context';
+import { RestoreWriteRefusals } from '@/services/shared/restore-target/restore-write-refusals';
 import {
   list_target_once,
   type TargetListings,
@@ -29,6 +31,8 @@ interface RestoreLoopScope<E, X, O extends RestoreEntryOutcome> {
   readonly target_by_source: ReadonlyMap<string, string>;
   /** What each target container holds, or why it could not be listed, loaded once per container. */
   readonly listings: TargetListings<X>;
+  /** Tells a refused entry from a missing write grant (issue #1161). */
+  readonly refusals: RestoreWriteRefusals;
 }
 
 /**
@@ -51,7 +55,23 @@ async function restore_mapped_entry<E, X, O extends RestoreEntryOutcome>(
     `the ${items} in the target ${container}`,
     () => scope.steps.list_existing(container_id),
   );
-  return scope.steps.restore_entry(entry, container_id, existing);
+  return write_entry(scope, entry, container_id, existing);
+}
+
+/** Writes one entry, turning a missing grant into its own refusal once the mailbox took a write. */
+async function write_entry<E, X, O extends RestoreEntryOutcome>(
+  scope: RestoreLoopScope<E, X, O>,
+  entry: E,
+  container_id: string,
+  existing: X,
+): Promise<O> {
+  try {
+    const outcome = await scope.steps.restore_entry(entry, container_id, existing);
+    if (outcome.status === 'restored') scope.refusals.record_accepted_write();
+    return outcome;
+  } catch (err) {
+    throw scope.refusals.attribute_item(err);
+  }
 }
 
 function is_interrupt_requested(control: OperationControlOptions): boolean {
@@ -66,16 +86,23 @@ function failure_line(described_entry: string, err: unknown): string {
 
 /**
  * Restores the given manifest entries in order. A failed entry is recorded and the run continues;
- * auth, licence and storage-full failures end the run. Interruption is checked before each entry.
+ * auth, licence and storage-full failures end the run, except a refusal of one entry in a mailbox
+ * that accepted another write. Interruption is checked before each entry.
  */
 export async function restore_full_snapshot_entries<E, X, O extends RestoreEntryOutcome>(
   names: FullSnapshotRestoreNames,
   steps: FullSnapshotRestoreEntrySteps<E, X, O>,
   entries: readonly E[],
-  target_by_source: ReadonlyMap<string, string>,
+  mapping: Pick<RestoreContainerMapping, 'target_by_source' | 'created'>,
   control: OperationControlOptions,
 ): Promise<RestoreLoopOutcome> {
-  const scope: RestoreLoopScope<E, X, O> = { names, steps, target_by_source, listings: new Map() };
+  const scope: RestoreLoopScope<E, X, O> = {
+    names,
+    steps,
+    target_by_source: mapping.target_by_source,
+    listings: new Map(),
+    refusals: new RestoreWriteRefusals(mapping.created > 0),
+  };
   const errors: string[] = [];
   let processed = 0;
   let restored = 0;
@@ -112,5 +139,6 @@ export async function restore_full_snapshot_entries<E, X, O extends RestoreEntry
     });
   }
 
+  if (!interrupted) scope.refusals.throw_missing_grant();
   return { processed, restored, skipped, errors, interrupted };
 }

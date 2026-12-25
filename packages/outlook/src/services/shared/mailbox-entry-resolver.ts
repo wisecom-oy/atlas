@@ -59,7 +59,8 @@ export async function resolve_mailbox_entries(
   const folder_manifests = [...in_range, ...for_mailbox.filter((m) => !in_range.includes(m))];
   if (in_range.length === 0) return { manifests: in_range, entries: [], folder_manifests };
 
-  const merged = merge_snapshot_entries(in_range);
+  const before_range = for_mailbox.slice(for_mailbox.indexOf(in_range.at(-1)!) + 1);
+  const merged = merge_snapshot_entries(in_range, before_range);
   let selected = merged;
   if (filter.folder_name) {
     await backfill_missing_folder_ids(ctx, merged);

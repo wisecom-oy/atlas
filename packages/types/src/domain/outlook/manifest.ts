@@ -19,6 +19,33 @@ export interface ManifestObjectLockPolicy {
   readonly effective: ManifestObjectLockEffectivePolicy;
 }
 
+/** Consecutive entries of `removed_object_ids` with the same scope. */
+export interface RemovedObjectRun {
+  readonly count: number;
+  /**
+   * The folder that reported the messages gone. They may live on in another folder, so the removal
+   * hides only entries of this one. Absent when the messages are gone from the whole mailbox.
+   */
+  readonly folder_id?: string | undefined;
+}
+
+/** Messages that left a folder whose removal of them no manifest has recorded yet. */
+export interface AwaitedFolderRemovals {
+  readonly folder_id: string;
+  readonly object_ids: readonly string[];
+}
+
+/**
+ * What a prune's baseline keeps from the manifests it replaces about messages whose move or
+ * capture was only half recorded, so newer snapshots still read the same (issue #1156).
+ */
+export interface OpenMessageLocations {
+  /** Entries captured by a run that did not save their folder's delta link. */
+  readonly unfinished_object_ids: readonly string[];
+  /** Entries whose earlier folder has not reported them gone yet. */
+  readonly awaited_removals: readonly AwaitedFolderRemovals[];
+}
+
 export interface Manifest {
   readonly id: string;
   readonly tenant_id: string;
@@ -67,6 +94,24 @@ export interface Manifest {
    * folder filter; absent otherwise and on older manifests.
    */
   readonly removed_object_ids?: string[] | undefined;
+  /**
+   * What each removal covers, as consecutive runs from the start of `removed_object_ids`. An ID
+   * past the last run was recorded before the field existed, so its folder is unknown (issue
+   * #1156).
+   */
+  readonly removed_object_runs?: RemovedObjectRun[] | undefined;
+  /**
+   * Folders with entries here whose new delta link the run did not save, because the folder or the
+   * run did not finish. The next run lists their changes again, so one of these entries that is not
+   * listed then has left the folder without a removal being reported. Empty when every link was
+   * saved; absent on manifests written before the field (issue #1156).
+   */
+  readonly unfinished_folder_ids?: string[] | undefined;
+  /**
+   * Set only by a prune, on the baseline it writes. It also marks that baseline: the manifest holds
+   * everything older ones did, so a reader needs none behind it.
+   */
+  readonly open_locations?: OpenMessageLocations | undefined;
   readonly entries: ManifestEntry[];
 }
 

@@ -1,5 +1,5 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
+import { GRAPH_CLIENT_TOKEN, probe_graph_read } from '@wisecom/atlas-m365-graph';
 import type {
   ContactFolderDelta,
   ContactsConnector,
@@ -11,6 +11,7 @@ import type {
 import { inject, injectable } from 'inversify';
 import { fetch_folder_delta } from '@/adapters/graph-contacts-delta';
 import { create_contact_folder, list_contact_folders } from '@/adapters/graph-contacts-folders';
+import { mailbox_url } from '@/adapters/graph-contacts-requests';
 import { find_contact_folder } from '@/adapters/graph-contacts-folder-lookup';
 import {
   create_contact,
@@ -25,6 +26,14 @@ import {
 @injectable()
 export class GraphContactsConnector implements ContactsConnector {
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {}
+
+  /** Reads one contact folder's id, which needs the same permission as every contact read. */
+  async probe_availability(mailbox: MailboxRef): Promise<void> {
+    await probe_graph_read(
+      this._client,
+      `${mailbox_url(mailbox.mailbox_id)}/contactFolders?$top=1&$select=id`,
+    );
+  }
 
   /** Lists the default Contacts folder first, then every descendant folder. */
   async list_contact_folders(mailbox: MailboxRef): Promise<GraphContactFolder[]> {

@@ -51,7 +51,7 @@ Each snapshot is complete. It lists every calendar and every event that existed 
 
 Not backed up:
 
-- **Read-only calendars.** The Birthdays calendar and read-only shared calendars are skipped and counted in `calendars_skipped`. Back them up from their owner if needed. The default calendar is always backed up, even if Microsoft Graph reports it as read-only.
+- **Read-only calendars.** The Birthdays calendar and read-only shared calendars are skipped and counted in `calendars_skipped`. Back them up from their owner if needed. The default calendar is always backed up, even if Microsoft Graph reports it as read-only. So is a calendar the previous snapshot holds that has since turned read-only, for example because its owner reduced a share to view access: Atlas keeps reading it, so its events leave the snapshot only when Microsoft 365 reports them as removed. If Microsoft Graph refuses to read such a calendar, its previous events stay in the snapshot, the rest of the mailbox is backed up, and the run exits `2`. Remove the calendar from the mailbox to clear the error.
 - **Item and reference attachments, and attachments on a single occurrence.** See [Attachments](#attachments).
 - **Calendar groups.** Calendars are matched by name on restore, so groups are not recorded or recreated.
 
@@ -109,7 +109,7 @@ Both end a backup, restore, or status at once, because no further request can su
 
 A `404` or `400` on the calendar listing is read again, 3 reads in about 6 s, before the run ends on it. One that persists ends the run before anything is written: with `ATLAS_NOT_FOUND` (exit `7`) when the mailbox's user is gone from the directory too, and with `ATLAS_GRAPH_UNAVAILABLE` (exit `3`) otherwise. A `404` on one calendar after the listing fails only that calendar, exit `2`. See [The first read of a run](/operations/reliability#first-reads-of-a-run).
 
-A missing permission is a `403` whose Microsoft Graph code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`. A `403` with any other code fails only the item it answered, and the run exits `2`. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
+A missing permission is a `403` whose Microsoft Graph code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`. A `403` with any other code fails only the item it answered, and the run exits `2`. So does a missing-permission code on one item while the app can read the mailbox, or, in a restore, after another write was accepted. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
 
 ## Commands
 
@@ -353,7 +353,7 @@ Status reads each calendar's `events/delta` from its saved sync checkpoint, the 
 - **Delta items, not stored changes.** `Pending` counts what each calendar's delta reports: events created or changed, and events deleted. That is what the next backup reads, which can exceed what it stores. An event created and deleted since the last backup counts once and leaves the snapshot unchanged.
 - **Bounded cost.** Status sends one request to list the calendars, then reads at most 5 delta pages per calendar, the cap `outlook status` uses. A calendar with more pending changes shows the count it reached followed by `+` (`pendingCapped` in the SDK) and is never reported up to date. Attachments are never downloaded.
 - **No date window.** The delta covers the whole calendar, so an edit to an event years away counts the same as one this week.
-- **Same calendars as the backup.** Read-only calendars such as Birthdays are not checked; the default calendar always is.
+- **Same calendars as the backup.** Read-only calendars such as Birthdays are not checked, unless the latest snapshot holds them. The default calendar always is.
 - **`never backed up`.** A calendar with no usable checkpoint: the mailbox was never backed up, the calendar is new, or `delete -s` or `quarantine` removed the checkpoint. The next backup reads it in full.
 - **An expired checkpoint.** When Microsoft Graph rejects the saved link, the calendar shows `checkpoint expired, full re-read pending` and is never reported up to date (`checkpointExpired` in the SDK). Status then reads the calendar from the start, as the backup would, so its events count as pending up to the page cap. The rejected request costs one extra call.
 
@@ -463,7 +463,7 @@ See [Exit codes](/reference/cli#exit-codes) for the full list.
 | Teams meeting links as live meetings    | No new meeting is created. The original join link survives in the body; create a new meeting if it has expired |
 | Item and reference attachments          | Reported as warnings and counted in `attachments_skipped`; the run exits `2`. Not recoverable from the backup  |
 | Attachments on single exceptions        | Attachments added to one occurrence of a series are not stored. Reported and counted the same way              |
-| Read-only calendars                     | Birthdays and read-only shares are skipped. Back them up from their owner if needed                            |
+| Read-only calendars                     | Birthdays and read-only shares are skipped, unless the previous snapshot holds them. Back them up from their owner if needed |
 | Calendar groups                         | Not recorded or recreated                                                                                      |
 | Item and reference attachments in `save` | Not in the archive, because the backup never captured them                                                    |
 

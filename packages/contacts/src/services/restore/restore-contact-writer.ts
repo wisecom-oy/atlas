@@ -1,4 +1,5 @@
 import { full_snapshot_target_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
+import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import type { ContactManifestEntry, ContactsConnector, TenantContext } from '@wisecom/atlas-types';
 
 import {
@@ -113,8 +114,9 @@ export async function restore_entry(
       photo.photo,
     );
   } catch (err) {
-    if (is_full_snapshot_run_fatal(err)) throw err;
-    return { status: 'restored', photo_error: err };
+    const failure = refused_item(err);
+    if (is_full_snapshot_run_fatal(failure)) throw failure;
+    return { status: 'restored', photo_error: failure };
   }
   return { status: 'restored', ...(await mark_photo_written(deps, folder_id, contact_id)) };
 }

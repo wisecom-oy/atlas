@@ -1,3 +1,4 @@
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import type {
   FullSnapshotBackupTally,
@@ -81,6 +82,7 @@ export function contacts_backup_target(
 ): ContactsBackupTarget {
   return {
     names: FOLDER_LOOP_NAMES,
+    probe_of: (mailbox) => availability_probe_of(connector, mailbox),
     store: {
       load_cursor: (ctx, mailbox_id) => cursors.load(ctx, mailbox_id),
       links_of: (cursor) => cursor.delta_link_by_folder,

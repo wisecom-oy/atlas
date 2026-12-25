@@ -1,4 +1,6 @@
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
+import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { inject, injectable } from 'inversify';
 import type { TenantContextFactory } from '@wisecom/atlas-types';
@@ -78,6 +80,7 @@ export class MailboxSyncService implements BackupUseCase {
       options,
       () => this.run_sync(tenant_id, owner_id, options),
       cancelled,
+      availability_probe_of(this._connector, owner_mailbox_ref({ tenant_id, owner_id })),
     );
   }
 

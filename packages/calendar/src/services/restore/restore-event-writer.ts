@@ -1,6 +1,7 @@
 import type { CalendarConnector, CalendarEventEntry, TenantContext } from '@wisecom/atlas-types';
 import { UploadCommitUnknownError } from '@wisecom/atlas-types';
 
+import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { build_create_payload } from '@/services/restore/restore-event-payload';
 import { replay_recurrence_changes } from '@/services/restore/restore-recurrence';
 import { assert_checksum, read_content } from '@/services/shared/content-objects';
@@ -84,8 +85,9 @@ async function restore_attachments(
         content,
       });
     } catch (err) {
-      if (is_full_snapshot_run_fatal(err)) throw err;
-      failures.push(describe_attachment_failure(attachment.name, err));
+      const failure = refused_item(err);
+      if (is_full_snapshot_run_fatal(failure)) throw failure;
+      failures.push(describe_attachment_failure(attachment.name, failure));
     }
   }
   return failures;
@@ -112,8 +114,9 @@ async function mark_restore_complete(
     });
     return [];
   } catch (err) {
-    if (is_full_snapshot_run_fatal(err)) throw err;
-    return [`it was not marked as complete: ${error_message(err)}`];
+    const failure = refused_item(err);
+    if (is_full_snapshot_run_fatal(failure)) throw failure;
+    return [`it was not marked as complete: ${error_message(failure)}`];
   }
 }
 

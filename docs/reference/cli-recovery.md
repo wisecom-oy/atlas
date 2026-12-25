@@ -78,6 +78,8 @@ Object IDs differ between tenants, so each restore command needs its explicit ta
 | `atlas onedrive restore`   | `--target-owner <email or id>` |
 | `atlas sharepoint restore` | `--target-site <url-or-id>`    |
 
+An empty or whitespace-only target counts as missing. A script whose variable came out empty stops with `--target-profile requires ...` and exit `1`, before any Microsoft Graph or storage call.
+
 Before you run a cross-tenant restore, check:
 
 - The destination owner exists in the destination tenant and holds the license for that workload.
