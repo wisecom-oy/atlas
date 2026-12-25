@@ -7,6 +7,11 @@ export interface TeamsSaveOptions extends OperationControlOptions {
   readonly channel_id?: string | undefined;
   /** Output zip file path (default: auto-generated). Mutually exclusive with `output`. */
   readonly output_path?: string;
+  /**
+   * POSIX mode of the archive file, whatever the umask, such as `0o640` to share it with a group.
+   * Default `0o600`, readable by its owner only. No effect on Windows, refused with `output`.
+   */
+  readonly output_mode?: number;
   /** A stream to write the archive to instead of a file. Mutually exclusive with `output_path`. */
   readonly output?: Writable;
 }

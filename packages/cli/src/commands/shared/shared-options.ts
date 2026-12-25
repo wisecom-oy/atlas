@@ -71,7 +71,22 @@ export function with_object_lock(command: Command, retention_description: string
  * than mean two things. `-O` was the drive spelling and is rejected outright.
  */
 export function with_output(command: Command, description: string): Command {
-  return reject_retired_short(command.option('--output <path>', description), '-O', '--output');
+  command
+    .option('--output <path>', description)
+    .option(
+      '--output-mode <octal>',
+      'permissions of the output file, such as 640 (default: 600, owner only; not on Windows)',
+      parse_octal_mode,
+    );
+  return reject_retired_short(command, '-O', '--output');
+}
+
+/** Reads a `chmod`-style mode such as `640` or `0640`. */
+function parse_octal_mode(value: string): number {
+  if (!/^0?[0-7]{3}$/.test(value)) {
+    throw new InvalidArgumentError('Expected an octal file mode such as 600 or 640.');
+  }
+  return Number.parseInt(value, 8);
 }
 
 /** `-c, --conflict`: the drive restore file conflict policy, defaulting to a non-destructive rename. */

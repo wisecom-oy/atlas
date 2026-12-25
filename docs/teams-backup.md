@@ -174,6 +174,7 @@ Writes one snapshot, or one channel of it, as a zip archive that opens in a brow
 | `-s, --snapshot <id>` | Snapshot to save                            | Required                              |
 | `--channel <id>`      | Save only this channel                      | All channels                          |
 | `--output <path>`     | Zip file to write                           | `teams-<snapshot-id>-<timestamp>.zip` |
+| `--output-mode <octal>` | Permissions of the archive, such as `640`   | `600`, owner only                     |
 | `-y, --yes`           | Overwrite an existing output without asking | `false`                               |
 | `-t, --tenant <id>`   | Override the tenant ID from config          | Config default                        |
 

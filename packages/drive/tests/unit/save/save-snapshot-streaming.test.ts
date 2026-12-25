@@ -4,9 +4,9 @@
  * archive entry, verified first so a bad object is still a per-file skip and never a written entry.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Readable, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -170,6 +170,25 @@ async function save_to_stream(harness: ReturnType<typeof make_save_harness>) {
   });
   return { result, entries: read_zip_entries(await received) };
 }
+
+describe.skipIf(platform() === 'win32')('save_drive_snapshot file mode (issue #1144)', () => {
+  it('writes an owner-only archive, or the mode the caller asks for', async () => {
+    const harness = make_save_harness();
+    harness.add('small', 2048);
+    const save_with = async (name: string, options: { output_mode?: number }): Promise<number> => {
+      const output_path = join(dir, name);
+      await save_drive_snapshot(harness.deps, 'tenant-test', 'owner-1', {
+        snapshot_id: 'snap-1',
+        output_path,
+        ...options,
+      });
+      return statSync(output_path).mode & 0o777;
+    };
+
+    expect(await save_with('default.zip', {})).toBe(0o600);
+    expect(await save_with('shared.zip', { output_mode: 0o640 })).toBe(0o640);
+  });
+});
 
 describe('save_drive_snapshot with a file above the stream threshold', () => {
   it('writes the large file and a small one byte for byte', async () => {

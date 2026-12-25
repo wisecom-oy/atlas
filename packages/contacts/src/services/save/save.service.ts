@@ -89,6 +89,7 @@ export class ContactsSaveService implements ContactsSaveUseCase {
       workload: 'contacts',
       target,
       output_path,
+      output_mode: options.output_mode,
       control: options,
       items: entries_in_folder_order(manifest),
       describe: (entry) => contact_label(entry),
