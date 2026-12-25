@@ -8,6 +8,10 @@ export interface DriveStatusItem {
   readonly has_backup: boolean;
   readonly pending_changes: number;
   readonly failed_items: number;
+  /** The saved delta link cannot be resumed, so the next backup reads the drive in full. */
+  readonly full_read_pending?: boolean;
+  /** Graph rejected the saved delta link, which is why the full read is pending. */
+  readonly checkpoint_expired?: boolean;
   readonly is_up_to_date: boolean;
   readonly peek_error?: string | undefined;
 }
@@ -78,20 +82,29 @@ function build_drive_status_row(item: DriveStatusItem): DriveStatusRow {
   return {
     name: item.drive_name,
     status: describe_drive_state(item),
-    status_color: item.is_up_to_date ? 'green' : 'red',
+    status_color: pick_state_color(item),
     ...(item.peek_error === undefined
       ? {
           pending: String(item.pending_changes),
-          pending_color: item.pending_changes === 0 ? 'green' : 'red',
+          pending_color:
+            item.pending_changes === 0 && item.full_read_pending !== true ? 'green' : 'red',
         }
       : { pending: '?', pending_color: 'gray' }),
     ...failed,
   };
 }
 
+/** The colour of the status cell for a drive that has a backup. */
+function pick_state_color(item: DriveStatusItem): string {
+  if (item.full_read_pending === true) return 'yellow';
+  return item.is_up_to_date ? 'green' : 'red';
+}
+
 /** The status cell for a drive that has a backup. */
 function describe_drive_state(item: DriveStatusItem): string {
   if (item.peek_error !== undefined) return 'peek failed';
+  if (item.checkpoint_expired === true) return 'checkpoint expired, full re-read pending';
+  if (item.full_read_pending === true) return 'full re-read pending';
   if (item.is_up_to_date) return 'up-to-date';
   if (item.pending_changes > 0) return `${item.pending_changes} change(s)`;
   return `${item.failed_items} failed`;
@@ -106,7 +119,13 @@ function print_verdict(report: DriveStatusReport): void {
     return;
   }
 
-  const never_backed_up = report.items.filter((item) => !item.has_backup).length;
+  const noun = report.item_label.toLowerCase();
+  const count = (match: (item: DriveStatusItem) => boolean): number =>
+    report.items.filter(match).length;
+  const never_backed_up = count((item) => !item.has_backup);
+  const expired = count((item) => item.checkpoint_expired === true);
+  const full_reads = count((item) => item.full_read_pending === true) - expired;
+  const failed_peeks = count((item) => item.peek_error !== undefined);
   const parts: string[] = [];
   if (report.total_pending_changes > 0) {
     parts.push(`${report.total_pending_changes} pending change(s)`);
@@ -114,14 +133,9 @@ function print_verdict(report: DriveStatusReport): void {
   if (report.total_failed_items > 0) {
     parts.push(`${report.total_failed_items} failed item(s) awaiting retry or skipped`);
   }
-  if (never_backed_up > 0) {
-    parts.push(`${never_backed_up} ${report.item_label.toLowerCase()}(s) never backed up`);
-  }
-  const failed_peeks = report.items.filter((item) => item.peek_error !== undefined).length;
-  if (failed_peeks > 0) {
-    parts.push(`${failed_peeks} ${report.item_label.toLowerCase()}(s) could not be checked`);
-  }
-  logger.info(
-    `Overall: ${parts.join(', ')} across ${report.items.length} ${report.item_label.toLowerCase()}(s)`,
-  );
+  if (expired > 0) parts.push(`${expired} ${noun}(s) with an expired checkpoint`);
+  if (full_reads > 0) parts.push(`${full_reads} ${noun}(s) with a full re-read pending`);
+  if (never_backed_up > 0) parts.push(`${never_backed_up} ${noun}(s) never backed up`);
+  if (failed_peeks > 0) parts.push(`${failed_peeks} ${noun}(s) could not be checked`);
+  logger.info(`Overall: ${parts.join(', ')} across ${report.items.length} ${noun}(s)`);
 }
