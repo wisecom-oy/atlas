@@ -4,7 +4,11 @@ import type { DeltaPageCallback, DeltaSyncResult, MailMessage } from '@wisecom/a
 import { with_graph_retry } from '@wisecom/atlas-m365-graph';
 import type { GraphPageResponse, GraphDeltaMessage } from '@/adapters/graph-delta-message-mapper';
 import { DELTA_SELECT_FIELDS } from '@/adapters/graph-delta-message-mapper';
-import { apply_delta_page_events, type DeltaHandover } from '@/adapters/graph-delta-round-events';
+import {
+  apply_delta_page_events,
+  type DeltaHandover,
+  type ListedCopy,
+} from '@/adapters/graph-delta-round-events';
 
 // Graph's default message/folder IDs change on every folder move; immutable
 // IDs do not. Must be sent on EVERY request that produces or consumes an ID —
@@ -66,8 +70,8 @@ async function fetch_initial_delta_page(
  * Runs one delta pass for a folder, paging through all results and converting each message
  * directly (the body is in the delta response, so no per-message fetches are needed). Removals
  * accumulate into the handover, and a message the handover already passed to on_page is skipped.
- * Each message ID ends in the state of its last event, and a repeated one is handed over once
- * (issue #894).
+ * Each message ID ends in the state of its last event, and a repeated one is handed over again only
+ * when it changed (issues #894, #1143).
  * Throws when the round ends on a page without a delta link; a round on_page stops early returns
  * an empty `delta_link` instead.
  */
@@ -83,7 +87,7 @@ export async function run_mail_delta_pass(
   let total_streamed = 0;
   // Without a callback nothing is handed over until the pass returns, so a pass that fails is
   // replaced whole and the next one must not skip what this one collected.
-  const seen_ids = on_page ? handover.handed_over_ids : new Set<string>();
+  const seen = on_page ? handover.handed_over : new Map<string, ListedCopy>();
 
   let page: GraphPageResponse = prev_delta_link
     ? await fetch_mail_continuation_page(client, prev_delta_link, page_size)
@@ -92,7 +96,7 @@ export async function run_mail_delta_pass(
   while (true) {
     page_count++;
     const items = (page.value ?? []) as GraphDeltaMessage[];
-    const page_messages = apply_delta_page_events(items, handover.removed_ids, seen_ids);
+    const page_messages = apply_delta_page_events(items, handover.removed_ids, seen);
 
     const callback_result = await hand_page_over(
       on_page,
@@ -118,8 +122,11 @@ export async function run_mail_delta_pass(
     page = await fetch_mail_continuation_page(client, next_url, page_size);
   }
 
+  const last_copies = new Map(messages.map((message) => [message.message_id, message]));
   return {
-    messages: messages.filter((message) => !handover.removed_ids.has(message.message_id)),
+    messages: [...last_copies.values()].filter(
+      (message) => !handover.removed_ids.has(message.message_id),
+    ),
     removed_ids: [...handover.removed_ids],
     delta_link,
     delta_reset: pass.delta_reset,
