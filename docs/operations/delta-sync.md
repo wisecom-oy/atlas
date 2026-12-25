@@ -42,6 +42,7 @@ Atlas falls back to a full backup of a folder, drive, or library whenever its ch
 | The checkpoint expired or was rejected | Microsoft Graph returns `syncStateNotFound`, `resyncRequired`, or `syncStateInvalid`. Atlas reads the folder in full and logs a warning |
 | The previous run stored nothing (stale-delta safeguard) | A saved Outlook checkpoint returns no items, but the previous manifest has no entries, so the earlier run was interrupted before it stored anything. Atlas discards the checkpoint and reads the folder in full |
 | The snapshot the checkpoint belongs to is gone | The snapshot was deleted or quarantined, or the whole backup of the owner was removed. Resuming would skip every change it held, so Atlas reads every folder, drive, or library in full |
+| First OneDrive or SharePoint backup by a release that tracks folders | The checkpoint was saved without a [folder index](#renamed-and-moved-folders). Atlas lists each drive or library in full once and downloads only what changed |
 | First backup of a mailbox whose snapshots use mutable message IDs | Mixing ID formats breaks correlation, so this one run is full and records `id_format: immutable` in its manifest. It happens once per mailbox. See [Immutable message IDs](#immutable-message-ids) |
 
 Checkpoints expire after a period of inactivity, which breaks the incremental chain. When Outlook rejects a checkpoint after some of its pages were already stored, the full read skips those messages and keeps the removals they carried.
@@ -65,6 +66,19 @@ The same rule covers an interrupted run: a drive whose listing or processing did
 A deleted file can come back with the same ID, for example from the recycle bin. The next backup that sees it records it again as `created`, whether or not its eTag changed, so a restore of the newest snapshot includes it. A deletion that Microsoft 365 reports more than once is recorded once.
 
 Atlas 7.6.1 and earlier could take a returned file with an unchanged eTag for an unchanged file, and left it recorded as deleted. This can still happen once for a deletion that one of those versions recorded. Run one `--full` backup if such a file is missing from the newest snapshot.
+
+### Renamed and moved folders (OneDrive and SharePoint) {#renamed-and-moved-folders}
+
+When a folder is renamed or moved, Microsoft Graph reports the folder and not the files below it. Atlas keeps the ID, name, and parent of every folder in the delta cursor, works out which backed-up files the change affects, and records each of them as `moved` in the next snapshot. The new entry points at the content already stored, so nothing is downloaded again.
+
+- A folder renamed several times between two runs is recorded once, under its last name. A new folder that takes the old name is kept apart, because folders are matched by ID.
+- A file edited in the same window is downloaded as usual and recorded at its new path. A deleted file stays deleted.
+- `atlas onedrive list-versions` and `atlas sharepoint list-versions` list a moved file's new location as a row with unchanged content.
+- When an earlier snapshot the run needs cannot be read, Atlas logs a warning, and the next run lists the drive in full and downloads the affected files again.
+
+A cursor saved by an earlier Atlas has no folder index, and its snapshots can already hold old paths. The first run after upgrading therefore lists each drive or library in full once and corrects those paths. Unchanged files are not downloaded again. The cost is the listing requests of a first backup, plus the permissions of shared items and the colours of folders, read 20 per request. If an earlier 7.x release writes the cursor in between, the next run by a newer one repeats the listing.
+
+The index adds about 120 bytes per folder to the cursor.
 
 ::: details How a checkpoint is matched to its snapshot
 **Outlook, Contacts, and Calendar** cursors record the snapshot that was newest when they were saved. When that snapshot is no longer the newest readable manifest, Atlas ignores the checkpoints and reads every folder in full.

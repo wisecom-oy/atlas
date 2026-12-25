@@ -3,6 +3,7 @@ import type {
   DriveFolderColor,
   DriveItemIdentity,
 } from '@/domain/drive/item-metadata';
+import type { DriveFolderRecord } from '@/domain/drive/folder-record';
 import type { DriveEntryKind, DrivePermission } from '@/domain/drive/permission';
 import type { FailedItemLedger } from '@/domain/shared/failed-item';
 import type { PendingVersionCapture } from '@/domain/shared/pending-version-capture';
@@ -124,6 +125,13 @@ export interface OneDriveDeltaCursor {
    * the same colour writes no entry. Absent on cursors written before folder colours were captured.
    */
   readonly folder_color_by_item_id?: Record<string, DriveFolderColor> | undefined;
+  /**
+   * Every folder of each drive read since the index existed, so that a renamed or moved folder
+   * re-paths the files below it, which delta does not return. A drive is indexed when its root has
+   * a record here. Absent on cursors written before folders were indexed; their drives are listed
+   * in full once.
+   */
+  readonly folder_by_item_id?: Record<string, DriveFolderRecord> | undefined;
   /**
    * Exact historical-version position per file. The timestamp skips older
    * versions; `version_ids` distinguishes versions that share Graph's
