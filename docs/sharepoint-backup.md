@@ -68,6 +68,8 @@ Microsoft Graph returned HTTP 403 accessDenied for site <site-id> and for the te
 
 If the app's credentials work but Microsoft 365 refuses this one site, the run fails with `GraphAccessRefusedError` (`ATLAS_ACCESS_REFUSED`, exit `4`) instead, and other sites are unaffected. An app that relies on `Sites.Selected` grants can also see this error when the refused site lacks its own grant, and the message names that remedy. See [SharePoint: site refused while the root site is readable](/troubleshooting#sharepoint-site-refused-while-the-root-site-is-readable).
 
+A site that is locked or archived answers `423`, and the run fails with the same error and `reason: 'locked_or_archived'`. See [Site or OneDrive locked or archived](/troubleshooting#site-or-onedrive-locked).
+
 ::: details How Atlas tells a missing grant from a refused site
 Microsoft Graph answers both with the same `403 accessDenied`. After a listing call is refused, Atlas makes one request, `GET /sites/root?$select=id`. If the app can read the tenant's root site, its credentials work and the refusal is about this site alone. An app on `Sites.Selected` grants can read the root site only if it was granted it. The answer is reused for 10 minutes per Graph client, so a run that meets several refused sites checks once.
 :::

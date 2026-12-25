@@ -5,6 +5,7 @@ import {
   graph_status_of,
   read_confirming_not_found,
   read_owner_listing,
+  rethrow_if_mailbox_refused,
 } from '@wisecom/atlas-m365-graph';
 import {
   CALENDARS_READ,
@@ -51,13 +52,20 @@ function to_calendar(payload: CalendarPayload): GraphCalendar {
  *   out the mailbox's default calendar.
  * @throws NotFoundError when the listing and the mailbox's user both answered 404 on every read.
  * @throws GraphUnavailableError when a 404 or another 4xx persisted for a mailbox that exists.
+ * @throws GraphAccessRefusedError when Exchange refuses this mailbox to an app that may read it.
  */
 export async function list_calendars(client: Client, mailbox_id: string): Promise<GraphCalendar[]> {
   const calendars = await read_owner_listing(
     client,
     { owner_id: mailbox_id, listing: 'calendars' },
     () => read_anchored_listing(client, mailbox_id),
-  );
+  ).catch(async (err: unknown) => {
+    await rethrow_if_mailbox_refused(client, err, {
+      mailbox_id,
+      roles: [CALENDARS_READ, CALENDARS_READ_WRITE],
+    });
+    throw err;
+  });
   return [...calendars.filter((c) => c.is_default), ...calendars.filter((c) => !c.is_default)];
 }
 

@@ -399,7 +399,8 @@ Microsoft Graph answers `403 Forbidden` for a missing permission and for other r
 
 | Graph error code on the `403` | Reported as | Effect |
 | --- | --- | --- |
-| `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied` | `MissingGraphPermissionsError` (`ATLAS_AUTH_DENIED`), naming the code and the permissions to grant | Stops as an `AuthError` in the table above, exit `4` |
+| `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied` on the first call into a mailbox, while the app's token carries the permission | `GraphAccessRefusedError` (`ATLAS_ACCESS_REFUSED`), naming the mailbox | Ends the run for that mailbox, exit `4`. See [One mailbox or OneDrive refused](/troubleshooting#mailbox-or-onedrive-refused) |
+| The same codes otherwise | `MissingGraphPermissionsError` (`ATLAS_AUTH_DENIED`), naming the code and the permissions to grant | Stops as an `AuthError` in the table above, exit `4` |
 | `Forbidden` on a Teams call | The same | The same. Teams uses this code for a missing role permission and for a protected API Microsoft has not approved |
 | Any other code, or no code | A failure of that request, naming the code Graph sent | Fails the item, channel, folder, or team that request belonged to. The rest of the run continues and the command exits `2` |
 

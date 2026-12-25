@@ -24,6 +24,7 @@ import {
   is_invalid_delta_error,
   read_user_exists,
   rethrow_if_access_denied,
+  rethrow_if_mailbox_refused,
   rethrow_if_mailbox_not_licensed,
   rethrow_if_retry_exhausted,
   with_graph_retry,
@@ -105,6 +106,7 @@ export class GraphMailboxConnector implements MailboxConnector {
    * Lists every mail folder in the mailbox, at any nesting depth.
    *
    * @throws ListingIncompleteError when one folder level holds fewer folders than Graph counted.
+   * @throws GraphAccessRefusedError when Exchange refuses this mailbox to an app that may read mail.
    */
   async list_mail_folders(
     mailbox: MailboxRef,
@@ -126,6 +128,10 @@ export class GraphMailboxConnector implements MailboxConnector {
       );
     } catch (err) {
       rethrow_if_mailbox_not_licensed(err);
+      await rethrow_if_mailbox_refused(this._client, err, {
+        mailbox_id: mailbox.mailbox_id,
+        roles: ['Mail.Read', 'Mail.ReadWrite'],
+      });
       rethrow_if_access_denied(err);
       throw err;
     }

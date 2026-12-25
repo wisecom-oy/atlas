@@ -53,7 +53,7 @@ For any other AADSTS code, look it up in Microsoft's AADSTS error reference, the
 The app registration needs these Application permissions with admin consent:
 ```
 
-The token was accepted, but Graph refused the call. When the code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`, or `Forbidden` on a Teams call, the app registration lacks a permission. The command exits `4` with `ATLAS_AUTH_DENIED`.
+The token was accepted, but Graph refused the call. When the code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`, or `Forbidden` on a Teams call, the app registration lacks a permission. The command exits `4` with `ATLAS_AUTH_DENIED`. When Atlas can see that the app does hold the permission, it reports the one refused resource instead, see [One mailbox or OneDrive refused](#mailbox-or-onedrive-refused).
 
 1. Add the permissions the message lists, as Application permissions.
 2. Select **Grant admin consent for \<tenant\>**.
@@ -64,6 +64,37 @@ Channel <channel-id>: Microsoft Graph returned 403 UnknownError, which does not 
 ```
 
 Any other code is not a missing permission, and Atlas does not report it as one. The request fails alone: one message, event, contact, or channel. The run continues, exits `2`, and the next run asks again. If the same item fails on every run, look up the code in the Microsoft Graph documentation for that endpoint. [Which `403` responses stop a run](/operations/reliability#forbidden-responses) lists the codes.
+
+### One mailbox or OneDrive refused {#mailbox-or-onedrive-refused}
+
+```text
+[x] Microsoft Graph refused mailbox <mailbox>: HTTP 403 ErrorAccessDenied. The app holds the permission for this call, so Exchange refused this mailbox alone.
+[x]   Atlas code: ATLAS_ACCESS_REFUSED
+```
+
+Microsoft Graph sends the same `403` for a missing permission and for one refused mailbox or OneDrive. Atlas looks for the permission in the `roles` claim of its own access token. When it is there, admin consent is in place and only this mailbox or OneDrive is refused. The run exits `4`, and other mailboxes are unaffected.
+
+1. For a mailbox, check whether an Exchange [application access policy](https://learn.microsoft.com/en-us/graph/auth-limit-mailbox-access) limits the app to some mailboxes. Add the mailbox to that policy's scope if Atlas should back it up.
+2. For a OneDrive, check for a restriction on the account, or on its OneDrive site in the SharePoint admin center.
+3. If the restriction is intended, leave the mailbox or OneDrive out of scheduled runs. Retrying returns the same answer.
+
+A permission granted through Exchange RBAC for Applications is not listed in the token. A mailbox outside such a scope is therefore still reported as `ATLAS_AUTH_DENIED`.
+
+In the SDK the error is `GraphAccessRefusedError`, with the mailbox or owner in `owner_id`.
+
+### Site or OneDrive locked or archived {#site-or-onedrive-locked}
+
+```text
+[x] Microsoft Graph refused SharePoint site <site-id>: HTTP 423 resourceLocked. It is locked or archived.
+[x]   Atlas code: ATLAS_ACCESS_REFUSED
+```
+
+Microsoft Graph answers `423 Locked` for a site or OneDrive that an administrator locked or archived. The run exits `4` before any file is read. Earlier snapshots stay in the bucket and can be restored to another site or owner.
+
+1. Find the site in the SharePoint admin center, under the active or the archived sites.
+2. Unlock or reactivate it, then rerun, or leave it out of scheduled runs.
+
+In the SDK the error is `GraphAccessRefusedError` with `reason: 'locked_or_archived'`. A `423` on one file is a failure of that file only.
 
 ## Throttling and Microsoft Graph errors {#graph-throttling-and-transient-server-errors}
 

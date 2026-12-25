@@ -14,6 +14,7 @@ import { TypedTokenAuthProvider } from '@/token/graph-token-auth-provider';
 import { GraphTokenRejectionMiddleware } from '@/token/graph-token-rejection-middleware';
 import { GraphAttemptSignalMiddleware } from '@/attempt/graph-attempt-signal-middleware';
 import { GraphTransportHandler } from '@/client/graph-transport-failure';
+import { register_token_source } from '@/token/graph-token-roles';
 import { token_request_policies } from '@/token/graph-token-request-policies';
 import type { GraphConfig } from '@wisecom/atlas-core/utils/config';
 
@@ -40,10 +41,12 @@ const GRAPH_BASE_URL = 'https://graph.microsoft.com';
  */
 export function create_graph_client(auth_provider: AuthenticationProvider): Client {
   assert_tls_not_disabled();
-  return Client.initWithMiddleware({
+  const client = Client.initWithMiddleware({
     middleware: build_middleware_chain(auth_provider),
     baseUrl: GRAPH_BASE_URL,
   });
+  register_token_source(client, auth_provider);
+  return client;
 }
 
 /**
