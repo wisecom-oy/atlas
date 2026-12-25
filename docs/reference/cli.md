@@ -66,7 +66,7 @@ exit "$status"
 | `4`  | `ATLAS_AUTH_DENIED`, `ATLAS_MAILBOX_NOT_LICENSED`, or `ATLAS_ACCESS_REFUSED`  | Fix credentials, permissions, admin consent, or licensing   |
 | `5`  | `ATLAS_WRONG_PASSPHRASE`: the data key would not unwrap                       | Supply the original tenant passphrase                       |
 | `6`  | `ATLAS_CONFIG_INVALID`                                                        | Correct the configuration or its storage access             |
-| `7`  | `ATLAS_NOT_FOUND`, or a selector that matched nothing. A mailbox or drive owner only after its `404` repeated on 3 reads | Check the resource, identifiers, and selectors |
+| `7`  | `ATLAS_NOT_FOUND`, or a selector that matched nothing. A mailbox or drive owner only after its `404` repeated on 3 reads. Also a bucket that holds backups but lost its [data key](/troubleshooting#missing-data-key) | Check the resource, identifiers, and selectors. Recover a lost key before anything else |
 | `8`  | `ATLAS_OBJECT_LOCK_RETAINED`                                                  | Respect the retention or legal hold                         |
 | `9`  | `ATLAS_CONTENT_UNREADABLE`, `ATLAS_FORMAT_UNSUPPORTED`, or a damaged manifest | Do not retry unchanged. See the notes below                 |
 | `10` | Unassigned                                                                    | Not returned                                                |

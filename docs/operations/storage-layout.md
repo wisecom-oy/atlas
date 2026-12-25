@@ -454,7 +454,7 @@ _quarantine/teams/manifests/{team_id}/{snapshot_id}.json
 `_meta/dek.enc` holds the **data encryption key (DEK)**, wrapped with a key encryption key (KEK) derived from your passphrase. Without it, no message can be decrypted, no manifest can be read, and no restore is possible.
 
 ::: danger Losing dek.enc loses the whole bucket
-If the file is lost or corrupted and you have no separate copy, every object in the bucket becomes permanently unreadable.
+If the file is lost or corrupted and you have no separate copy, every object in the bucket becomes permanently unreadable. Atlas then refuses to back up into the bucket rather than hide the loss behind a new key. See [Missing data key](/troubleshooting#missing-data-key).
 :::
 
 Protect it:

@@ -31,6 +31,7 @@ function make_s3(objects: Map<string, Buffer>, fail_puts = false) {
     const name = cmd.constructor.name;
     const key = cmd.input.Key ?? '';
     if (name === 'HeadBucketCommand') return {};
+    if (name === 'ListObjectsV2Command') return { Contents: [] };
     if (name === 'HeadObjectCommand') {
       if (!objects.has(key)) throw not_found();
       return {};

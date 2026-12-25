@@ -110,13 +110,14 @@ try {
 | ---------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | S3 `HeadBucket` on the tenant bucket     | `StorageError`, `ATLAS_STORAGE_FAILURE`          | Check the endpoint, region, credentials, and `s3:ListBucket` access. A missing bucket fails: provision it first               |
 | Unwrap `_meta/dek.enc`, if it exists     | `WrongPassphraseError`, `ATLAS_WRONG_PASSPHRASE` | Use the passphrase that created this tenant's backups. In a multi-tenant service, confirm each tenant has its own passphrase  |
+| `_meta/dek.enc` exists, if the bucket holds backups | `DataKeyMissingError`, `ATLAS_NOT_FOUND` | The data key was lost. [Recover it](/troubleshooting#missing-data-key) before the next backup |
 | Microsoft Graph token                    | `AuthError`, `ATLAS_AUTH_DENIED`                 | Microsoft Entra ID refused the credentials. Check the tenant ID, client ID, and client secret, and that the secret has not expired |
 | Microsoft Graph token                    | `GraphUnavailableError`, `ATLAS_GRAPH_UNAVAILABLE` | Microsoft Entra ID did not answer, or answered `408`, `429`, a `5xx`, or `temporarily_unavailable`. The credentials were not judged. Try again later |
 
 - A code names the stage that failed. DNS, TLS, and transport failures also fail a stage. The original failure is kept in `cause`. An S3 endpoint that never answers fails a storage check as `StorageError` with a `StorageUnavailableError` cause.
 - The token check is one token request, with no Atlas retry beyond the attempts `@azure/identity` makes itself, so `retries` on a `GraphUnavailableError` from `validate()` is `0`. Only a refusal by Microsoft Entra ID is `AuthError`. A token request with no response, or one Entra answered `408`, `429`, a `5xx`, or `temporarily_unavailable`, is `GraphUnavailableError`, so a host that uses `validate()` as a reachability probe does not mark working credentials as broken during an Entra ID outage. A failure Atlas cannot classify stays `AuthError`.
 - When S3 refuses `atlas-{tenantId}` as an invalid bucket name, the first check throws `ConfigError` (`ATLAS_CONFIG_INVALID`) naming the rule. See [Bucket name is not valid](/troubleshooting#bucket-name-is-not-valid).
-- The key check makes at most one storage `GET` and opens the key locally with AES-256-GCM. It never creates a key, writes an object, or logs key material. A new tenant with no key passes, and the first backup creates the key.
+- The key check makes one storage `GET` and opens the key locally with AES-256-GCM. When there is no key, it also asks for one object under each prefix that holds backups, about 20 small listings, to tell a new tenant from a lost key. It never creates a key, writes an object, or logs key material. A new tenant with no key passes, and the first backup creates the key.
 - `validate()` does not check write permission, Object Lock readiness, or workload-specific Microsoft Graph consent. Use [`checkStorage()`](#checkstorage) for Object Lock and conditional writes. See [Security](/security#kek-derivation-scrypt) for passphrase guidance.
 
 ## Logging
@@ -1207,7 +1208,7 @@ The reads hand decrypted personal data to the host. See [Reading stored items](/
 | `getBucketStats()`              | Logical totals across the tenant: mailboxes, snapshots, messages, and sizes                     |
 | `getStorageUsage(options?)`     | Bytes the bucket physically holds. See [Storage usage](#storage-usage)                          |
 | `resolveUser(email)`            | Looks up an address's Entra object ID through Microsoft Graph. See [Identifiers](#identifiers)  |
-| `listUsers()`                   | The tenant's identity registry, or `undefined` when none exists yet                             |
+| `listUsers()`                   | The tenant's identity registry, or `undefined` when none exists yet. Rejects with `DataKeyMissingError` when the [data key is lost](/troubleshooting#missing-data-key) |
 | `rewrapDataKey(newPassphrase?)` | Re-wraps the tenant data key. See [Key re-wrap](#key-re-wrap)                                   |
 | `keys`                          | Re-wraps and purges key wrappers across tenants. See [Re-wrapping several tenants](#re-wrapping-several-tenants) |
 | `dispose()`                     | Releases the instance. See [Instance lifecycle](#instance-lifecycle)                            |
@@ -2144,6 +2145,7 @@ try {
 | `ThrottledError`                    | `ATLAS_THROTTLED`            | Graph kept throttling (429, or SharePoint's 509) until retries ran out. See `retry_after_ms` below                                                              |
 | `MailboxNotLicensedError`           | `ATLAS_MAILBOX_NOT_LICENSED` | No Exchange Online license, so Graph does not serve the mailbox                                                                                                 |
 | `NotFoundError`                     | `ATLAS_NOT_FOUND`            | Snapshot, mailbox, drive, site, or object does not exist, or a folder, file, or message selector matched nothing. For a mailbox or drive owner, only after the 404 repeated on 3 reads, or on Graph's "no OneDrive" answer |
+| `DataKeyMissingError`               | `ATLAS_NOT_FOUND`            | Subclass of `NotFoundError`, so test for it first: the bucket holds backups but `_meta/dek.enc` is gone. Thrown by a backup before it writes anything, and by every method that decrypts. `key` names the missing object and `found_key` one object it encrypted. See [Missing data key](/troubleshooting#missing-data-key) |
 | `WrongPassphraseError`              | `ATLAS_WRONG_PASSPHRASE`     | The passphrase could not unwrap the data key. A damaged content object is a per-file entry in a restore result's `errors`, not this error                       |
 | `ObjectLockRetainedError`           | `ATLAS_OBJECT_LOCK_RETAINED` | The object is under retention or a legal hold. `key` is set                                                                                                     |
 | `StorageError`                      | `ATLAS_STORAGE_FAILURE`      | Storage failed for a reason other than permission, retention, or absence                                                                                        |
@@ -2259,7 +2261,7 @@ try {
 - **Shared enums and requests:** `ObjectLockMode`, `ObjectLockRequest`, `BackupSyncMode`, `GraphServicePool`
 - **Graph cost types:** `OperationCost`, `ServicePoolCost`, `GraphServiceLimits`
 - **Quarantine:** `QuarantineResult`
-- **Errors:** `AtlasError`, `AtlasErrorCode`, `AuthError`, `MailboxNotLicensedError`, `NotFoundError`, `ThrottledError`, `WrongPassphraseError`, `ObjectLockRetainedError`, `StorageError`, `ConfigError`, `UnreadableObjectsError`, `UnreadableStateError`, `SnapshotNotNewestError`, `StoredObjectConflictError`, `RefusedWriteError`, `OwnerBusyError`, `OwnerLeaseLostError`, `MissingGraphPermissionsError`, `GraphAccessRefusedError`, `GraphAccessRefusalReason`, `GraphUnavailableError`, `ObjectLockVersioningDisabledError`, `ObjectLockUnsupportedError`, `ObjectLockModeRejectedError`, `PreconditionFailedError`
+- **Errors:** `AtlasError`, `AtlasErrorCode`, `AuthError`, `MailboxNotLicensedError`, `NotFoundError`, `DataKeyMissingError`, `ThrottledError`, `WrongPassphraseError`, `ObjectLockRetainedError`, `StorageError`, `ConfigError`, `UnreadableObjectsError`, `UnreadableStateError`, `SnapshotNotNewestError`, `StoredObjectConflictError`, `RefusedWriteError`, `OwnerBusyError`, `OwnerLeaseLostError`, `MissingGraphPermissionsError`, `GraphAccessRefusedError`, `GraphAccessRefusalReason`, `GraphUnavailableError`, `ObjectLockVersioningDisabledError`, `ObjectLockUnsupportedError`, `ObjectLockModeRejectedError`, `PreconditionFailedError`
 - **SharePoint sites:** `SharePointSiteKind`
 
 ## See also
