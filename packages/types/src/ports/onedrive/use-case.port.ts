@@ -65,7 +65,8 @@ export interface OneDriveBackupOptions extends OperationControlOptions {
    * Restrict the backup to one folder and its descendants, e.g. `/Projects`.
    * Absent backs up the whole drive. Changing the scope between runs forces a
    * full re-crawl, because a delta link is drive-wide and cannot be resumed
-   * under a different filter.
+   * under a different filter. A scope that matches no folder is reported in
+   * `summary.errors`, and the run is unhealthy.
    */
   readonly folder_scope?: string | undefined;
   /**
