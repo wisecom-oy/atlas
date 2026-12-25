@@ -125,6 +125,29 @@ export const HISTORY_SCENARIOS: readonly ChainScenario[] = [
     },
   },
   {
+    name: 'shows no gap where a prune of 7.6.1 kept the link and the summary index is gone',
+    run: async (rig): Promise<void> => {
+      const ids = await back_up_each(rig, ['a', 'b', 'c', 'd']);
+      await rig.prune(await created_at(rig, ids[2]!));
+      const baseline_key = rig.manifest_key(ids[2]!);
+      await rewrite_json(rig, baseline_key, (manifest) => ({ ...manifest, builds_on: ids[1] }));
+      await rig.bucket.storage.delete(rig.snapshot_summary_key);
+      await assert_unverified(rig, ids[3]!, ['a', 'b', 'c', 'd']);
+      rig.put('e');
+      const next = await rig.back_up();
+      assert.deepEqual(next.warnings, []);
+      await assert_unverified(rig, ids[3]!, ['a', 'b', 'c', 'd']);
+      await assert_unverified(rig, next.id, ['a', 'b', 'c', 'd', 'e']);
+      await assert_whole(rig, (await rig.back_up({ force_full: true })).id, [
+        'a',
+        'b',
+        'c',
+        'd',
+        'e',
+      ]);
+    },
+  },
+  {
     name: 'shows no gap after a clock ran backwards, before or after a prune',
     run: async (rig): Promise<void> => {
       const [first] = await back_up_each(rig, ['a']);

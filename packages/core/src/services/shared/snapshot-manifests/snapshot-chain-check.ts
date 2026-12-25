@@ -37,8 +37,9 @@ export function snapshot_id_of_key(manifest_key: string): string {
  *
  * A missing snapshot counts as a gap only when the row of the snapshot that builds on it has the
  * link too. Releases up to 7.6.1 keep a manifest's link but drop it from every row they rewrite,
- * and their prune removes the snapshot a baseline links to after folding it in. A link without its
- * row may therefore point at a snapshot that is no longer needed, and is only suspected.
+ * and their prune removes the snapshot a baseline links to after folding it in. A row rebuilt from
+ * its manifest leaves such a link out too. A link without its row may therefore point at a snapshot
+ * that is no longer needed, and is only suspected.
  */
 export class SnapshotChainCheck {
   private readonly _present: ReadonlySet<string>;
@@ -137,9 +138,9 @@ export class SnapshotChainCheck {
     if (suspected.length === 0) return;
     logger.warn(
       `Snapshot ${snapshot_id} may be incomplete: the ${workload} snapshot(s) ` +
-        `${suspected.join(', ')} in its chain are gone, and an older Atlas release has ` +
-        'since rewritten the snapshot index, so whether they are still needed is not known. A ' +
-        'backup with --full starts a chain that does not need them',
+        `${suspected.join(', ')} in its chain are gone. Whether they are still needed is not ` +
+        'known, because an older Atlas release rewrote the snapshot index or the index was ' +
+        'lost. A backup with --full starts a chain that does not need them',
     );
   }
 }

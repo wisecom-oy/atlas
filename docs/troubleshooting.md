@@ -702,6 +702,8 @@ If the backup warns that the new snapshot still builds on a missing one, it read
 
 ::: warning Snapshots from 7.6.1 and earlier
 These releases did not record what a snapshot was built on, so Atlas cannot see that one is missing between them. They restore as before, and `verify` says that they were not checked. Run one `backup --full` after the upgrade to get a snapshot that can be checked.
+
+Upgrade every machine that writes to the bucket. When 7.6.1 or earlier backs up or prunes a newer chain, or when the [summary index](/operations/storage-layout#snapshot-summary-index) is lost, Atlas can no longer tell a missing snapshot from a pruned one. It then warns that a snapshot may be incomplete instead of refusing it, also where nothing is missing. A `backup --full` ends the warning for the snapshots that follow.
 :::
 
 ## Damaged manifests and version indexes

@@ -8,6 +8,7 @@ import {
 import { read_encrypted_json } from '@/services/shared/stored-objects/stored-json-reader';
 import {
   stored_count,
+  summary_link,
   type SnapshotSummaryLayout,
 } from '@/services/shared/snapshot-summary/snapshot-summary-layout';
 
@@ -65,6 +66,7 @@ export const LAYOUT: SnapshotSummaryLayout<FixtureManifest, FixtureSummary> = {
     total_size_bytes: manifest.total_size_bytes,
     owner_id: manifest.owner_id,
     total_files: manifest.entries.length,
+    ...summary_link(manifest.builds_on),
   }),
   parse_details: (row, common) => {
     const total_files = stored_count(row, 'total_files');

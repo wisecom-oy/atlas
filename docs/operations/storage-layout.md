@@ -345,7 +345,7 @@ Each Outlook, OneDrive, and SharePoint manifest records which snapshot it needs,
 | `replaced_snapshot_ids` | On a prune's baseline: removed snapshots that a kept one still names |
 | `carried_object_ids` | Outlook only: messages a full read repeated from older snapshots because it did not list them |
 
-A restore checks these links against the listed manifests, and a backup checks them from the rows, which costs no request. A link whose snapshot is not listed is a gap, see [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing). Atlas 7.6.1 and earlier ignore the fields. They keep them in manifests and drop them from the rows they rewrite. A missing snapshot that only a manifest names, and not its row, may have been pruned by such a release, so Atlas restores the snapshot and logs a warning instead of refusing it.
+A restore checks these links against the listed manifests, and a backup checks them from the rows, which costs no request. A link whose snapshot is not listed is a gap, see [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing). Atlas 7.6.1 and earlier ignore the fields. They keep them in manifests and drop them from the rows they rewrite. A missing snapshot that only a manifest names, and not its row, may have been pruned by such a release, so Atlas restores the snapshot and logs a warning instead of refusing it. The same applies when the summary was lost: a row rebuilt from its manifest leaves out a link to a snapshot that is not listed.
 
 ### How reads reconcile the index
 
