@@ -76,6 +76,23 @@ describe('peek_folder_or_record_error (issue #630)', () => {
     expect(result.pending_capped).toBe(true);
   });
 
+  it('is not up to date when the cap stopped the read before any change (issue #1141)', async () => {
+    const result = await peek(paged_connector(STATUS_PEEK_MAX_PAGES + 1, 0));
+
+    expect(result).toMatchObject({
+      pending_new: 0,
+      pending_removed: 0,
+      pending_capped: true,
+      is_up_to_date: false,
+    });
+  });
+
+  it('is up to date when an empty delta ends exactly on the cap page', async () => {
+    const result = await peek(paged_connector(STATUS_PEEK_MAX_PAGES, 0));
+
+    expect(result).toMatchObject({ pending_capped: false, is_up_to_date: true });
+  });
+
   it('does not flag a delta that ends exactly on the cap page', async () => {
     const result = await peek(paged_connector(STATUS_PEEK_MAX_PAGES, 2));
 
