@@ -163,7 +163,7 @@ Each Outlook manifest records `mailbox_purpose` (Graph's `mailboxSettings.userPu
 | `onedrive/index/{owner_id}/runs/` | One version index per backup run | Maps file IDs to the versions that run captured |
 | `onedrive/index/{owner_id}/files/` | Legacy per-file version indexes | Still readable. Removed only by purging the owner |
 | `onedrive/staging/{owner_id}/` | Temporary multipart uploads of large files | Moved to `data/` when the upload completes |
-| `onedrive/_meta/{owner_id}/delta.json` | Delta cursors | Include delta links, file paths and names, ETags, and version watermarks |
+| `onedrive/_meta/{owner_id}/delta.json` | Delta cursors | Include delta links, file paths and names, folder names, ETags, and version watermarks |
 | `onedrive/_meta/{owner_id}/delta/` | A large delta cursor: `head.json` and `parts/` | See [Large manifests and cursors](#large-manifests-and-cursors) |
 | `onedrive/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `onedrive/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |

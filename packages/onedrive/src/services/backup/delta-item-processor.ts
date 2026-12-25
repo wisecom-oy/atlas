@@ -1,6 +1,7 @@
 import type {
   DriveEntryKind,
   DriveFolderColor,
+  DriveFolderRecord,
   OneDriveChangeType,
   OneDriveConnector,
   OneDriveDeltaItem,
@@ -24,8 +25,11 @@ import {
   record_file_permission_digest,
   with_captured_permissions,
   type DriveSharingCapture,
-  type PermissionObservation,
 } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import {
+  relocate_unchanged_file,
+  type ListedFileChange,
+} from '@wisecom/atlas-drive/backup/folder-moves/unchanged-file-relocation';
 import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-only-change';
 import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import {
@@ -43,6 +47,8 @@ export interface DriveTrackingState {
   permission_digest_by_item_id?: Record<string, string>;
   /** Colour of each coloured folder's newest entry; see `OneDriveDeltaCursor`. */
   folder_color_by_item_id?: Record<string, DriveFolderColor>;
+  /** Every folder of each indexed drive; see `OneDriveDeltaCursor`. */
+  folder_by_item_id?: Record<string, DriveFolderRecord>;
 }
 
 export interface VersionStats {
@@ -142,8 +148,8 @@ export async function process_delta_item(
   }
 
   const observation = await capture.sharing.observe(item, state);
-  const change_type =
-    classified ?? (await sharing_only_change(item, observation, state, capture.sharing));
+  const change = { change_type: classified, observation };
+  const change_type = await resolve_file_change(item, change, state, capture.sharing);
   if (change_type === undefined) return NOTHING;
   if (typeof change_type !== 'string') return entry_only(change_type.entry);
 
@@ -206,15 +212,21 @@ export async function process_delta_item(
 }
 
 /**
- * What to do with a file whose content and location did not change: nothing, an entry carrying its
- * new permissions over the earlier blob, or (`updated`) a download when no earlier blob is known.
+ * What to do with a live file: nothing, an entry over the earlier blob when only its folder or its
+ * sharing changed, or a download under the returned change type. A sharing change whose earlier
+ * blob is not known downloads the file as `updated`.
  */
-async function sharing_only_change(
+async function resolve_file_change(
   item: OneDriveDeltaItem,
-  observation: PermissionObservation,
+  change: ListedFileChange,
   state: DriveTrackingState,
   sharing: DriveSharingCapture,
 ): Promise<OneDriveChangeType | { entry: OneDriveManifestEntry } | undefined> {
+  const { change_type, observation } = change;
+  if (change_type !== undefined) {
+    const entry = await relocate_unchanged_file(item, change, state, sharing);
+    return entry === undefined ? change_type : { entry };
+  }
   const plan = await plan_sharing_only_change(item, observation, sharing);
   if (plan.kind === 'none') return undefined;
   if (plan.kind === 'download') return 'updated';

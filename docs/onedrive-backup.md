@@ -32,7 +32,7 @@ atlas onedrive restore -o user@example.com -s od-snap-1735689600000-a1b2c3
 | Version history           | Earlier versions Microsoft 365 returns for each file                      |
 | Folder structure          | Paths recorded in the snapshot                                            |
 | OneNote notebooks         | Section files and table of contents, as ordinary files ([details](#onenote-notebooks)) |
-| Moves, renames, deletions | Recorded as changes on the next run                                       |
+| Moves, renames, deletions | Recorded as changes on the next run, including every file below a renamed or moved folder ([details](/operations/delta-sync#renamed-and-moved-folders)) |
 | Sharing                   | Each file's and folder's own permissions, without link URLs ([details](#sharing)) |
 | Folder colours            | Each folder's colour, captured but not restored ([details](#folder-colours)) |
 
@@ -295,7 +295,7 @@ Direct grants use `invite`, by object ID and then by address, with `sendInvitati
 
 ### First backup after upgrading
 
-Sync checkpoints saved before sharing was captured do not mark which items are shared. The first backup after upgrading detects this and lists each drive in full once.
+Sync checkpoints saved before sharing was captured do not mark which items are shared, and those saved before folders were tracked hold no [folder index](/operations/delta-sync#renamed-and-moved-folders). The first backup after upgrading detects either and lists each drive in full once.
 
 - Unchanged files are not downloaded again.
 - Files deleted since the last run are still recorded as deleted. A listing that Microsoft Graph ends early fails the drive and records no deletions. See [Deletions found by a full read](/operations/delta-sync#drive-full-read-deletions).
@@ -324,7 +324,7 @@ Microsoft Graph refuses every write to these columns with `403 accessDenied` (`F
 
 ### Colours after upgrading
 
-The one-time full listing described in [First backup after upgrading](#first-backup-after-upgrading) reads every folder's colour. A drive whose sync checkpoint was already past that listing records a folder's colour the next time the folder comes back in the change listing, which happens when the folder or anything inside it changes. Atlas does not list such drives in full again to pick up colours sooner.
+The one-time full listing described in [First backup after upgrading](#first-backup-after-upgrading) reads every folder's colour. So does the one-time listing that builds the [folder index](/operations/delta-sync#renamed-and-moved-folders), for a drive whose sync checkpoint was already past the first one.
 
 ## Rolling a file back to an earlier version
 

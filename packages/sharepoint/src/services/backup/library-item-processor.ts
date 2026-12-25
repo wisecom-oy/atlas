@@ -2,6 +2,7 @@ import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traff
 import type {
   DriveEntryKind,
   DriveFolderColor,
+  DriveFolderRecord,
   SharePointChangeType,
   SharePointDeltaItem,
   SharePointManifestEntry,
@@ -23,12 +24,14 @@ import {
   record_file_permission_digest,
   type PermissionObservation,
 } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import { relocate_unchanged_file } from '@wisecom/atlas-drive/backup/folder-moves/unchanged-file-relocation';
 import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-only-change';
 import { forget_pending_versions } from '@/services/versioning/version-sync';
 import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 import {
   record_quarantined_file,
   store_changed_file,
+  type FileChange,
 } from '@/services/backup/changed-file-processor';
 import { record_unread_permissions } from '@/services/backup/library-unread-permissions';
 
@@ -41,6 +44,8 @@ export interface FileTrackingState {
   permission_digest_by_item_id?: Record<string, string>;
   /** Colour of each coloured folder's newest entry; see `SharePointDeltaCursor`. */
   folder_color_by_item_id?: Record<string, DriveFolderColor>;
+  /** Every folder of each indexed library; see `SharePointDeltaCursor`. */
+  folder_by_item_id?: Record<string, DriveFolderRecord>;
 }
 
 export interface LibraryProcessingState {
@@ -105,6 +110,7 @@ export async function process_delta_item(
     record_unread_permissions(library_state, item, capture);
     return;
   }
+  if (await record_relocated_file(run, item, library_state, { change_type, observation })) return;
 
   // Quarantined content is never served, so attempting the download only burns
   // the Graph retry budget: the refusal arrives as an aborted transfer, which
@@ -116,6 +122,21 @@ export async function process_delta_item(
   }
 
   await store_changed_file(run, item, library_state, { change_type, observation });
+}
+
+/** Records a file whose folder moved over its earlier content; false when it must be downloaded. */
+async function record_relocated_file(
+  run: SiteBackupRun,
+  item: SharePointDeltaItem,
+  library_state: LibraryProcessingState,
+  change: FileChange,
+): Promise<boolean> {
+  const entry = await relocate_unchanged_file(item, change, run.tracking, run.capture.sharing);
+  if (entry === undefined) return false;
+  library_state.library_entries.push({ ...entry, library_name: library_state.library_name });
+  library_state.failed_items = clear_item_failure(library_state.failed_items, item.item_id);
+  record_unread_permissions(library_state, item, run.capture);
+  return true;
 }
 
 /** Records a folder's entry, clears its ledger failure, and records an unread permission read. */

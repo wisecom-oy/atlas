@@ -75,6 +75,21 @@ describe('save_drive_cursor and load_drive_cursor (#920)', () => {
     await expect(load_drive_cursor(harness.ctx, LAYOUT, OWNER)).resolves.toEqual(original);
   });
 
+  it('spreads the folder index over the parts and reads it back (#1160)', async () => {
+    const harness = in_memory_tenant_context();
+    const folder_by_item_id = Object.fromEntries(
+      Array.from({ length: 50 }, (_, i) => [`folder-${i}`, { name: `F${i}`, parent_id: 'root' }]),
+    );
+    const original = cursor(100, { folder_by_item_id });
+
+    await save_drive_cursor(harness.ctx, LAYOUT, original, SMALL);
+
+    const head = JSON.parse(harness.ctx.decrypt(harness.raw(HEAD_KEY)!, HEAD_KEY).toString());
+    expect(head).not.toHaveProperty('folder_by_item_id');
+    expect(head.item_parts.fields).toContain('folder_by_item_id');
+    await expect(load_drive_cursor(harness.ctx, LAYOUT, OWNER)).resolves.toEqual(original);
+  });
+
   it('keeps an optional map absent, and an empty one present, across the round trip', async () => {
     const harness = in_memory_tenant_context();
     const original = cursor(100, { permission_digest_by_item_id: undefined, failed_items: {} });

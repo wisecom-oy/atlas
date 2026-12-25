@@ -37,6 +37,8 @@ import {
   completed_recrawl,
   type DriveRecrawl,
 } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
+import { select_indexed_resume_link } from '@wisecom/atlas-drive/backup/folder-moves/indexed-delta-resume';
+import { settle_folder_moves } from '@wisecom/atlas-drive/backup/folder-moves/folder-move-settlement';
 import {
   accumulate_drive_result,
   create_scan_accumulators,
@@ -140,10 +142,11 @@ async function scan_single_drive(
 ): Promise<boolean> {
   const { run, accumulators, totals } = scan;
   const { progress } = run;
-  const prev_delta = run.force_full
+  const saved_link = run.force_full
     ? undefined
     : run.previous_cursor?.delta_link_by_drive[drive.drive_id];
-  const delta = await fetch_scoped_drive_delta(run, drive, index, prev_delta);
+  const prev_delta = select_indexed_resume_link(run.tracking_state, drive.drive_id, saved_link);
+  const { delta, folder_moves } = await fetch_scoped_drive_delta(run, drive, index, prev_delta);
   progress?.set_row_total?.(index, delta.items.length);
   totals.total += delta.items.length;
   progress?.mark_active(index);
@@ -157,6 +160,9 @@ async function scan_single_drive(
     accumulators.failed_items,
     on_item_processed,
   );
+  if (!drive_result.interrupted) {
+    settle_folder_moves(drive.drive_id, folder_moves, run.tracking_state, drive_result.entries);
+  }
 
   // Notebook accounting stands apart from the entry bookkeeping: a drive
   // whose items failed is exactly the one whose notebooks came through

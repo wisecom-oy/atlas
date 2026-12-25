@@ -1,6 +1,7 @@
 import type {
   DriveEntryKind,
   DriveFolderColor,
+  DriveFolderRecord,
   FailedItemLedger,
   PendingVersionCapture,
 } from '@wisecom/atlas-types';
@@ -9,9 +10,10 @@ import type { DriveOwnerSegment } from '@/backup/snapshot-build/owner-segment';
 import type { RunVersionCollector } from '@/versioning/run-version-collector';
 
 /**
- * The change-tracking maps a cursor carries from one run to the next. The two sharing maps are
- * optional here because SharePoint's tracking type declares them so; a provider that guarantees
- * them takes `Required<DriveCursorTracking>`, which leaves no way to pass either map as undefined.
+ * The change-tracking maps a cursor carries from one run to the next. The metadata and
+ * folder maps are optional here because SharePoint's tracking type declares them so; a provider
+ * that guarantees them takes `Required<DriveCursorTracking>`, which leaves no way to pass one as
+ * undefined.
  */
 export interface DriveCursorTracking {
   readonly previous_path_by_file_id: Record<string, string>;
@@ -20,6 +22,7 @@ export interface DriveCursorTracking {
   readonly previous_kind_by_file_id: Record<string, DriveEntryKind>;
   readonly permission_digest_by_item_id?: Record<string, string>;
   readonly folder_color_by_item_id?: Record<string, DriveFolderColor>;
+  readonly folder_by_item_id?: Record<string, DriveFolderRecord>;
 }
 
 /** What the run advanced that its cursor records: the delta links and the version bookkeeping. */
