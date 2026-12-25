@@ -2,6 +2,7 @@ import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifi
 import { peek_drive_statuses, summarize_drive_statuses } from '@wisecom/atlas-drive';
 import {
   drive_state_since_erasure,
+  explain_chain_gap,
   explain_outlived_cursor,
 } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import { load_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
@@ -47,11 +48,14 @@ export class OneDriveStatusService implements OneDriveStatusUseCase {
       // A damaged manifest is named in the result instead of failing the owner (issue #631).
       const latest = await this._manifests.find_latest_readable(ctx, owner_id);
       const erasure = await load_owner_erasure(ctx.storage, { workload: 'onedrive', owner_id });
-      // The next backup does not resume a cursor that outlived its snapshot, so neither does the
-      // peek: every drive then reports as not backed up (issue #725).
+      // The next backup does not resume a cursor that outlived its snapshot, or a chain with a
+      // missing one, so neither does the peek: every drive then reports as not backed up
+      // (issues #725, #1217).
+      const since_erasure = drive_state_since_erasure(erasure, latest, stored_cursor);
       const outlived =
-        drive_state_since_erasure(erasure, latest, stored_cursor).erased_reason ??
-        (await explain_outlived_cursor(ctx, ONEDRIVE_KEYS, owner_id, stored_cursor));
+        since_erasure.erased_reason ??
+        (await explain_outlived_cursor(ctx, ONEDRIVE_KEYS, owner_id, stored_cursor)) ??
+        explain_chain_gap(since_erasure.head.missing_snapshot_ids);
       const saved_cursor = outlived === undefined ? stored_cursor : undefined;
       const failed_items = saved_cursor?.failed_items ?? {};
       const all_drives = await this._connector.list_drives({ tenant_id, owner_id });

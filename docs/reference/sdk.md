@@ -448,6 +448,7 @@ if (report.failed.length > 0 || report.unverifiable.length > 0) alert(report);
 | `failed`                      | Objects that are missing or fail decryption or their checksum                      |
 | `unverifiable`                | Objects that never had a stored copy. They count against restorability             |
 | `manifestsInChain`            | Snapshots in the chain this check covered                                          |
+| `chainUnverified`             | `true` when missing older snapshots could not be ruled out. See [Missing snapshots](#missing-snapshots) |
 | `interrupted`                 | Whether the run was cancelled                                                      |
 
 ### outlook.restore and restoreMailbox
@@ -466,6 +467,7 @@ await atlas.outlook.restore('snapshot-id', { destination: 'Recovered/2026-03 inc
 | `targetTenant`            | `AtlasTenant` | Restore into another tenant. Requires `targetMailbox`. See [Cross-tenant restore](#cross-tenant-restore)     |
 | `destination`             | `string`      | Folder path to restore under, created if missing. Default: a generated `Restore-<timestamp>` folder          |
 | `includeRecoverableItems` | `boolean`     | Also restore entries captured from Recoverable Items                                                         |
+| `allowIncomplete`         | `boolean`     | Go on without older snapshots that are missing. Default `false`. See [Missing snapshots](#missing-snapshots) |
 | `startDate`, `endDate`    | `Date`        | Include snapshots on or after, and on or before, these dates                                                 |
 | `onProgress`, `signal`    |               | See [Progress and cancellation](#progress-and-cancellation)                                                  |
 
@@ -485,6 +487,8 @@ interface RestoreResult {
   outcomeUnknown: OutcomeUnknownMessage[];
   graphCost?: OperationCost; // SDK only
   interrupted: boolean;
+  missingSnapshotIds?: string[]; // set by an allowIncomplete run that went on without them
+  chainUnverified?: true;
 }
 
 interface OutcomeUnknownMessage {
@@ -548,6 +552,7 @@ if (result.integrityFailures.length > 0) console.warn(result.integrityFailures);
 | `output`                  | `Writable` | Stream the archive here instead of a file. See [Streaming exports](#streaming-exports) |
 | `skipIntegrityCheck`      | `boolean`  | Skip the SHA-256 check of each object. Default `false`                               |
 | `includeRecoverableItems` | `boolean`  | Also export entries captured from Recoverable Items                                  |
+| `allowIncomplete`         | `boolean`  | Go on without older snapshots that are missing. Default `false`. See [Missing snapshots](#missing-snapshots) |
 | `onProgress`, `signal`    |            | See [Progress and cancellation](#progress-and-cancellation)                          |
 
 Both return a `SaveResult`:
@@ -564,6 +569,8 @@ interface SaveResult {
   integrityFailures: string[];
   graphCost?: OperationCost; // SDK only
   interrupted: boolean;
+  missingSnapshotIds?: string[]; // set by an allowIncomplete run that went on without them
+  chainUnverified?: true;
 }
 ```
 
@@ -758,7 +765,7 @@ OneDrive returns one result; SharePoint returns an array with one result per sit
 const report = await atlas.onedrive.verify('user@example.com', 'od-snap-123');
 ```
 
-Options: `fast` (existence only), `onProgress`, `signal`. The result has `snapshotId`, `totalChecked`, `passed`, `failedFileIds`, `indexIssues` (damaged version index objects), `interrupted`, and `unreadableKeys`.
+Options: `fast` (existence only), `onProgress`, `signal`. The result has `snapshotId`, `totalChecked`, `passed`, `failedFileIds`, `indexIssues` (damaged version index objects), `interrupted`, `unreadableKeys`, and `chainUnverified` (see [Missing snapshots](#missing-snapshots)).
 
 ### Drive restore
 
@@ -778,11 +785,12 @@ await atlas.onedrive.restore('owner-id', { snapshotId, inPlace: true });
 | `renameTo`                      | `string`                            | New name for the restored file. Only when the restore resolves to exactly one file                 |
 | `conflictBehavior`              | `'replace' \| 'rename' \| 'fail'`   | What to do when a file exists at the target. Default `'rename'`                                    |
 | `restorePermissions`            | `boolean`                           | Reapply captured grants and recreate sharing links. Default `false`. See [Sharing](#sharing)       |
+| `allowIncomplete`               | `boolean`                           | Go on without older snapshots that are missing. Default `false`. See [Missing snapshots](#missing-snapshots) |
 | `targetOwnerId` / `targetSiteId`| `string`                            | Restore into another owner or site. Required with `targetTenant`. See [Restore target](#restore-target) |
 | `targetTenant`                  | `AtlasTenant`                       | See [Cross-tenant restore](#cross-tenant-restore)                                                  |
 | `onProgress`, `signal`          |                                     | See [Progress and cancellation](#progress-and-cancellation)                                        |
 
-The result has `snapshotId`, `filesRestored`, `foldersCreated`, `filesSkipped`, `errors`, `outcomeUnknown`, `interrupted`, `unreadableKeys`, and `unmatchedFileFilters`.
+The result has `snapshotId`, `filesRestored`, `foldersCreated`, `filesSkipped`, `errors`, `outcomeUnknown`, `interrupted`, `unreadableKeys`, `unmatchedFileFilters`, and, as on [Outlook restores](#missing-snapshots), `missingSnapshotIds` and `chainUnverified`.
 
 - `outcomeUnknown` lists each file whose upload may have committed although it failed, as `{ path, error }`: `path` is where the file was being written, and `error` is its line in `errors`. That covers a single-request upload under `'rename'` or `'fail'` and the final chunk of an upload session, when either ended with a `5xx` other than a throttle, a timeout, or a dropped connection. Check those files in the target before restoring them again, because a rerun under `'rename'` next to a file that landed creates a second copy. A refusal such as `400`, `404`, `409`, or `413` is never listed. See [Restore writes are sent once](/troubleshooting#restore-writes-are-sent-once).
 - By default nothing existing is overwritten: files go under a new root with `'rename'` on conflict.
@@ -904,7 +912,7 @@ Pass either `fileRef` with `versionId`, or `before`. An invalid `Date`, or a `be
 await atlas.sharepoint.save(site, { snapshotId: 'sp-snap-123', outputPath: 'site.zip' });
 ```
 
-Options: `snapshotId` (required), `fileFilter`, `outputPath`, `outputMode` (see [File mode](#file-mode)), `output` (see [Streaming exports](#streaming-exports)), `skipIntegrityCheck`, `onProgress`, `signal`. The result has `snapshotId`, `filesSaved`, `filesSkipped`, `errors`, `integrityFailures`, `outputPath`, `totalBytes`, `interrupted`, `unreadableKeys`, and `unmatchedFileFilters`. `fileFilter` behaves as on restore.
+Options: `snapshotId` (required), `fileFilter`, `outputPath`, `outputMode` (see [File mode](#file-mode)), `output` (see [Streaming exports](#streaming-exports)), `skipIntegrityCheck`, `allowIncomplete`, `onProgress`, `signal`. The result has `snapshotId`, `filesSaved`, `filesSkipped`, `errors`, `integrityFailures`, `outputPath`, `totalBytes`, `interrupted`, `unreadableKeys`, `unmatchedFileFilters`, `missingSnapshotIds`, and `chainUnverified`. `fileFilter` and `allowIncomplete` behave as on restore.
 
 `errors` names files whose stored object is missing or damaged. A storage failure rejects instead and leaves no archive: with `StorageUnavailableError` when storage stopped answering, or with the S3 error when it answered `403` or kept answering `5xx`.
 
@@ -2067,6 +2075,29 @@ async function recordCost(mailboxId: string, cost: OperationCost | undefined): P
 - The Outlook limit applies per mailbox, so each mailbox's cooldown is independent. Workers for different mailboxes do not share Outlook quota.
 - The `sharepoint_onedrive` limit applies per tenant. For OneDrive jobs, add up `resourceUnits` across the tenant's owners and compare the total with `GRAPH_SERVICE_LIMITS.sharepoint_onedrive.resourceUnitsPerMinute['<tier>']` before scheduling the next job.
 
+## Missing snapshots
+
+An Outlook, OneDrive, or SharePoint snapshot is restored together with the older snapshots it was built on. When the manifest of one of them is gone, `restore`, `save`, `verify`, `listSnapshotItems`, and `readMessage` by message ID reject with `SnapshotChainGapError`, a subclass of `UnreadableObjectsError` with the same `ATLAS_CONTENT_UNREADABLE` code. For a call that already handles `UnreadableObjectsError` nothing changes.
+
+```ts
+import { SnapshotChainGapError } from '@wisecom/atlas-sdk';
+
+try {
+  await atlas.onedrive.restore('owner-id', { snapshotId });
+} catch (err) {
+  if (!(err instanceof SnapshotChainGapError)) throw err;
+  console.warn('Missing snapshots', err.missing_snapshot_ids);
+  const partial = await atlas.onedrive.restore('owner-id', { snapshotId, allowIncomplete: true });
+  console.warn('Restored without', partial.missingSnapshotIds);
+}
+```
+
+- **`missingSnapshotIds`** is set only on a result that went on without snapshots. Treat that result as partial, also when `errors` is empty. Items only a missing snapshot recorded are left out, and items it recorded as deleted or changed are in an older state.
+- **`chainUnverified`** is `true` when a manifest in the chain does not record what it was built on, because Atlas 7.6.1 or earlier wrote it, or when `startDate` leaves out the start of the chain. A missing snapshot could then not be ruled out. It is not an error: the result is the one earlier releases returned.
+- **The next `backup`** reads everything in full, says why in `summary.warnings`, and writes a snapshot that needs no older one. Until then `checkStatus` and `checkMailboxStatus` report `isUpToDate: false`.
+
+See [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing) for causes and recovery.
+
 ## Damaged stored objects
 
 A snapshot manifest, a Teams snapshot index, or a OneDrive or SharePoint version index can exist and still fail to decrypt, parse, or name the path it sits under. Atlas reports each one by object path with code `ATLAS_CONTENT_UNREADABLE`, never as an empty result.
@@ -2161,6 +2192,7 @@ try {
 | `RefusedWriteError`                 | `ATLAS_WRITE_REFUSED`        | Atlas refused to store a manifest, index, or checkpoint it built: too large for one JSON document, rejected by its own reader's checks, or not decrypting back. Nothing was written. `key` is set. See [Refused and unconfirmed metadata writes](/troubleshooting#refused-and-unconfirmed-metadata-writes) |
 | `UnreadableContentError`            | `ATLAS_CONTENT_UNREADABLE`   | Stored data or MIME content could not be decoded. Not exported                                                                                                  |
 | `UnreadableObjectsError`            | `ATLAS_CONTENT_UNREADABLE`   | Named manifests or version indexes could not be read. See `unreadable_keys` and [Damaged stored objects](#damaged-stored-objects)                               |
+| `SnapshotChainGapError`             | `ATLAS_CONTENT_UNREADABLE`   | Subclass of `UnreadableObjectsError`: snapshots the requested one was built on are gone. `unreadable_keys` holds the keys their manifests had. See [Missing snapshots](#missing-snapshots) |
 | `UnreadableStateError`              | `ATLAS_CONTENT_UNREADABLE`   | A sync-state object, such as a delta cursor or the identity registry, does not decrypt or parse, or names another owner. It is not backup data: every snapshot still restores. `key` names it, and `rebuilt_by_full_backup` is `true` where a `forceFull` backup does not read it and writes a new one. See [Delta cursor or identity registry cannot be read](/troubleshooting#delta-cursor-or-identity-registry-cannot-be-read) |
 | `UnsupportedFormatVersionError`     | `ATLAS_FORMAT_UNSUPPORTED`   | Stored content was written by a newer Atlas format. Upgrade Atlas. Not exported                                                                                 |
 | `SnapshotNotNewestError`            | `ATLAS_SNAPSHOT_NOT_NEWEST`  | `deleteSnapshot` refused a snapshot that newer snapshots are built on. See `snapshot_id` and `newer_snapshot_ids`                                               |
@@ -2180,6 +2212,7 @@ try {
 | `OwnerBusyError`, `OwnerLeaseLostError` | `workload`, `owner_id`, `held_by_operation`, `lease_expires_at`                                       |
 | `SnapshotNotNewestError`       | `snapshot_id`, `newer_snapshot_ids`                                                                            |
 | `UnreadableObjectsError`       | `unreadable_keys`, `partial_result`                                                                            |
+| `SnapshotChainGapError`        | `missing_snapshot_ids`, `unreadable_keys`                                                                      |
 | `UnreadableStateError`         | `key`, `unreadable_keys` (`[key]`), `rebuilt_by_full_backup`                                                   |
 | `ObjectLockRetainedError`, `StoredObjectConflictError`, `RefusedWriteError` | `key`                                                             |
 
@@ -2261,7 +2294,7 @@ try {
 - **Shared enums and requests:** `ObjectLockMode`, `ObjectLockRequest`, `BackupSyncMode`, `GraphServicePool`
 - **Graph cost types:** `OperationCost`, `ServicePoolCost`, `GraphServiceLimits`
 - **Quarantine:** `QuarantineResult`
-- **Errors:** `AtlasError`, `AtlasErrorCode`, `AuthError`, `MailboxNotLicensedError`, `NotFoundError`, `DataKeyMissingError`, `ThrottledError`, `WrongPassphraseError`, `ObjectLockRetainedError`, `StorageError`, `ConfigError`, `UnreadableObjectsError`, `UnreadableStateError`, `SnapshotNotNewestError`, `StoredObjectConflictError`, `RefusedWriteError`, `OwnerBusyError`, `OwnerLeaseLostError`, `MissingGraphPermissionsError`, `GraphAccessRefusedError`, `GraphAccessRefusalReason`, `GraphUnavailableError`, `ObjectLockVersioningDisabledError`, `ObjectLockUnsupportedError`, `ObjectLockModeRejectedError`, `PreconditionFailedError`
+- **Errors:** `AtlasError`, `AtlasErrorCode`, `AuthError`, `MailboxNotLicensedError`, `NotFoundError`, `DataKeyMissingError`, `ThrottledError`, `WrongPassphraseError`, `ObjectLockRetainedError`, `StorageError`, `ConfigError`, `UnreadableObjectsError`, `SnapshotChainGapError`, `UnreadableStateError`, `SnapshotNotNewestError`, `StoredObjectConflictError`, `RefusedWriteError`, `OwnerBusyError`, `OwnerLeaseLostError`, `MissingGraphPermissionsError`, `GraphAccessRefusedError`, `GraphAccessRefusalReason`, `GraphUnavailableError`, `ObjectLockVersioningDisabledError`, `ObjectLockUnsupportedError`, `ObjectLockModeRejectedError`, `PreconditionFailedError`
 - **SharePoint sites:** `SharePointSiteKind`
 
 ## See also

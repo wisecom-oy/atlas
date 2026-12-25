@@ -1,3 +1,4 @@
+import type { SnapshotChainLink } from '@/domain/shared/snapshot-chain';
 import type {
   DriveFileSystemInfo,
   DriveFolderColor,
@@ -22,7 +23,7 @@ export type SharePointChangeType =
   | 'deleted'
   | 'permissions_changed';
 
-export interface SharePointSnapshotManifest {
+export interface SharePointSnapshotManifest extends SnapshotChainLink {
   readonly id: string;
   readonly tenant_id: string;
   readonly site_id: string;

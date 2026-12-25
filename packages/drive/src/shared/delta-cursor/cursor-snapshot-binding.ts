@@ -4,6 +4,7 @@ import {
   state_since_erasure,
   type OwnerErasure,
 } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
+import { describe_missing_links } from '@wisecom/atlas-core/services/shared/snapshot-manifests/snapshot-chain-link';
 import type { DriveStorageKeys } from '@/shared/storage-keys';
 
 /**
@@ -115,6 +116,14 @@ export function drive_state_since_erasure<M extends { readonly snapshot_id: stri
   };
 }
 
+/**
+ * Says why a cursor must not be resumed on a chain with a missing snapshot: only a full read finds
+ * what that snapshot recorded (issue #1217). Undefined when none is missing.
+ */
+export function explain_chain_gap(missing: readonly string[] | undefined): string | undefined {
+  return missing?.length ? describe_missing_links(missing) : undefined;
+}
+
 /** The warning a backup reports when it reads in full because its cursor outlived its snapshot. */
 export function outlived_cursor_warning(reason: string, unit: 'drive' | 'library'): string {
   return (
@@ -157,11 +166,14 @@ export interface FullReadRequest {
   readonly scope_changed?: boolean;
   /** Why nothing from before an erasure is resumed; see `drive_state_since_erasure`. */
   readonly erased_reason?: string | undefined;
+  /** Snapshots the newest ones build on that are gone, as `find_latest_readable` reports them. */
+  readonly missing_snapshot_ids?: readonly string[] | undefined;
 }
 
 /**
  * Decides whether a backup run resumes the stored cursor or reads every drive in full, and logs
- * the warning when the reason is a cursor that outlived its snapshot (issue #725).
+ * the warning when the reason is a cursor that outlived its snapshot (issue #725) or a missing
+ * snapshot that newer ones build on (issue #1217).
  */
 export async function select_resumable_cursor<C extends SnapshotBoundCursor>(
   ctx: TenantContext,
@@ -171,7 +183,9 @@ export async function select_resumable_cursor<C extends SnapshotBoundCursor>(
   request: FullReadRequest,
 ): Promise<ResumableCursor<C>> {
   const outlived =
-    request.erased_reason ?? (await explain_outlived_cursor(ctx, keys, owner_id, stored_cursor));
+    request.erased_reason ??
+    (await explain_outlived_cursor(ctx, keys, owner_id, stored_cursor)) ??
+    explain_chain_gap(request.missing_snapshot_ids);
   const outlived_warning =
     outlived === undefined || request.force_full
       ? undefined

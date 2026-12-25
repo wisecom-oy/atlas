@@ -25,6 +25,8 @@ export interface MailboxResumeState {
   readonly mode: BackupSyncMode;
   /** Manifests newer than `previous` that could not be read, reported with the run. */
   readonly unreadable_keys: string[];
+  /** Whether an erasure covers the newest manifest; absent when a full run did not look. */
+  readonly starts_over?: boolean | undefined;
 }
 
 /**
@@ -42,7 +44,8 @@ export interface MailboxResumeState {
  * The cursor's links are resumed only while the cursor names the head as its snapshot. A cursor
  * left behind by a deleted or quarantined snapshot, or by `delete -m`, would skip every change that
  * snapshot recorded, so the run reads every folder in full instead (issues #703, #704).
- * A head or cursor from before an erasure of the mailbox supplies no links either (issue #1154).
+ * A head or cursor from before an erasure of the mailbox supplies no links either (issue #1154),
+ * and nor does a chain with missing snapshots, which only a full read makes up for (issue #1217).
  */
 export async function resolve_resume_state(
   deps: MailboxRunPersistence,
@@ -50,27 +53,22 @@ export async function resolve_resume_state(
   lease: HeldOwnerLease,
   owner_id: string,
   force_full: boolean,
+  missing_snapshot_ids: readonly string[] = [],
 ): Promise<MailboxResumeState> {
-  if (force_full) {
-    return {
-      previous: undefined,
-      saved_links: {},
-      previous_entry_count: 0,
-      uncompared_full_reads: {},
-      mode: resolve_sync_mode(true, {}),
-      unreadable_keys: [],
-    };
-  }
+  if (force_full) return full_read_state(true, []);
 
   const latest = await deps.manifests.find_latest_readable(ctx, owner_id);
   const cursor = await deps.cursors.load(ctx, owner_id);
   const erasure = await open_owner_erasure(ctx.storage, { workload: 'outlook', owner_id }, lease);
-  const { previous, saved_links } = resume_since_erasure(
+  const { previous, saved_links, starts_over } = resume_since_erasure(
     erasure,
     latest,
     cursor,
     resolve_saved_delta_links,
   );
+  if (missing_snapshot_ids.length > 0 && !starts_over) {
+    return { ...full_read_state(false, latest.unreadable_keys), starts_over };
+  }
 
   return {
     previous,
@@ -81,6 +79,19 @@ export async function resolve_resume_state(
       (Object.keys(saved_links).length > 0 && cursor?.uncompared_full_reads) || {},
     mode: resolve_sync_mode(false, saved_links),
     unreadable_keys: latest.unreadable_keys,
+    starts_over,
+  };
+}
+
+/** The state of a run that reads every folder in full and compares itself with no head. */
+function full_read_state(force_full: boolean, unreadable_keys: string[]): MailboxResumeState {
+  return {
+    previous: undefined,
+    saved_links: {},
+    previous_entry_count: 0,
+    uncompared_full_reads: {},
+    mode: resolve_sync_mode(force_full, {}),
+    unreadable_keys,
   };
 }
 

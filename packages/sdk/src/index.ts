@@ -215,6 +215,7 @@ export {
   StorageError,
   ConfigError,
   UnreadableObjectsError,
+  SnapshotChainGapError,
   UnreadableStateError,
   SnapshotNotNewestError,
   StoredObjectConflictError,

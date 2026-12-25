@@ -1,3 +1,4 @@
+import type { ChainReadReport } from '@/ports/shared/chain-read.port';
 import type {
   OneDriveFileVersionRecord,
   OneDriveManifestEntry,
@@ -159,7 +160,7 @@ export interface OneDriveBackupUseCase {
   ): Promise<OneDriveBackupResult>;
 }
 
-export interface OneDriveVerificationResult {
+export interface OneDriveVerificationResult extends Pick<ChainReadReport, 'chain_unverified'> {
   readonly snapshot_id: string;
   readonly total_checked: number;
   readonly passed: number;

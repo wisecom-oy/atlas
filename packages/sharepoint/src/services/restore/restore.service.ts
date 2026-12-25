@@ -99,6 +99,7 @@ export class SharePointRestoreService implements SharePointRestoreUseCase {
       ctx,
       site_id,
       options.snapshot_id,
+      options,
     );
     // Before the library listing, so a file filter that matches nothing fails without a Graph call.
     const selection = select_restore_entries(chain.entries, options.file_filter, options.rename_to);
@@ -108,11 +109,8 @@ export class SharePointRestoreService implements SharePointRestoreUseCase {
     const counts = await restore_selected_files(run);
     const files_done = counts.files_restored + counts.files_skipped === selection.files.length;
     const metadata_interrupted = await restore_selected_metadata(run, files_done);
-    return report_restore_outcome(
-      run,
-      counts,
-      !files_done || metadata_interrupted,
-      chain.unreadable_keys,
-    );
+    const stopped_early = !files_done || metadata_interrupted;
+    const result = report_restore_outcome(run, counts, stopped_early, chain.unreadable_keys);
+    return { ...result, ...chain.chain_report };
   }
 }

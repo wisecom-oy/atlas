@@ -1,4 +1,5 @@
 import type { SnapshotSummary, TenantContext } from '@wisecom/atlas-types';
+import { snapshot_id_of_key } from '@/services/shared/snapshot-manifests/snapshot-chain-check';
 import { read_each_readable } from '@/services/shared/stored-objects/readable-object-listing';
 import {
   newest_summaries_first,
@@ -24,6 +25,10 @@ export interface ReconciledSnapshotSummaries<T> {
  * without one, left by a summary write that failed, a bucket copied outside Atlas, or data written before the index
  * existed, is decrypted and summarised. A row whose key is gone, after a delete, quarantine or
  * lifecycle expiry, is dropped. A stale summary therefore costs reads, never a wrong answer.
+ *
+ * A row built here loses a `builds_on` whose snapshot is not listed. A manifest keeps that link when
+ * a prune of 7.6.1 or earlier folds the snapshot in and removes it, so without the row it does not
+ * prove a gap, and a healthy snapshot would be refused (issue #1217).
  */
 export async function reconcile_snapshot_summaries<TManifest, TSummary extends SnapshotSummary>(
   ctx: TenantContext,
@@ -36,11 +41,13 @@ export async function reconcile_snapshot_summaries<TManifest, TSummary extends S
   const listed = new Set(manifest_keys);
   const kept = [...listed].flatMap((key) => recorded_by_key.get(key) ?? []);
   const rowless = [...listed].filter((key) => !recorded_by_key.has(key));
+  const listed_ids = new Set([...listed].map(snapshot_id_of_key));
   const read = await read_each_readable(
     rowless,
     async (key) => {
       const manifest = await layout.read_manifest(ctx, key);
-      return manifest === undefined ? undefined : layout.summarize(manifest, key);
+      if (manifest === undefined) return undefined;
+      return without_unlisted_link(layout.summarize(manifest, key), listed_ids);
     },
     ROWLESS_MANIFEST_READ_CONCURRENCY,
   );
@@ -49,4 +56,14 @@ export async function reconcile_snapshot_summaries<TManifest, TSummary extends S
     unreadable_keys: read.unreadable_keys,
     rowless_count: rowless.length,
   };
+}
+
+/** The row without its `builds_on` when that names a snapshot whose manifest is not listed. */
+function without_unlisted_link<T extends SnapshotSummary>(
+  summary: T,
+  listed_ids: ReadonlySet<string>,
+): T {
+  const { builds_on, ...row } = summary;
+  if (typeof builds_on !== 'string' || listed_ids.has(builds_on)) return summary;
+  return row as T;
 }

@@ -30,6 +30,7 @@ import {
 } from '@/commands/onedrive/data-ops.handlers';
 import {
   with_conflict,
+  with_allow_incomplete,
   with_file_filter,
   with_restore_permissions,
   with_object_lock,
@@ -115,6 +116,7 @@ function register_onedrive_restore(group: Command, get_container: ContainerFacto
     .option('--name <filename>', 'rename the restored file; requires a single-file restore');
   with_required_snapshot(command, 'snapshot identifier');
   with_file_filter(command, 'restore');
+  with_allow_incomplete(command, 'restore');
   with_conflict(command);
   with_restore_permissions(command);
   with_target_profile(command);
@@ -131,6 +133,7 @@ function register_onedrive_save(group: Command, get_container: ContainerFactory)
     .option('--skip-verify', 'skip SHA-256 integrity checks');
   with_required_snapshot(command, 'snapshot identifier');
   with_file_filter(command, 'save');
+  with_allow_incomplete(command, 'save');
   with_output(command, 'output zip file path');
   with_overwrite_yes(command);
   with_tenant(command).action((options: OneDriveSaveCommandOptions) =>

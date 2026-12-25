@@ -139,6 +139,7 @@ describe('OneDrive restore of permissions (#580)', () => {
       errors: [],
       outcome_unknown: [],
       interrupted: false,
+      chain_unverified: true,
     });
     expect(connector.grant_item_access).not.toHaveBeenCalled();
   });

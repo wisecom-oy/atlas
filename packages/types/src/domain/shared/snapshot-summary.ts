@@ -12,6 +12,11 @@ export interface SnapshotSummary {
   /** Entries in this snapshot's own manifest, which holds one run's delta. */
   readonly entry_count: number;
   readonly total_size_bytes: number;
+  /**
+   * The manifest's `builds_on`. Absent on the row of a manifest that has none, and on every row an
+   * older release rewrote, since it keeps only the fields it knows (issue #1217).
+   */
+  readonly builds_on?: string | null | undefined;
 }
 
 /** Characters in one hashed object ID in an Outlook summary row (96 bits, base64url). */

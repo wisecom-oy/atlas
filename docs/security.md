@@ -275,7 +275,7 @@ An entry with no recorded checksum is refused rather than restored unverified. A
 
 Two limits remain. Neither check stops replay of an older valid ciphertext for the same object, which Object Lock and versioning handle. A checksum recorded wrongly at backup time also goes undetected.
 
-An attacker with write access to the bucket can still make a manifest unreadable, and `quarantine` then removes its run from later points in time for OneDrive, SharePoint, and Outlook. That needs the same access as deleting the manifest outright, and the damage is reported by path on every run until an operator acts. Quarantine never deletes the bytes, and Object Lock keeps a retained version in place. Check bucket versioning for an intact earlier version before quarantining.
+An attacker with write access to the bucket can still make a manifest unreadable, and `quarantine` then removes its run from later points in time for OneDrive, SharePoint, and Outlook. That needs the same access as deleting the manifest outright, and the damage is reported by path on every run until an operator acts. A deleted manifest does not go unnoticed either: each Outlook, OneDrive, and SharePoint manifest records, inside its ciphertext, the snapshot it was built on. Restore, save, and verification of a snapshot whose older ones are missing are refused, and the next backup reads everything in full. See [Missing snapshots](/troubleshooting#an-older-snapshot-is-missing). Deleting the newest snapshots leaves nothing that names them, so only Object Lock and versioning protect those. Snapshots written by 7.6.1 or earlier record no link. Quarantine never deletes the bytes, and Object Lock keeps a retained version in place. Check bucket versioning for an intact earlier version before quarantining.
 
 ### Metadata is checked before and after it is stored
 
@@ -614,7 +614,7 @@ What a prune does not erase:
 - **Content while references are unknown.** While the owner has a damaged or quarantined manifest or version index, or a Teams channel shard or read checkpoint it cannot read, the prune removes old snapshots but deletes no content, and says so.
 - **Legacy per-file version indexes** (`index/{owner}/files/`) and the versions they list.
 
-Content keys are per owner and each ciphertext is bound to its key, so a prune never deletes another owner's data and never needs to read another owner's manifests. A bucket lifecycle rule that expires objects by age is not a substitute: it deletes content that newer snapshots still reference through the chain and through deduplication.
+Content keys are per owner and each ciphertext is bound to its key, so a prune never deletes another owner's data and never needs to read another owner's manifests. A bucket lifecycle rule that expires objects by age is not a substitute: it deletes content that newer snapshots still reference through the chain and through deduplication, and Atlas refuses to restore a snapshot whose older manifests expired.
 
 ### Retained or failed
 

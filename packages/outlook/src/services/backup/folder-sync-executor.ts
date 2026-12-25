@@ -35,6 +35,8 @@ export interface FolderSyncResult {
   complete: boolean;
   /** Whether the round was to list everything the folder holds, not what changed since a link. */
   read_in_full: boolean;
+  /** Whether every page was read and stored, even when a message could not be captured in full. */
+  listed_to_end: boolean;
   stored: number;
   deduplicated: number;
   attachments_stored: number;
@@ -242,6 +244,7 @@ function build_folder_sync_result(
     // that moved past it, so a failure holds the link back like an interrupt does.
     complete: !round.aborted && message_errors.length === 0,
     read_in_full: round.read_in_full,
+    listed_to_end: !round.aborted,
     stored: stats.stored,
     deduplicated: stats.deduplicated,
     attachments_stored: stats.att_stored,

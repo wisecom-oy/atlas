@@ -1,6 +1,7 @@
 import type { OperationCost } from '@/domain/graph/cost';
 import type { TransferProgressReporter } from '@/ports/shared/transfer-progress.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
+import type { ChainReadOptions, ChainReadReport } from '@/ports/shared/chain-read.port';
 
 /** Attachments counted by how Graph presents them: listed as files, or embedded in the body. */
 export interface AttachmentKindCounts {
@@ -44,7 +45,7 @@ export interface OutcomeUnknownMessage {
   readonly error: string;
 }
 
-export interface RestoreResult {
+export interface RestoreResult extends ChainReadReport {
   readonly snapshot_id: string;
   readonly restored_count: number;
   readonly attachment_count: number;
@@ -70,7 +71,7 @@ export interface RestoreResult {
   readonly interrupted: boolean;
 }
 
-export interface RestoreOptions extends OperationControlOptions {
+export interface RestoreOptions extends OperationControlOptions, ChainReadOptions {
   readonly folder_name?: string;
   readonly message_ref?: string;
   readonly target_mailbox?: string;

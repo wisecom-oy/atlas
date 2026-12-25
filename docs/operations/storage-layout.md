@@ -334,6 +334,19 @@ Rows written by 7.4.0 or earlier hold the hashed IDs inline instead of a count. 
 
 A row written before the figures existed has none of these fields. The overview, `stats`, and `stats storage` decrypt that one manifest until the next backup that stores a snapshot rewrites the row.
 
+### Links between snapshots
+
+Each Outlook, OneDrive, and SharePoint manifest records which snapshot it needs, and its summary row repeats `builds_on`:
+
+| Field | Meaning |
+| --- | --- |
+| `builds_on` | The snapshot this one was built on. `null` when the manifest holds everything the backup held, as the first backup, a full read of every folder, drive, or library, and a prune's baseline write it. Absent on manifests from 7.6.1 and earlier |
+| `captured_scopes` | What the snapshot and those before it captured, such as the whole mailbox (`*`) or one folder. A backup that reads less cannot replace a missing snapshot |
+| `replaced_snapshot_ids` | On a prune's baseline: removed snapshots that a kept one still names |
+| `carried_object_ids` | Outlook only: messages a full read repeated from older snapshots because it did not list them |
+
+A restore checks these links against the listed manifests, and a backup checks them from the rows, which costs no request. A link whose snapshot is not listed is a gap, see [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing). Atlas 7.6.1 and earlier ignore the fields. They keep them in manifests and drop them from the rows they rewrite. A missing snapshot that only a manifest names, and not its row, may have been pruned by such a release, so Atlas restores the snapshot and logs a warning instead of refusing it. The same applies when the summary was lost: a row rebuilt from its manifest leaves out a link to a snapshot that is not listed.
+
 ### How reads reconcile the index
 
 Every read lists the owner's manifest keys and reconciles them with the summary rows. The listing decides what exists:
@@ -349,7 +362,7 @@ Tenant-wide reads discover owners from the bucket using a delimiter and reconcil
 
 A stale summary therefore costs reads, never a wrong answer. Readers never write the repair back, since `list` and `status` may run with read-only credentials or against a locked bucket. The next backup's summary write records the missing rows. The first backup of an owner whose summary lacks rows for older manifests decrypts them once to seed it.
 
-A read of what a snapshot holds (`restore`, `save`, `verify`, `listSnapshotItems`) needs that snapshot's manifest and every older one of the owner. It decrypts them one at a time, newest first, and keeps only the newest entry of each item. Small manifests are read up to eight ahead while they hold at most 20,000 entries together. See [Memory](/reference/sdk#memory).
+A read of what a snapshot holds (`restore`, `save`, `verify`, `listSnapshotItems`) needs that snapshot's manifest and the older ones of the owner. It decrypts them one at a time, newest first, and keeps only the newest entry of each item. Small manifests are read up to eight ahead while they hold at most 20,000 entries together. See [Memory](/reference/sdk#memory).
 
 Some reads still decrypt every manifest: recrawl tombstones, and the Contacts and Calendar `listSnapshots` SDK call, which returns whole manifests. Contacts and Calendar `list -m` answers from the index, and their backups read only the newest manifest.
 

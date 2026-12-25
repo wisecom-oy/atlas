@@ -221,6 +221,10 @@ A backend that refuses the full set gets the two whole-bucket rules only, and At
 
 Atlas never reads noncurrent versions. Its own version history is stored as separate objects, so the expiry removes only superseded sync checkpoints, indexes, [owner leases](#owner-leases-and-conditional-writes), and the [staging copies](/operations/storage-usage#what-the-staging-prefix-costs) that Atlas 7.0.1 and earlier left behind. A version under [Object Lock](/operations/immutability) stays until its lock expires, whatever the rule says.
 
+::: warning Do not expire current objects by age
+A rule with `Expiration` days on current versions deletes manifests that newer Outlook, OneDrive, and SharePoint snapshots are built on, and content they still reference. Atlas then refuses to restore those snapshots, see [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing). Use [`atlas prune`](/operations/retention) to remove old snapshots.
+:::
+
 ### Version caps of hosted providers
 
 Some S3 providers limit how many versions one object key may hold. Without the one-day rules, an owner lease rewritten through a long or frequent backup reaches these caps within days, and every later backup of that owner fails to take its lease.
