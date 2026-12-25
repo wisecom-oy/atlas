@@ -22,6 +22,7 @@ import {
 } from '@/services/backup/drive-item-outcome';
 import { resolve_retry_items } from '@/services/backup/failed-item-retry';
 import { finish_drive_pending_versions } from '@/services/backup/pending-version-revisit';
+import { forget_left_items } from '@/services/backup/folder-scope-crossing';
 import { fetch_scoped_drive_delta } from '@/services/backup/drive-delta-fetch';
 import {
   make_item_processed_callback,
@@ -146,7 +147,8 @@ async function scan_single_drive(
     ? undefined
     : run.previous_cursor?.delta_link_by_drive[drive.drive_id];
   const prev_delta = select_indexed_resume_link(run.tracking_state, drive.drive_id, saved_link);
-  const { delta, folder_moves } = await fetch_scoped_drive_delta(run, drive, index, prev_delta);
+  const fetched = await fetch_scoped_drive_delta(run, drive, index, prev_delta);
+  const { delta, folder_moves } = fetched;
   progress?.set_row_total?.(index, delta.items.length);
   totals.total += delta.items.length;
   progress?.mark_active(index);
@@ -162,6 +164,7 @@ async function scan_single_drive(
   );
   if (!drive_result.interrupted) {
     settle_folder_moves(drive.drive_id, folder_moves, run.tracking_state, drive_result.entries);
+    forget_left_items(run.tracking_state, fetched.left_item_ids);
   }
 
   // Notebook accounting stands apart from the entry bookkeeping: a drive
@@ -173,7 +176,12 @@ async function scan_single_drive(
     run.delta_link_by_drive,
     drive,
     drive_result,
-    completed_recrawl(drive.drive_id, delta, prev_delta, drive_result.interrupted),
+    completed_recrawl(
+      drive.drive_id,
+      { ...delta, items: fetched.existing_items },
+      prev_delta,
+      drive_result.interrupted,
+    ),
   );
   accumulators.drives_scanned++;
 

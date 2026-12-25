@@ -75,6 +75,7 @@ When a folder is renamed or moved, Microsoft Graph reports the folder and not th
 - A file edited in the same window is downloaded as usual and recorded at its new path. A deleted file stays deleted.
 - `atlas onedrive list-versions` and `atlas sharepoint list-versions` list a moved file's new location as a row with unchanged content.
 - When an earlier snapshot the run needs cannot be read, Atlas logs a warning, and the next run lists the drive in full and downloads the affected files again.
+- In a OneDrive backup with `--folder`, a folder that enters or leaves the scope is handled as described in [One folder instead of the whole drive](/onedrive-backup#folder-scope).
 
 A cursor saved by an earlier Atlas has no folder index, and its snapshots can already hold old paths. The first run after upgrading therefore lists each drive or library in full once and corrects those paths. Unchanged files are not downloaded again. The cost is the listing requests of a first backup, plus the permissions of shared items and the colours of folders, read 20 per request. If an earlier 7.x release writes the cursor in between, the next run by a newer one repeats the listing.
 

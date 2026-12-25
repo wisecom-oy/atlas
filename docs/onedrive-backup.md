@@ -38,7 +38,15 @@ atlas onedrive restore -o user@example.com -s od-snap-1735689600000-a1b2c3
 
 Restores do not recreate file authors or folder colours, and reapply sharing only when asked. See [what a drive restore rebuilds, and what it cannot](/security#what-a-drive-restore-rebuilds-and-what-it-cannot).
 
+### One folder instead of the whole drive {#folder-scope}
+
 To back up one folder tree instead of the whole drive, pass `--folder /Projects` to `backup`. Changing the folder scope forces a full backup.
+
+The scope is a path, compared with upper and lower case, and the snapshot follows what is at that path:
+
+- **A folder moved or renamed into the scope** is backed up with everything in it. Microsoft Graph reports only the folder, so the run lists the whole drive once more to find its files. Files already backed up are not downloaded again.
+- **A file or folder moved out of the scope** is recorded as deleted in the next snapshot. Earlier snapshots keep it.
+- **A scope that matches no folder**, because the folder was renamed, moved, or deleted, or the path is mistyped, is an error. Every run reports it, ends `UNHEALTHY`, and exits `2` until the path matches again. Files of a renamed or moved folder stay in the snapshot as they were last backed up.
 
 ### OneNote notebooks
 
