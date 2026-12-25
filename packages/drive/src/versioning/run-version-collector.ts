@@ -25,6 +25,8 @@ export interface RunVersionCollector {
    * Created on the first capture.
    */
   attempted?: Set<string>;
+  /** Capture every presented file's versions, also when its content deduplicates (issue #1154). */
+  recapture_history?: boolean;
 }
 
 /** The ids that place a file: which drive it lives in, and its id there. */

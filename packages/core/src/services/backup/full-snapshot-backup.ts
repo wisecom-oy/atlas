@@ -10,12 +10,14 @@ import { commit_full_snapshot } from '@/services/backup/full-snapshot-backup-com
 import type {
   FullSnapshotBackupOptions,
   FullSnapshotBackupResult,
+  FullSnapshotBackupStore,
   FullSnapshotBackupTarget,
   FullSnapshotManifestShape,
 } from '@/services/backup/full-snapshot-backup-target';
 import {
   sync_full_snapshot_containers,
   type BackupContainer,
+  type ContainerLoopNames,
   type ContainerLoopState,
 } from '@/services/backup/full-snapshot-container-loop';
 import type { FullSnapshotPorts } from '@/services/shared/full-snapshot/full-snapshot-ports';
@@ -28,6 +30,10 @@ import {
   finish_operation_progress,
 } from '@/services/shared/run-lifecycle/operation-progress';
 import { resumable_container_links } from '@/services/shared/snapshot-manifests/delta-cursor-binding';
+import {
+  open_owner_erasure,
+  state_since_erasure,
+} from '@/services/shared/snapshot-manifests/owner-erasure-record';
 import { resolve_full_snapshot_progress } from '@/services/backup/full-snapshot-backup-progress';
 import {
   confirm_unlisted_containers,
@@ -83,6 +89,27 @@ function partition_containers<G>(
   };
 }
 
+/**
+ * Reads the previous manifest and the cursor a run may build on. A full run ignores the stored
+ * links, so it does not read them: a damaged cursor then cannot stop the run that replaces it
+ * (#991). A manifest from before an erasure of the mailbox is dropped with its cursor, because the
+ * payloads its entries point at may be gone (issue #1154).
+ */
+async function load_starting_state<M extends FullSnapshotManifestShape<E>, E, K>(
+  names: ContainerLoopNames,
+  store: FullSnapshotBackupStore<M, K>,
+  run: BackupRun,
+): Promise<{ readonly latest: LatestReadableManifest<M>; readonly cursor: K | undefined }> {
+  const { ctx, mailbox_id, options } = run;
+  const cursor = options.force_full === true ? undefined : await store.load_cursor(ctx, mailbox_id);
+  const latest = await store.find_latest(ctx, mailbox_id);
+  const owner = { workload: names.workload, owner_id: mailbox_id };
+  const erasure = await open_owner_erasure(ctx.storage, owner, run.lease);
+  const binding = cursor && { snapshot_id: store.snapshot_id_of(cursor) };
+  const since = state_since_erasure(erasure, latest, binding);
+  return { latest: since.latest, cursor: since.cursor === undefined ? undefined : cursor };
+}
+
 async function run_backup<
   M extends FullSnapshotManifestShape<E>,
   E,
@@ -96,10 +123,7 @@ async function run_backup<
 ): Promise<FullSnapshotBackupResult<M, S>> {
   const { ctx, tenant_id, mailbox_id, options } = run;
   const { store, containers } = target;
-  // A full run ignores the stored links, so it does not read them: a damaged cursor then cannot
-  // stop the run that replaces it (#991).
-  const cursor = options.force_full === true ? undefined : await store.load_cursor(ctx, mailbox_id);
-  const latest = await store.find_latest(ctx, mailbox_id);
+  const { latest, cursor } = await load_starting_state<M, E, K>(target.names, store, run);
   const listed = await confirm_unlisted_containers(
     {
       tenant_id,

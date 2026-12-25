@@ -270,7 +270,7 @@ atlas sharepoint delete --site https://contoso.sharepoint.com/sites/Engineering 
 `-s` accepts only the site's newest snapshot, because each snapshot builds on the ones before it. For an older snapshot Atlas exits with code `11` and deletes nothing. Deleting the newest snapshot also removes the sync checkpoint, so the next backup reads every library in full and captures again what that snapshot held. See [what `-s` does](/reference/cli#drive-snapshot-delete).
 
 ::: danger Deletion is permanent
-Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`.
+Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`. The next backup reads everything again, also when some snapshots were kept, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ## Where restored files land

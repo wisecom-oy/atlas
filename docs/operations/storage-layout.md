@@ -37,6 +37,7 @@ atlas-{tenant_id}/
 │   ├── dek.enc                                  # wrapped data encryption key
 │   ├── outlook-cursors/{owner_id}.json          # Outlook delta links, one per folder
 │   ├── outlook-leases/{owner_id}.json           # owner lease, present while an operation runs
+│   ├── outlook-erasures/{owner_id}.json         # erasure record, present after an incomplete deletion
 │   ├── tenant-lease.json                        # tenant lease, present while a purge or key re-wrap runs
 │   ├── outlook-manifests/
 │   │   ├── owners/{owner_id}/latest.json        # latest manifest pointer per mailbox
@@ -60,6 +61,7 @@ atlas-{tenant_id}/
 │   ├── manifests/{owner_id}/{snapshot_id}.json # contacts manifests
 │   ├── _meta/{owner_id}/delta.json             # delta cursor
 │   ├── _meta/{owner_id}/snapshots.json         # snapshot summary index
+│   ├── _meta/{owner_id}/erasure.json           # erasure record
 │   └── _meta/{owner_id}/lease.json             # owner lease
 ├── calendar/
 │   ├── data/{owner_id}/{content_name}          # event records, keyed HMAC-SHA256 name
@@ -67,6 +69,7 @@ atlas-{tenant_id}/
 │   ├── manifests/{owner_id}/{snapshot_id}.json # calendar manifests
 │   ├── _meta/{owner_id}/delta.json             # delta cursors, one per calendar
 │   ├── _meta/{owner_id}/snapshots.json         # snapshot summary index
+│   ├── _meta/{owner_id}/erasure.json           # erasure record
 │   └── _meta/{owner_id}/lease.json             # owner lease
 ├── onedrive/
 │   ├── data/{owner_id}/{content_name}           # file blobs
@@ -78,6 +81,7 @@ atlas-{tenant_id}/
 │   ├── _meta/{owner_id}/delta.json              # delta cursors
 │   ├── _meta/{owner_id}/delta/                  # large delta cursor: head and parts
 │   ├── _meta/{owner_id}/snapshots.json          # snapshot summary index
+│   ├── _meta/{owner_id}/erasure.json            # erasure record
 │   └── _meta/{owner_id}/lease.json              # owner lease
 ├── sharepoint/
 │   ├── data/{site_id}/{content_name}
@@ -89,6 +93,7 @@ atlas-{tenant_id}/
 │   ├── _meta/{site_id}/delta.json
 │   ├── _meta/{site_id}/delta/
 │   ├── _meta/{site_id}/snapshots.json
+│   ├── _meta/{site_id}/erasure.json
 │   └── _meta/{site_id}/lease.json
 └── teams/
     ├── data/{team_id}/{content_name}
@@ -97,6 +102,7 @@ atlas-{tenant_id}/
     ├── shards/{team_id}/{channel_id}/{content_name}.json
     ├── _meta/{team_id}/channels/{channel_id}.json
     ├── _meta/{team_id}/checkpoints/{channel_id}/
+    ├── _meta/{team_id}/erasure.json
     └── _meta/{team_id}/lease.json
 ```
 
@@ -130,6 +136,7 @@ The CLI's [tenant profiles](/configuration#tenant-profiles) share one S3 access 
 | `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`), snapshot summary index (`summary.json`), and one hashed ID set per snapshot (`id-sets/`) | Lets backups and lists read one object, not the full history |
 | `_meta/outlook-manifests/snapshots/{snapshot}` | Pointer from a snapshot ID to its manifest | Direct lookup by snapshot ID |
 | `_meta/outlook-leases/{owner_id}.json` | Owner lease | See [Owner leases](#owner-leases) |
+| `_meta/outlook-erasures/{owner_id}.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
 | `data/{owner_id}/` | Messages as RFC 5322 MIME, named by keyed hash | Content encrypted; S3 metadata visible |
 | `attachments/{owner_id}/` | Attachments from legacy JSON entries, named by keyed hash | Content encrypted; S3 metadata visible |
 | `manifests/{owner_id}/` | Snapshot manifests | Include subjects, senders, folder names, and delta URLs, all encrypted |
@@ -167,6 +174,7 @@ Each Outlook manifest records `mailbox_purpose` (Graph's `mailboxSettings.userPu
 | `onedrive/_meta/{owner_id}/delta/` | A large delta cursor: `head.json` and `parts/` | See [Large manifests and cursors](#large-manifests-and-cursors) |
 | `onedrive/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `onedrive/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
+| `onedrive/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
 | `sharepoint/...` | The same layout, keyed by Graph site ID | Site ID replaces owner ID |
 
 ### Version indexes
@@ -242,6 +250,7 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `teams/_meta/{team_id}/channels/` | Per-channel delta cursors |
 | `teams/_meta/{team_id}/checkpoints/{channel_id}/` | Checkpoints of an unfinished channel read |
 | `teams/_meta/{team_id}/lease.json` | Owner lease |
+| `teams/_meta/{team_id}/erasure.json` | [Erasure record](#erasure-records) |
 
 ## Contacts
 
@@ -253,6 +262,7 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `contacts/_meta/{owner_id}/delta.json` | Delta cursor | Graph delta link used by the next backup |
 | `contacts/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `contacts/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
+| `contacts/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
 
 ## Calendar
 
@@ -264,6 +274,7 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `calendar/_meta/{owner_id}/delta.json` | Delta cursors | One Graph delta link per calendar, used by the next backup |
 | `calendar/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `calendar/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
+| `calendar/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
 
 ## Baseline manifests
 
@@ -399,6 +410,26 @@ The owner ID is in the key, as it is for every object of that owner. The lease h
 ::: warning Do not delete a live lease
 Do not delete a lease by hand while its operation may still be running. See [Another operation holds the owner](/troubleshooting#another-operation-holds-the-owner).
 :::
+
+## Erasure records
+
+```text
+_meta/outlook-erasures/{owner_id}.json   # Outlook
+{workload}/_meta/{owner_id}/erasure.json # contacts/, calendar/, onedrive/, sharepoint/, teams/
+```
+
+Deleting an owner, site, or team writes this object before it deletes anything. It names every snapshot that existed at that moment, so that the next backup does not mistake a snapshot the deletion left behind for one it can resume from. See [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
+
+| Property | Behavior |
+| --- | --- |
+| Contents | `format_version` and `snapshot_ids`. No item names, no backup content, and nothing derived from the tenant key |
+| Encryption | Plain JSON, because a deletion must also work without the tenant key. The snapshot IDs in it are already visible in the manifest keys |
+| Removal | At the end of a deletion that left no manifest, with all versions. Otherwise by a later backup or a repeated deletion, once the last manifest it names is gone |
+| Why it outlives the next full backup | Deleting that backup's snapshot with `delete -s` makes the retained snapshot the newest again |
+| Damaged | Every snapshot of the owner counts as deleted, so each backup reads in full and logs the key. Delete the object once the owner has a snapshot from after the deletion |
+| Deletion counts | Not counted as an object or a manifest, like the owner lease |
+
+Releases up to 7.6.1 ignore the record.
 
 ## Quarantined objects
 

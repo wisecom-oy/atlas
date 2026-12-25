@@ -1010,7 +1010,7 @@ if (run.snapshot) {
 | ---------------------- | ----------------------------------------------------------------------------------- |
 | `channelId`            | Back up only this channel                                                           |
 | `concurrency`          | Channels backed up at once, 1 to 16. Default 4                                      |
-| `forceFull`            | Read every channel in full                                                          |
+| `forceFull`            | Read every channel in full and write a snapshot even when nothing changed           |
 | `teamDisplayName`      | Team label recorded in the snapshot                                                 |
 | `objectLockRequest`    | See [Object Lock](#object-lock)                                                     |
 | `onProgress`, `signal` | See [Progress and cancellation](#progress-and-cancellation)                         |
@@ -1067,7 +1067,7 @@ const run = await atlas.contacts.backup('user@example.com');
 await atlas.contacts.restore('user@example.com', { snapshotId: run.snapshot!.snapshotId });
 ```
 
-- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock). The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `warnings`, `healthy`, and `unreadableKeys`. `warnings` names a folder the listing left out that a direct read still found.
+- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. `forceFull` reads everything again and writes a snapshot even when nothing changed. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock). The summary has `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `warnings`, `healthy`, and `unreadableKeys`. `warnings` names a folder the listing left out that a direct read still found.
 - `restore` options: `snapshotId` (required), `targetMailboxId` to restore into another mailbox, `contactIds`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, and `unmatchedContactIds`. A contact the target already holds is skipped.
 - `contactIds` restores only those contacts, by the `contactId` of the snapshot's entries, and creates only the folders that hold one, with their parents. IDs the snapshot does not hold are returned in `unmatchedContactIds` while the others restore; treat the run as partial. When none matches, or the list is empty, the call rejects with `NotFoundError` before any Graph request. Omit it to restore the whole snapshot. See [Restore selected contacts](/contacts-backup#restore-selected-contacts).
 - A target folder whose contacts cannot be listed after retries fails each of its entries with one `errors` line naming the listing failure, and is not listed again in the call. `AuthError` and `MailboxNotLicensedError` reject the call.
@@ -1104,7 +1104,7 @@ const run = await atlas.calendar.backup('user@example.com');
 if (!run.summary.healthy) console.warn(run.summary.warnings);
 ```
 
-- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock).
+- `backup` options: `forceFull`, `objectLockRequest`, `onProgress`, `signal`. `forceFull` reads everything again and writes a snapshot even when nothing changed. With `objectLockRequest`, the result and its snapshot carry `objectLock`, as in [Object Lock](#object-lock).
 - The backup `summary` has `calendarsScanned`, `calendarsSkipped` (read-only calendars such as Birthdays), `eventsChanged`, `eventsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason` when no snapshot was written, `warnings` (for example item and reference attachments that are not captured), `attachmentsSkipped` (attachments the stored events carry but the backup does not capture), `errors`, `healthy`, and `unreadableKeys`. `healthy` is `false` when any event failed or `attachmentsSkipped` is above zero.
 - Each `listSnapshots` entry has `eventId`, `calendarId`, `eventType` (`singleInstance` or `seriesMaster`), `subject`, `startAt`, `endAt`, `isAllDay`, `recurrence` on series masters, `lastModifiedAt`, `storageKey`, `checksum`, `sizeBytes`, and `attachments`. `startAt` and `endAt` are Graph `dateTime` strings in UTC with no zone designator; an all-day event's are floating midnight dates with an exclusive end. Entries written by 7.4.0 or earlier have only `startAt`. See [Event entries](/calendar-backup#event-entries).
 - `restore` options: `snapshotId` (required), `targetMailboxId`, `eventIds`, `targetTenant`, `onProgress`, `signal`. The result has `snapshotId`, `eventsRestored`, `eventsSkipped`, `calendarsCreated`, `errors`, `interrupted`, and `unmatchedEventIds`. An event the target already holds is skipped.

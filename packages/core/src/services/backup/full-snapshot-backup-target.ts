@@ -24,7 +24,7 @@ export interface FullSnapshotManifestShape<E> {
 
 /** The options a Contacts or Calendar backup shares. */
 export interface FullSnapshotBackupOptions extends OperationControlOptions {
-  /** Ignore stored delta links and re-read every container. */
+  /** Ignore stored delta links, re-read every container and write a snapshot of the result. */
   readonly force_full?: boolean | undefined;
   readonly object_lock_request?: ObjectLockRequest | undefined;
   /** CLI presenter hook; when absent the run reports progress nowhere. */

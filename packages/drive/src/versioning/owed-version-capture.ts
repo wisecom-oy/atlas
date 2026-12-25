@@ -26,8 +26,8 @@ export function owes_version_capture(
   file: DriveFileState,
   content_deduplicated: boolean,
 ): boolean {
-  if (!content_deduplicated || versions.pending[file.item_id] !== undefined) return true;
-  return !are_versions_read(versions, file);
+  if (!content_deduplicated || versions.recapture_history === true) return true;
+  return versions.pending[file.item_id] !== undefined || !are_versions_read(versions, file);
 }
 
 /**
