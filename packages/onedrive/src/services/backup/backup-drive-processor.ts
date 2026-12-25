@@ -20,6 +20,7 @@ import {
   record_item_outcome_failure,
   record_unread_item_permissions,
 } from '@/services/backup/drive-item-outcome';
+import { item_failure_outcome } from '@/services/backup/item-failure-outcome';
 import { resolve_retry_items } from '@/services/backup/failed-item-retry';
 import { finish_drive_pending_versions } from '@/services/backup/pending-version-revisit';
 import { fetch_scoped_drive_delta } from '@/services/backup/drive-delta-fetch';
@@ -247,10 +248,12 @@ export async function process_single_drive(
       throw_if_storage_full(err);
       // A cancelled transfer is the run stopping, not the item failing. Recording it would spend
       // one of the item's five ledger attempts and eventually skip the file for good (issue #344).
-      if (control.abort_signal?.aborted !== true) throw err;
-      result.interrupted = true;
-      delete result.delta_link;
-      break;
+      if (control.abort_signal?.aborted === true) {
+        result.interrupted = true;
+        delete result.delta_link;
+        break;
+      }
+      outcome = await item_failure_outcome(err);
     }
     // Progress rows were sized from the delta batch; retried items are extra.
     if (from_delta) on_item_processed?.(item);

@@ -80,7 +80,7 @@ Both end a backup, restore, or status at once, because no further request can su
 
 A `404` or `400` on the folder listing is read again, 3 reads in about 6 s, before the run ends on it. One that persists ends the run before anything is written: with `ATLAS_NOT_FOUND` (exit `7`) when the mailbox's user is gone from the directory too, and with `ATLAS_GRAPH_UNAVAILABLE` (exit `3`) otherwise. See [The first read of a run](/operations/reliability#first-reads-of-a-run).
 
-A missing permission is a `403` whose Microsoft Graph code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`. A `403` with any other code fails only the item it answered, and the run exits `2`. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
+A missing permission is a `403` whose Microsoft Graph code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`. A `403` with any other code fails only the item it answered, and the run exits `2`. So does a missing-permission code on one item while the app can read the mailbox, or, in a restore, after another write was accepted. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
 
 ## Commands
 

@@ -1,3 +1,4 @@
+import { is_item_unavailable } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import type {
   DriveEntryKind,
@@ -63,6 +64,8 @@ export interface VersionStatsState {
   total_versions_stored: number;
   total_versions_unavailable: number;
   total_versions_failed: number;
+  /** Version failures reported by file rather than only counted (issue #1161). */
+  version_failures?: string[];
 }
 
 /** What the run reports per processed item: its name, whether it is a file or a folder, and whether it was deleted. */
@@ -181,6 +184,8 @@ export async function process_item_guarded(
       drive_id: item.drive_id,
       name: item.file_name,
       reason,
+      // A 5xx is no verdict on the file, even one Graph gave for this file alone (issue #1161).
+      consumes_attempt: !is_item_unavailable(err),
     });
   }
 }

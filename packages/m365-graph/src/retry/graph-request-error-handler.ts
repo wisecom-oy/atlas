@@ -10,6 +10,10 @@ import {
   get_active_graph_outage_signal,
   record_graph_outage,
 } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import {
+  is_availability_probe_active,
+  is_item_unavailable,
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { cooldown_release_jitter_ms } from '@wisecom/atlas-core/services/shared/graph-traffic/cooldown-release-jitter';
 import {
   MAX_RETRY_AFTER_MS,
@@ -35,6 +39,7 @@ import { is_permanent_item_error } from '@/error-classification/graph-permanent-
 import { is_retryable_graph_status, is_throttle_status } from '@/retry/graph-retryable-status';
 import { is_unreadable_success_body } from '@/error-classification/graph-unreadable-body';
 import { to_graph_unavailable_error } from '@/retry/graph-unavailable-failure';
+import { ItemFailureCheck, effort_of_call } from '@/retry/graph-item-failure';
 import { describe_graph_error } from '@/error-classification/graph-error-description';
 import { is_throttle_response } from '@/retry/graph-throttle-response';
 import { throw_if_send_once_outcome_unknown } from '@/retry/graph-send-once-outcome';
@@ -131,9 +136,11 @@ export function is_invalid_delta_error(err: unknown): boolean {
  * see `graph-retryable-status.ts`), or is the
  * `ThrottledError` or `GraphUnavailableError` an exhausted retry becomes, so an outer retry loop
  * still sees the transient failure it wraps. A 500 whose Graph code is permanent for the item,
- * such as `ErrorMimeContentConversionFailed`, is not transient (issue #812).
+ * such as `ErrorMimeContentConversionFailed`, is not transient (issue #812), and neither is a budget
+ * one item spent while Graph answered other calls (issue #1161): repeating it would spend another.
  */
 export function is_transient_error(err: unknown): boolean {
+  if (is_item_unavailable(err)) return false;
   if (err instanceof ThrottledError || err instanceof GraphUnavailableError) return true;
   if (is_permanent_item_error(err)) return false;
   return is_retryable_graph_status((err as Record<string, unknown>).statusCode);
@@ -174,7 +181,8 @@ export function is_retryable_error(err: unknown): boolean {
  * Inside a backup run (`run_stopping_on_graph_outage`), a call that spends its budget records the
  * outage for the whole run, and every call of the run then throws that outage instead of sending a
  * request or starting a wait, so one incident costs the run one budget rather than one per unit of
- * work (issue #881).
+ * work (issue #881). When the run can probe Graph, a spent budget is first checked with one request:
+ * if Graph answers it, the call throws `GraphItemUnavailableError` and only its item fails (#1161).
  *
  * This function is designed to be reusable across backup, restore, save, and
  * any other operation that communicates over the network.
@@ -189,7 +197,7 @@ export async function with_graph_retry<T>(
   try {
     return await retry_until_settled(fn, options, { cancel: cancel.signal, stop: stop.signal });
   } catch (err) {
-    record_graph_outage(err);
+    if (!is_availability_probe_active()) record_graph_outage(err);
     throw err;
   } finally {
     stop.release();
@@ -217,15 +225,19 @@ async function retry_until_settled<T>(
   options: GraphRetryOptions,
   signals: CallStopSignals,
 ): Promise<T> {
-  const timeout_ms = options.timeout_ms ?? REQUEST_TIMEOUT_MS;
+  const { max_retries, timeout_ms } = effort_of_call(
+    MAX_RETRIES,
+    options.timeout_ms ?? REQUEST_TIMEOUT_MS,
+  );
   const idempotent = options.idempotent ?? true;
   const { cancel: cancel_signal, stop: stop_signal } = signals;
   // What may cut off a request already sent; waits before a send honour `stop_signal`.
   const in_flight_signal = options.complete_in_flight === true ? undefined : cancel_signal;
   let waited_ms = take_uncharged_wait_ms();
   const new_token_repeat = new NewTokenRepeat();
+  const item_check = new ItemFailureCheck();
   const started_at = Date.now();
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt <= max_retries; attempt++) {
     throw_if_cancelled(stop_signal);
     // Per attempt, not per call. A retry loop that started before the cooldown
     // began would otherwise keep firing into Graph for the whole of it.
@@ -255,9 +267,9 @@ async function retry_until_settled<T>(
       const cooldown_raised = raise_throttle_on_throttle_status(err, retry_after);
       if (is_throttle_status(status_code_of(err))) get_active_request_pacing()?.on_throttled();
       throw_if_retry_after_above_cap(err);
-      if (attempt === MAX_RETRIES || waited_ms >= RETRY_BUDGET_MS) {
-        throw as_exhausted_failure(err, attempt, Date.now() - started_at);
-      }
+      const spent = attempt === max_retries || waited_ms >= RETRY_BUDGET_MS;
+      const as_failure = (): unknown => as_exhausted_failure(err, attempt, Date.now() - started_at);
+      await item_check.throw_if_call_ended(attempt, spent, as_failure);
 
       const delay = retry_delay_ms(attempt, retry_after);
       const reason = describe_graph_error(err);

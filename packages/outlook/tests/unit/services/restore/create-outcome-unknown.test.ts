@@ -214,6 +214,7 @@ describe('Outlook single-message restore whose create outcome is unknown (issue 
         manifests: [],
       },
       {
+        created: true,
         folder: {
           folder_id: 'root-1',
           display_name: 'Restore-2026',
@@ -249,6 +250,7 @@ describe('Outlook single-message restore whose create outcome is unknown (issue 
           manifests: [],
         },
         {
+          created: true,
           folder: {
             folder_id: 'root-1',
             display_name: 'Restore-2026',

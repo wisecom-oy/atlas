@@ -49,6 +49,8 @@ export interface VersionStats {
   total_versions_stored: number;
   total_versions_unavailable: number;
   total_versions_failed: number;
+  /** Version failures reported by file rather than only counted (issue #1161). */
+  version_failures?: string[];
 }
 
 export interface DeltaItemOutcome {

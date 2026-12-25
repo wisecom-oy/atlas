@@ -2,6 +2,7 @@ import type { CalendarEventEntry, GraphCalendar, GraphEventPayload } from '@wise
 import { type EventStoreDeps, store_event_entry } from '@/services/backup/backup-event-store';
 import { error_message } from '@/services/shared/error-message';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
+import { attribute_item_refusal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
@@ -47,7 +48,8 @@ interface CalendarMerge {
 
 /**
  * Stores one event into the merge. A failure of the event's own is recorded and the event falls
- * back to its previous entry. A run-fatal failure is thrown, and so is a Graph outage, which fails
+ * back to its previous entry, a refusal or spent retry budget of the event alone included
+ * (issue #1161). A run-fatal failure is thrown, and so is a Graph outage, which fails
  * the calendar so it keeps its previous state rather than one failure per remaining event.
  */
 async function apply_event(
@@ -64,7 +66,8 @@ async function apply_event(
     for (const warning of stored.warnings) {
       merge.warnings.push(`Event ${describe_event(event)} in ${calendar.display_name}: ${warning}`);
     }
-  } catch (err) {
+  } catch (caught) {
+    const err = await attribute_item_refusal(caught);
     if (is_full_snapshot_run_fatal(err) || is_graph_outage(err)) throw err;
     merge.errors.push(
       `Event ${describe_event(event)} in ${calendar.display_name} failed: ${error_message(err)}`,

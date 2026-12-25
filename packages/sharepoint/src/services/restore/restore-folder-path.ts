@@ -1,5 +1,8 @@
-import type { DriveRef, SharePointSiteConnector } from '@wisecom/atlas-types';
-import { ensure_drive_folder_path } from '@wisecom/atlas-drive/restore/folder-path';
+import type { DriveRef } from '@wisecom/atlas-types';
+import {
+  ensure_drive_folder_path,
+  type DriveFolderCreator,
+} from '@wisecom/atlas-drive/restore/folder-path';
 
 /**
  * Resolves a manifest `parent_path` to a drive item id, creating the folders that are missing.
@@ -8,7 +11,7 @@ import { ensure_drive_folder_path } from '@wisecom/atlas-drive/restore/folder-pa
  * several document libraries and the same path means a different folder in each.
  */
 export async function ensure_sharepoint_folder_path(
-  connector: SharePointSiteConnector,
+  connector: DriveFolderCreator,
   library: DriveRef,
   path: string,
   folder_ids: Map<string, string>,

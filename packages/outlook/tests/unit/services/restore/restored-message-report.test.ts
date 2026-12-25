@@ -1,3 +1,4 @@
+import { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { create_restore_root } from '@/services/restore/folder-restore-planner';
@@ -91,6 +92,7 @@ async function restore(ctx: TenantContext, entry: ManifestEntry, rc: RestoreConn
       manifests: [],
     },
     {
+      created: true,
       folder: await create_restore_root({
         restore_connector: rc,
         tenant_id: 't',
@@ -208,6 +210,7 @@ describe('target message and folder ids (issue #569)', () => {
         target_mailbox: 'dst@example.com',
         dashboard: make_dashboard(),
         control: {},
+        refusals: new RestoreWriteRefusals(),
       },
       'id-Inbox',
       [json_entry('msg-fail'), json_entry('msg-ok')],

@@ -7,6 +7,7 @@ import type {
 } from '@wisecom/atlas-types';
 import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { SharingRestoreTally } from '@wisecom/atlas-drive/restore/sharing-restore-tally';
 import {
   restore_sharepoint_item_metadata,
@@ -56,6 +57,7 @@ function rig(grant_item_access: GrantAccess = async () => ({ status: 'applied' }
     target_site: 'target-site',
     restore_root: '/Restore-1',
     folder_ids: new Map(),
+    refusals: new RestoreWriteRefusals(),
     resolve_destination: (entry) => (entry.file_name === 'Unplaced' ? undefined : 'target-drive'),
   };
   const errors: string[] = [];
@@ -130,15 +132,15 @@ describe('restore_sharepoint_item_metadata', () => {
   });
 
   it('ends the restore with the missing write grant when Graph refuses the write as accessDenied', async () => {
-    const { restore, grant, errors } = rig(async () => {
-      throw graph_error(403, 'accessDenied', 'Access denied');
-    });
+    const { restore, create_folder, grant, errors } = rig();
+    create_folder.mockRejectedValue(graph_error(403, 'accessDenied', 'Access denied'));
 
     await expect(restore([folder('First'), folder('Second')])).rejects.toMatchObject({
       name: 'MissingGraphPermissionsError',
       code: 'ATLAS_AUTH_DENIED',
     });
-    expect(grant).toHaveBeenCalledTimes(1);
+    expect(create_folder).toHaveBeenCalledTimes(1);
+    expect(grant).not.toHaveBeenCalled();
     expect(errors).toEqual([]);
   });
 

@@ -28,6 +28,7 @@ The [exit code table](#exit-codes-and-whether-to-retry) says which codes a rerun
 | Microsoft Graph `401` on an issued token | Requests a new token and repeats the call once. A second `401` exits `4` | [Microsoft Graph requests](#microsoft-graph-requests) |
 | A `404` or other `4xx` on a run's first existence check or listing | Reads it twice more, 2 s and 4 s later, before it decides the owner is gone | [The first read of a run](#first-reads-of-a-run) |
 | Microsoft Graph outage outlasts the retry budget during a backup | Stops the run after one budget, commits what finished, exits `3` | [When retries run out](#when-retries-run-out-on-a-throttle) |
+| Microsoft Graph never answers for one item while it answers for the rest | Names the item, backs up everything else, tries the item again next run, exits `2` | [One item that never answers](#one-failing-item) |
 | A large file transfer stalls or its URL expires | Retries the range, refreshes the URL, resumes at the failed range | [File transfers](#file-transfers-onedrive-and-sharepoint) |
 | The file download hosts are down while Microsoft Graph is up | Gives each file 3 attempts within a bounded wait, lists it for the next run without using an attempt, and moves to the next file | [File transfers](#file-transfers-onedrive-and-sharepoint) |
 | S3 request fails or the backend stops answering | Retries each request up to 3 times, cuts off a connect after 10 s and a silent socket after 5 min, then exits `3`. Writes that must not collide are conditional | [Storage](#storage) |
@@ -176,19 +177,34 @@ Concurrency is fixed, not adaptive. A `429` does not lower it; the shared cooldo
 | A `408`, `500`, `502`, `503`, `504`, a `200` whose JSON body did not parse, or a network error | `GraphUnavailableError` (`ATLAS_GRAPH_UNAVAILABLE`) | The run stops, exit `3` | That item fails and the command continues, exit `2` |
 | A `4xx` on a run's [first read](#first-reads-of-a-run), for an owner that exists, on all 3 reads | `GraphUnavailableError` (`ATLAS_GRAPH_UNAVAILABLE`) | The run stops before it writes anything, exit `3` | The command stops before it writes anything, exit `3` |
 
-A call that spends its whole budget has met an incident at Microsoft or on the network, not a fault of one item, so a backup treats it as an outage of the whole run. From that moment no Graph call of the run sends a request or starts a wait. Each fails at once with the same error, and requests already sent finish. The run then:
+When a call spends its whole budget, a backup sends one small request for the same mailbox, drive, site, or team. If Microsoft Graph answers that request, only [the item](#one-failing-item) failed. If it does not, or the call ended on a throttle, the backup treats the failure as an outage of the whole run. From that moment no Graph call of the run sends a request or starts a wait. Each fails at once with the same error, and requests already sent finish. The run then:
 
 1. Writes the snapshot for every folder, drive, library, calendar, contact folder, or channel it finished before the outage.
 2. Leaves each unit it did not finish at its previous sync checkpoint, so the next run reads those changes again. A Graph call the outage stopped is not recorded as a failed file or thread, so it spends none of their retry attempts.
 3. Releases the owner lease and exits `3` with the error of the first exhausted call, printed with its `Atlas code` line. An SDK caller gets the result of the run up to the outage as the error's `partial_result`, see [Graph failures](/reference/sdk#graph-failures).
 
-One outage therefore holds a backup for about one budget: 1,411 s of backoff for a `503` without `Retry-After` (1 + 2 + 4 + ... + 256 s, then three waits of 300 s), plus the requests in flight.
+One outage therefore holds a backup for about one budget: 1,411 s of backoff for a `503` without `Retry-After` (1 + 2 + 4 + ... + 256 s, then three waits of 300 s), plus the requests in flight and the one small request, which gets a single attempt of at most 30 s.
 
 The scope is one run, meaning one owner under one lease. A host that backs up many owners at once lets each one spend its own budget, because one mailbox's exhausted calls can come from its own Exchange server rather than from all of Microsoft 365, and the shared [cooldowns](#cooldowns-shared-across-requests) already spread a `429` across owners. Within a run the stop covers every pool: a run that cannot read one pool is incomplete and is rerun either way. A command that loops over owners stops at the first one that ends on an outage: `atlas teams backup --all` does not start the next team, and `atlas sharepoint backup --include-subsites` does not start the next subsite.
 
 A call that is not retried to exhaustion stays the item's own failure and the run continues, as described in [Partial runs](#partial-runs).
 
 A Calendar or Contacts restore lists what each target calendar or contact folder already holds once, before its first entry, to skip what an earlier restore created. When that listing spends its budget, every entry of that calendar or folder fails with the listing error, and the calendar or folder is not listed again in the run. The other calendars and folders still restore, and the command exits `2`. A failed listing is never read as an empty target, so it cannot cause duplicates. See [Microsoft Graph unavailable after retries](/troubleshooting#microsoft-graph-unavailable-after-retries) for the message and what to do.
+
+### One item that never answers {#one-failing-item}
+
+Some items fail on every read while everything around them works, for example a damaged message that Exchange answers with `503` each time. A backup then names the item in its errors, backs up the rest, and exits `2`:
+
+| Item | What the next run does |
+| --- | --- |
+| Outlook message, calendar event, or contact | Keeps the previous checkpoint of its folder or calendar, so the next run reads the item again |
+| OneDrive or SharePoint file | Tries the file again from the [list of failed files](/onedrive-backup#failed-files). No attempt is used |
+| Version list of a OneDrive or SharePoint file | The file's current content is in the snapshot. The next run lists its versions again |
+| Teams thread | Tries the thread again. No attempt is used |
+
+Waiting for such items is limited. The first one costs a full retry budget. After it, each later failing call is checked after 4 retries, about 15 s, instead of 12. All waiting on failing items after the first may take 24 minutes in total. The next failure past that limit counts as an outage and stops the run, so failing items never hold a run for longer than about two budgets. The items it did not reach stay for the next run.
+
+A `500 ErrorCorruptData` means that Exchange holds a damaged copy of the item. Atlas sends that request once, without retries.
 
 ### Owner lookup {#owner-lookup}
 
@@ -403,7 +419,11 @@ Microsoft Graph answers `403 Forbidden` for a missing permission and for other r
 | `Forbidden` on a Teams call | The same | The same. Teams uses this code for a missing role permission and for a protected API Microsoft has not approved |
 | Any other code, or no code | A failure of that request, naming the code Graph sent | Fails the item, channel, folder, or team that request belonged to. The rest of the run continues and the command exits `2` |
 
-The codes are compared without regard to case. A `403` with no code, such as one from a proxy with no JSON body, does not name a missing permission and is treated as a failure of the request. A `403` that reaches the command before any item is read still exits `4`, whatever its code, since an unwrapped `403` maps to `ATLAS_AUTH_DENIED`; the message then names the code. OneDrive and SharePoint classify their own `403` responses, described in [Failed files](/onedrive-backup#failed-files). A OneDrive or SharePoint restore write follows the table above: a `403 accessDenied` on a folder create or upload ends the restore with `MissingGraphPermissionsError`, naming `Files.ReadWrite.All` or `Sites.ReadWrite.All`, and any other `403` fails that file.
+A missing-permission code on one item of a backup is checked before it stops the run. If the same app can read the item's mailbox, drive, site, or team at that moment, the permission is there and Microsoft Graph refused that item alone. The item is reported like any other failed item, and the run continues.
+
+Restore applies the same idea to writes. Once Microsoft Graph has accepted one write to the target, such as a created folder, file, message, event, or contact, a later refusal with a missing-permission code fails only its own item. A SharePoint site that blocks `.aspx` uploads is one example. Until a write is accepted, a refused item is recorded and the next one is tried. The restore ends with `ATLAS_AUTH_DENIED`, exit `4`, after 20 refused items, at once when a folder, calendar, or contact folder is refused, or when no write was accepted by the end.
+
+The codes are compared without regard to case. A `403` with no code, such as one from a proxy with no JSON body, does not name a missing permission and is treated as a failure of the request. A `403` that reaches the command before any item is read still exits `4`, whatever its code, since an unwrapped `403` maps to `ATLAS_AUTH_DENIED`; the message then names the code. OneDrive and SharePoint classify their own `403` responses, described in [Failed files](/onedrive-backup#failed-files). A OneDrive or SharePoint restore that ends on a missing permission names `Files.ReadWrite.All` or `Sites.ReadWrite.All`, and any other `403` fails that file.
 
 ### Unit listings that end early {#unit-listings}
 

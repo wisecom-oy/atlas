@@ -4,6 +4,7 @@ import type {
   MailAddress,
   MailboxPurpose,
 } from '@/domain/outlook/manifest';
+import type { AvailabilityProbeConnector } from '@/ports/shared/availability-probe.port';
 import type { MailboxRef } from '@/ports/shared/mailbox-ref.port';
 
 /**
@@ -163,7 +164,7 @@ export interface MessageAttachment {
  * Graph reads of one mailbox's mail. Every method but `list_mailboxes` takes the mailbox as a
  * {@link MailboxRef}, followed by the folder or message it reads.
  */
-export interface MailboxConnector {
+export interface MailboxConnector extends AvailabilityProbeConnector<MailboxRef> {
   list_mailboxes(tenant_id: string): Promise<string[]>;
 
   /** Returns true if the mailbox exists in the tenant, false otherwise. */

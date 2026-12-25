@@ -2,6 +2,7 @@ import type { DriveFileSystemInfo, DriveItemIdentity } from '@/domain/drive/item
 import type { DriveSharingConnector } from '@/ports/drive/drive-sharing.port';
 import type { DriveFolderColorConnector } from '@/ports/drive/folder-color.port';
 import type { LargeFileContent } from '@/ports/drive/large-file-content.port';
+import type { AvailabilityProbeConnector } from '@/ports/shared/availability-probe.port';
 import type { DriveOwnerRef, DriveRef } from '@/ports/drive/drive-ref.port';
 import type { DriveUploadOptions, DriveUploadTarget } from '@/ports/drive/upload-target.port';
 export interface OneDriveDrive {
@@ -70,7 +71,11 @@ export interface OneDriveFileVersion {
  * {@link DriveOwnerRef}, and a method that works inside one drive takes a {@link DriveRef}, the way
  * uploads take a `DriveUploadTarget`.
  */
-export interface OneDriveConnector extends DriveSharingConnector, DriveFolderColorConnector {
+export interface OneDriveConnector
+  extends
+    DriveSharingConnector,
+    DriveFolderColorConnector,
+    AvailabilityProbeConnector<DriveOwnerRef> {
   /** Lists all OneDrive drives for a user. */
   list_drives(owner: DriveOwnerRef): Promise<OneDriveDrive[]>;
 

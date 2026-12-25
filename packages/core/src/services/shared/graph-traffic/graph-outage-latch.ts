@@ -1,6 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { setMaxListeners } from 'node:events';
 import { GraphUnavailableError, ThrottledError } from '@wisecom/atlas-types';
+import {
+  is_item_unavailable,
+  run_with_item_attribution,
+  type GraphAvailabilityProbe,
+} from '@/services/shared/graph-traffic/graph-item-attribution';
 
 /** What a Graph call throws once it has spent its whole retry budget. */
 export type GraphOutage = GraphUnavailableError | ThrottledError;
@@ -41,8 +46,12 @@ export class GraphOutageLatch {
 
 const _latch = new AsyncLocalStorage<GraphOutageLatch>();
 
-/** True for the errors an exhausted retry budget becomes. */
+/**
+ * True for the errors an exhausted retry budget becomes, except one Graph's other answers pinned on
+ * a single item (`GraphItemUnavailableError`): that one fails its item and the run goes on.
+ */
 export function is_graph_outage(err: unknown): err is GraphOutage {
+  if (is_item_unavailable(err)) return false;
   return err instanceof GraphUnavailableError || err instanceof ThrottledError;
 }
 
@@ -71,15 +80,20 @@ export function get_active_graph_outage_signal(): AbortSignal | undefined {
  * The rejection carries that result as `partial_result`, so a caller still learns which snapshot
  * was committed and which units failed (issue #869).
  *
+ * With a `probe`, a call that spends its budget trips the latch only when the probe gets no answer
+ * from Graph either. Otherwise the item it addressed is at fault, and only that item fails
+ * (issue #1161).
+ *
  * A run whose `abort_signal` fired keeps its interrupted result: the operator stopped it, and that
  * is what it reports. A run that rejects on its own rejects with its own error.
  */
 export async function run_stopping_on_graph_outage<T>(
   abort_signal: AbortSignal | undefined,
   run: () => Promise<T>,
+  probe?: GraphAvailabilityProbe,
 ): Promise<T> {
   const latch = new GraphOutageLatch();
-  const result = await _latch.run(latch, run);
+  const result = await _latch.run(latch, () => run_with_item_attribution(probe, run));
   const outage = latch.outage;
   if (outage !== undefined && abort_signal?.aborted !== true) {
     throw outage_with_partial_result(outage, result);
