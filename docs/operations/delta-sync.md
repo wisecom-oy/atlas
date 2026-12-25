@@ -60,6 +60,12 @@ The comparison is only sound when the listing is complete. Microsoft Graph marks
 
 The same rule covers an interrupted run: a drive whose listing or processing did not finish records no deletions.
 
+### Files that return after a deletion (OneDrive and SharePoint) {#returned-files}
+
+A deleted file can come back with the same ID, for example from the recycle bin. The next backup that sees it records it again as `created`, whether or not its eTag changed, so a restore of the newest snapshot includes it. A deletion that Microsoft 365 reports more than once is recorded once.
+
+Atlas 7.6.1 and earlier could take a returned file with an unchanged eTag for an unchanged file, and left it recorded as deleted. This can still happen once for a deletion that one of those versions recorded. Run one `--full` backup if such a file is missing from the newest snapshot.
+
 ::: details How a checkpoint is matched to its snapshot
 **Outlook, Contacts, and Calendar** cursors record the snapshot that was newest when they were saved. When that snapshot is no longer the newest readable manifest, Atlas ignores the checkpoints and reads every folder in full.
 
