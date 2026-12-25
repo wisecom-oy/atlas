@@ -1442,6 +1442,7 @@ atlas sharepoint restore --site https://contoso.sharepoint.com/sites/Engineering
 
 - Restored files nest under `Restore-<timestamp>` in each destination library, with the original structure beneath it. `--in-place` writes over the original paths. See [Where restored files land](../sharepoint-backup.md#where-restored-files-land).
 - With `--target-site`, each file goes to the target library with the same name as its source library. A restore from a single library goes to the target's only library. Any ambiguous case is refused: the file is skipped, the candidate libraries are listed, and the command exits non-zero. Atlas never writes into the source library instead. See [Where a cross-site restore lands](../sharepoint-backup.md#where-a-cross-site-restore-lands).
+- Without `--target-site`, the files of a library that was deleted go to the site's library that carries its name now. When there is none, they are skipped, the error names the library, and the command exits non-zero. See [Restoring a deleted library](../sharepoint-backup.md#restoring-a-deleted-library).
 - `--restore-permissions` behaves as for [`atlas onedrive restore`](#atlas-onedrive-restore). With `--target-site`, reapplied permissions share the copy in the target site with the original audience.
 - `--file-filter` matching, Ctrl+C, and the `Folder colours not restored` count behave as for [`atlas onedrive restore`](#atlas-onedrive-restore).
 

@@ -280,9 +280,25 @@ Deletion erases every version of each object, not just the latest. Objects still
 
 A restore creates `Restore-<timestamp>` in each destination library and recreates the original folder structure beneath it. A file backed up from `/Reports/2026/Report.docx` restores to `/Restore-2026-08-27T10-15-30/Reports/2026/Report.docx`. Deleting that folder undoes the restore.
 
-A separate folder is the default because the `rename` conflict mode alone would scatter suffixed copies through live library content. Use `--in-place` to restore to the original paths, and `--destination` to choose the folder name. With `--in-place`, each file returns to the library it came from, using the `drive_id` stored in the snapshot.
+A separate folder is the default because the `rename` conflict mode alone would scatter suffixed copies through live library content. Use `--in-place` to restore to the original paths, and `--destination` to choose the folder name. With `--in-place`, each file returns to the library it came from, using the `drive_id` stored in the snapshot, unless [that library was deleted](#restoring-a-deleted-library).
 
 `--name` is rejected when a restore matches more than one file, so pair it with `--file-filter`. Nesting under a restore folder lengthens every path. A file that exceeds SharePoint's path length limit is reported as skipped and does not abort the run.
+
+### Restoring a deleted library
+
+Deleting a library and creating it again gives it a new `drive_id`. A restore into the source site therefore checks that each recorded library still exists. The files of a deleted one go to the library that carries its name now, compared as in rule 1 of a [cross-site restore](#where-a-cross-site-restore-lands).
+
+```bash
+# Create the library "Projects" in the site first, then restore a snapshot that still holds its files
+atlas sharepoint restore --site https://contoso.sharepoint.com/sites/Engineering -s sp-snap-123
+```
+
+- When the library was renamed before it was deleted, the name it had last counts.
+- When no library or more than one carries the name, its files are skipped, the error names the missing library, and the command exits non-zero. Another library of the site is never used instead, even when it is the only one.
+- Snapshots taken by Atlas 7.6.1 and earlier after such a deletion list the files of both libraries. With `--conflict replace`, a file of the deleted library is skipped with an error when the current library has a file at the same path, so older content never replaces newer content.
+- When Microsoft Graph cannot say whether a library exists, the restore writes to it by its recorded ID, and logs a warning.
+
+A backup records the files of a deleted library as deleted. To restore them, use a snapshot taken before the deletion. See [Deleted libraries](/operations/delta-sync#deleted-libraries).
 
 ## Where a cross-site restore lands
 
