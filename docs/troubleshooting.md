@@ -299,6 +299,15 @@ Nothing is listening on the configured endpoint.
 
 The endpoint accepted the connection and then sent nothing for the idle timeout, or the connection did not open within the connection timeout, on every attempt. The command exits `3`. A backend overloaded past saturation often slows down this way rather than answering `503` or `SlowDown`.
 
+`got no complete answer` means the endpoint sent the headers and part of the body, then went silent for the idle timeout or broke the connection:
+
+```
+[x] S3 GetObject got no complete answer from the storage endpoint after 3 attempt(s): the response body stalled: no byte arrived for 300000 ms
+[x]   Atlas code: ATLAS_STORAGE_UNAVAILABLE
+```
+
+A message without the number of attempts comes from a OneDrive or SharePoint file that was read as a stream, which is [not retried](/self-hosting/storage#retries).
+
 1. Check the storage service's health and load, and the network path to it.
 2. Rerun later. A scheduler that retries exit `3` handles this case.
 3. If the backend is healthy but performs long server-side copies without sending progress bytes, raise `ATLAS_S3_IDLE_TIMEOUT_MS`. See [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries).

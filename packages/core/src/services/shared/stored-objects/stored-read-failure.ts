@@ -20,10 +20,9 @@ const RESPONSE_CHECKSUM_MISMATCH =
  * storage (issue #1209).
  *
  * Damage comes back as an `UnreadableContentError`, which an export reports for that item before it
- * goes on: the object is missing, cut short, altered, or in a newer format. A connection that broke
- * after the response had started comes back as a `StorageUnavailableError`: the S3 client raises
- * that type only until the headers arrive, and the body then fails with a bare socket error. Any
- * other error, such as a `403` or a `5xx`, comes back as it is.
+ * goes on: the object is missing, cut short, altered, or in a newer format. A bare socket error
+ * comes back as a `StorageUnavailableError`, which the S3 client already raises for a request or a
+ * body that broke. Any other error, such as a `403` or a `5xx`, comes back as it is.
  */
 export function classify_stored_read_failure(err: unknown): unknown {
   if (err instanceof UnreadableContentError) return err;

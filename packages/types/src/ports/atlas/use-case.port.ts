@@ -39,8 +39,8 @@ export interface AtlasInstanceConfig {
   readonly s3ConnectionTimeoutMs?: number;
   /**
    * Milliseconds an S3 request's socket may stay silent, nothing sent and nothing received, before
-   * the attempt is cut off, from 1000 to 3600000, or 0 for no timeout. Defaults to 300000. A slow
-   * transfer that keeps moving bytes never reaches it.
+   * the attempt is cut off, from 1000 to 3600000, or 0 for no timeout. Defaults to 300000. Covers
+   * the download of the answer too. A slow transfer that keeps moving bytes never reaches it.
    */
   readonly s3IdleTimeoutMs?: number;
   /** Attempts per S3 request, the first one included, from 1 to 10. Defaults to 3. */

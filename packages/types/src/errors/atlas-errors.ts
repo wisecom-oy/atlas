@@ -449,13 +449,14 @@ function listing_incomplete_message(
 
 /**
  * The storage backend never answered: the connection did not open, the socket went idle past its
- * timeout, or the connection broke, on every attempt the S3 client made (issue #924).
+ * timeout, or the connection broke, on every attempt the S3 client made (issue #924). Also raised
+ * when that happens in the middle of a response body (issue #1236).
  *
  * The backend, not the request, is at fault, so a later run can succeed: the same transient
  * category as `GraphUnavailableError`. An HTTP answer, even a 5xx, is not this error.
  */
 export class StorageUnavailableError extends AtlasError {
-  /** Attempts the S3 client made before giving up, the first one included. */
+  /** Attempts made before giving up, the first one included. 1 for a streamed body, never retried. */
   readonly attempts: number;
 
   constructor(message: string, attempts: number, options?: { cause?: unknown }) {
