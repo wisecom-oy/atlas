@@ -12,6 +12,8 @@ export interface StorageImmutabilityProbeRequest {
 
 export interface StorageImmutabilityProbeResult {
   readonly bucket: string;
+  /** `false` when the bucket is missing; absent when the endpoint does not implement HeadBucket. */
+  readonly bucket_exists?: boolean | undefined;
   readonly reachable: boolean;
   readonly versioning_enabled: boolean;
   readonly object_lock_enabled: boolean;

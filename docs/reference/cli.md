@@ -1765,6 +1765,9 @@ The command reports versioning, Object Lock status, the bucket class, conditiona
 | `lock-capable`            | Can take retention policies                            |
 | `versioned-only (legacy)` | Predates v2.1.0 auto-provisioning                      |
 | `unversioned (legacy)`    | Predates v2.1.0 auto-provisioning                      |
+| `missing`                 | The bucket does not exist                              |
+
+A `missing` bucket is `not-ready` and exits `1`. The first backup creates the tenant's `atlas-<tenant-id>` bucket. Atlas never creates a bucket named with a [bucket override](/configuration#bucket-override), so create that one yourself with Object Lock enabled.
 
 Legacy buckets need the [migration runbook](/self-hosting/storage#migrating-a-legacy-bucket) before immutability can be used.
 
