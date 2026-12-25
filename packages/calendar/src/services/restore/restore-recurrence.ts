@@ -11,6 +11,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** `OID.<master id>.<yyyy-mm-dd>`: the date of a cancelled occurrence in the series' zone. */
 const CANCELLED_OCCURRENCE = /\.(\d{4}-\d{2}-\d{2})$/;
 
+/** Exchange's refusal to move an occurrence onto or past the day another one is on. */
+const CROSSES_ANOTHER_OCCURRENCE = 'ErrorOccurrenceCrossingBoundary';
+
+/**
+ * Passes over the refused moves of one series. Two settle any chain, one per direction; the rest
+ * is margin, so a series Exchange keeps refusing costs a fixed number of attempts per move.
+ */
+const MAX_MOVE_PASSES = 5;
+
 function zone_of(master: Readonly<Record<string, unknown>>): string {
   const start = master['start'];
   const zone = is_record(start) ? start['timeZone'] : undefined;
@@ -95,9 +104,83 @@ async function attempt(
   }
 }
 
+/** An exception Exchange refused because another occurrence is still in its way. */
+interface RefusedMove {
+  readonly exception: Readonly<Record<string, unknown>>;
+  readonly refusal: unknown;
+}
+
+function crosses_another_occurrence(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    err.code === CROSSES_ANOTHER_OCCURRENCE
+  );
+}
+
+function latest_first(
+  exceptions: readonly Readonly<Record<string, unknown>>[],
+): Readonly<Record<string, unknown>>[] {
+  const original_ms = (exception: Readonly<Record<string, unknown>>): number =>
+    Date.parse(String(exception['originalStart'])) || 0;
+  return [...exceptions].sort((a, b) => original_ms(b) - original_ms(a));
+}
+
+/** Applies each exception once, returning those another occurrence was in the way of. */
+async function apply_exception_pass(
+  deps: RestoreWriteDeps,
+  series_id: string,
+  exceptions: readonly Readonly<Record<string, unknown>>[],
+  time_zone: string,
+  failures: string[],
+): Promise<RefusedMove[]> {
+  const refused: RefusedMove[] = [];
+  for (const exception of exceptions) {
+    await attempt(failures, exception_label(exception), async () => {
+      try {
+        await apply_exception(deps, series_id, exception, time_zone);
+      } catch (err) {
+        if (!crosses_another_occurrence(err)) throw err;
+        refused.push({ exception, refusal: err });
+      }
+    });
+  }
+  return refused;
+}
+
 /**
- * Replays a stored series master's exceptions and cancellations onto the series just created
- * from it. Each failure is returned as a message; the series itself stays restored.
+ * Applies a series' exceptions in an order Exchange accepts (issue #1170). Meetings that each moved
+ * a day later only fit when the last one moves first, and meetings that moved earlier the other way
+ * round, so refused moves are tried again in the opposite direction until a pass moves none.
+ */
+async function apply_exceptions(
+  deps: RestoreWriteDeps,
+  series_id: string,
+  exceptions: readonly Readonly<Record<string, unknown>>[],
+  time_zone: string,
+  failures: string[],
+): Promise<void> {
+  let waiting = latest_first(exceptions);
+  let refused: RefusedMove[] = [];
+  for (let pass = 1; pass <= MAX_MOVE_PASSES && waiting.length > 0; pass += 1) {
+    refused = await apply_exception_pass(deps, series_id, waiting, time_zone, failures);
+    if (refused.length === waiting.length) break;
+    waiting = refused.map((move) => move.exception).reverse();
+  }
+  for (const { exception, refusal } of refused) {
+    await attempt(failures, exception_label(exception), () => Promise.reject(refusal));
+  }
+}
+
+function exception_label(exception: Readonly<Record<string, unknown>>): string {
+  return `exception ${String(exception['originalStart'])}`;
+}
+
+/**
+ * Replays a stored series master's cancellations and exceptions onto the series just created
+ * from it. Cancellations come first, because Exchange refuses to move a meeting onto a day that
+ * still holds another one. Each failure is returned as a message; the series itself stays restored.
  */
 export async function replay_recurrence_changes(
   deps: RestoreWriteDeps,
@@ -106,12 +189,6 @@ export async function replay_recurrence_changes(
 ): Promise<string[]> {
   const zone = zone_of(master);
   const failures: string[] = [];
-  const exceptions: unknown = master['exceptionOccurrences'];
-  for (const exception of Array.isArray(exceptions) ? exceptions.filter(is_record) : []) {
-    await attempt(failures, `exception ${String(exception['originalStart'])}`, () =>
-      apply_exception(deps, series_id, exception, zone),
-    );
-  }
   const cancelled: unknown = master['cancelledOccurrences'];
   for (const occurrence of Array.isArray(cancelled) ? cancelled : []) {
     const date =
@@ -121,5 +198,8 @@ export async function replay_recurrence_changes(
       apply_cancellation(deps, series_id, date, zone),
     );
   }
+  const listed: unknown = master['exceptionOccurrences'];
+  const exceptions = Array.isArray(listed) ? listed.filter(is_record) : [];
+  await apply_exceptions(deps, series_id, exceptions, zone, failures);
   return failures;
 }
