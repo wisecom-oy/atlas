@@ -97,9 +97,19 @@ atlas outlook restore -s <snapshot-id> -T user@example.com
 
 An Outlook snapshot holds only the messages its run stored. `restore -s`, `save -s`, and `verify -s` therefore read the snapshot together with every older snapshot of the mailbox.
 
-Microsoft 365 also reports messages deleted from, or moved out of, each folder. Atlas records them in the manifest as `removed_object_ids`, and a removal hides that message in every older snapshot of the chain. A message deleted before a snapshot is therefore not restored, saved, or verified from it. A run whose only change is a deletion still writes a snapshot, because the removal exists nowhere else once the checkpoint moves past it.
+Microsoft 365 also reports messages deleted from, or moved out of, each folder. Atlas records them in the manifest as `removed_object_ids`, with the folder that reported each one in `removed_object_runs`. A removal hides the message in every older snapshot of the chain, as long as the newest copy is in that folder. A message deleted before a snapshot is therefore not restored, saved, or verified from it. A run whose only change is a deletion still writes a snapshot, because the removal exists nowhere else once the checkpoint moves past it.
 
 A moved message keeps its ID, because Atlas uses [immutable message IDs](#immutable-message-ids). Microsoft 365 reports the move as a removal from the old folder and a new message in the new one. A manifest's own entries win over its own removals, so the message stays restorable at its new location.
+
+The two halves of a move can land in different snapshots. When a run does not finish every folder, it stores the message in the new folder and [withholds the removal](#when-removals-are-recorded), and the next complete run records the removal alone. That removal names the old folder, so it does not hide the copy in the new one.
+
+::: details Snapshots written by 7.6.1 and earlier
+Those manifests name no folder for their removals. Atlas works it out from the folder checkpoints that each manifest holds: a removal belongs to a folder the message had left and that was read on in that run. A message that an interrupted run stored in its new folder is therefore listed, restored, saved, and verified again, with no new backup needed.
+
+When the checkpoints do not prove which folder reported the removal, the message stays hidden, so a deleted message is not brought back. A `--folder` or `--exclude-junk` run in between can cause that. If a message you expect is missing, restore from an earlier snapshot.
+
+The message counts in `atlas outlook list` and `stats` are stored, so they are corrected by the first backup, prune, or `delete -s` that rewrites them. That run reads each older manifest of the mailbox once.
+:::
 
 ### Messages listed more than once
 

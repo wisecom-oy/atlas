@@ -92,11 +92,12 @@ export function message_index_of(ref: string): number | undefined {
 /**
  * Finds the message a 1-based index names, from the target manifest alone. The target heads its
  * merged chain and its own entries win over its removals, so the merge would return this entry
- * too: an index never needs the older manifests (#625).
+ * too: an index never needs the older manifests (#625). A message recorded twice in one run is
+ * found in its last entry, as the merge finds it.
  */
 export function find_indexed_message(target: Manifest, index: number): ManifestEntry | undefined {
   const object_id = target.entries[index - 1]?.object_id;
   return object_id === undefined
     ? undefined
-    : target.entries.find((e) => e.object_id === object_id);
+    : target.entries.findLast((e) => e.object_id === object_id);
 }

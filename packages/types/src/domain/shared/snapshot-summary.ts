@@ -44,6 +44,32 @@ export interface OutlookSnapshotAggregates {
   readonly object_ids?: string | undefined;
   /** Hashed IDs of the messages the snapshot's run recorded as removed, in the same encoding. */
   readonly removed_ids?: string | undefined;
+  /** The folders those IDs belong to; present only on a row just built from its manifest. */
+  readonly placement?: OutlookIdPlacement | undefined;
+}
+
+/** Consecutive hashed IDs of one folder. */
+export interface HashedFolderRun {
+  readonly count: number;
+  /** The folder's hashed ID. */
+  readonly folder?: string | undefined;
+}
+
+/**
+ * Which folder each hashed ID of a snapshot belongs to, so a count applies removals the way the
+ * merged chain does (issue #1156). A run covers consecutive IDs of the list it describes.
+ */
+export interface OutlookIdPlacement {
+  /**
+   * The folder of each of `object_ids`. A run without a folder holds messages any removal hides,
+   * because their folder is unknown or was not read to its end.
+   */
+  readonly object_runs: readonly HashedFolderRun[];
+  /** The folder each of `removed_ids` left. A run without a folder covers the whole mailbox. */
+  readonly removed_runs: readonly HashedFolderRun[];
+  /** Hashed IDs a second folder reported gone in the same run, and those folders. */
+  readonly repeated_removed_ids: string;
+  readonly repeated_removed_runs: readonly HashedFolderRun[];
 }
 
 /**
@@ -53,6 +79,8 @@ export interface OutlookSnapshotAggregates {
 export interface OutlookSnapshotIdSets {
   readonly object_ids: string;
   readonly removed_ids: string;
+  /** Absent on ID sets written before #1156, whose removals hide a message in every folder. */
+  readonly placement?: OutlookIdPlacement | undefined;
 }
 
 /** An Outlook snapshot as the mailbox's summary index records it. */
