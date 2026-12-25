@@ -25,7 +25,10 @@ export interface CalendarBackupOptions extends OperationControlOptions {
 
 export interface CalendarBackupSummary {
   readonly calendars_scanned: number;
-  /** Read-only calendars (Birthdays, read-only shares) that were not backed up. */
+  /**
+   * Read-only calendars (Birthdays, read-only shares) that were not backed up. One the previous
+   * snapshot holds is still read and not counted here.
+   */
   readonly calendars_skipped: number;
   readonly events_changed: number;
   readonly events_removed: number;
