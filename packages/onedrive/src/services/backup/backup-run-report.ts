@@ -23,7 +23,10 @@ export function summarize_run_figures(
   // Version downloads that failed for an unexpected reason leave history out
   // of the snapshot: an error, not a warning, so the run exits EXIT_PARTIAL
   // like every other incomplete backup (issue #92).
-  const errors = [...scan.errors, ...build_version_errors(version_stats.total_versions_failed)];
+  const errors = [
+    ...scan.errors,
+    ...build_version_errors(version_stats.total_versions_failed, version_stats.version_failures),
+  ];
   append_all(warnings, build_package_warnings(scan.package_report));
   // Files left un-backed-up are the run's headline problem: warn per item and
   // hold the run unhealthy until the ledger is empty.

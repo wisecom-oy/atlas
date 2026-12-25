@@ -1,5 +1,8 @@
-import type { DriveRef, OneDriveConnector } from '@wisecom/atlas-types';
-import { ensure_drive_folder_path } from '@wisecom/atlas-drive/restore/folder-path';
+import type { DriveRef } from '@wisecom/atlas-types';
+import {
+  ensure_drive_folder_path,
+  type DriveFolderCreator,
+} from '@wisecom/atlas-drive/restore/folder-path';
 
 /**
  * Resolves a restore-side path to a drive item id, creating the folders that are missing.
@@ -8,7 +11,7 @@ import { ensure_drive_folder_path } from '@wisecom/atlas-drive/restore/folder-pa
  * drives holding the same path do not resolve to one folder (issue #316).
  */
 export async function ensure_onedrive_folder_path(
-  connector: OneDriveConnector,
+  connector: DriveFolderCreator,
   drive: DriveRef,
   path: string,
   folder_ids: Map<string, string>,

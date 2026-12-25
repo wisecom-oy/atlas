@@ -79,7 +79,7 @@ Teams backup uses application permissions only. No user signs in, and Atlas neve
 
 Consent steps are in [Azure AD setup](/azure-ad-setup#teams-application-permissions). Without `Files.Read.All`, Microsoft Graph returns `403` for the files folder lookup. Atlas marks that channel's files folder unavailable, continues, and looks it up again on later runs; see [Files folder](#files-folder).
 
-A `403` on any other Teams call stops the run with exit `4` when its code names a missing permission: `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied`, or `Forbidden`, which Teams also returns while Microsoft has not approved `ChannelMessage.Read.All`. A `403` with another code fails only the channel or thread it answered, and the run exits `2`. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
+A `403` on any other Teams call stops the run with exit `4` when its code names a missing permission: `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied`, or `Forbidden`, which Teams also returns while Microsoft has not approved `ChannelMessage.Read.All`. A `403` with another code fails only the channel or thread it answered, and the run exits `2`. So does a missing-permission code on one thread while the app can read the team. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
 
 ## Commands
 
@@ -403,7 +403,7 @@ Each inline image is journaled as its own small encrypted object under `hosted/`
 
 ## When a channel cannot be backed up {#failed-channels}
 
-A channel that cannot be read is recorded as an error, and the run continues with the next channel. So is a channel the previous snapshot holds that the channel listing left out while Microsoft Graph still returns it by ID: its previous entry is kept unchanged rather than marked deleted. Teams under `--all` or repeated `--team` are isolated the same way. A Microsoft Graph outage is the exception: once a call spends its retry budget, the run starts no other channel and no other team, and exits `3`. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+A channel that cannot be read is recorded as an error, and the run continues with the next channel. So is a channel the previous snapshot holds that the channel listing left out while Microsoft Graph still returns it by ID: its previous entry is kept unchanged rather than marked deleted. Teams under `--all` or repeated `--team` are isolated the same way. A Microsoft Graph outage is the exception: once a call spends its retry budget and the team does not answer either, the run starts no other channel and no other team, and exits `3`. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 A thread that fails is added to its channel's list of failed threads and retried on later runs:
 
@@ -420,7 +420,7 @@ Atlas 7.2.0 and earlier gave up on a thread after a single `400` and reported it
 
 While any thread remains on the list, including a `PERMANENTLY SKIPPED` one, the run reports `Status: UNHEALTHY` and exits `2`, even when that run had no channel error. To clear it, see [Permanently skipped threads](#permanently-skipped-roots).
 
-An inline image download that stalls or is cut off mid-transfer is retried within the run like any other Microsoft Graph read, and ends at once on Ctrl+C. A download that receives nothing for 60 s is closed and retried; one that keeps receiving data has 30 min per attempt, so a large image on a slow link still completes. Only after the retry budget is spent does it stop the backup, with exit `3`, as described in [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+An inline image download that stalls or is cut off mid-transfer is retried within the run like any other Microsoft Graph read, and ends at once on Ctrl+C. A download that receives nothing for 60 s is closed and retried; one that keeps receiving data has 30 min per attempt, so a large image on a slow link still completes. Only after the retry budget is spent does it fail the thread, or stop the backup with exit `3` when Microsoft Graph does not answer for the team either, as described in [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 Missing inline images are handled more gently. A thread whose inline image Microsoft Graph did not return, or returned with `404` or `403`, is rechecked on later runs with the warning `hosted content still missing (attempt N of 5); re-checking next run`. After the fifth attempt Atlas warns once that it gave up, and incremental runs stop rechecking that thread. A full read still lists it and applies it again. These are warnings only: a run with nothing else wrong still prints `Status: HEALTHY`.
 

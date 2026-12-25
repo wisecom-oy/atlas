@@ -1,4 +1,5 @@
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import { is_item_unavailable } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { cancellable_sleep, is_unretryable_download_failure } from '@wisecom/atlas-m365-graph';
 import type { DriveContentConnector, DriveDeltaItem } from '@/drive-ports';
@@ -112,7 +113,7 @@ function rethrow_if_caller_decides(err: unknown): void {
  * same file, and in a backup run the outage latch ends every later Graph call anyway (issue #885).
  */
 function is_worth_another_attempt(err: unknown): boolean {
-  return is_transient_drive_failure(err) && !is_graph_outage(err);
+  return is_transient_drive_failure(err) && !is_graph_outage(err) && !is_item_unavailable(err);
 }
 
 function compute_file_retry_delay(attempt: number): number {

@@ -10,6 +10,7 @@ import type {
 import { AuthError, MailboxNotLicensedError, MimeUnavailableError } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import { attribute_item_refusal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { find_storage_full_error } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import { run_one_upload_per_key } from '@/services/backup/content-upload-queue';
@@ -51,7 +52,9 @@ export interface MimeCapture {
  * folder still completes (issue #812). An empty MIME is a
  * failure too: zero bytes are never a message, and storing them as MIME would lose its content
  * with the folder reported complete (issue #848). Access and licensing failures propagate (issue
- * #372), and so does an exhausted retry budget, which is an outage (issue #881).
+ * #372), and so does an exhausted retry budget, which is an outage (issue #881). A refusal or a
+ * spent budget of this message alone, while Graph serves the mailbox, is a failure for now too
+ * (issue #1161).
  */
 export async function capture_mime_payload(
   source: MailboxSource,
@@ -62,7 +65,8 @@ export async function capture_mime_payload(
   try {
     const mime = await connector.fetch_mime(owner_mailbox_ref(source), message.message_id);
     return mime?.length === 0 ? empty_mime_failure(message.message_id) : { mime };
-  } catch (err) {
+  } catch (caught) {
+    const err = await attribute_item_refusal(caught);
     if (is_unrecordable_failure(err)) throw err;
     if (err instanceof MimeUnavailableError) {
       return { mime: undefined, unavailable: err.graph_code };
@@ -135,7 +139,8 @@ export async function capture_page_extended_properties(
     const by_message = await connector.fetch_extended_properties(owner_mailbox_ref(source), ids);
     if (!by_message) return NO_PROPERTIES;
     return { by_message, failed: ids.filter((id) => !by_message.has(id)).length };
-  } catch (err) {
+  } catch (caught) {
+    const err = await attribute_item_refusal(caught);
     if (is_unrecordable_failure(err)) throw err;
     const reason = err instanceof Error ? err.message : String(err);
     logger.warn(`Reaction and pin capture failed for ${ids.length} messages: ${reason}`);

@@ -8,6 +8,7 @@ import type {
   TenantContext,
 } from '@wisecom/atlas-types';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
+import { attribute_item_refusal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { store_contact_entry } from '@/services/backup/backup-contact-store';
 import { capture_contact_photo, is_photo_pending } from '@/services/backup/contact-photo-capture';
@@ -54,7 +55,8 @@ interface FolderMerge {
 
 /**
  * Stores one contact into the merge. A failure of the contact's own is recorded and the contact
- * falls back to its previous entry. A run-fatal failure is thrown, and so is a Graph outage, which
+ * falls back to its previous entry, a refusal or spent retry budget of the contact alone included
+ * (issue #1161). A run-fatal failure is thrown, and so is a Graph outage, which
  * fails the folder so it keeps its previous state rather than one failure per remaining contact.
  */
 async function apply_contact(
@@ -75,7 +77,8 @@ async function apply_contact(
     );
     merge.objects_stored += stored.objects_stored;
     merge.by_id.set(contact.id, stored.entry);
-  } catch (err) {
+  } catch (caught) {
+    const err = await attribute_item_refusal(caught);
     if (is_full_snapshot_run_fatal(err) || is_graph_outage(err)) throw err;
     merge.errors.push(
       `Contact ${describe_contact(contact)} in ${folder.display_name} failed: ${error_message(err)}`,
@@ -100,7 +103,8 @@ async function recheck_pending_photo(
     const captured = await capture_contact_photo(deps, entry, entry);
     merge.objects_stored += captured.objects_stored;
     merge.by_id.set(entry.contact_id, captured.entry);
-  } catch (err) {
+  } catch (caught) {
+    const err = await attribute_item_refusal(caught);
     if (is_full_snapshot_run_fatal(err) || is_graph_outage(err)) throw err;
     merge.errors.push(
       `Photo of contact ${entry.contact_id} in ${folder.display_name} failed: ${error_message(err)}`,

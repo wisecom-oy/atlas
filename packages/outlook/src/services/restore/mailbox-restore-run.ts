@@ -10,6 +10,8 @@ import type {
   TransferProgressReporter,
 } from '@wisecom/atlas-types';
 
+import type { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
+
 /** The mailbox a restore writes into, and the connector it writes through. */
 export interface RestoreTarget<TConnector extends RestoreConnector = RestoreConnector> {
   readonly restore_connector: TConnector;
@@ -36,6 +38,8 @@ export interface RestoreWriteScope extends RestoreTarget {
 export interface FolderRestoreScope extends RestoreWriteScope {
   readonly dashboard: TransferProgressReporter;
   readonly control: OperationControlOptions;
+  /** Tells a refused message from a missing write grant (issue #1161). */
+  readonly refusals: RestoreWriteRefusals;
 }
 
 /**
@@ -79,7 +83,12 @@ export type SingleMessageRestore = Omit<SingleMessageRestoreRun, 'restore_connec
  * What one batch restore holds unchanged from its first folder to its last, once the restore root
  * is open. `created_folders` is shared by every folder, so a parent is created once.
  */
-export interface MailboxRestoreRun extends FolderRestoreScope, RestoreFolderTree {
+export interface MailboxRestoreRun extends Omit<FolderRestoreScope, 'refusals'>, RestoreFolderTree {
   readonly snapshot_id: string;
-  readonly root: { readonly folder_id: string; readonly display_name: string };
+  readonly root: {
+    readonly folder_id: string;
+    readonly display_name: string;
+    /** True when this restore created the root, so the app is known to write to the mailbox. */
+    readonly created?: boolean;
+  };
 }

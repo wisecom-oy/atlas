@@ -3,6 +3,7 @@ import { apply_run_retention } from '@wisecom/atlas-core/services/shared/object-
 import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
 import {
   begin_operation_progress,
@@ -111,15 +112,18 @@ export class TeamsBackupService implements TeamsBackupUseCase {
         async (lease) => {
           const retention = await apply_run_retention(tenant_ctx, options.object_lock_request);
           const result = await run_with_abort_signal(options.abort_signal, () =>
-            run_stopping_on_graph_outage(options.abort_signal, () =>
-              run_with_teams_request_stats(settings.stats, () =>
-                this.run_backup(retention.ctx, lease, tenant_id, normalized_team_id, options, {
-                  ...settings,
-                  // Checkpoints are short-lived and rewritten every page: never put them under the run's lock.
-                  checkpoint_ctx: tenant_ctx,
-                  object_lock: retention.object_lock,
-                }),
-              ),
+            run_stopping_on_graph_outage(
+              options.abort_signal,
+              () =>
+                run_with_teams_request_stats(settings.stats, () =>
+                  this.run_backup(retention.ctx, lease, tenant_id, normalized_team_id, options, {
+                    ...settings,
+                    // Checkpoints are short-lived and rewritten every page: never put them under the run's lock.
+                    checkpoint_ctx: tenant_ctx,
+                    object_lock: retention.object_lock,
+                  }),
+                ),
+              availability_probe_of(this._connector, { tenant_id, team_id: normalized_team_id }),
             ),
           );
           // Reported whenever the run applied a policy, also when it wrote no snapshot (#987).
