@@ -167,7 +167,13 @@ A run covering several drives or libraries commits all their checkpoints togethe
 
 ## File version capture (OneDrive and SharePoint)
 
-OneDrive and SharePoint backups keep earlier versions of each file as well as the current copy. For every file reported as changed whose content was not already stored, and for every file whose earlier version capture did not finish, Atlas lists its versions with `GET /drives/{drive-id}/items/{item-id}/versions` and stores each version it has not captured yet. The current version is skipped, because the snapshot entry already holds it.
+OneDrive and SharePoint backups keep earlier versions of each file as well as the current copy. Atlas lists a file's versions with `GET /drives/{drive-id}/items/{item-id}/versions` and stores each version it has not captured yet. The current version is skipped, because the snapshot entry already holds it. A run lists the versions of a file it processes in these cases:
+
+- The file's content was not already stored.
+- An earlier version capture of the file did not finish.
+- No run has read the file's versions at its current eTag, which changes with every edit. The content can be stored without this record when a process was killed between the two, because a killed run saves no cursor.
+
+Atlas records the eTag in the cursor once every version was read, also for a file that has no earlier versions. A repeated `--full` run therefore sends no version request for files that did not change.
 
 Atlas keeps a watermark per file in the cursor, so it knows which versions it already holds without downloading them. Versions are processed oldest first, and the watermark stops at the first version the run could not capture:
 
@@ -215,6 +221,15 @@ A watermark stores one timestamp and the IDs at that timestamp, not the full his
 ### `--full`, and cursors without watermarks {#upgrades-and-full}
 
 `--full` does not reset watermarks. It reads every file again, but the version history Atlas already holds stays valid. To fetch the version history again on purpose, delete the version index and the cursor for that owner or site.
+
+A cursor written by 7.6.1 or earlier does not record the eTag each file's versions were read at. After an upgrade, each file costs one version listing the first time a run processes it with its content already stored:
+
+| Run after the upgrade | Extra requests |
+| --- | --- |
+| Incremental | At most one per file reported as renamed, moved, or changed. Other files are not asked about |
+| `--full`, or any other [full read](#when-atlas-performs-a-full-enumeration) | One per file, on the first such run only. For 100,000 files, 100,000 requests |
+
+Versions the watermark covers are not downloaded again. That first full read also captures the history of files whose content was stored by a run that was killed before it read their versions. Those files otherwise wait until they change, so run one `--full` backup if a OneDrive or SharePoint backup on 7.6.1 or earlier was killed.
 
 A cursor written before watermarks existed has no watermark map. The first run that reads it rebuilds the map from the version index, logs `Seeding version dedup watermarks`, and writes exact state to the cursor. A cursor with timestamp-only values upgrades each file when that file next changes, and versions that share the timestamp are captured once more during the conversion.
 

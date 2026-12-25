@@ -481,7 +481,7 @@ Only the HTTP status of the response decides between error and `unavailable`. An
 
 A failed version stops the file's [watermark](/operations/delta-sync#file-version-capture-onedrive-and-sharepoint), so it is downloaded again, along with every newer version, by the next backup that picks up the file. Newer versions already stored deduplicate.
 
-The same holds when a run stores a file's content and then stops before capturing its versions: the library or the file fails, the version listing fails, or Ctrl+C ends the run. The cursor records the file as owing versions, and the next run that sees it captures them even though the content is already stored. A file whose versions were all captured costs no version request when its content deduplicates, for example on a `--full` run.
+The same holds when a run stores a file's content and then stops before capturing its versions: the library or the file fails, the version listing fails, or Ctrl+C ends the run. The cursor records the file as owing versions, and the next run that sees it captures them even though the content is already stored. A process that is killed saves no cursor. The next run then finds no record that the file's versions were read at its current eTag, and captures them too. A file whose versions were all read costs no version request when its content deduplicates, for example on a repeated `--full` run. The first `--full` run after an upgrade from 7.6.1 or earlier asks [once per file](/operations/delta-sync#upgrades-and-full).
 
 ### Files that change size
 

@@ -138,6 +138,12 @@ export interface OneDriveDeltaCursor {
    */
   readonly pending_versions_by_file_id?: Record<string, PendingVersionCapture>;
   /**
+   * The eTag each file had when a run last read all its earlier versions, also when it had none. A
+   * file whose content is already stored has its versions read again when this differs from its
+   * current eTag (issue #1158). Absent on cursors written before this was recorded.
+   */
+  readonly versions_read_etag_by_file_id?: Record<string, string> | undefined;
+  /**
    * Items that failed to back up, kept so a later run can retry them: delta
    * will not re-present an unchanged item once the link has advanced past it.
    */

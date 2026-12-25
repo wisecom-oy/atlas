@@ -25,7 +25,7 @@ export interface DriveCursorTracking {
 /** What the run advanced that its cursor records: the delta links and the version bookkeeping. */
 export interface DriveCursorProgress {
   readonly delta_link_by_drive: Record<string, string>;
-  readonly versions: Pick<RunVersionCollector, 'watermarks' | 'pending'>;
+  readonly versions: Pick<RunVersionCollector, 'watermarks' | 'pending' | 'read_etags'>;
 }
 
 /**
@@ -43,6 +43,7 @@ export interface DriveSavedCursorBody {
   readonly delta_link_by_drive: Record<string, string>;
   readonly version_watermark_by_file_id: Record<string, DriveVersionWatermark | string>;
   readonly pending_versions_by_file_id: Record<string, PendingVersionCapture>;
+  readonly versions_read_etag_by_file_id?: Record<string, string>;
   readonly failed_items: FailedItemLedger;
   readonly updated_at: string;
   readonly snapshot_id: string | null;
@@ -68,6 +69,7 @@ export function build_drive_delta_cursor<TOwner extends object, TScope extends o
     ...tracking,
     version_watermark_by_file_id: versions.watermarks,
     pending_versions_by_file_id: versions.pending,
+    ...(versions.read_etags && { versions_read_etag_by_file_id: versions.read_etags }),
     failed_items,
     ...ownership.scope,
     updated_at: new Date().toISOString(),

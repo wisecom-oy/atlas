@@ -54,6 +54,7 @@ export function harness() {
     list_file_versions: vi.fn(async () => VERSIONS),
     download_file_version: vi.fn(stub_drive_version_download()),
   };
+  const save_cursor = vi.fn(stores.save_cursor);
   const service = new SharePointBackupService(
     tenant_factory_for(stores.ctx),
     connector as never,
@@ -66,7 +67,7 @@ export function harness() {
       load_version_watermarks: stores.load_version_watermarks,
       write_run_index: stores.write_run_index,
     } as never,
-    { load: stores.load_cursor, save: stores.save_cursor } as never,
+    { load: stores.load_cursor, save: save_cursor } as never,
     stub_owner_leases().leases,
   );
   const run = (force_full = false): Promise<SharePointBackupResult> =>
@@ -74,5 +75,5 @@ export function harness() {
   const cursor = (): SharePointDeltaCursor | undefined => stores.saved_cursors.at(-1);
   const downloaded = (): string[] =>
     connector.download_file_version.mock.calls.map((call) => call[2]);
-  return { drive, connector, run, cursor, downloaded };
+  return { drive, stores, connector, save_cursor, run, cursor, downloaded };
 }

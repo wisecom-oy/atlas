@@ -11,6 +11,7 @@ export const DRIVE_CURSOR_ITEM_MAP_FIELDS: readonly string[] = Object.freeze([
   'folder_color_by_item_id',
   'version_watermark_by_file_id',
   'pending_versions_by_file_id',
+  'versions_read_etag_by_file_id',
   'failed_items',
 ]);
 
