@@ -35,7 +35,8 @@ function rig() {
   fake.script.calendars = [calendar('cal-default', 'Calendar', { is_default: true })];
   const connector: CalendarConnector = {
     ...fake.connector,
-    fetch_event_delta: async (_mailbox, _calendar, link) => {
+    fetch_event_delta: async (_mailbox, calendar_id, link) => {
+      if (calendar_id === 'cal-shared') return delta_of('shared:0');
       links.push(link);
       const since = link === undefined ? 0 : Number(link.split(':')[1]);
       const listed = events.slice(since).map((id) => calendar_event(id));
@@ -51,11 +52,19 @@ function rig() {
   return {
     bucket,
     links,
+    share_calendar: (can_edit: boolean): void => {
+      const [default_calendar] = fake.script.calendars;
+      fake.script.calendars = [default_calendar!, calendar('cal-shared', 'Shared', { can_edit })];
+    },
     add_item: (id: string) => void events.push(id),
     back_up: async (force_full = false) => {
       vi.advanceTimersByTime(1000);
       const result = await backups.backup_calendar(TENANT, MAILBOX, { force_full });
       return result.snapshot?.snapshot_id;
+    },
+    backed_up_calendars: async () => {
+      const { manifest } = await manifests.find_latest_readable(bucket.ctx, MAILBOX);
+      return manifest?.calendars.map((record) => record.calendar_id);
     },
     erase: () => deletion.delete_mailbox_data(TENANT, MAILBOX),
     delete_snapshot: (id: string) => deletion.delete_snapshot(TENANT, MAILBOX, id),
@@ -137,5 +146,27 @@ describe('a forced full calendar backup of an unchanged mailbox', () => {
     expect(forced).toBeDefined();
     expect(forced).not.toBe(first);
     expect(await h.restorable()).toEqual(ALL_ITEMS);
+  });
+});
+
+// A read-only calendar is backed up only while a snapshot the run builds on holds it (#1132), and
+// a run after an erasure builds on none (#1154).
+describe('calendar status of a read-only calendar only an erased snapshot holds', () => {
+  it('leaves it out, as the next backup does', async () => {
+    const h = rig();
+    h.share_calendar(true);
+    await back_up_with_retained_head(h);
+    h.share_calendar(false);
+    const before_erasure = await h.status();
+    await h.erase();
+
+    const after_erasure = await h.status();
+    await h.back_up();
+
+    const checked = (status: typeof after_erasure) => status.calendars.map((c) => c.calendar_id);
+    expect(checked(before_erasure)).toEqual(['cal-default', 'cal-shared']);
+    expect(await h.backed_up_calendars()).toEqual(['cal-default']);
+    expect(checked(after_erasure)).toEqual(['cal-default']);
+    expect(after_erasure.total_calendars).toBe(1);
   });
 });

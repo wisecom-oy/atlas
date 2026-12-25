@@ -161,17 +161,18 @@ The message counts in `atlas outlook list` and `stats` are stored, so they are c
 
 ### Messages listed more than once
 
-Microsoft 365 can report the same message more than once while Atlas reads a folder's changes, on one page or across pages. Atlas keeps the last report for each message ID, in the order Microsoft Graph sent them, and downloads and records each message once per run. A repeat costs no second MIME download, manifest entry, or stored count, so the run's figures match a read without repeats.
+Microsoft 365 can report the same message more than once while Atlas reads a folder's changes, on one page or across pages. Atlas keeps the last report for each message ID, in the order Microsoft Graph sent them, and records each message once per run. An identical repeat costs no second MIME download, manifest entry, or stored count, so the run's figures match a read without repeats.
 
 | Reports for one message in one read | Result |
 | --- | --- |
-| Listed twice or more | Stored once, from the first listing |
+| Listed twice or more, unchanged | Downloaded and stored once |
+| Listed again after it changed, such as a new flag | Downloaded again when the first copy was on an earlier page. The entry holds the copy with the later `lastModifiedDateTime`, or the last one listed when the times are equal or missing |
 | Removed, then listed again | Stored, and no removal recorded |
 | Listed, then removed | No entry in the snapshot, and the removal recorded. A copy stored before the removal arrived is not referenced by the snapshot |
 
 When Microsoft Graph rejects an expired checkpoint partway through, the same rules span both reads: a message stored before the rejection is not downloaded again by the full read.
 
-Calendar and Contacts keep the last report for each event or contact ID in the same way. A mail folder, calendar, contact folder, or Teams channel that Microsoft Graph lists twice is read once per run, so its items are not stored twice either. See [Unit listings that end early](/operations/reliability#unit-listings).
+Calendar and Contacts keep the last report for each event or contact ID, and OneDrive and SharePoint the last report for each file or folder ID, so a file renamed or restored while its drive is listed is recorded in its final state. A mail folder, calendar, contact folder, or Teams channel that Microsoft Graph lists twice is read once per run, so its items are not stored twice either. See [Unit listings that end early](/operations/reliability#unit-listings).
 
 ### When removals are recorded
 

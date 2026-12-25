@@ -18,6 +18,7 @@ import {
   fetch_contact_photo,
   list_contact_ids_with_attachments,
   list_folder_contacts,
+  update_contact,
   upload_contact_photo,
 } from '@/adapters/graph-contacts-items';
 
@@ -108,5 +109,15 @@ export class GraphContactsConnector implements ContactsConnector {
     photo: Uint8Array,
   ): Promise<void> {
     return upload_contact_photo(this._client, mailbox.mailbox_id, folder_id, contact_id, photo);
+  }
+
+  /** Changes only the fields and extended properties `patch` names. */
+  async update_contact(
+    mailbox: MailboxRef,
+    folder_id: string,
+    contact_id: string,
+    patch: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    return update_contact(this._client, mailbox.mailbox_id, folder_id, contact_id, patch);
   }
 }

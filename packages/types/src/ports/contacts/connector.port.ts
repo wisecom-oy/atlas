@@ -98,4 +98,12 @@ export interface ContactsConnector extends AvailabilityProbeConnector<MailboxRef
     contact_id: string,
     photo: Uint8Array,
   ): Promise<void>;
+
+  /** Changes only the fields and extended properties `patch` names. */
+  update_contact(
+    mailbox: MailboxRef,
+    folder_id: string,
+    contact_id: string,
+    patch: Readonly<Record<string, unknown>>,
+  ): Promise<void>;
 }

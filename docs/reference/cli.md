@@ -35,7 +35,9 @@ An explicit `link-cli` run, including `pnpm run link-cli` in a source checkout, 
 COLUMNS=200 atlas sharepoint list-sites > sites.txt
 ```
 
-Tables are laid out for the terminal width. When output is piped or redirected, Atlas assumes 80 columns, so long values such as site URLs and object IDs wrap onto a second line, and a script that greps for an ID or parses the output misses the wrapped value. Set `COLUMNS` to keep each row on one line.
+On a terminal, output is laid out for the terminal width, and a table that does not fit cuts its longest cells with a trailing `~`.
+
+When output is piped or redirected, as in a cron job or a CI run, there is no terminal width. Atlas then keeps each table row on one line, however long, and wraps other text at 80 columns. Set `COLUMNS` to lay out everything for another width: a wide value keeps long messages on one line, and a narrow one cuts table cells to fit. Some name and subject columns have a fixed limit and are cut there at any width.
 
 ## Exit codes
 

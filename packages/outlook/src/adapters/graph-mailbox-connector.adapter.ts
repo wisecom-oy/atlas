@@ -150,8 +150,8 @@ export class GraphMailboxConnector implements MailboxConnector {
    * Fetches messages changed since the previous delta link for one folder.
    * If prev_delta_link is provided, resumes from that point.
    * Falls back to full enumeration when Graph reports an invalid delta state, even mid-paging:
-   * messages already handed to on_page are not handed over again, and removals already read are
-   * kept (issue #642).
+   * messages already handed to on_page are handed over again only when they changed since, and
+   * removals already read are kept (issue #642).
    */
   async fetch_delta(
     mailbox: MailboxRef,
@@ -180,7 +180,7 @@ export class GraphMailboxConnector implements MailboxConnector {
       if (is_invalid_delta_error(err)) {
         logger.debug(
           `fetch_delta: invalid delta token, falling back to full sync ` +
-            `(${handover.handed_over_ids.size} message(s) already handed over)`,
+            `(${handover.handed_over.size} message(s) already handed over)`,
         );
         return await run_mail_delta_pass(
           this._client,

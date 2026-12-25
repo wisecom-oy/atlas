@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   create_repeated_listing_filter,
   drop_repeated_listings,
+  keep_last_listings,
 } from '@/listing/graph-listing-repeats';
 
 interface Listed {
@@ -32,6 +33,27 @@ describe('drop_repeated_listings', () => {
     const items: Listed[] = [{ copy: 1 }, { id: '', copy: 2 }, { copy: 3 }];
 
     expect(drop_repeated_listings(items, id_of)).toEqual(items);
+  });
+});
+
+describe('keep_last_listings', () => {
+  it('keeps the last copy of each id, where the listing has it', () => {
+    const items: Listed[] = [
+      { id: 'a', copy: 1 },
+      { id: 'b', copy: 1 },
+      { id: 'a', copy: 2 },
+    ];
+
+    expect(keep_last_listings(items, id_of)).toEqual([
+      { id: 'b', copy: 1 },
+      { id: 'a', copy: 2 },
+    ]);
+  });
+
+  it('keeps every item without an id', () => {
+    const items: Listed[] = [{ copy: 1 }, { id: '', copy: 2 }, { copy: 3 }];
+
+    expect(keep_last_listings(items, id_of)).toEqual(items);
   });
 });
 
