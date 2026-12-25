@@ -115,7 +115,7 @@ These commands remove objects in a fixed order:
 1. **Manifests first.** This removes the index that points to data.
 2. **Data objects second.** These are the encrypted messages and files.
 
-A purge deletes every workload's manifest prefix before it lists the rest of the bucket. If deletion stops between the two steps, the leftover data objects are orphans. They are harmless and can be removed later. The reverse order would leave manifests pointing at missing data. `atlas teams delete` removes the channel cursors first, then the snapshot indexes, then the channel shards, then the message and image blobs.
+A purge deletes every workload's manifest prefix before it lists the rest of the bucket. If deletion stops between the two steps, the leftover data objects are orphans. They are harmless and can be removed later. The reverse order would leave manifests pointing at missing data. `atlas outlook delete --mailbox` removes the mailbox's snapshot pointers before the manifests, because only the manifests tell a repeated delete which pointers belong to the mailbox. `atlas teams delete` removes the channel cursors first, then the snapshot indexes, then the channel shards, then the message and image blobs.
 
 A backup taken after such a deletion does not build on what the lock kept. It reads the owner in full, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 
