@@ -1,5 +1,5 @@
 import type { SnapshotSummary } from '@wisecom/atlas-types';
-import { UnreadableContentError } from '@wisecom/atlas-types';
+import { NotFoundError, UnreadableContentError } from '@wisecom/atlas-types';
 
 const MAX_READS_AHEAD = 8;
 
@@ -38,6 +38,22 @@ export function select_older_snapshots<
   return rows
     .filter((row) => row.snapshot_id !== target.snapshot_id && row.created_at.getTime() <= cutoff)
     .sort((a, b) => b.created_at.getTime() - a.created_at.getTime());
+}
+
+/**
+ * The rows of the snapshots a target needs, newest first: itself and every older one down to the
+ * one that starts its chain.
+ *
+ * @throws NotFoundError when the target has no row.
+ */
+export function select_needed_snapshots<
+  TRow extends Pick<SnapshotSummary, 'snapshot_id' | 'created_at' | 'builds_on'>,
+>(rows: readonly TRow[], snapshot_id: string): TRow[] {
+  const target = rows.find((row) => row.snapshot_id === snapshot_id);
+  if (target === undefined) throw new NotFoundError(`Snapshot ${snapshot_id} is not listed`);
+  const chain = [target, ...select_older_snapshots(rows, target)];
+  const start = chain.findIndex((row) => row.builds_on === null);
+  return start === -1 ? chain : chain.slice(0, start + 1);
 }
 
 /**

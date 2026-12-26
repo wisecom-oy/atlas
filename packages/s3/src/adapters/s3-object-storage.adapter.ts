@@ -16,6 +16,7 @@ import type {
   StorageImmutabilityProbeRequest,
   StorageImmutabilityProbeResult,
   StorageObjectLockPolicy,
+  StorageObjectRetention,
   StorageObjectVersion,
 } from '@wisecom/atlas-types';
 import { probe_bucket_immutability } from '@/adapters/bucket-management/s3-bucket-manager';
@@ -28,6 +29,10 @@ import {
   ObjectLockUnsupportedError,
   ObjectLockVersioningDisabledError,
 } from '@/adapters/object-lock/object-lock.errors';
+import {
+  read_object_retention,
+  set_object_retention,
+} from '@/adapters/object-lock/s3-object-retention';
 import { is_backend_mode_rejection } from '@/adapters/error-classification/s3-error-classifier';
 import { copy_object_server_side } from '@/adapters/object-mutations/s3-large-copy';
 import { list_object_keys, list_object_key_pages } from '@/adapters/listing/s3-object-key-listing';
@@ -233,6 +238,16 @@ export class S3ObjectStorage implements ObjectStorage {
   /** Yields the versions and delete markers under a prefix one listing page at a time. */
   list_version_pages(prefix: string): AsyncIterable<StorageObjectVersion[]> {
     return list_object_version_pages(this._client, this._bucket, prefix);
+  }
+
+  /** Reads the retention of an object's current version; undefined when it carries none. */
+  read_retention(key: string): Promise<StorageObjectRetention | undefined> {
+    return read_object_retention(this._client, this._bucket, key);
+  }
+
+  /** Sets the retention of an object's current version, without a governance bypass. */
+  set_retention(key: string, retention: StorageObjectRetention): Promise<void> {
+    return set_object_retention(this._client, this._bucket, key, retention);
   }
 
   /** Starts a multipart upload with optional metadata and object lock. */

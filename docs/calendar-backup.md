@@ -117,13 +117,14 @@ Every command accepts `-t, --tenant <id>` to override the tenant from config. Th
 
 ### backup
 
-| Flag                          | Description                                                                                                  | Default        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------- |
-| `-m, --mailbox <email or id>` | Mailbox                                                                                                      | Required       |
-| `--full`                      | Ignore the saved sync checkpoints, read every calendar again, and write a snapshot even when nothing changed | `false`        |
-| `--retention-days <n>`        | Lock this run's backup data for `n` days with Object Lock                                                    | Off            |
-| `--lock-mode <mode>`          | `governance` or `compliance`; requires `--retention-days`                                                    | `governance`   |
-| `-t, --tenant <id>`           | Tenant identifier                                                                                            | Config default |
+| Flag                          | Description                                                                                                                                                        | Default        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                                                                                                                                            | Required       |
+| `--full`                      | Ignore the saved sync checkpoints, read every calendar again, and write a snapshot even when nothing changed                                                       | `false`        |
+| `--retention-days <n>`        | Lock this run's backup data for `n` days with Object Lock                                                                                                          | Off            |
+| `--lock-mode <mode>`          | `governance` or `compliance`; requires `--retention-days`                                                                                                          | `governance`   |
+| `--extend-retention`          | Also [extend the retention](/operations/immutability#extending-the-retention-of-reused-content) of stored objects the snapshot reuses; requires `--retention-days` | off            |
+| `-t, --tenant <id>`           | Tenant identifier                                                                                                                                                  | Config default |
 
 ```bash
 atlas calendar backup -m user@example.com

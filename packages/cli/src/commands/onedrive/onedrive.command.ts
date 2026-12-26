@@ -33,7 +33,7 @@ import {
   with_allow_incomplete,
   with_file_filter,
   with_restore_permissions,
-  with_object_lock,
+  with_backup_object_lock,
   with_output,
   with_overwrite_yes,
   with_required_snapshot,
@@ -96,7 +96,7 @@ function register_onedrive_backup(group: Command, get_container: ContainerFactor
       '--folder <path>',
       'only back up this folder and its subfolders (e.g. /Projects); changing it forces a full crawl',
     );
-  with_object_lock(command, 'lock the backup data this run writes for N days');
+  with_backup_object_lock(command, 'lock the backup data this run writes for N days');
   with_tenant(command).action((options: OneDriveBackupOptions) =>
     execute_onedrive_backup(get_container(), options),
   );

@@ -23,6 +23,8 @@ import {
 } from '@/services/backup/backup-snapshot';
 import { is_backed_up_calendar } from '@/services/shared/backed-up-calendar';
 import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
+import { event_content_keys } from '@/services/shared/event-content-keys';
+import { calendar_manifest_key } from '@/services/shared/storage-keys';
 
 /** How the shared full-snapshot backup lists, syncs and records a mailbox's calendars. */
 export type CalendarBackupTarget = FullSnapshotBackupTarget<
@@ -121,6 +123,8 @@ export function calendar_backup_target(
       record_id_of: (record) => record.calendar_id,
     },
     entry_changes: EVENT_CHANGE_RULES,
+    manifest_key: calendar_manifest_key,
+    content_keys_of: event_content_keys,
     build_loop_steps: (run) => calendar_loop_steps({ ...run, connector }),
     new_snapshot_id,
     build_manifest: build_snapshot_manifest,

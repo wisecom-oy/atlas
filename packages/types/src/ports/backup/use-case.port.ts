@@ -18,7 +18,8 @@ export type ObjectLockMode = 'GOVERNANCE' | 'COMPLIANCE';
  *
  * Never set on an interrupted or unhealthy run: a failed item still counts as processed, so a
  * run whose items all failed did have changes that did not land, and `errors` and `healthy`
- * describe that rather than either reason here.
+ * describe that rather than either reason here. A run whose only failure was extending retention
+ * keeps its reason, since it had no change to land.
  */
 export type NoSnapshotReason = 'no_content' | 'no_changes';
 
@@ -36,6 +37,29 @@ export interface ObjectLockPolicy {
 export interface ObjectLockRequest {
   readonly mode?: ObjectLockMode | undefined;
   readonly retention_days?: number | undefined;
+  /**
+   * Also locks everything the newest snapshot references until the run's retain-until instant,
+   * including content an earlier run stored. Needs `retention_days`. The instant is then rounded up
+   * by at most 30 days, or by `retention_days` when that is less, so that most runs find it set. A
+   * lock in force is never shortened and keeps its mode.
+   */
+  readonly extend_retention?: boolean | undefined;
+}
+
+/** What a run with `extend_retention` did to the objects its newest snapshot references. */
+export interface RetentionExtensionReport {
+  /** Objects whose retention the run extended. */
+  readonly extended: number;
+  /** Objects the run looked at that were already locked long enough. */
+  readonly already_sufficient: number;
+  /** Objects not known to be locked long enough. The run is then not healthy. */
+  readonly failed: number;
+  /**
+   * True when the run looked at every object the snapshot references. False when an earlier run had
+   * already locked the content for long enough: only manifests, indexes and content that is new to
+   * the snapshot are then looked at and counted.
+   */
+  readonly checked_all_content: boolean;
 }
 
 export interface BackupProgressReporter {
@@ -146,6 +170,8 @@ export interface SyncResult {
    * placeholders that were never stored, `mode` is not meaningful, and no delta link moved.
    */
   readonly snapshot_stored?: boolean;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   /** Graph API cost for this operation. Present when called via the SDK; absent via CLI. */
   readonly graph_cost?: OperationCost;
 }

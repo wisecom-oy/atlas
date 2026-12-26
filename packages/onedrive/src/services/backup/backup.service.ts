@@ -37,6 +37,7 @@ import {
 } from '@/services/backup/backup-run-start';
 import { scan_backup_run } from '@/services/backup/backup-run-scan';
 import { commit_backup_run, resolve_run_cursor } from '@/services/backup/backup-run-commit';
+import { extend_run_retention } from '@/services/backup/backup-run-retention';
 import { report_backup_outcome, summarize_run_figures } from '@/services/backup/backup-run-report';
 
 @injectable()
@@ -119,7 +120,8 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
       );
       const { link } = scan.linked;
       const commit = { opened, start, scan: scan.result, link, cursor, figures };
-      const result = await commit_backup_run(ports, lease, commit, options);
+      const committed = await commit_backup_run(ports, lease, commit, options);
+      const result = await extend_run_retention(ports, lease, start, options, committed);
       return report_backup_outcome(options, start, scan, result);
     } finally {
       progress?.finish();

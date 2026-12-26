@@ -537,7 +537,7 @@ Channel messages hold personal data: what people wrote, who they addressed, and 
 - **Protected API.** Microsoft may require approval before the permission works. See [Microsoft Entra ID setup](/azure-ad-setup#teams-application-permissions).
 - **A compromised client secret.** The passphrase protects stored backups only. Anyone holding the client secret can call Microsoft Graph as the app and read live channel messages, replies, and member lists across the tenant. Rotate the secret on a schedule and limit who holds it.
 - **Deleted messages stay in older snapshots.** Atlas does not remove a message from snapshots taken before it was deleted in Teams, and later snapshots carry the deleted message forward. Its blobs stay until `atlas teams delete --team` removes the team's data, or `atlas delete --purge` removes the tenant's. Deleting one snapshot removes only its manifest.
-- **Reused blobs keep their first retention.** An unchanged thread or file is not uploaded again, so it keeps the Object Lock retention set when it was first written. A later run does not extend it.
+- **Reused blobs keep their first retention.** An unchanged thread or file is not uploaded again, so it keeps the Object Lock retention set when it was first written. A later run extends it only with `--extend-retention`, see [Extending the retention of reused content](/operations/immutability#extending-the-retention-of-reused-content).
 
 ## Reading stored items
 
@@ -630,6 +630,8 @@ Atlas classifies uncertain cases as failures. An IAM gap reported as retained wo
 
 Every workload locks only the backup data a run with `--retention-days` writes, by sending `ObjectLockMode` and `ObjectLockRetainUntilDate` on each `PutObject`, `CopyObject`, and `CreateMultipartUpload`. Atlas never sets a bucket default retention: a default would lock every write in the bucket, including runs that did not ask for immutability, so the erasure exposure would exceed what any operator requested.
 
+A run with `--retention-days` alone never touches an object it did not write. The snapshot's manifest is then locked longer than the content it reuses, and once the lock of that content has expired, a credential with delete permission can remove it while the manifest stays. With `--extend-retention`, the run also sends `PutObjectRetention` for every reused object whose date is earlier than its own, so the whole snapshot is locked until the date on its manifest. It never sends the bypass header, never shortens a lock and never changes the mode of one in force. See [Extending the retention of reused content](/operations/immutability#extending-the-retention-of-reused-content).
+
 Within a run, content, manifests, Teams indexes and shards, and run version indexes are locked. Delta cursors, checkpoints, snapshot summary indexes, Outlook pointers, leases, and the staging upload for a large file are not. Each state repository opts out by name, and the opt-out applies to a plain `PutObject` only, so a write that forgets to choose stays locked. See [What Object Lock covers](/operations/immutability#what-object-lock-covers) for why a lock on state protects nothing.
 
 A bucket backed up by OneDrive or SharePoint with `--retention-days` on Atlas before 6.1.0 may still carry a bucket default retention, which keeps locking objects that should not be locked. `atlas storage-check` reports a default when it finds one. Remove it as described in [Removing a bucket default retention](/self-hosting/storage#removing-a-bucket-default-retention). Objects already stamped keep their retain-until date either way.
@@ -637,6 +639,7 @@ A bucket backed up by OneDrive or SharePoint with `--retention-days` on Atlas be
 Per-object stamping also bounds what a compromised S3 credential can do:
 
 - A credential with write access can add new locked objects, which cost storage until they expire, but cannot shorten a lock already written.
+- A credential that holds `s3:PutObjectRetention`, which `--extend-retention` needs, can also lengthen any lock, or set one in `COMPLIANCE` mode on data that has none. That blocks erasure and costs storage until the date passes, and it deletes nothing. Grant the permission only to credentials that run backups with the option.
 - A `GOVERNANCE` lock can be shortened only by a principal that holds both `s3:PutObjectRetention` and `s3:BypassGovernanceRetention` and sends the request with the bypass header. An audit of the bypass permission alone is incomplete.
 - A `COMPLIANCE` lock cannot be shortened by any principal, including the account owner.
 

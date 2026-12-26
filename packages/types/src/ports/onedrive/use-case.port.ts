@@ -10,6 +10,7 @@ import type {
   BackupProgressReporter,
   NoSnapshotReason,
   ObjectLockRequest,
+  RetentionExtensionReport,
 } from '@/ports/backup/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { DrivePermissionListing } from '@/ports/drive/permission-listing.port';
@@ -55,6 +56,8 @@ export interface OneDriveBackupResult {
    * Absent when the run requested none, and when it was cancelled before its scan started (#975).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: OneDriveBackupSummary;
 }

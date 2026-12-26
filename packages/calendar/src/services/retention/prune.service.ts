@@ -25,6 +25,7 @@ import {
   calendar_manifest_prefix,
   calendar_attachment_prefix,
 } from '@/services/shared/storage-keys';
+import { event_content_keys } from '@/services/shared/event-content-keys';
 
 /**
  * Removes a mailbox's calendar snapshots older than a cut-off, and the event and attachment objects
@@ -69,11 +70,7 @@ export class CalendarSnapshotPruneService implements SnapshotPruneUseCase {
       manifests: this._manifests,
       manifest_prefix: calendar_manifest_prefix(mailbox),
       content_prefixes: [calendar_data_prefix(mailbox), calendar_attachment_prefix(mailbox)],
-      references_of: (manifest) =>
-        manifest.entries.flatMap((entry) => [
-          entry.storage_key,
-          ...(entry.attachments ?? []).map((attachment) => attachment.storage_key),
-        ]),
+      references_of: (manifest) => manifest.entries.flatMap(event_content_keys),
     });
   }
 }

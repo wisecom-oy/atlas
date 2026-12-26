@@ -7,7 +7,11 @@ import type {
 } from '@/domain/sharepoint/manifest';
 import type { SharePointSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
-import type { NoSnapshotReason, ObjectLockRequest } from '@/ports/backup/use-case.port';
+import type {
+  NoSnapshotReason,
+  ObjectLockRequest,
+  RetentionExtensionReport,
+} from '@/ports/backup/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { VerificationFailure, VerificationOptions } from '@/ports/verification/use-case.port';
 import type {
@@ -51,6 +55,8 @@ export interface SharePointBackupResult {
    * Absent when the run requested none, and when it was cancelled before its scan started (#975).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: SharePointBackupSummary;
 }

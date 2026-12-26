@@ -2,7 +2,6 @@ import type {
   BackupProgressReporter,
   HeldOwnerLease,
   LatestReadableManifest,
-  ManifestObjectLockPolicy,
   TenantContext,
 } from '@wisecom/atlas-types';
 import { run_with_owner_lease } from '@/services/lease/run-with-owner-lease';
@@ -24,7 +23,10 @@ import {
 import type { FullSnapshotPorts } from '@/services/shared/full-snapshot/full-snapshot-ports';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';
 import { with_run_object_lock } from '@/services/shared/object-lock/manifest-object-lock';
-import { apply_run_retention } from '@/services/shared/object-lock/run-object-lock';
+import {
+  apply_run_retention,
+  type RunRetention,
+} from '@/services/shared/object-lock/run-object-lock';
 import { run_cancellable_backup } from '@/services/shared/run-lifecycle/cancellable-run';
 import {
   begin_operation_progress,
@@ -48,7 +50,7 @@ interface BackupRun {
   readonly tenant_id: string;
   readonly mailbox_id: string;
   readonly options: FullSnapshotBackupOptions;
-  readonly object_lock: ManifestObjectLockPolicy | undefined;
+  readonly retention: RunRetention;
 }
 
 /**
@@ -179,7 +181,8 @@ async function run_backup<
       warnings: [...listed.warnings, ...loop.warnings],
     },
     options,
-    object_lock: run.object_lock,
+    object_lock: run.retention.object_lock,
+    extension: run.retention.extension,
   });
 }
 
@@ -235,7 +238,7 @@ export async function backup_full_snapshot<
               tenant_id,
               mailbox_id: mailbox,
               options,
-              object_lock: retention.object_lock,
+              retention,
             }),
           cancelled,
           target.probe_of?.({ tenant_id, mailbox_id: mailbox }),

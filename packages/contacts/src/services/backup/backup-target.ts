@@ -23,6 +23,8 @@ import {
   new_snapshot_id,
 } from '@/services/backup/backup-snapshot';
 import { folder_label } from '@/services/shared/folder-label';
+import { contact_content_keys } from '@/services/shared/contact-content-keys';
+import { contacts_manifest_key } from '@/services/shared/storage-keys';
 
 /** How the shared full-snapshot backup lists, syncs and records a mailbox's contact folders. */
 export type ContactsBackupTarget = FullSnapshotBackupTarget<
@@ -111,6 +113,8 @@ export function contacts_backup_target(
       record_id_of: (record) => record.folder_id,
     },
     entry_changes: CONTACT_CHANGE_RULES,
+    manifest_key: contacts_manifest_key,
+    content_keys_of: contact_content_keys,
     build_loop_steps: (run) => folder_loop_steps({ ...run, connector }),
     new_snapshot_id,
     build_manifest: build_snapshot_manifest,

@@ -25,6 +25,7 @@ import {
   contacts_manifest_prefix,
   contacts_photo_prefix,
 } from '@/services/shared/storage-keys';
+import { contact_content_keys } from '@/services/shared/contact-content-keys';
 
 /**
  * Removes a mailbox's contacts snapshots older than a cut-off, and the contact and photo objects
@@ -69,8 +70,7 @@ export class ContactsSnapshotPruneService implements SnapshotPruneUseCase {
       manifests: this._manifests,
       manifest_prefix: contacts_manifest_prefix(mailbox),
       content_prefixes: [contacts_data_prefix(mailbox), contacts_photo_prefix(mailbox)],
-      references_of: (manifest) =>
-        manifest.entries.flatMap((entry) => [entry.storage_key, entry.photo_storage_key]),
+      references_of: (manifest) => manifest.entries.flatMap(contact_content_keys),
     });
   }
 }
