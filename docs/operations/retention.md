@@ -146,4 +146,6 @@ Run the prune after the owner's backup, not alongside it: both take the owner le
 
 The prune exits `1` when something was left behind: a retained or failed object, or content it could not sweep. Running it again later removes what retention no longer protects. A dry run exits `0`.
 
+To prune a copy of the bucket with your own job, see [Pruning a replica](/operations/replication#pruning-a-replica).
+
 See [Erasure](/security#erasure) for what a prune does and does not erase.

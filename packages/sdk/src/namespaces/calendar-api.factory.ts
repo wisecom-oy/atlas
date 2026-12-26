@@ -1,7 +1,12 @@
 import type { Container } from 'inversify';
-import type { QuarantineUseCase, SnapshotPruneUseCase } from '@wisecom/atlas-types';
+import type {
+  QuarantineUseCase,
+  ReferencedContentUseCase,
+  SnapshotPruneUseCase,
+} from '@wisecom/atlas-types';
 import {
   CALENDAR_QUARANTINE_USE_CASE_TOKEN,
+  CALENDAR_REFERENCED_CONTENT_USE_CASE_TOKEN,
   CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import {
@@ -44,6 +49,7 @@ import { resolve_target_owner_id } from '@/restore-target/restore-target-lookup'
 import { resolve_owner_object_id } from '@/operation-inputs/owner-resolution';
 import { split_target_tenant, with_restore_side } from '@/restore-target/target-tenant';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
+import { build_referenced_content_api } from '@/namespaces/referenced-content-api';
 
 /** What the CalendarApi capability builders read: the tenant, its container and use cases. */
 interface CalendarApiScope {
@@ -56,6 +62,7 @@ interface CalendarApiScope {
   readonly verification: CalendarVerificationUseCase;
   readonly deletion: CalendarDeletionUseCase;
   readonly prune: SnapshotPruneUseCase;
+  readonly referenced_content: ReferencedContentUseCase;
   readonly save: CalendarSaveUseCase;
   readonly status: CalendarStatusUseCase;
   readonly stats: CalendarStatsUseCase;
@@ -77,6 +84,7 @@ export function create_calendar_api(tenant_id: string, container: Container): Ca
     ...build_calendar_catalog_api(scope),
     ...build_calendar_deletion_api(scope),
     ...build_quarantine_api(scope),
+    ...build_referenced_content_api(scope, 'calendar'),
   };
 }
 
@@ -90,6 +98,9 @@ function resolve_calendar_api_scope(tenant_id: string, container: Container): Ca
   );
   const deletion = container.get<CalendarDeletionUseCase>(CALENDAR_DELETION_USE_CASE_TOKEN);
   const prune = container.get<SnapshotPruneUseCase>(CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
+  const referenced_content = container.get<ReferencedContentUseCase>(
+    CALENDAR_REFERENCED_CONTENT_USE_CASE_TOKEN,
+  );
   const save = container.get<CalendarSaveUseCase>(CALENDAR_SAVE_USE_CASE_TOKEN);
   const status = container.get<CalendarStatusUseCase>(CALENDAR_STATUS_USE_CASE_TOKEN);
   const stats = container.get<CalendarStatsUseCase>(CALENDAR_STATS_USE_CASE_TOKEN);
@@ -104,6 +115,7 @@ function resolve_calendar_api_scope(tenant_id: string, container: Container): Ca
     verification,
     deletion,
     prune,
+    referenced_content,
     save,
     status,
     stats,

@@ -4,27 +4,71 @@ import { ReferencedKeySet } from '@/services/retention/referenced-key-set';
 import type {
   PrunableManifest,
   SnapshotPruneTarget,
+  UnreadableReferences,
 } from '@/services/retention/snapshot-prune-target';
+
+/** The manifests the sweep keeps content for, and the satellite keys it no longer counts. */
+export interface SweepReferences<M> {
+  readonly remaining: AsyncIterable<M>;
+  readonly excluded_keys: ReadonlySet<string>;
+}
+
+/** Every key an owner still references, or why that cannot be known. */
+export type OwnerReferences =
+  | { readonly status: 'complete'; readonly references: ReferencedKeySet }
+  | { readonly status: 'quarantined_objects' }
+  | ({ readonly status: 'unreadable_objects' } & UnreadableReferences);
+
+/**
+ * Reads what an owner still references: the one source both the content sweep and
+ * `find_referenced_content` decide from, so a key one of them keeps is a key the other reports.
+ *
+ * The references are unknown while the owner has a quarantined manifest or index, or one that
+ * cannot be read: it may reference content nothing else does.
+ */
+export async function read_owner_references<M extends PrunableManifest>(
+  target: SnapshotPruneTarget<M>,
+  sources: SweepReferences<M>,
+): Promise<OwnerReferences> {
+  if (await has_quarantined_objects(target)) return { status: 'quarantined_objects' };
+  return collect_remaining_references(target, sources);
+}
+
+async function has_quarantined_objects<M extends PrunableManifest>(
+  target: SnapshotPruneTarget<M>,
+): Promise<boolean> {
+  for (const prefix of target.quarantine_prefixes) {
+    if ((await target.ctx.storage.list(prefix, 1)).length > 0) return true;
+  }
+  return false;
+}
 
 /**
  * Collects every key the owner's remaining manifests and indexes reference, one manifest in
- * memory at a time. Undefined when any of them cannot be read: a damaged manifest may reference
- * content nothing else does, so the sweep must not guess what it holds.
+ * memory at a time.
  */
-export async function collect_remaining_references<M extends PrunableManifest>(
+async function collect_remaining_references<M extends PrunableManifest>(
   target: SnapshotPruneTarget<M>,
-  remaining: AsyncIterable<M>,
-  excluded_keys: ReadonlySet<string>,
-): Promise<ReferencedKeySet | undefined> {
+  { remaining, excluded_keys }: SweepReferences<M>,
+): Promise<OwnerReferences> {
   const references = new ReferencedKeySet();
   try {
     for await (const manifest of remaining) target.add_references(manifest, references);
   } catch (err) {
-    if (err instanceof UnreadableContentError) return undefined;
+    if (err instanceof UnreadableContentError) {
+      return { status: 'unreadable_objects', unreadable_keys: unreadable_keys_of(err) };
+    }
     throw err;
   }
   const external = await target.add_external_references?.(references, excluded_keys);
-  return external === 'unreadable' ? undefined : references;
+  return external === undefined || external === 'complete'
+    ? { status: 'complete', references }
+    : { status: 'unreadable_objects', unreadable_keys: external.unreadable_keys };
+}
+
+/** The keys a failed read names; empty when its error names none. */
+export function unreadable_keys_of(err: unknown): readonly string[] {
+  return err instanceof UnreadableObjectsError ? err.unreadable_keys : [];
 }
 
 /**

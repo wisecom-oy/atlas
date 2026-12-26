@@ -3,6 +3,7 @@ import type { Container } from 'inversify';
 import type { ThrottleCoordinator } from '@wisecom/atlas-types';
 import {
   CONTACTS_QUARANTINE_USE_CASE_TOKEN,
+  CONTACTS_REFERENCED_CONTENT_USE_CASE_TOKEN,
   CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   CONTACTS_SAVE_USE_CASE_TOKEN,
   CONTACTS_STATUS_USE_CASE_TOKEN,
@@ -29,6 +30,7 @@ import { ContactsRestoreService } from '@/services/restore/restore.service';
 import { ContactsVerificationService } from '@/services/verification/verification.service';
 import { ContactsQuarantineService } from '@/services/quarantine/quarantine.service';
 import { ContactsSnapshotPruneService } from '@/services/retention/prune.service';
+import { ContactsReferencedContentService } from '@/services/retention/referenced-content.service';
 import { ContactsSaveService } from '@/services/save/save.service';
 import { ContactsStatusService } from '@/services/status/status.service';
 import { ContactsStatsService } from '@/services/stats/stats.service';
@@ -91,5 +93,9 @@ export function bind_contacts(container: Container): void {
   container
     .bind(CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
     .to(ContactsSnapshotPruneService)
+    .inSingletonScope();
+  container
+    .bind(CONTACTS_REFERENCED_CONTENT_USE_CASE_TOKEN)
+    .to(ContactsReferencedContentService)
     .inSingletonScope();
 }

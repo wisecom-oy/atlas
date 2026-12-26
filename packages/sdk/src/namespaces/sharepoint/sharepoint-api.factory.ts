@@ -1,5 +1,6 @@
 import type { Container } from 'inversify';
 import type { SharePointApi } from '@wisecom/atlas-types';
+import { canonical_site_id } from '@wisecom/atlas-types/domain/sharepoint/site-id';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
 import {
   read_camelized_manifests,
@@ -15,6 +16,7 @@ import { build_sharepoint_backup_api } from '@/namespaces/sharepoint/sharepoint-
 import { build_sharepoint_restore_api } from '@/namespaces/sharepoint/sharepoint-restore-api';
 import { read_item_pages } from '@/namespaces/snapshot-item-pages';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
+import { build_referenced_content_api } from '@/namespaces/referenced-content-api';
 
 /** Builds the SharePointApi sub-namespace from the DI container. */
 export function create_sharepoint_api(tenant_id: string, container: Container): SharePointApi {
@@ -27,6 +29,7 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
     ...build_sharepoint_deletion_api(scope),
     ...build_sharepoint_status_api(scope),
     ...build_quarantine_api(scope),
+    ...build_referenced_content_api(scope, 'sharepoint', canonical_site_id),
   };
 }
 

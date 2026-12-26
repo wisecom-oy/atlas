@@ -15,6 +15,7 @@ import { build_onedrive_backup_api } from '@/namespaces/onedrive/onedrive-backup
 import { build_onedrive_restore_api } from '@/namespaces/onedrive/onedrive-restore-api';
 import { read_item_pages } from '@/namespaces/snapshot-item-pages';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
+import { build_referenced_content_api } from '@/namespaces/referenced-content-api';
 
 /** Builds the OneDriveApi sub-namespace from the DI container. */
 export function create_onedrive_api(tenant_id: string, container: Container): OneDriveApi {
@@ -27,6 +28,7 @@ export function create_onedrive_api(tenant_id: string, container: Container): On
     ...build_onedrive_deletion_api(scope),
     ...build_onedrive_status_api(scope),
     ...build_quarantine_api(scope),
+    ...build_referenced_content_api(scope, 'onedrive'),
   };
 }
 

@@ -18,7 +18,12 @@ import type { OneDriveSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { SnapshotItemPageOptions } from '@/ports/catalog/snapshot-item-page.port';
 import type { FileSaveOptions, FileSaveResult } from '@/ports/save/file-save.port';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
-import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
+import type {
+  ReferencedContentSdkOptions,
+  ReferencedContentSdkResult,
+  SnapshotPruneSdkOptions,
+  SnapshotPruneSdkResult,
+} from '@/ports/retention/api.port';
 import type { OneDriveStatusResult } from '@/ports/onedrive/status.port';
 import type { DriveStats } from '@/domain/stats/stats';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';
@@ -100,6 +105,11 @@ export interface OneDriveApi {
     ownerId: string,
     options: SnapshotPruneSdkOptions,
   ): Promise<SnapshotPruneSdkResult>;
+  /** Reports which of the owner's content objects are still referenced; see `OutlookApi.findReferencedContent`. */
+  findReferencedContent(
+    ownerId: string,
+    options: ReferencedContentSdkOptions,
+  ): Promise<ReferencedContentSdkResult>;
   checkStatus(ownerId: string): Promise<OneDriveSdkStatusResult>;
   /** Aggregates OneDrive backup statistics; without ownerId, tenant-wide across drives. */
   getStats(ownerId?: string): Promise<OneDriveSdkStats>;

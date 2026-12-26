@@ -14,7 +14,12 @@ import type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contact
 import type { ContactsSaveOptions, ContactsSaveResult } from '@/ports/contacts/save.port';
 import type { ContactsStatusResult } from '@/ports/contacts/status.port';
 import type { ContactsMailboxStats } from '@/domain/stats/full-snapshot-stats';
-import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
+import type {
+  ReferencedContentSdkOptions,
+  ReferencedContentSdkResult,
+  SnapshotPruneSdkOptions,
+  SnapshotPruneSdkResult,
+} from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
 
@@ -98,6 +103,11 @@ export interface ContactsApi {
     mailbox: string,
     options: SnapshotPruneSdkOptions,
   ): Promise<SnapshotPruneSdkResult>;
+  /** Reports which of the mailbox's contact objects are still referenced; see `OutlookApi.findReferencedContent`. */
+  findReferencedContent(
+    mailbox: string,
+    options: ReferencedContentSdkOptions,
+  ): Promise<ReferencedContentSdkResult>;
   /**
    * Moves an unreadable snapshot manifest to `_quarantine/{storageKey}` so listings, status and
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.

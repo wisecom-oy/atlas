@@ -10,7 +10,12 @@ import type {
 import type { SnapshotItemPageOptions } from '@/ports/catalog/snapshot-item-page.port';
 import type { Manifest, ManifestEntry } from '@/domain/outlook/manifest';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
-import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
+import type {
+  ReferencedContentSdkOptions,
+  ReferencedContentSdkResult,
+  SnapshotPruneSdkOptions,
+  SnapshotPruneSdkResult,
+} from '@/ports/retention/api.port';
 import type { MailboxStats } from '@/domain/stats/stats';
 import type { MailboxStatusResult } from '@/ports/status/use-case.port';
 import type { TenantMailbox, MailboxDiscoveryOptions } from '@/ports/outlook/discovery.port';
@@ -112,6 +117,20 @@ export interface OutlookApi {
     mailboxId: string,
     options: SnapshotPruneSdkOptions,
   ): Promise<SnapshotPruneSdkResult>;
+  /**
+   * Reports which of the owner's content objects its stored manifests still reference, for a
+   * consumer that prunes a copy of the bucket itself (issue #1150). The references are the ones
+   * `pruneSnapshots` keeps content for. A key may be reported as referenced when nothing needs it;
+   * a referenced key is never reported as unreferenced.
+   *
+   * Reads storage only: no lease, no write, no Graph request. `mailboxId` is the owner segment of
+   * the storage keys, the Entra object ID, and is never looked up. Rejects with a `TypeError` when
+   * a candidate is not a content key of that owner.
+   */
+  findReferencedContent(
+    mailboxId: string,
+    options: ReferencedContentSdkOptions,
+  ): Promise<ReferencedContentSdkResult>;
   purgeTenantData(): Promise<OutlookDeletionResult>;
   getMailboxStats(mailboxId: string): Promise<OutlookMailboxStats>;
   checkMailboxStatus(mailboxId: string): Promise<OutlookMailboxStatus>;
