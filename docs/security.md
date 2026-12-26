@@ -97,7 +97,7 @@ atlas keys rewrap --new-passphrase
 
 The command rotates the wrapper, not the key. It defeats a leaked passphrase, because the old one no longer opens the current wrapper. It does not help against someone who already has the DEK or plaintext decrypted with it. For that, see [Rotating the data key](#rotating-the-data-key).
 
-Every profile is re-wrapped because the passphrase is a shared setting: every tenant's key is wrapped under it, each with its own salt. Re-wrapping one tenant and then changing the configured passphrase would leave every other tenant failing with `ATLAS_WRONG_PASSPHRASE` and still dependent on the old passphrase. So the command switches the configured passphrase only when every tenant is re-wrapped or has no key yet. A run that leaves any tenant behind exits `2`, changes no configuration, and names those tenants. Rerunning finishes the job: a tenant already under the new passphrase is detected by unwrapping and skipped. `--tenant` narrows a passphrase change to one tenant only together with `--allow-partial`.
+Every profile is re-wrapped because the passphrase is a shared setting: every tenant's key is wrapped under it, each with its own salt. Re-wrapping one tenant and then changing the configured passphrase would leave every other tenant failing with `ATLAS_WRONG_PASSPHRASE` and still dependent on the old passphrase. So the command switches the configured passphrase only when every tenant is re-wrapped or never had a key. A tenant that [lost its key](#lost-data-key) counts as left behind, because the recovered key still needs the old passphrase. A run that leaves any tenant behind exits `2`, changes no configuration, and names those tenants. Rerunning finishes the job: a tenant already under the new passphrase is detected by unwrapping and skipped. `--tenant` narrows a passphrase change to one tenant only together with `--allow-partial`.
 
 Atlas checks which passphrase opens the stored key before writing anything, then reads the new blob back and unwraps it with the new passphrase to confirm it.
 
@@ -118,7 +118,7 @@ A read-back request that fails is reported as a storage error, without a restore
 3. **Prove the new passphrase.** Run a backup or a restore of each tenant with the new configuration.
 4. **Remove the old wrappers.** Run `atlas keys purge-old-wrappers --old-passphrase`. See [Old wrapper versions](#old-wrapper-versions).
 5. **Cover copies Atlas does not manage.** A provider replica, an export of `_meta/dek.enc`, or a backup of the bucket each holds its own copy. See [Copies outside the bucket](#copies-outside-the-bucket).
-6. **Retire the old passphrase** from password managers and vaults only after the steps above, and after checking what else it protected.
+6. **Retire the old passphrase** from password managers and vaults only after the steps above, and after checking what else it protected. A wrapper you may still need to recover, on a replica or in a bucket that lost its key, opens only with the passphrase it was wrapped under.
 
 ### Old wrapper versions
 
@@ -137,7 +137,7 @@ What the purge deletes and keeps:
 | Opened by no supplied passphrase | Kept and reported |
 | Current version | Never deleted |
 
-The purge refuses a tenant unless the configured passphrase opens its current wrapper, so it cannot run before the configuration is switched. A backend whose version listing does not name exactly one current version gets nothing deleted. A bucket whose `_meta/dek.enc` has no current version, for example behind a delete marker, has nothing to compare against, so its old versions are reported as left and kept.
+The purge refuses a tenant unless the configured passphrase opens its current wrapper, so it cannot run before the configuration is switched. A backend whose version listing does not name exactly one current version gets nothing deleted. A bucket whose `_meta/dek.enc` has no current version, for example behind a delete marker, has nothing to compare against, so its old versions are reported as left and kept. One of them may be the only way to [recover the key](/troubleshooting#missing-data-key).
 
 Deleting the old versions removes the way back to the old passphrase. Run the purge only after a backup or restore succeeded with the new one.
 
@@ -187,6 +187,7 @@ Atlas therefore creates a data key only in a bucket that holds nothing encrypted
 
 - Unencrypted or rebuildable objects do not block a first backup: owner leases, erasure records, delta cursors, probe objects, unfinished uploads, and files Atlas did not write.
 - If storage refuses or fails one of those listings, the run fails. An unanswered listing never counts as an empty bucket.
+- `atlas keys rewrap` and `keys purge-old-wrappers` run the same check, and also look for older versions of `_meta/dek.enc`. A tenant that lost its key never counts as complete, so the passphrase its recovered key needs is not retired.
 - This detects a lost key. It does not prevent the loss: anyone who can delete objects can also delete the backups. Deny `s3:DeleteObject` and `s3:DeleteObjectVersion` on `_meta/dek.enc`, and lift that only for `delete --purge` or `keys purge-old-wrappers`. Keep a replica that holds the key.
 
 The recovery steps are in [Missing data key](/troubleshooting#missing-data-key).
@@ -414,7 +415,7 @@ Read and write storage access are separate, so an operator who only browses neve
 | Read-only: `outlook list`, `outlook read`, `outlook status`, `outlook verify`, `onedrive list`, `onedrive status`, `contacts list`, `contacts read`, `contacts status`, `calendar list`, `calendar read`, `calendar status`, `sharepoint list`, `sharepoint status`, `teams list-snapshots`, `teams read`, `teams verify`, `teams status`, `stats`, `list-users` | `s3:GetObject`, `s3:ListBucket` | None |
 | Storage usage: `stats storage` | Read-only actions plus `s3:ListBucketVersions`, `s3:ListBucketMultipartUploads`, `s3:ListMultipartUploadParts` | None |
 | Restore and save: `restore`, `restore-version`, `save` | Read-only actions. The writes go to Microsoft 365 or a local file, not to the bucket | None |
-| Delete: `delete`, `keys rewrap` | Read-only actions plus `s3:PutObject`, `s3:DeleteObject`, `s3:DeleteObjectVersion` | None |
+| Delete: `delete`, `keys rewrap` | Read-only actions plus `s3:PutObject`, `s3:DeleteObject`, `s3:DeleteObjectVersion`. `keys rewrap` also needs `s3:ListBucketVersions` for a tenant without a key, to tell a lost key from none | None |
 | Old key wrappers: `keys purge-old-wrappers` | Delete actions plus `s3:ListBucketVersions`, `s3:GetObjectVersion` | None |
 | Provisioning: `backup`, `teams backup` | All of the above plus `s3:CreateBucket` and lifecycle or lock configuration | Yes |
 

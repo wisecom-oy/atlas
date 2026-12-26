@@ -12,7 +12,7 @@ import {
   create_dek_exclusively,
   load_stored_dek,
 } from '@/adapters/tenant-context/tenant-dek-bootstrap';
-import { find_data_without_key } from '@/adapters/tenant-context/lost-key-evidence';
+import { find_data_without_key } from '@wisecom/atlas-core/services/keys/lost-key-evidence';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
 import {
   bucket_exists,

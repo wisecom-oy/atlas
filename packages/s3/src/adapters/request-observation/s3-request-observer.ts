@@ -3,7 +3,7 @@ import { performance } from 'node:perf_hooks';
 import type { S3Client } from '@aws-sdk/client-s3';
 import type { StorageRequestEvent, StorageRequestObserver } from '@wisecom/atlas-types';
 import { active_log_scope } from '@wisecom/atlas-core/utils/log-context';
-import { classify_storage_key } from '@/adapters/request-observation/storage-key-classifier';
+import { classify_storage_key } from '@wisecom/atlas-core/services/shared/stored-objects/storage-key-classifier';
 import {
   supports_attempt_timing,
   time_attempt,

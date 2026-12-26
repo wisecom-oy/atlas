@@ -6,11 +6,12 @@ import type {
 } from '@wisecom/atlas-types';
 import { EnvelopeKeyService } from '@/adapters/keystore/envelope-key-service.adapter';
 import {
-  DEK_KEY,
   rewrite_wrapper,
   wrapper_opens,
   type WrapperKeys,
 } from '@/services/keys/dek-wrapper-rewrite';
+import { describe_lost_key, find_lost_key } from '@/services/keys/lost-key-evidence';
+import { DEK_KEY } from '@/services/keys/wrapped-key-path';
 
 /** Which of the run's two passphrases opens a stored wrapper. */
 export type StoredWrapperState = 'opens_with_next' | 'opens_with_current' | 'unopenable';
@@ -39,6 +40,9 @@ export async function classify_stored_wrapper(
  * Re-wraps one tenant's key when it is still under the current passphrase, while the caller
  * holds the tenant lease. Both key services are created and destroyed here, so the passphrase
  * buffers are zeroed on every exit.
+ *
+ * A tenant that lost its key is `failed`, not `no_key`: a recovered key still needs the current
+ * passphrase, so the run must not count as complete (issue #1237).
  */
 export async function rewrap_tenant_wrapper(
   storage: ObjectStorage,
@@ -51,7 +55,12 @@ export async function rewrap_tenant_wrapper(
     next: new EnvelopeKeyService(request.next_passphrase),
   };
   try {
-    if (!(await storage.exists(DEK_KEY))) return { tenant_id, status: 'no_key' };
+    if (!(await storage.exists(DEK_KEY))) {
+      const lost = await find_lost_key(storage);
+      if (lost) return { tenant_id, status: 'failed', detail: describe_lost_key(lost) };
+      // A first backup may have stored a key since, under the passphrase this run retires.
+      if (!(await storage.exists(DEK_KEY))) return { tenant_id, status: 'no_key' };
+    }
 
     const changed = request.current_passphrase !== request.next_passphrase;
     const state = await classify_stored_wrapper(

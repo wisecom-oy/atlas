@@ -95,4 +95,29 @@ describe('atlas keys purge-old-wrappers', () => {
 
     expect(process.exitCode).toBe(2);
   });
+
+  it('exits 2 and does not suggest another passphrase when the current key is lost', async () => {
+    const output: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation((...parts) => void output.push(parts.join(' ')));
+    const kept = 'no current wrapper to compare it with; it was kept';
+    mocks.purge_old_wrappers.mockResolvedValue({
+      outcomes: [
+        {
+          tenant_id: 'a',
+          status: 'versions_left',
+          detail: 'The data key is missing',
+          versions: [{ version_id: 'v1', status: 'unverified', detail: kept }],
+        },
+      ],
+      complete: false,
+    });
+
+    await run(['-y']);
+
+    const printed = output.join('\n');
+    expect(process.exitCode).toBe(2);
+    expect(printed).toContain('[a] The data key is missing');
+    expect(printed).toContain(`version v1: ${kept}`);
+    expect(printed).not.toContain('rerun with --old-passphrase');
+  });
 });

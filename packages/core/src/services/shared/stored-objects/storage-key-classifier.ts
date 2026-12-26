@@ -1,5 +1,8 @@
 import type { StorageKeyClass, StorageRequestWorkload } from '@wisecom/atlas-types';
 
+/** The tenant's identity registry, at the bucket root. */
+export const IDENTITY_REGISTRY_KEY = 'identity-registry.json';
+
 export interface StorageKeyClassification {
   readonly workload: StorageRequestWorkload;
   readonly key_class: StorageKeyClass;

@@ -10,12 +10,13 @@ interface StoredVersion {
   readonly version_id: string;
   readonly body: Buffer;
   readonly etag: string;
+  readonly is_delete_marker?: boolean;
 }
 
 /** A versioned in-memory bucket, for code that reads, lists or deletes object versions. */
 export interface InMemoryVersionedStorage {
   readonly storage: ObjectStorage;
-  /** Every version of `key`, oldest first. */
+  /** Every version of `key`, oldest first, delete markers left out. */
   readonly versions: (key: string) => readonly { version_id: string; body: Buffer }[];
   /**
    * Makes `delete_version` of this version throw `refusal`, the way a retention refuses it. The
@@ -29,6 +30,8 @@ export interface InMemoryVersionedStorageOptions {
   readonly without_get_version?: boolean;
   /** Leave `is_latest` out of listings, as a listing that does not state currency would. */
   readonly without_is_latest?: boolean;
+  /** Make a plain delete put a delete marker over the key, as a versioned bucket does. */
+  readonly with_delete_markers?: boolean;
 }
 
 function no_such_key(key: string): Error {
@@ -49,7 +52,7 @@ interface VersionedBucketState {
 
 /**
  * Builds a bucket where every put adds a version and a plain delete removes the key's history,
- * honouring `if_match` and `if_none_match` against the current version.
+ * unless `with_delete_markers` is set, honouring `if_match` and `if_none_match` against the current version.
  */
 export function in_memory_versioned_storage(
   options: InMemoryVersionedStorageOptions = {},
@@ -58,21 +61,24 @@ export function in_memory_versioned_storage(
   const storage = {
     ...build_conditional_put(state),
     ...build_current_version_reads(state),
-    ...build_key_listing_and_delete(state),
+    ...build_key_listing_and_delete(state, options),
     ...build_version_operations(state, options),
   };
 
   return {
     storage: storage as unknown as ObjectStorage,
     versions: (key) =>
-      (state.objects.get(key) ?? []).map((v) => ({ version_id: v.version_id, body: v.body })),
+      (state.objects.get(key) ?? [])
+        .filter((v) => !v.is_delete_marker)
+        .map((v) => ({ version_id: v.version_id, body: v.body })),
     lock: (version_id, refusal) => state.locked.set(version_id, refusal),
   };
 }
 
-/** The current version of `key`, or undefined when the key holds none. */
+/** The current version of `key`, or undefined when the key holds none or a delete marker. */
 function current_version(state: VersionedBucketState, key: string): StoredVersion | undefined {
-  return state.objects.get(key)?.at(-1);
+  const latest = state.objects.get(key)?.at(-1);
+  return latest?.is_delete_marker ? undefined : latest;
 }
 
 /** The current version of `key`, throwing `NoSuchKey` when the key holds none. */
@@ -80,6 +86,16 @@ function read_current_version(state: VersionedBucketState, key: string): StoredV
   const found = current_version(state, key);
   if (!found) throw no_such_key(key);
   return found;
+}
+
+/** Puts a new version, or a delete marker, over whatever `key` holds. */
+function add_version(
+  state: VersionedBucketState,
+  key: string,
+  version: Omit<StoredVersion, 'version_id'>,
+): void {
+  const added = { ...version, version_id: `v${++state.sequence}` };
+  state.objects.set(key, [...(state.objects.get(key) ?? []), added]);
 }
 
 /** `put`, which adds a version and honours `if_match` and `if_none_match`. */
@@ -96,12 +112,10 @@ function build_conditional_put(state: VersionedBucketState): Pick<ObjectStorage,
       const held = current_version(state, key);
       if (if_none_match && held) throw precondition_failed(key);
       if (if_match !== undefined && held?.etag !== if_match) throw precondition_failed(key);
-      const version: StoredVersion = {
-        version_id: `v${++state.sequence}`,
+      add_version(state, key, {
         body: Buffer.from(data),
         etag: `"${randomBytes(8).toString('hex')}"`,
-      };
-      state.objects.set(key, [...(state.objects.get(key) ?? []), version]);
+      });
     },
   };
 }
@@ -124,16 +138,23 @@ function build_current_version_reads(
   };
 }
 
-/** Key listing, and the plain delete that removes a key's whole history. */
+/** Key listing, and the plain delete that removes a key's whole history or marks it deleted. */
 function build_key_listing_and_delete(
   state: VersionedBucketState,
+  options: InMemoryVersionedStorageOptions,
 ): Pick<ObjectStorage, 'delete' | 'list'> {
   return {
     async delete(key: string): Promise<void> {
-      state.objects.delete(key);
+      if (options.with_delete_markers) {
+        add_version(state, key, { body: Buffer.alloc(0), etag: '', is_delete_marker: true });
+      } else {
+        state.objects.delete(key);
+      }
     },
     async list(prefix: string, limit?: number): Promise<string[]> {
-      const keys = [...state.objects.keys()].filter((k) => k.startsWith(prefix)).sort();
+      const keys = [...state.objects.keys()]
+        .filter((k) => k.startsWith(prefix) && current_version(state, k) !== undefined)
+        .sort();
       return limit === undefined ? keys : keys.slice(0, limit);
     },
   };
@@ -153,8 +174,8 @@ function build_version_operations(
           const base = {
             key,
             version_id: v.version_id,
-            is_delete_marker: false,
-            size_bytes: v.body.length,
+            is_delete_marker: v.is_delete_marker === true,
+            ...(v.is_delete_marker ? {} : { size_bytes: v.body.length }),
           };
           const is_latest = i === versions.length - 1;
           listed.push(options.without_is_latest ? base : { ...base, is_latest });

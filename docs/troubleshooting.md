@@ -427,7 +427,7 @@ One profile works and another fails with `ATLAS_WRONG_PASSPHRASE`. The failing t
 
 ### Re-wrap exits 2
 
-`atlas keys rewrap` exits `2` when some tenant was not re-wrapped: busy, failed, or opened by neither passphrase. The table names each one, and the configuration is unchanged.
+`atlas keys rewrap` exits `2` when some tenant was not re-wrapped: busy, failed, without its [data key](#missing-data-key), or opened by neither passphrase. The table names each one, and the configuration is unchanged.
 
 1. Keep the old passphrase configured.
 2. Fix the cause named in the table.
@@ -451,6 +451,12 @@ The data key of tenant <tenant-id> is missing: _meta/dek.enc does not exist, but
 
 The bucket holds backups but no `_meta/dek.enc`. Something removed the key object, or a copy of the bucket left it out. Every backup, and every command that decrypts, stops with `ATLAS_NOT_FOUND` (exit `7`) and writes nothing. In the SDK the error is `DataKeyMissingError`. Atlas does not create a new key here, because a new key opens none of the existing backups and the loss would go unnoticed.
 
+`atlas keys rewrap` prints `The data key is missing` for such a tenant and exits `2`. It does so for an older version of the key too, even when the bucket holds no backups.
+
+::: warning Keep the old passphrase
+A recovered key opens only with the passphrase it was wrapped under. Do not retire any passphrase the tenant used until the key is back and re-wrapped.
+:::
+
 Recover the key first, and do not delete backups or purge the bucket until you have. Deletes need no key, so they still work.
 
 1. Stop scheduled runs. If a tool is still copying into the bucket, let it finish.
@@ -473,7 +479,9 @@ Recover the key first, and do not delete backups or purge the bucket until you h
 - **Give the marker's version ID.** A `delete-object` that names the key's own version deletes the key for good.
 - **Time limit.** In a bucket Atlas created, a deleted key's version expires after 30 days. See [Old versions of overwritten objects](/operations/storage-layout#noncurrent-versions). Without versioning, a deleted key is gone at once and only another copy helps.
 - **Object Lock** on the key keeps its version for the retention period, but does not stop a delete from placing a marker over it. The marker itself is not locked, so you can remove it.
-- **Passphrase.** The recovered key opens with the passphrase it was wrapped under. If that changed since, configure the older passphrase, then [re-wrap](/reference/cli#keys-rewrap).
+- **During a passphrase change.** After step 3, run the same `atlas keys rewrap` command again. It re-wraps the recovered key and skips the tenants already done. If recovery takes time, those tenants open only with the new passphrase: [configure it](/reference/cli#atlas-config), store the old one safely, and finish later with `atlas keys rewrap --old-passphrase`.
+- **After a passphrase change.** If the recovered key is still under an older passphrase, run `atlas keys rewrap --old-passphrase` and type that one.
+- **No way back, or nothing to keep.** The rotation stays incomplete while the bucket is in this state. [Start fresh](#start-fresh-without-the-key), or empty the bucket with `atlas delete --purge`, which also removes the older versions of the key. The tenant then counts as one without a key.
 - **Releases up to 7.6.1 stored a new key.** They created a new `_meta/dek.enc` in this situation. If older snapshots stopped decrypting after such a run, look for the original among the noncurrent versions of the key before they expire. Snapshots written since then may need the new key, so save a copy of both.
 
 #### Start fresh without the key

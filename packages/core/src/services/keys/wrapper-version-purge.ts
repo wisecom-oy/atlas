@@ -7,7 +7,12 @@ import type {
 } from '@wisecom/atlas-types';
 import { ObjectLockRetainedError, WrongPassphraseError } from '@wisecom/atlas-types';
 import type { EnvelopeKeyService } from '@/adapters/keystore/envelope-key-service.adapter';
-import { DEK_KEY } from '@/services/keys/dek-wrapper-rewrite';
+import {
+  describe_lost_key,
+  find_data_without_key,
+  list_wrapper_versions,
+} from '@/services/keys/lost-key-evidence';
+import { DEK_KEY } from '@/services/keys/wrapped-key-path';
 
 /** The configured passphrase first, then any previous ones the operator supplied. */
 export interface PurgeKeys {
@@ -84,12 +89,6 @@ async function unwrap_current(
   }
 }
 
-/** Every version of exactly `_meta/dek.enc` that holds a wrapper, delete markers left out. */
-async function list_wrapper_versions(storage: ObjectStorage): Promise<StorageObjectVersion[]> {
-  const listed = await storage.list_versions(DEK_KEY);
-  return listed.filter((v) => v.key === DEK_KEY && !v.is_delete_marker);
-}
-
 /**
  * The versions of `_meta/dek.enc` that the listing marks noncurrent, or undefined unless the
  * listing states every version's currency and names exactly one current wrapper. Otherwise no
@@ -108,21 +107,26 @@ async function list_noncurrent_wrappers(
  * The outcome for a bucket whose `_meta/dek.enc` has no current version, for example behind a
  * delete marker. Old versions there still open with whatever passphrase wrapped them, and with
  * no current key to compare against none of them can be proven safe to delete, so they are
- * reported and kept. Only a bucket with no wrapper version at all has no key.
+ * reported and kept: one of them may be the way back to a lost key. A bucket with no wrapper
+ * version has no key, unless it holds backups. Then the key is gone, not absent (issue #1237).
  */
 async function report_wrappers_without_current(
   storage: ObjectStorage,
   tenant_id: string,
 ): Promise<TenantWrapperPurgeOutcome> {
   const left = await list_wrapper_versions(storage);
-  if (left.length === 0) return { tenant_id, status: 'no_key', versions: [] };
-  const detail = 'no current wrapper to compare it with; it was kept';
+  const found_key = await find_data_without_key(storage);
+  if (left.length === 0 && found_key === undefined) {
+    return { tenant_id, status: 'no_key', versions: [] };
+  }
+  const lost = describe_lost_key({ found_key });
+  if (left.length === 0) return { tenant_id, status: 'failed', versions: [], detail: lost };
   const versions = left.map((v) => ({
     version_id: v.version_id,
     status: 'unverified' as const,
-    detail,
+    detail: 'no current wrapper to compare it with; it was kept',
   }));
-  return { tenant_id, status: 'versions_left', versions };
+  return { tenant_id, status: 'versions_left', versions, detail: lost };
 }
 
 /** Proves one noncurrent version holds the current data key, then deletes it. */

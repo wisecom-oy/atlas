@@ -29,12 +29,14 @@ export interface OldWrapperVersionOutcome {
  * What happened to one tenant.
  *
  * - `purged`: every noncurrent version was deleted, or there was none.
- * - `versions_left`: at least one noncurrent version is still in the bucket; see `versions`.
- * - `no_key`: the tenant has no bucket or no wrapped key.
+ * - `versions_left`: at least one noncurrent version is still in the bucket; see `versions`. When
+ *   the current key is missing, `detail` says so: one of them may be the way to recover it.
+ * - `no_key`: the tenant has no bucket, or one with no key and no sign that it lost one.
  * - `current_unopenable`: the configured passphrase does not open the current wrapper, so nothing
  *   was deleted. Finish the re-wrap and switch the configured passphrase first.
  * - `busy`: another operation holds the tenant or one of its owners. Nothing was deleted.
- * - `failed`: the purge stopped with an error before or while listing versions.
+ * - `failed`: the purge stopped with an error before or while listing versions, or the bucket holds
+ *   backups but no version of the key, so the key is lost (issue #1237).
  */
 export interface TenantWrapperPurgeOutcome {
   readonly tenant_id: string;

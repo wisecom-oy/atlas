@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify_storage_key } from '@/adapters/request-observation/storage-key-classifier';
+import { classify_storage_key } from '@/services/shared/stored-objects/storage-key-classifier';
 
 describe('classify_storage_key', () => {
   // Every prefix in docs/operations/storage-layout.md.

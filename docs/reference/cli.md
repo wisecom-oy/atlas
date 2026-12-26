@@ -2042,10 +2042,10 @@ Each tenant gets one result:
 | ----------------------------- | ------------------------------------------------------------------------------------------------ |
 | `re-wrapped`                  | The key opened with the old passphrase and now opens with the new one                            |
 | `already re-wrapped`          | The key already opens with the new passphrase. Nothing was written                               |
-| `no key yet`                  | The tenant has no bucket or no key. Its first backup creates one under the configured passphrase |
+| `no key yet`                  | The tenant has no bucket, or one with no key and no sign of a lost one. Its first backup creates a key under the configured passphrase |
 | `neither passphrase opens it` | Nothing was written. Check the passphrase, or pass `--old-passphrase`                            |
 | `busy, skipped`               | Another operation holds the tenant or one of its owners. Nothing was written                     |
-| `failed`                      | The re-wrap of that tenant stopped with the error printed below the table                        |
+| `failed`                      | The re-wrap of that tenant stopped with the error printed below the table, or its key is missing |
 
 The run is complete when every tenant is `re-wrapped`, `already re-wrapped`, or `no key yet`. Only then is the old passphrase retired:
 
@@ -2056,6 +2056,7 @@ The run is complete when every tenant is `re-wrapped`, `already re-wrapped`, or 
 | `atlas.config.json`            | Writes nothing. Prints the path of the file to change                        |
 
 - **Any other result exits `2`**, writes no configuration, and names every tenant still under the old passphrase. Keep the old passphrase, fix what the table reports, and run the same command again. A rerun recognises tenants already under the new passphrase and skips them.
+- **Missing key.** A bucket that holds backups, or an older version of `_meta/dek.enc`, but no current key has lost it. The tenant is reported as `failed`, the message names the missing key, and the other tenants are still re-wrapped. Keep the old passphrase, because a recovered key opens only with the passphrase it was wrapped under. [Put the key back](/troubleshooting#missing-data-key) and run the same command again. To look for older versions, a tenant without a key needs `s3:ListBucketVersions`, and is `failed` when storage refuses it.
 - **Finishing after a manual change.** If the configured passphrase was changed by hand before every tenant finished, run `atlas keys rewrap --old-passphrase` to move the rest to the configured one.
 - **One tenant only.** `--tenant` with `--new-passphrase` is refused unless `--allow-partial` is given, and the refusal names the profiles that would be left behind. After the configured passphrase changes, every command for those profiles fails with exit `5` until they are re-wrapped. A run with `--allow-partial` always exits `2` and never writes the configuration. `--tenant` without `--new-passphrase` refreshes the KDF parameters of that tenant only and needs no extra flag.
 - **Safety checks.** Atlas first checks which passphrase opens each stored key, so a wrong passphrase fails before anything is written. After the write, it reads the key back and unwraps it with the new passphrase, and a tenant counts as re-wrapped only when the key that comes back matches the key that went in. See [Rewrapping the passphrase](/security#rewrapping-the-passphrase) for what happens when that check fails.
@@ -2099,7 +2100,8 @@ The command lists the versions of `_meta/dek.enc` in each tenant bucket and dele
 | failed         | Reading or deleting it failed. The error is printed                                       |
 
 - A storage backend whose version listing does not name exactly one current version gets nothing deleted, and the tenant is reported as `failed`.
-- When `_meta/dek.enc` has no current version, for example behind a delete marker, its old versions are reported as `unverified` and kept, because there is no current key to compare them with.
+- When `_meta/dek.enc` has no current version, for example behind a delete marker, its old versions are reported as `unverified` and kept, because there is no current key to compare them with. One of them may be the way to [recover the key](/troubleshooting#missing-data-key).
+- A bucket that holds backups but no version of the key at all is reported as `failed`, not as `no key yet`.
 - The command exits `0` only when no old wrapper is left in any covered bucket, and `2` otherwise.
 - Deleting versions needs `s3:ListBucketVersions`, `s3:GetObjectVersion`, and `s3:DeleteObjectVersion`.
 
