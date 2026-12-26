@@ -8,6 +8,7 @@ import type {
   TeamsDeletionUseCase,
   TeamsSaveUseCase,
   QuarantineUseCase,
+  ReferencedContentUseCase,
   SnapshotPruneUseCase,
 } from '@wisecom/atlas-types';
 import {
@@ -18,6 +19,7 @@ import {
   TEAMS_DELETION_USE_CASE_TOKEN,
   TEAMS_SAVE_USE_CASE_TOKEN,
   TEAMS_QUARANTINE_USE_CASE_TOKEN,
+  TEAMS_REFERENCED_CONTENT_USE_CASE_TOKEN,
   TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
 import { with_camelized_outage_result } from '@/rejection-results/outage-partial-result';
@@ -30,6 +32,7 @@ import {
 } from '@/operation-inputs/operation-options';
 import { adapt_prune_options } from '@/operation-inputs/snapshot-prune-options';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
+import { build_referenced_content_api } from '@/namespaces/referenced-content-api';
 
 /** What the TeamsApi capability builders read: the tenant and its Teams use cases. */
 interface TeamsApiScope {
@@ -42,6 +45,7 @@ interface TeamsApiScope {
   readonly save: TeamsSaveUseCase;
   readonly quarantine: QuarantineUseCase;
   readonly prune: SnapshotPruneUseCase;
+  readonly referenced_content: ReferencedContentUseCase;
 }
 
 /** Builds the TeamsApi sub-namespace from the DI container. */
@@ -54,6 +58,7 @@ export function create_teams_api(tenant_id: string, container: Container): Teams
     ...build_teams_deletion_api(scope),
     ...build_teams_status_api(scope),
     ...build_quarantine_api(scope),
+    ...build_referenced_content_api(scope, 'teams'),
   };
 }
 
@@ -69,6 +74,9 @@ function resolve_teams_api_scope(tenant_id: string, container: Container): Teams
     save: container.get<TeamsSaveUseCase>(TEAMS_SAVE_USE_CASE_TOKEN),
     quarantine: container.get<QuarantineUseCase>(TEAMS_QUARANTINE_USE_CASE_TOKEN),
     prune: container.get<SnapshotPruneUseCase>(TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN),
+    referenced_content: container.get<ReferencedContentUseCase>(
+      TEAMS_REFERENCED_CONTENT_USE_CASE_TOKEN,
+    ),
   };
 }
 

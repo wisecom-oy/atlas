@@ -3,6 +3,7 @@ import type { Container } from 'inversify';
 import type { ThrottleCoordinator } from '@wisecom/atlas-types';
 import {
   CALENDAR_QUARANTINE_USE_CASE_TOKEN,
+  CALENDAR_REFERENCED_CONTENT_USE_CASE_TOKEN,
   CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   CALENDAR_SAVE_USE_CASE_TOKEN,
   CALENDAR_STATUS_USE_CASE_TOKEN,
@@ -29,6 +30,7 @@ import { CalendarRestoreService } from '@/services/restore/restore.service';
 import { CalendarVerificationService } from '@/services/verification/verification.service';
 import { CalendarQuarantineService } from '@/services/quarantine/quarantine.service';
 import { CalendarSnapshotPruneService } from '@/services/retention/prune.service';
+import { CalendarReferencedContentService } from '@/services/retention/referenced-content.service';
 import { CalendarSaveService } from '@/services/save/save.service';
 import { CalendarStatusService } from '@/services/status/status.service';
 import { CalendarStatsService } from '@/services/stats/stats.service';
@@ -91,5 +93,9 @@ export function bind_calendar(container: Container): void {
   container
     .bind(CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
     .to(CalendarSnapshotPruneService)
+    .inSingletonScope();
+  container
+    .bind(CALENDAR_REFERENCED_CONTENT_USE_CASE_TOKEN)
+    .to(CalendarReferencedContentService)
     .inSingletonScope();
 }

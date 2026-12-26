@@ -7,6 +7,7 @@ import type {
   SharePointSaveUseCase,
   SharePointVerificationUseCase,
   SharePointDeletionUseCase,
+  ReferencedContentUseCase,
   SnapshotPruneUseCase,
   SharePointStatusUseCase,
   SharePointSiteConnector,
@@ -20,6 +21,7 @@ import {
   SHAREPOINT_SAVE_USE_CASE_TOKEN,
   SHAREPOINT_VERIFICATION_USE_CASE_TOKEN,
   SHAREPOINT_DELETION_USE_CASE_TOKEN,
+  SHAREPOINT_REFERENCED_CONTENT_USE_CASE_TOKEN,
   SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   SHAREPOINT_STATUS_USE_CASE_TOKEN,
   SHAREPOINT_CONNECTOR_TOKEN,
@@ -40,6 +42,7 @@ export interface SharePointApiScope {
   readonly catalog: SharePointCatalogUseCase;
   readonly deletion: SharePointDeletionUseCase;
   readonly prune: SnapshotPruneUseCase;
+  readonly referenced_content: ReferencedContentUseCase;
   readonly status: SharePointStatusUseCase;
   readonly connector: SharePointSiteConnector;
   readonly stats: StatsUseCase;
@@ -66,6 +69,9 @@ export function resolve_sharepoint_api_scope(
   const catalog = container.get<SharePointCatalogUseCase>(SHAREPOINT_CATALOG_USE_CASE_TOKEN);
   const deletion = container.get<SharePointDeletionUseCase>(SHAREPOINT_DELETION_USE_CASE_TOKEN);
   const prune = container.get<SnapshotPruneUseCase>(SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
+  const referenced_content = container.get<ReferencedContentUseCase>(
+    SHAREPOINT_REFERENCED_CONTENT_USE_CASE_TOKEN,
+  );
   const status = container.get<SharePointStatusUseCase>(SHAREPOINT_STATUS_USE_CASE_TOKEN);
   const connector = container.get<SharePointSiteConnector>(SHAREPOINT_CONNECTOR_TOKEN);
   const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
@@ -91,6 +97,7 @@ export function resolve_sharepoint_api_scope(
     catalog,
     deletion,
     prune,
+    referenced_content,
     status,
     connector,
     stats,
