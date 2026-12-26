@@ -1,7 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { performance } from 'node:perf_hooks';
 import type { S3Client } from '@aws-sdk/client-s3';
-import type { StorageRequestEvent, StorageRequestObserver } from '@wisecom/atlas-types';
+import {
+  StorageUnavailableError,
+  type StorageRequestEvent,
+  type StorageRequestObserver,
+} from '@wisecom/atlas-types';
 import { active_log_scope } from '@wisecom/atlas-core/utils/log-context';
 import { classify_storage_key } from '@wisecom/atlas-core/services/shared/stored-objects/storage-key-classifier';
 import {
@@ -129,10 +133,14 @@ function build_event(
     ...(bytes !== undefined ? { bytes } : {}),
     ...(metadata?.httpStatusCode !== undefined ? { statusCode: metadata.httpStatusCode } : {}),
     // The S3 error code for service errors (`SlowDown`), the error class name otherwise.
-    ...(err !== undefined
-      ? { errorType: err instanceof Error && err.name ? err.name : 'Error' }
-      : {}),
+    ...(err !== undefined ? { errorType: error_type(err) } : {}),
   };
+}
+
+/** The error's name. An answer cut off in its body is named by the transport error behind it. */
+function error_type(err: unknown): string {
+  const reported = err instanceof StorageUnavailableError ? err.cause : err;
+  return reported instanceof Error && reported.name ? reported.name : 'Error';
 }
 
 /**

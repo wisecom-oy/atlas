@@ -589,16 +589,20 @@ A backend that accepts a connection and never answers would otherwise hold a run
 | Setting | Variable / SDK option | Default | What it measures |
 | --- | --- | --- | --- |
 | Connection timeout | `ATLAS_S3_CONNECTION_TIMEOUT_MS` / `s3ConnectionTimeoutMs` | 10 s | Time for the TCP connection to open. Covers a firewall that drops packets or a host that is down |
-| Idle timeout | `ATLAS_S3_IDLE_TIMEOUT_MS` / `s3IdleTimeoutMs` | 5 min | Time the request's socket may stay silent, no byte sent and none received. Restarts with every byte |
+| Idle timeout | `ATLAS_S3_IDLE_TIMEOUT_MS` / `s3IdleTimeoutMs` | 5 min | Time the request's socket may stay silent, no byte sent and none received, until the last byte of the answer. Restarts with every byte |
 | Attempts | `ATLAS_S3_MAX_ATTEMPTS` / `s3MaxAttempts` | 3 | Attempts per request, the first one included |
 
 The idle timeout is not a limit on how long a request takes. A part upload or a large download on a slow link keeps moving bytes and never reaches it, however long it runs. It ends only an attempt where nothing crosses the socket for the whole interval: a backend that stopped answering, or a server-side operation that sends nothing until it finishes. The 5-minute default lets a 5 GB `CopyObject` complete at 17 MB/s on a backend that sends no progress bytes while it copies. AWS S3 sends keep-alive whitespace during long copies and multipart completions, so it never sits silent that long. Raise the timeout for a slower backend that does not.
+
+While Atlas downloads an object, only the time it waits for the backend counts. When Atlas itself reads slowly, for example because Microsoft Graph takes the restored file slower than the backend sends it, the clock stops.
 
 Atlas sets no wall-clock request timeout. The AWS SDK's `requestTimeout` runs from the start of the request until the response headers arrive, which includes sending the whole body, so it would fail a part upload on a slow link.
 
 ### Retries
 
 Each request retries timeouts, connection errors, `429`, `500`, `502`, `503`, and `504` up to its attempt limit, with exponential backoff and full jitter: a random wait up to 100 ms doubling per retry (500 ms after throttling), capped at 20 s, and stretched toward a `Retry-After` hint by at most 5 s. Other `4xx` answers are not retried.
+
+An answer that stalls or breaks off in its body is retried the same way and counts against the same attempts. Every attempt reads the object from its first byte, so an object replaced in between comes back whole in its newer version. The exception is an object Atlas reads as a stream: a OneDrive or SharePoint file above 4 MiB in a restore or save, and every OneDrive or SharePoint file in a full verification. Part of it is already in use when the body fails, so Atlas does not repeat that read. The command fails with `ATLAS_STORAGE_UNAVAILABLE` after one idle timeout, or at once when the connection breaks.
 
 Every request has its own attempts. The AWS SDK's default shares one retry budget across the whole process (500 tokens, 10 per timeout or connection retry, refilled by one per success), so a burst of about 50 retried failures early in a run left later requests with no retry until hundreds of requests had succeeded. Atlas never shares retries between requests. Its own concurrency settings bound the extra load, at most the attempt limit per request.
 
@@ -609,11 +613,14 @@ Every request has its own attempts. The AWS SDK's default shares one retry budge
 | Connection refused | Immediately on each attempt, under 1 s in total |
 | Host unreachable, packets dropped | 3 × 10 s plus backoff, about 30 s |
 | Accepts the connection, never answers | 3 × 5 min plus backoff, about 15 min |
+| Sends the headers at once, then stalls in the body | 3 × 5 min plus backoff, about 15 min. 5 min for an object read as a stream |
+
+The longest silent wait for one request is `attempts × (connection timeout + 2 × idle timeout)` plus at most 0.3 s of backoff, about 30 min with the defaults. That takes a backend that uses up nearly the whole connection timeout, then nearly the whole idle timeout before its headers, and then stalls in the body, on every attempt. Time in which bytes keep arriving comes on top and has no limit.
 
 A request that ends this way is reported with its last cause, such as `TimeoutError` or `ECONNREFUSED`. An HTTP answer, even a `503` after every attempt, is reported as that answer instead. See [Exit codes](/reference/cli#exit-codes).
 
-::: warning Limits of the idle timeout
-The timeout watches each request until its response starts. With an idle timeout of 6 s or more, the AWS SDK arms the socket timer 3 s into the request, so a download whose response headers arrive sooner is not watched while its body streams. A backend that sends headers and then stalls the body is not cut off by this setting. Setting either timeout to `0` turns it off and restores the old unbounded wait.
+::: warning Turning a timeout off
+Setting either timeout to `0` turns it off, for the headers and the body alike. A backend that stops answering then holds the run until someone kills the process.
 :::
 
 ## Measuring a storage backend

@@ -35,6 +35,7 @@ import {
   list_object_version_pages,
   list_object_versions,
 } from '@/adapters/listing/s3-object-version-listing';
+import { read_whole_object } from '@/adapters/response-body/whole-object-read';
 import { S3BatchDeleter } from '@/adapters/object-mutations/s3-batch-delete';
 import { is_conditional_put, send_put_object } from '@/adapters/object-mutations/s3-object-put';
 import { require_conditional_writes } from '@/adapters/conditional-writes/conditional-write-guard';
@@ -119,27 +120,26 @@ export class S3ObjectStorage implements ObjectStorage {
 
   /** Downloads the full object and returns it as a Buffer. */
   async get(key: string): Promise<Buffer> {
-    const response = await this._client.send(
-      new GetObjectCommand({ Bucket: this._bucket, Key: key }),
-    );
-
-    const stream = response.Body;
-    if (!stream) throw new Error(`Empty response body for key ${key}`);
-
-    return as_buffer(await stream.transformToByteArray());
+    const { data } = await read_whole_object(this._client, { Bucket: this._bucket, Key: key });
+    if (!data) throw new Error(`Empty response body for key ${key}`);
+    return data;
   }
 
   /** Reads one specific version of an object. */
   async get_version(key: string, version_id: string): Promise<Buffer> {
-    const response = await this._client.send(
-      new GetObjectCommand({ Bucket: this._bucket, Key: key, VersionId: version_id }),
-    );
-    const stream = response.Body;
-    if (!stream) throw new Error(`Empty response body for key ${key} version ${version_id}`);
-    return as_buffer(await stream.transformToByteArray());
+    const { data } = await read_whole_object(this._client, {
+      Bucket: this._bucket,
+      Key: key,
+      VersionId: version_id,
+    });
+    if (!data) throw new Error(`Empty response body for key ${key} version ${version_id}`);
+    return data;
   }
 
-  /** Returns a readable stream for an object. */
+  /**
+   * Returns a readable stream for an object. A body that stalls or breaks off fails the stream with
+   * `StorageUnavailableError`. It is not retried: the consumer already has part of the object.
+   */
   async get_stream(key: string): Promise<NodeJS.ReadableStream> {
     const response = await this._client.send(
       new GetObjectCommand({ Bucket: this._bucket, Key: key }),
@@ -151,15 +151,11 @@ export class S3ObjectStorage implements ObjectStorage {
 
   /** Downloads an object along with its ETag for subsequent conditional writes. */
   async get_with_etag(key: string): Promise<ObjectStorageEtagResult> {
-    const response = await this._client.send(
-      new GetObjectCommand({ Bucket: this._bucket, Key: key }),
-    );
-
-    const stream = response.Body;
-    if (!stream) throw new Error(`Empty response body for key ${key}`);
-
-    const data = as_buffer(await stream.transformToByteArray());
-    const etag = response.ETag ?? '';
+    const { data, etag = '' } = await read_whole_object(this._client, {
+      Bucket: this._bucket,
+      Key: key,
+    });
+    if (!data) throw new Error(`Empty response body for key ${key}`);
     return { data, etag };
   }
 
@@ -354,9 +350,4 @@ export class S3ObjectStorage implements ObjectStorage {
     if (!probe.mode_supported)
       throw new ObjectLockModeRejectedError(this._bucket, policy.mode ?? 'UNKNOWN');
   }
-}
-
-/** Views a body's bytes as a Buffer. `Buffer.from(bytes)` would copy an object of any size again. */
-function as_buffer(bytes: Uint8Array): Buffer {
-  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }

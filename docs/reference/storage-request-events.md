@@ -62,7 +62,7 @@ Atlas reports one event per logical S3 request, after the request settles, wheth
 | `workload`         | `string`   | `outlook`, `onedrive`, `sharepoint`, `teams`, `contacts`, `calendar`, `shared` (paths under `_meta/` or unknown root paths), or `bucket`           |
 | `keyClass`         | `string`   | `data`, `attachments`, `manifests`, `index`, `staging`, `_meta`, or `other`                                                                       |
 | `startTime`        | `number`   | When the request started, in epoch milliseconds                                                                                                   |
-| `durationMs`       | `number`   | The whole logical request, including SDK retries and the waits between them                                                                       |
+| `durationMs`       | `number`   | The whole logical request, including SDK retries and the waits between them. Includes the download of an object that is read into memory              |
 | `attempts`         | `number`   | Attempts the AWS SDK made, including the first. Its default is 3                                                                                  |
 | `retryDelayMs`     | `number`   | Time spent waiting between attempts                                                                                                               |
 | `socketWaitMs`     | `number?`  | Time waiting for a free connection in the SDK pool, summed over attempts                                                                          |
@@ -79,7 +79,7 @@ Atlas reports one event per logical S3 request, after the request settles, wheth
 ## Where the time went
 
 ```
-durationMs ≈ socketWaitMs + networkMs + retryDelayMs + client overhead
+durationMs ≈ socketWaitMs + networkMs + retryDelayMs + body download + client overhead
 ```
 
 Each part points at a different cause:
@@ -91,7 +91,7 @@ Each part points at a different cause:
 | `retryDelayMs`            | The backend refused or failed an attempt (`SlowDown`, `503`, `500`, timeouts) and the SDK backed off before retrying                       | Backend throttling limits and health. `errorType` on failed requests names the code                 |
 | `connectionReused: false` | `networkMs` includes TCP setup, and TLS on HTTPS                                                                                          | Frequent `false` on a busy instance means connections are not kept alive, or instances are recreated |
 
-Client overhead is serialization, request signing, and event loop scheduling. It is usually small. When it is not, check the [event loop delay](#event-loop-delay).
+The body download is the time a `GetObject` or a listing takes from its headers to its last byte. It has no field of its own. Client overhead is serialization, request signing, and event loop scheduling. It is usually small. When it is not, check the [event loop delay](#event-loop-delay).
 
 See [Retries and fail-safes](/operations/reliability#storage) for the retry strategy behind `attempts` and `retryDelayMs`.
 
@@ -104,7 +104,8 @@ On a large upload, `networkMs` includes sending the body, so it measures through
 
 What else to know when reading the numbers:
 
-- `GetObject` events end at the response headers, so their `networkMs` is time to first byte. Reading the body happens afterwards in the caller and is not part of the event. A restore that streams a large file to Microsoft 365 spends that time inside the restore, not in the storage event.
+- The `networkMs` of a `GetObject` is time to first byte. The download that follows is part of `durationMs` when Atlas reads the object into memory, so a download that stalls and is retried shows in `attempts` and `retryDelayMs`.
+- A OneDrive or SharePoint file above 4 MiB is read as a stream, as is every such file in a full verification. Its event ends at the response headers. A restore that streams it to Microsoft 365 spends that time inside the restore, and a download that fails after the headers has no event of its own.
 - Multipart uploads report one event per `UploadPart`, not one for the whole object.
 - `bytes` is the size Atlas sent or received: the encrypted size the backend stores and bills, not the logical size of the backed-up item.
 

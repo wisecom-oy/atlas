@@ -23,7 +23,10 @@ export interface StorageRequestEvent {
   readonly keyClass: StorageKeyClass;
   /** When the request started, in epoch milliseconds. */
   readonly startTime: number;
-  /** The whole logical request in milliseconds, including SDK retries and backoff. */
+  /**
+   * The whole logical request in milliseconds, including SDK retries and backoff, and the download
+   * of an object that is read into memory. A streamed read ends at the response headers.
+   */
   readonly durationMs: number;
   /** Attempts the SDK made, including the first. */
   readonly attempts: number;
