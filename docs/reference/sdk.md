@@ -321,42 +321,44 @@ Method names mirror the CLI: `atlas outlook backup` is `atlas.outlook.backup()`,
 
 Options shared by every long-running method are documented once:
 
-| Topic                    | Applies to                                                                | Section                                                 |
-| ------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `onProgress`, `signal`   | `backup`, `restore`, `restoreVersion`, `save`, `verify` of every workload | [Progress and cancellation](#progress-and-cancellation) |
-| `objectLockRequest`      | Every `backup`                                                            | [Object Lock](#object-lock)                             |
-| `targetTenant`           | Every `restore`, and Outlook `restoreMailbox`                             | [Cross-tenant restore](#cross-tenant-restore)           |
-| `output`                 | Every `save`, and Outlook `saveMailbox`                                   | [Streaming exports](#streaming-exports)                 |
-| `quarantine(storageKey)` | Every workload                                                            | [Damaged stored objects](#damaged-stored-objects)       |
-| `listSnapshotSummaries`  | Outlook, OneDrive, SharePoint, Contacts, Calendar                         | [Snapshot summaries](#snapshot-summaries)               |
-| `listSnapshotItems`      | Outlook, OneDrive, SharePoint                                             | [Snapshot items](#snapshot-items)                       |
+| Topic                    | Applies to                                                                | Section                                                   |
+| ------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `onProgress`, `signal`   | `backup`, `restore`, `restoreVersion`, `save`, `verify` of every workload | [Progress and cancellation](#progress-and-cancellation)   |
+| `objectLockRequest`      | Every `backup`                                                            | [Object Lock](#object-lock)                               |
+| `targetTenant`           | Every `restore`, and Outlook `restoreMailbox`                             | [Cross-tenant restore](#cross-tenant-restore)             |
+| `output`                 | Every `save`, and Outlook `saveMailbox`                                   | [Streaming exports](#streaming-exports)                   |
+| `quarantine(storageKey)` | Every workload                                                            | [Damaged stored objects](#damaged-stored-objects)         |
+| `listSnapshotSummaries`  | Outlook, OneDrive, SharePoint, Contacts, Calendar                         | [Snapshot summaries](#snapshot-summaries)                 |
+| `listSnapshotItems`      | Outlook, OneDrive, SharePoint                                             | [Snapshot items](#snapshot-items)                         |
+| `findReferencedContent`  | Every workload                                                            | [Finding referenced content](#finding-referenced-content) |
 
 ## Outlook
 
 `atlas.outlook` backs up, restores, exports, and inspects mailboxes. Mailbox arguments accept an email address or Entra object ID.
 
-| Method                                    | CLI equivalent             | Description                                                                                     |
-| ----------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `backup(mailboxId, options?)`             | `atlas outlook backup -m`  | Back up one mailbox                                                                             |
-| `verify(snapshotId, options?)`            | `atlas outlook verify`     | Verify the restorable state, attachments and the chain of older snapshots included              |
-| `restore(snapshotId, options?)`           | `atlas outlook restore -s` | Restore from a snapshot                                                                         |
-| `restoreMailbox(mailboxId, options?)`     | `atlas outlook restore -m` | Restore all snapshots of a mailbox                                                              |
-| `save(snapshotId, options?)`              | `atlas outlook save -s`    | Export a snapshot as a zip of EML files                                                         |
-| `saveMailbox(mailboxId, options?)`        | `atlas outlook save -m`    | Export all snapshots of a mailbox as a zip of EML files                                         |
-| `listMailboxes()`                         | `atlas outlook list`       | List backed-up mailboxes                                                                        |
-| `listSnapshots(mailboxId)`                | _(none)_                   | List a mailbox's snapshot manifests, entries included. Decrypts every manifest                  |
-| `listSnapshotSummaries(mailboxId)`        | `atlas outlook list -m`    | List a mailbox's snapshots without entries. See [Snapshot summaries](#snapshot-summaries)       |
-| `listSnapshotItems(snapshotId, options?)` | _(none)_                   | Page through every message a snapshot holds. See [Snapshot items](#snapshot-items)              |
-| `getSnapshotDetail(snapshotId)`           | `atlas outlook list -s`    | Read one snapshot manifest with its folders and entries, or `undefined`                         |
-| `readMessage(snapshotId, messageRef)`     | `atlas outlook read`       | Read one stored message, or `undefined`                                                         |
-| `checkMailboxStatus(mailboxId)`           | `atlas outlook status`     | Count pending changes without moving the sync checkpoint. See [Status results](#status-results) |
-| `listAvailableMailboxes(options?)`        | `atlas outlook mailboxes`  | List the tenant's mailboxes through Microsoft Graph                                             |
-| `getMailboxStats(mailboxId)`              | `atlas stats -m`           | Mailbox-level statistics                                                                        |
-| `deleteSnapshot(snapshotId)`              | `atlas outlook delete -s`  | Delete the mailbox's newest snapshot                                                            |
-| `deleteMailboxData(mailboxId)`            | `atlas outlook delete -m`  | Delete all data of a mailbox                                                                    |
-| `pruneSnapshots(mailboxId, options)`      | `atlas outlook prune`      | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots)      |
-| `purgeTenantData()`                       | `atlas delete --purge`     | Delete the entire tenant bucket, all workloads                                                  |
-| `quarantine(storageKey)`                  | `atlas outlook quarantine` | Move an unreadable manifest aside                                                               |
+| Method                                      | CLI equivalent             | Description                                                                                                                            |
+| ------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup(mailboxId, options?)`               | `atlas outlook backup -m`  | Back up one mailbox                                                                                                                    |
+| `verify(snapshotId, options?)`              | `atlas outlook verify`     | Verify the restorable state, attachments and the chain of older snapshots included                                                     |
+| `restore(snapshotId, options?)`             | `atlas outlook restore -s` | Restore from a snapshot                                                                                                                |
+| `restoreMailbox(mailboxId, options?)`       | `atlas outlook restore -m` | Restore all snapshots of a mailbox                                                                                                     |
+| `save(snapshotId, options?)`                | `atlas outlook save -s`    | Export a snapshot as a zip of EML files                                                                                                |
+| `saveMailbox(mailboxId, options?)`          | `atlas outlook save -m`    | Export all snapshots of a mailbox as a zip of EML files                                                                                |
+| `listMailboxes()`                           | `atlas outlook list`       | List backed-up mailboxes                                                                                                               |
+| `listSnapshots(mailboxId)`                  | _(none)_                   | List a mailbox's snapshot manifests, entries included. Decrypts every manifest                                                         |
+| `listSnapshotSummaries(mailboxId)`          | `atlas outlook list -m`    | List a mailbox's snapshots without entries. See [Snapshot summaries](#snapshot-summaries)                                              |
+| `listSnapshotItems(snapshotId, options?)`   | _(none)_                   | Page through every message a snapshot holds. See [Snapshot items](#snapshot-items)                                                     |
+| `getSnapshotDetail(snapshotId)`             | `atlas outlook list -s`    | Read one snapshot manifest with its folders and entries, or `undefined`                                                                |
+| `readMessage(snapshotId, messageRef)`       | `atlas outlook read`       | Read one stored message, or `undefined`                                                                                                |
+| `checkMailboxStatus(mailboxId)`             | `atlas outlook status`     | Count pending changes without moving the sync checkpoint. See [Status results](#status-results)                                        |
+| `listAvailableMailboxes(options?)`          | `atlas outlook mailboxes`  | List the tenant's mailboxes through Microsoft Graph                                                                                    |
+| `getMailboxStats(mailboxId)`                | `atlas stats -m`           | Mailbox-level statistics                                                                                                               |
+| `deleteSnapshot(snapshotId)`                | `atlas outlook delete -s`  | Delete the mailbox's newest snapshot                                                                                                   |
+| `deleteMailboxData(mailboxId)`              | `atlas outlook delete -m`  | Delete all data of a mailbox                                                                                                           |
+| `pruneSnapshots(mailboxId, options)`        | `atlas outlook prune`      | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots)                                             |
+| `findReferencedContent(mailboxId, options)` | _(none)_                   | Report which content objects the stored snapshots reference, reads only. See [Finding referenced content](#finding-referenced-content) |
+| `purgeTenantData()`                         | `atlas delete --purge`     | Delete the entire tenant bucket, all workloads                                                                                         |
+| `quarantine(storageKey)`                    | `atlas outlook quarantine` | Move an unreadable manifest aside                                                                                                      |
 
 ### outlook.backup
 
@@ -688,26 +690,27 @@ Each returns `deletedObjects`, `deletedManifests`, `retainedObjects`, `retainedM
 
 `atlas.onedrive` works per drive owner (email or Entra object ID) and `atlas.sharepoint` per site (URL or site ID). They expose the same operations.
 
-| Method                                               | CLI equivalent                                     | Description                                                                                        |
-| ---------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `backup(id, options?)`                               | `atlas onedrive backup`, `atlas sharepoint backup` | Back up every drive of an owner, or every library of a site                                        |
-| `verify(id, snapshotId, options?)`                   | `verify`                                           | Download, decrypt, and checksum every file of a snapshot                                           |
-| `restore(id, options)`                               | `restore`                                          | Restore a snapshot. `options.snapshotId` is required                                               |
-| `restoreVersion(id, options)`                        | `restore-version`                                  | Push stored file versions back into the live drive or library                                      |
-| `save(id, options)`                                  | `save`                                             | Export a snapshot as a zip archive. `options.snapshotId` is required                               |
-| `listSnapshots(id)`                                  | _(none)_                                           | Snapshot manifests, entries included. Decrypts every manifest                                      |
-| `listSnapshotSummaries(id)`                          | `list-snapshots`                                   | Snapshots without entries. See [Snapshot summaries](#snapshot-summaries)                           |
-| `listSnapshotItems(id, snapshotId, options?)`        | _(none)_                                           | Page through every item a snapshot holds. See [Snapshot items](#snapshot-items)                    |
-| `listFileVersions(id, fileRef)`                      | `list-versions`                                    | Stored versions of one file                                                                        |
-| `listPermissions(id, snapshotId?)`                   | `list-permissions`                                 | Who had access to which file or folder, and folder colours, at a snapshot. See [Sharing](#sharing) |
-| `checkStatus(id)`                                    | `status`                                           | Pending changes per drive or library. See [Status results](#status-results)                        |
-| `getStats(id?)`                                      | `atlas stats`                                      | Backup statistics. Omit the argument for every drive or site in the tenant                         |
-| `deleteSnapshot(id, snapshotId)`                     | `delete -s`                                        | Delete the newest snapshot                                                                         |
-| `deleteOwnerData(ownerId)`, `deleteSiteData(siteId)` | `delete`                                           | Delete everything of a drive owner or site                                                         |
-| `pruneSnapshots(id, options)`                        | `prune`                                            | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots)         |
-| `quarantine(storageKey)`                             | `quarantine`                                       | Move an unreadable manifest or version index aside                                                 |
-| `sharepoint.listSites()`                             | `atlas sharepoint list-sites`                      | Sites the application can read                                                                     |
-| `sharepoint.resolveSite(urlOrId)`                    | _(none)_                                           | Look up one site                                                                                   |
+| Method                                               | CLI equivalent                                     | Description                                                                                                                            |
+| ---------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup(id, options?)`                               | `atlas onedrive backup`, `atlas sharepoint backup` | Back up every drive of an owner, or every library of a site                                                                            |
+| `verify(id, snapshotId, options?)`                   | `verify`                                           | Download, decrypt, and checksum every file of a snapshot                                                                               |
+| `restore(id, options)`                               | `restore`                                          | Restore a snapshot. `options.snapshotId` is required                                                                                   |
+| `restoreVersion(id, options)`                        | `restore-version`                                  | Push stored file versions back into the live drive or library                                                                          |
+| `save(id, options)`                                  | `save`                                             | Export a snapshot as a zip archive. `options.snapshotId` is required                                                                   |
+| `listSnapshots(id)`                                  | _(none)_                                           | Snapshot manifests, entries included. Decrypts every manifest                                                                          |
+| `listSnapshotSummaries(id)`                          | `list-snapshots`                                   | Snapshots without entries. See [Snapshot summaries](#snapshot-summaries)                                                               |
+| `listSnapshotItems(id, snapshotId, options?)`        | _(none)_                                           | Page through every item a snapshot holds. See [Snapshot items](#snapshot-items)                                                        |
+| `listFileVersions(id, fileRef)`                      | `list-versions`                                    | Stored versions of one file                                                                                                            |
+| `listPermissions(id, snapshotId?)`                   | `list-permissions`                                 | Who had access to which file or folder, and folder colours, at a snapshot. See [Sharing](#sharing)                                     |
+| `checkStatus(id)`                                    | `status`                                           | Pending changes per drive or library. See [Status results](#status-results)                                                            |
+| `getStats(id?)`                                      | `atlas stats`                                      | Backup statistics. Omit the argument for every drive or site in the tenant                                                             |
+| `deleteSnapshot(id, snapshotId)`                     | `delete -s`                                        | Delete the newest snapshot                                                                                                             |
+| `deleteOwnerData(ownerId)`, `deleteSiteData(siteId)` | `delete`                                           | Delete everything of a drive owner or site                                                                                             |
+| `pruneSnapshots(id, options)`                        | `prune`                                            | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots)                                             |
+| `findReferencedContent(id, options)`                 | _(none)_                                           | Report which content objects the stored snapshots reference, reads only. See [Finding referenced content](#finding-referenced-content) |
+| `quarantine(storageKey)`                             | `quarantine`                                       | Move an unreadable manifest or version index aside                                                                                     |
+| `sharepoint.listSites()`                             | `atlas sharepoint list-sites`                      | Sites the application can read                                                                                                         |
+| `sharepoint.resolveSite(urlOrId)`                    | _(none)_                                           | Look up one site                                                                                                                       |
 
 `listSites()` and `resolveSite()` return `siteId`, `siteUrl`, `displayName`, and `kind`: `site`, or `file_storage_container` for a [SharePoint Embedded container](/sharepoint-backup#sharepoint-embedded-containers), which Atlas cannot back up. `listSites()` returns containers rather than leaving them out, so filter on `kind`.
 
@@ -1024,6 +1027,86 @@ await atlas.teams.pruneSnapshots(teamId, { before: cutoff, dryRun: true });
 - Content keys are per owner, so deduplicated content shared by a removed and a kept snapshot stays. The reference scan reads the owner's own manifests and indexes, never the whole tenant.
 - An interrupted call leaves every kept snapshot restorable, and repeating it ends in the same state as an uninterrupted call.
 
+## Finding referenced content
+
+```ts
+// A replica, opened with a credential that can only list and read
+const answer = await atlas.outlook.findReferencedContent(mailboxObjectId, {
+  candidates: staleKeys, // content keys of this mailbox, as the bucket listing returned them
+  signal: controller.signal,
+});
+if (answer.status === 'complete') {
+  await deleteFromReplica(answer.unreferenced);
+} else {
+  console.warn(`Deleting nothing: ${answer.reason}`, answer.unreadableKeys);
+}
+```
+
+`findReferencedContent` reports which of an owner's content objects the snapshots stored in this bucket still reference. It is for a host that prunes a copy of the bucket itself and must know what is safe to delete there. Every workload API has it. It decides from the same references [`pruneSnapshots`](#pruning-old-snapshots) keeps content for, and deletes nothing.
+
+The call only lists and reads objects. It takes no lease, writes nothing, and sends no Microsoft Graph request, so a credential with `s3:ListBucket` and `s3:GetObject` is enough.
+
+| Option       | Type          | Description                                                                                               |
+| ------------ | ------------- | --------------------------------------------------------------------------------------------------------- |
+| `candidates` | `string[]`    | Storage keys to decide on, required. Every key must be a content key of the owner, see the prefixes below |
+| `signal`     | `AbortSignal` | Stops the read before its next storage request. The answer is then `unknown` with reason `interrupted`    |
+
+| Workload   | The owner argument                                        | Content prefixes                                              |
+| ---------- | --------------------------------------------------------- | ------------------------------------------------------------- |
+| Outlook    | Entra object ID                                           | `data/{mailbox}/`, `attachments/{mailbox}/`                   |
+| OneDrive   | Entra object ID                                           | `onedrive/data/{owner}/`                                      |
+| SharePoint | Site ID, `siteGuid,webGuid`, with or without its hostname | `sharepoint/data/{site}/`                                     |
+| Contacts   | Entra object ID                                           | `contacts/data/{mailbox}/`, `contacts/photos/{mailbox}/`      |
+| Calendar   | Entra object ID                                           | `calendar/data/{mailbox}/`, `calendar/attachments/{mailbox}/` |
+| Teams      | Graph team ID                                             | `teams/data/{team}/`, `teams/shards/{team}/`                  |
+
+The owner is the ID in the storage keys. An email address or site URL is not looked up, because a lookup asks Microsoft Graph and may write to the identity registry. An Outlook mailbox that Atlas 5 stored under its address is a separate owner: pass that address to ask about it.
+
+### What the answer means
+
+| `status`   | Other fields                          | Meaning                                                                |
+| ---------- | ------------------------------------- | ---------------------------------------------------------------------- |
+| `complete` | `referenced`, `unreferenced`          | Every candidate is in exactly one of the two lists, in the order given |
+| `unknown`  | `reason`, `unreadableKeys` when known | Nothing is known about any candidate. No partial list is given         |
+
+| `reason`              | Cause                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `unreadable_objects`  | A manifest, version index, channel shard, or read checkpoint is damaged, missing, or written by a newer Atlas            |
+| `quarantined_objects` | The owner has quarantined manifests or version indexes, which may reference content nothing else does                    |
+| `no_snapshots`        | No snapshot of the owner is stored here. The ID may be mistyped, or the manifests not copied yet                         |
+| `changed_during_read` | A manifest, version index, or checkpoint was written or removed during the read. Call again once the writer has finished |
+| `interrupted`         | `signal` fired                                                                                                           |
+
+The rule is part of the semver contract:
+
+- **A referenced object is never reported as unreferenced.** Whatever keeps Atlas from knowing every reference gives `unknown`.
+- **An unreferenced object may be reported as referenced.** Leftovers of an earlier run, such as a version index whose manifest is gone, still count. Keys are compared by 96-bit digests, so a chance match is possible but negligible. Either way the object is kept, not lost.
+
+Delete only the keys in `unreferenced` of a `complete` answer. Never treat `unknown` as an empty list.
+
+The call rejects when it cannot run at all. A candidate outside the owner's content prefixes, another owner's key included, rejects with a `TypeError`. A refused or failed storage request and a wrong passphrase reject with the errors in [Errors](#errors).
+
+### What it counts as a reference
+
+- Every manifest of the owner in this bucket, a manifest that Object Lock retains included, and the entry parts of a large drive manifest.
+- OneDrive and SharePoint: every version index, the per-file indexes of older Atlas versions included.
+- Outlook: message blobs and legacy attachment blobs.
+- Teams: the shards each snapshot index names, their messages, replies, hosted contents, and kept versions of deleted messages, and what an interrupted channel read has stored so far. A read whose checkpoint head is damaged counts for nothing, because the next backup discards it and starts over.
+
+Only the current version of each object is read. Noncurrent versions of a manifest do not count.
+
+### Keeping the answer true
+
+::: warning Let nothing write to the owner until your deletes are done
+The answer describes the bucket at one moment, at the end of the read. A backup stores content before the manifest that names it, and a later snapshot can reuse an object that was unreferenced a moment ago. A copy job can also bring the content before its manifest.
+:::
+
+For one owner, run these in order and never side by side: finish the copy, list the candidates, call `findReferencedContent`, delete. If the copy stopped halfway, finish it first. Atlas detects a write during its own read, not one after it.
+
+Delete from a replica only what the primary no longer holds either. A later backup reuses content the primary still has without uploading it again, and provider replication does not send an object twice, so the replica would stay without it. A copy tool that compares both buckets, such as `rclone copy`, restores the object on its next run.
+
+Each call reads every manifest and index of the owner, so pass all candidates of an owner in one call. Manifests are read one at a time, and memory holds the candidates plus roughly 80 bytes per referenced object, about 80 MB for a million files.
+
 ## Teams
 
 `atlas.teams` backs up channel messages, one team per call, identified by its Microsoft Graph team ID. Restore is not available. `save` exports a snapshot as a zip archive and makes no Graph calls.
@@ -1039,6 +1122,7 @@ await atlas.teams.pruneSnapshots(teamId, { before: cutoff, dryRun: true });
 | `status()`                                                                     | `atlas teams status`                                           | Newest snapshot of each team in the tenant                                                                                                                                                 |
 | `delete(teamId, snapshotId?)`                                                  | `atlas teams delete --team <id>`                               | Delete all data of a team, or only one snapshot's index                                                                                                                                    |
 | `pruneSnapshots(teamId, options)`                                              | `atlas teams prune --team <id>`                                | Remove snapshots older than a cut-off and the shards and messages only they referenced. See [Pruning old snapshots](#pruning-old-snapshots)                                                |
+| `findReferencedContent(teamId, options)`                                       | _(none)_                                                       | Report which content objects the stored snapshots reference, reads only. See [Finding referenced content](#finding-referenced-content)                                                     |
 | `readChannel(teamId, snapshotId, channelId, options?)`                         | `atlas teams read --team <id> -s <snapshot> --channel <id>`    | One page of a channel's threads. See [Reading stored items](#reading-stored-items)                                                                                                         |
 | `readHostedContent(teamId, snapshotId, channelId, messageId, hostedContentId)` | None. `atlas teams save` writes hosted contents to its archive | One captured inline image or file of a stored message                                                                                                                                      |
 | `quarantine(storageKey)`                                                       | `atlas teams quarantine --key <key>`                           | Move an unreadable snapshot index aside                                                                                                                                                    |
@@ -1092,23 +1176,24 @@ See [Teams backup](../teams-backup.md#backup) for what each counter means and [P
 
 `atlas.contacts` backs up, restores, verifies, and deletes one mailbox's personal contacts. Mailbox arguments accept an email address or Entra object ID.
 
-| Method                                             | CLI equivalent                                           | Description                                                                                                |
-| -------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `backup(mailbox, options?)`                        | `atlas contacts backup -m`                               | Back up changed contacts                                                                                   |
-| `restore(mailbox, options)`                        | `atlas contacts restore -m`                              | Restore a snapshot without overwriting                                                                     |
-| `verify(mailbox, snapshotId, options?)`            | `atlas contacts verify -m`                               | Verify a snapshot                                                                                          |
-| `listSnapshots(mailbox)`                           | `atlas contacts list -m`                                 | Snapshots with entries. Decrypts every manifest                                                            |
-| `listSnapshotSummaries(mailbox)`                   | `atlas contacts list -m`                                 | Snapshots without entries                                                                                  |
-| `getSnapshot(mailbox, snapshotId)`                 | `atlas contacts list -m -s`                              | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items)      |
-| `deleteMailboxData(mailbox)`                       | `atlas contacts delete -m`                               | Delete all contacts data of a mailbox                                                                      |
-| `deleteSnapshot(mailbox, snapshotId)`              | `atlas contacts delete -m -s`                            | Delete one snapshot and the mailbox's sync checkpoint                                                      |
-| `readContact(mailbox, snapshotId, contactId)`      | `atlas contacts read -m -s --contact`                    | One stored contact. See [Reading stored items](#reading-stored-items)                                      |
-| `readContactPhoto(mailbox, snapshotId, contactId)` | None. `atlas contacts save` writes photos to its archive | The stored photo of one contact                                                                            |
-| `save(mailbox, options)`                           | `atlas contacts save -m`                                 | Export one snapshot as a zip of vCards. Reads storage only                                                 |
-| `pruneSnapshots(mailbox, options)`                 | `atlas contacts prune -m`                                | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots)                 |
-| `quarantine(storageKey)`                           | `atlas contacts quarantine`                              | Move an unreadable manifest aside                                                                          |
-| `checkStatus(mailbox)`                             | `atlas contacts status -m`                               | Count pending changes per folder without moving the sync checkpoint. See [Status results](#status-results) |
-| `getStats(mailbox)`                                | `atlas stats -m --service contacts`                      | Snapshot history and the newest snapshot's totals per folder. Reads storage only                           |
+| Method                                             | CLI equivalent                                           | Description                                                                                                                            |
+| -------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup(mailbox, options?)`                        | `atlas contacts backup -m`                               | Back up changed contacts                                                                                                               |
+| `restore(mailbox, options)`                        | `atlas contacts restore -m`                              | Restore a snapshot without overwriting                                                                                                 |
+| `verify(mailbox, snapshotId, options?)`            | `atlas contacts verify -m`                               | Verify a snapshot                                                                                                                      |
+| `listSnapshots(mailbox)`                           | `atlas contacts list -m`                                 | Snapshots with entries. Decrypts every manifest                                                                                        |
+| `listSnapshotSummaries(mailbox)`                   | `atlas contacts list -m`                                 | Snapshots without entries                                                                                                              |
+| `getSnapshot(mailbox, snapshotId)`                 | `atlas contacts list -m -s`                              | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items)                                  |
+| `deleteMailboxData(mailbox)`                       | `atlas contacts delete -m`                               | Delete all contacts data of a mailbox                                                                                                  |
+| `deleteSnapshot(mailbox, snapshotId)`              | `atlas contacts delete -m -s`                            | Delete one snapshot and the mailbox's sync checkpoint                                                                                  |
+| `readContact(mailbox, snapshotId, contactId)`      | `atlas contacts read -m -s --contact`                    | One stored contact. See [Reading stored items](#reading-stored-items)                                                                  |
+| `readContactPhoto(mailbox, snapshotId, contactId)` | None. `atlas contacts save` writes photos to its archive | The stored photo of one contact                                                                                                        |
+| `save(mailbox, options)`                           | `atlas contacts save -m`                                 | Export one snapshot as a zip of vCards. Reads storage only                                                                             |
+| `pruneSnapshots(mailbox, options)`                 | `atlas contacts prune -m`                                | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots)                                             |
+| `findReferencedContent(mailbox, options)`          | _(none)_                                                 | Report which content objects the stored snapshots reference, reads only. See [Finding referenced content](#finding-referenced-content) |
+| `quarantine(storageKey)`                           | `atlas contacts quarantine`                              | Move an unreadable manifest aside                                                                                                      |
+| `checkStatus(mailbox)`                             | `atlas contacts status -m`                               | Count pending changes per folder without moving the sync checkpoint. See [Status results](#status-results)                             |
+| `getStats(mailbox)`                                | `atlas stats -m --service contacts`                      | Snapshot history and the newest snapshot's totals per folder. Reads storage only                                                       |
 
 ```ts
 const run = await atlas.contacts.backup('user@example.com');
@@ -1130,23 +1215,24 @@ See [Contacts backup](/contacts-backup) for the storage layout and restore behav
 
 `atlas.calendar` backs up, restores, verifies, and deletes one mailbox's Outlook calendars, including recurring series and file attachments on events. Mailbox arguments accept an email address or Entra object ID.
 
-| Method                                                            | CLI equivalent                                                | Description                                                                                                  |
-| ----------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `backup(mailbox, options?)`                                       | `atlas calendar backup -m`                                    | Back up changed calendars and events                                                                         |
-| `restore(mailbox, options)`                                       | `atlas calendar restore -m`                                   | Restore a snapshot without overwriting                                                                       |
-| `verify(mailbox, snapshotId, options?)`                           | `atlas calendar verify -m`                                    | Verify a snapshot                                                                                            |
-| `listSnapshots(mailbox)`                                          | `atlas calendar list -m`                                      | Snapshots with entries. Decrypts every manifest                                                              |
-| `listSnapshotSummaries(mailbox)`                                  | `atlas calendar list -m`                                      | Snapshots without entries                                                                                    |
-| `getSnapshot(mailbox, snapshotId)`                                | `atlas calendar list -m -s`                                   | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items)        |
-| `deleteMailboxData(mailbox)`                                      | `atlas calendar delete -m`                                    | Delete all calendar data of a mailbox                                                                        |
-| `deleteSnapshot(mailbox, snapshotId)`                             | `atlas calendar delete -m -s`                                 | Delete one snapshot and the mailbox's sync checkpoint                                                        |
-| `readEvent(mailbox, snapshotId, eventId)`                         | `atlas calendar read -m -s --event`                           | One stored event. See [Reading stored items](#reading-stored-items)                                          |
-| `readEventAttachment(mailbox, snapshotId, eventId, attachmentId)` | None. `atlas calendar save` writes attachments to its archive | One captured file attachment of a stored event                                                               |
-| `save(mailbox, options)`                                          | `atlas calendar save -m`                                      | Export one snapshot as a zip of iCalendar files. Reads storage only                                          |
-| `pruneSnapshots(mailbox, options)`                                | `atlas calendar prune -m`                                     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots)                   |
-| `quarantine(storageKey)`                                          | `atlas calendar quarantine`                                   | Move an unreadable manifest aside                                                                            |
-| `checkStatus(mailbox)`                                            | `atlas calendar status -m`                                    | Count pending changes per calendar without moving the sync checkpoint. See [Status results](#status-results) |
-| `getStats(mailbox)`                                               | `atlas stats -m --service calendar`                           | Snapshot history and the newest snapshot's totals per calendar. Reads storage only                           |
+| Method                                                            | CLI equivalent                                                | Description                                                                                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup(mailbox, options?)`                                       | `atlas calendar backup -m`                                    | Back up changed calendars and events                                                                                                   |
+| `restore(mailbox, options)`                                       | `atlas calendar restore -m`                                   | Restore a snapshot without overwriting                                                                                                 |
+| `verify(mailbox, snapshotId, options?)`                           | `atlas calendar verify -m`                                    | Verify a snapshot                                                                                                                      |
+| `listSnapshots(mailbox)`                                          | `atlas calendar list -m`                                      | Snapshots with entries. Decrypts every manifest                                                                                        |
+| `listSnapshotSummaries(mailbox)`                                  | `atlas calendar list -m`                                      | Snapshots without entries                                                                                                              |
+| `getSnapshot(mailbox, snapshotId)`                                | `atlas calendar list -m -s`                                   | One snapshot with entries. Reads only its manifest. See [Reading stored items](#reading-stored-items)                                  |
+| `deleteMailboxData(mailbox)`                                      | `atlas calendar delete -m`                                    | Delete all calendar data of a mailbox                                                                                                  |
+| `deleteSnapshot(mailbox, snapshotId)`                             | `atlas calendar delete -m -s`                                 | Delete one snapshot and the mailbox's sync checkpoint                                                                                  |
+| `readEvent(mailbox, snapshotId, eventId)`                         | `atlas calendar read -m -s --event`                           | One stored event. See [Reading stored items](#reading-stored-items)                                                                    |
+| `readEventAttachment(mailbox, snapshotId, eventId, attachmentId)` | None. `atlas calendar save` writes attachments to its archive | One captured file attachment of a stored event                                                                                         |
+| `save(mailbox, options)`                                          | `atlas calendar save -m`                                      | Export one snapshot as a zip of iCalendar files. Reads storage only                                                                    |
+| `pruneSnapshots(mailbox, options)`                                | `atlas calendar prune -m`                                     | Remove snapshots older than a cut-off. See [Pruning old snapshots](#pruning-old-snapshots)                                             |
+| `findReferencedContent(mailbox, options)`                         | _(none)_                                                      | Report which content objects the stored snapshots reference, reads only. See [Finding referenced content](#finding-referenced-content) |
+| `quarantine(storageKey)`                                          | `atlas calendar quarantine`                                   | Move an unreadable manifest aside                                                                                                      |
+| `checkStatus(mailbox)`                                            | `atlas calendar status -m`                                    | Count pending changes per calendar without moving the sync checkpoint. See [Status results](#status-results)                           |
+| `getStats(mailbox)`                                               | `atlas stats -m --service calendar`                           | Snapshot history and the newest snapshot's totals per calendar. Reads storage only                                                     |
 
 ```ts
 const run = await atlas.calendar.backup('user@example.com');

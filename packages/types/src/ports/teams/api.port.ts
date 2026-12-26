@@ -10,7 +10,12 @@ import type { DeletionResult } from '@/ports/deletion/use-case.port';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';
 import type { SdkOperationOptions } from '@/ports/atlas/progress-event.port';
 import type { TeamsSaveOptions, TeamsSaveResult } from '@/ports/teams/save.port';
-import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
+import type {
+  ReferencedContentSdkOptions,
+  ReferencedContentSdkResult,
+  SnapshotPruneSdkOptions,
+  SnapshotPruneSdkResult,
+} from '@/ports/retention/api.port';
 import type {
   TeamsChannelPage,
   TeamsChannelPageOptions,
@@ -76,6 +81,11 @@ export interface TeamsApi {
    * baseline is written and the next backup stays incremental. See `OutlookApi.pruneSnapshots`.
    */
   pruneSnapshots(teamId: string, options: SnapshotPruneSdkOptions): Promise<SnapshotPruneSdkResult>;
+  /** Reports which of the team's content objects are still referenced; see `OutlookApi.findReferencedContent`. */
+  findReferencedContent(
+    teamId: string,
+    options: ReferencedContentSdkOptions,
+  ): Promise<ReferencedContentSdkResult>;
   /**
    * Reads one page of a channel's threads, as `save` writes them into `messages.json`. Reads
    * storage only and makes no Graph request. Follow `nextCursor` until it is absent to read every

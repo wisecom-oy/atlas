@@ -6,6 +6,7 @@ import type {
   MailboxDiscoveryService,
   QuarantineUseCase,
   SaveUseCase,
+  ReferencedContentUseCase,
   SnapshotPruneUseCase,
   StatsUseCase,
   StatusUseCase,
@@ -19,6 +20,7 @@ import {
   DELETION_USE_CASE_TOKEN,
   MAILBOX_DISCOVERY_TOKEN,
   OUTLOOK_QUARANTINE_USE_CASE_TOKEN,
+  OUTLOOK_REFERENCED_CONTENT_USE_CASE_TOKEN,
   OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   SAVE_USE_CASE_TOKEN,
   STATS_USE_CASE_TOKEN,
@@ -41,6 +43,7 @@ export interface OutlookApiScope {
   readonly deletion: DeletionUseCase;
   readonly tenant_purge: TenantPurgeUseCase;
   readonly prune: SnapshotPruneUseCase;
+  readonly referenced_content: ReferencedContentUseCase;
   readonly save: SaveUseCase;
   readonly stats: StatsUseCase;
   readonly status: StatusUseCase;
@@ -64,6 +67,9 @@ export function resolve_outlook_api_scope(
   const deletion = container.get<DeletionUseCase>(DELETION_USE_CASE_TOKEN);
   const tenant_purge = container.get<TenantPurgeUseCase>(TENANT_PURGE_USE_CASE_TOKEN);
   const prune = container.get<SnapshotPruneUseCase>(OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
+  const referenced_content = container.get<ReferencedContentUseCase>(
+    OUTLOOK_REFERENCED_CONTENT_USE_CASE_TOKEN,
+  );
   const save = container.get<SaveUseCase>(SAVE_USE_CASE_TOKEN);
   const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
   const status = container.get<StatusUseCase>(STATUS_USE_CASE_TOKEN);
@@ -79,6 +85,7 @@ export function resolve_outlook_api_scope(
     deletion,
     tenant_purge,
     prune,
+    referenced_content,
     save,
     stats,
     status,

@@ -43,8 +43,14 @@ export interface BaselineFold<M> {
   result(): M;
 }
 
-/** Why a reference scan could not account for every object it had to read. */
-export type ReferenceScanOutcome = 'complete' | 'unreadable';
+/** A reference scan that met an object it could not read, so what it collected is not everything. */
+export interface UnreadableReferences {
+  /** The objects that could not be read, as far as the failure named them. */
+  readonly unreadable_keys: readonly string[];
+}
+
+/** Whether a reference scan accounted for every object it had to read. */
+export type ReferenceScanOutcome = 'complete' | UnreadableReferences;
 
 /**
  * Objects beside the manifests that outlive their snapshot unless removed, found by listing a

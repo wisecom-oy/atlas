@@ -20,6 +20,7 @@ import {
 } from '@/namespaces/outlook/outlook-message-ref-guard';
 import { read_item_pages } from '@/namespaces/snapshot-item-pages';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
+import { build_referenced_content_api } from '@/namespaces/referenced-content-api';
 
 /** Builds the OutlookApi sub-namespace from the DI container. */
 export function create_outlook_api(tenant_id: string, container: Container): OutlookApi {
@@ -32,6 +33,7 @@ export function create_outlook_api(tenant_id: string, container: Container): Out
     ...build_outlook_deletion_api(scope),
     ...build_outlook_status_api(scope),
     ...build_quarantine_api(scope),
+    ...build_referenced_content_api(scope, 'outlook'),
   };
 }
 
