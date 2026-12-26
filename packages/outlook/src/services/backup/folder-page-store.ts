@@ -38,6 +38,8 @@ export interface FolderPageScope extends MessageCaptureScope {
  */
 export interface FolderSyncState {
   readonly entries: ManifestEntry[];
+  /** Where each stored message is in `entries`, so a newer copy of it replaces its entry. */
+  readonly entry_index_by_id: Map<string, number>;
   readonly stats: {
     stored: number;
     deduplicated: number;
@@ -54,6 +56,7 @@ export interface FolderSyncState {
 export function create_folder_sync_state(): FolderSyncState {
   return {
     entries: [],
+    entry_index_by_id: new Map(),
     stats: { stored: 0, deduplicated: 0, att_stored: 0, reactions_failed: 0 },
     pending_attachments: [],
     message_errors: [],
@@ -118,7 +121,8 @@ function as_error(reason: unknown): Error {
 
 /**
  * Adds a page's captures to the folder in page order, whatever order they finished in, each with
- * the reactions and pin read for it.
+ * the reactions and pin read for it. A message the round listed again after it changed replaces its
+ * earlier entry and is not counted twice (issue #1143).
  */
 function record_page_captures(
   state: FolderSyncState,
@@ -128,17 +132,28 @@ function record_page_captures(
 ): void {
   captures.forEach((capture, index) => {
     const message_id = messages[index]!.message_id;
-    if (capture.was_new) state.stats.stored++;
-    else state.stats.deduplicated++;
-    if (capture.error !== undefined) state.message_errors.push(capture.error);
-    if (capture.loss !== undefined) state.message_losses.push(capture.loss);
-    if (capture.attachments_pending) {
-      state.pending_attachments.push({ entry_index: state.entries.length, message_id });
+    const earlier_index = state.entry_index_by_id.get(message_id);
+    const entry_index = earlier_index ?? state.entries.length;
+    if (earlier_index === undefined) {
+      if (capture.was_new) state.stats.stored++;
+      else state.stats.deduplicated++;
     }
-    state.entries.push(
-      with_extended_properties(capture.manifest_entry, properties.by_message.get(message_id)),
+    const is_repeat = earlier_index !== undefined;
+    push_line_once(state.message_errors, capture.error, is_repeat);
+    push_line_once(state.message_losses, capture.loss, is_repeat);
+    if (capture.attachments_pending) state.pending_attachments.push({ entry_index, message_id });
+    state.entry_index_by_id.set(message_id, entry_index);
+    state.entries[entry_index] = with_extended_properties(
+      capture.manifest_entry,
+      properties.by_message.get(message_id),
     );
   });
+}
+
+/** Adds a message's line, unless it is a repeat whose earlier copy already put it there. */
+function push_line_once(lines: string[], line: string | undefined, is_repeat: boolean): void {
+  if (line === undefined || (is_repeat && lines.includes(line))) return;
+  lines.push(line);
 }
 
 /** Counts one more stored message and reports the folder's and the run's progress. */
@@ -147,7 +162,7 @@ function report_message_stored(
   state: FolderSyncState,
   message: MailMessage,
 ): void {
-  state.folder_processed++;
+  if (!state.entry_index_by_id.has(message.message_id)) state.folder_processed++;
   const processed = scope.global_processed_before + state.folder_processed;
   const rate = calc_rate(processed, Date.now() - scope.sync_start);
   const eta = rate > 0 ? (scope.global_total - processed) / rate : 0;

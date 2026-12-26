@@ -51,6 +51,8 @@ export interface SnapshotPersistInput {
   readonly incomplete_channel_ids?: readonly string[] | undefined;
   /** The latest readable index, if any. Detects a run that changed nothing. */
   readonly previous: TeamsSnapshotIndex | undefined;
+  /** Writes an index although nothing changed: a complete forced full run (issue #1154). */
+  readonly force_snapshot?: boolean | undefined;
   readonly saves: readonly ChannelSave[];
   /** The retention the run applied, recorded on the index it writes. */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
@@ -167,13 +169,14 @@ async function settle_checkpoint(
 /**
  * Returns why a completed run needs no new index, or undefined when it does. A team with no
  * channels has nothing to capture. A run whose content matches the latest index changed nothing an
- * index would record.
+ * index would record, unless it was a forced full run, which leaves a snapshot of its own.
  */
 function snapshot_skip_reason(input: SnapshotPersistInput): NoSnapshotReason | undefined {
   if (input.channels.length === 0) {
     return 'no_content';
   }
   if (
+    input.force_snapshot !== true &&
     input.previous !== undefined &&
     snapshot_fingerprint(input) === snapshot_fingerprint(input.previous)
   ) {

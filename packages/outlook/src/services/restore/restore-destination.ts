@@ -12,7 +12,10 @@ import { logger } from '@wisecom/atlas-core/utils/logger';
 import { trim_slashes } from '@wisecom/atlas-core/services/shared/trim-slashes';
 import { FOLDER_PATH_SEPARATOR } from '@/adapters/graph-folder-tree-enumerator';
 import { create_restore_root } from '@/services/restore/folder-restore-planner';
-import { FolderReusingRestoreConnector } from '@/services/restore/folder-reusing-restore-connector';
+import {
+  FolderReusingRestoreConnector,
+  type ResolvedMailFolder,
+} from '@/services/restore/folder-reusing-restore-connector';
 import { target_mailbox_ref, type RestoreTarget } from '@/services/restore/mailbox-restore-run';
 
 /**
@@ -23,6 +26,8 @@ import { target_mailbox_ref, type RestoreTarget } from '@/services/restore/mailb
 export interface RestoreRoot {
   readonly folder: MailFolder;
   readonly connector: RestoreConnector;
+  /** True when this restore created `folder`, which shows the app may write to the mailbox. */
+  readonly created: boolean;
 }
 
 /**
@@ -58,10 +63,10 @@ export async function open_restore_root(
   const segments = parse_restore_destination(destination);
   if (segments === undefined) {
     const folder = await create_restore_root(target);
-    return { folder, connector: target.restore_connector };
+    return { folder, connector: target.restore_connector, created: true };
   }
   const reusing = new FolderReusingRestoreConnector(target.restore_connector);
-  const folder = await resolve_destination_folder(
+  const { folder, created } = await resolve_destination_folder(
     {
       restore_connector: reusing,
       tenant_id: target.tenant_id,
@@ -69,7 +74,7 @@ export async function open_restore_root(
     },
     segments,
   );
-  return { folder, connector: reusing };
+  return { folder, connector: reusing, created };
 }
 
 /**
@@ -79,13 +84,13 @@ export async function open_restore_root(
 async function resolve_destination_folder(
   target: RestoreTarget<FolderReusingRestoreConnector>,
   segments: readonly string[],
-): Promise<MailFolder> {
+): Promise<ResolvedMailFolder> {
   const { restore_connector: connector } = target;
   const path = segments.join(FOLDER_PATH_SEPARATOR);
   // Reported with the names the mailbox holds, which a case-insensitive match may differ from.
   const resolved_names: string[] = [];
   let parent_folder_id: string | undefined;
-  let leaf: MailFolder | undefined;
+  let leaf: ResolvedMailFolder | undefined;
   for (const [index, segment] of segments.entries()) {
     const resolved = await connector.find_or_create_mail_folder(
       target_mailbox_ref(target),
@@ -99,12 +104,16 @@ async function resolve_destination_folder(
       `${resolved.created ? 'Created' : 'Reusing existing'} restore folder: ${resolved.folder.display_name}`,
     );
     resolved_names.push(resolved.folder.display_name);
-    leaf = resolved.folder;
-    parent_folder_id = leaf.folder_id;
+    leaf = resolved;
+    parent_folder_id = leaf.folder.folder_id;
   }
   const resolved_path = resolved_names.join(FOLDER_PATH_SEPARATOR);
   // parse_restore_destination never returns an empty list, so the loop ran at least once.
-  return { ...leaf!, display_name: resolved_path, folder_path: resolved_path };
+  const { folder, created } = leaf!;
+  return {
+    folder: { ...folder, display_name: resolved_path, folder_path: resolved_path },
+    created,
+  };
 }
 
 /** Refuses a destination whose top level is a well-known folder such as Inbox. */

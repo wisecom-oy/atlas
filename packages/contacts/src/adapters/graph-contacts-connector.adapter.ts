@@ -1,5 +1,5 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
+import { GRAPH_CLIENT_TOKEN, probe_graph_read } from '@wisecom/atlas-m365-graph';
 import type {
   ContactFolderDelta,
   ContactsConnector,
@@ -11,11 +11,14 @@ import type {
 import { inject, injectable } from 'inversify';
 import { fetch_folder_delta } from '@/adapters/graph-contacts-delta';
 import { create_contact_folder, list_contact_folders } from '@/adapters/graph-contacts-folders';
+import { mailbox_url } from '@/adapters/graph-contacts-requests';
+import { find_contact_folder } from '@/adapters/graph-contacts-folder-lookup';
 import {
   create_contact,
   fetch_contact_photo,
   list_contact_ids_with_attachments,
   list_folder_contacts,
+  update_contact,
   upload_contact_photo,
 } from '@/adapters/graph-contacts-items';
 
@@ -24,9 +27,25 @@ import {
 export class GraphContactsConnector implements ContactsConnector {
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {}
 
+  /** Reads one contact folder's id, which needs the same permission as every contact read. */
+  async probe_availability(mailbox: MailboxRef): Promise<void> {
+    await probe_graph_read(
+      this._client,
+      `${mailbox_url(mailbox.mailbox_id)}/contactFolders?$top=1&$select=id`,
+    );
+  }
+
   /** Lists the default Contacts folder first, then every descendant folder. */
   async list_contact_folders(mailbox: MailboxRef): Promise<GraphContactFolder[]> {
     return list_contact_folders(this._client, mailbox.mailbox_id);
+  }
+
+  /** Reads one folder by id with its path; undefined when Graph confirmed it gone with a 404. */
+  async find_contact_folder(
+    mailbox: MailboxRef,
+    folder_id: string,
+  ): Promise<GraphContactFolder | undefined> {
+    return find_contact_folder(this._client, mailbox.mailbox_id, folder_id);
   }
 
   /** Reads one folder's contact changes since `delta_link`, or the full folder when absent. */
@@ -90,5 +109,15 @@ export class GraphContactsConnector implements ContactsConnector {
     photo: Uint8Array,
   ): Promise<void> {
     return upload_contact_photo(this._client, mailbox.mailbox_id, folder_id, contact_id, photo);
+  }
+
+  /** Changes only the fields and extended properties `patch` names. */
+  async update_contact(
+    mailbox: MailboxRef,
+    folder_id: string,
+    contact_id: string,
+    patch: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    return update_contact(this._client, mailbox.mailbox_id, folder_id, contact_id, patch);
   }
 }

@@ -28,6 +28,8 @@ export interface ItemSaveArchiveRun<TItem> {
   readonly target: ArchiveTarget;
   /** The path the archive is published to; empty for a stream target. */
   readonly output_path: string;
+  /** POSIX mode of the published file; owner-only when absent. */
+  readonly output_mode?: number | undefined;
   readonly control: OperationControlOptions;
   readonly items: readonly TItem[];
   /** Names an item in progress events. */
@@ -52,7 +54,7 @@ export interface ItemSaveArchiveRun<TItem> {
 export async function write_item_save_archive<TItem>(
   run: ItemSaveArchiveRun<TItem>,
 ): Promise<ItemSaveArchiveOutcome> {
-  const file_archive = create_file_archive(run.target);
+  const file_archive = create_file_archive(run.target, { file_mode: run.output_mode });
   const write: ArchiveEntrySink = (path, content) =>
     append_archive_entry(file_archive, path, content);
   try {

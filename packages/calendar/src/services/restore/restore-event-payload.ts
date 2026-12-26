@@ -37,21 +37,31 @@ const DROPPED_FIELDS: Readonly<Record<string, true>> = {
   onlineMeetingProvider: true,
 };
 
-/** Fields an exception occurrence may carry over its series; recurrence belongs to the master. */
+/**
+ * Fields an exception occurrence may carry over its series, besides its location. Recurrence
+ * belongs to the master.
+ */
 const EXCEPTION_FIELDS: Readonly<Record<string, true>> = {
   subject: true,
   body: true,
   start: true,
   end: true,
   isAllDay: true,
-  location: true,
-  locations: true,
   showAs: true,
   importance: true,
   sensitivity: true,
   categories: true,
   reminderMinutesBeforeStart: true,
   isReminderOn: true,
+};
+
+/**
+ * Address fields only Graph beta has. Series masters are read from beta and written to v1.0, which
+ * refuses the whole request when an address names one of these, whatever its value (issue #1208).
+ */
+const BETA_ADDRESS_FIELDS: Readonly<Record<string, true>> = {
+  type: true,
+  postOfficeBox: true,
 };
 
 function escape_html(text: string): string {
@@ -118,6 +128,37 @@ function body_with_summary(body: unknown, lines: readonly string[]): unknown {
   return { contentType: 'html', content: merged };
 }
 
+/** A stored location without the address fields v1.0 refuses. */
+function writable_location(location: unknown): unknown {
+  if (!is_record(location) || !is_record(location['address'])) return location;
+  const address = Object.fromEntries(
+    Object.entries(location['address']).filter(([field]) => BETA_ADDRESS_FIELDS[field] !== true),
+  );
+  return { ...location, address };
+}
+
+/** The event's `location` and `locations` as v1.0 accepts them, each only when it is stored. */
+function writable_locations(event: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const { location, locations } = event;
+  return {
+    ...(location === undefined ? {} : { location: writable_location(location) }),
+    ...(Array.isArray(locations) ? { locations: locations.map(writable_location) } : {}),
+  };
+}
+
+/**
+ * The location fields of an occurrence patch. Graph keeps `location` in step with `locations`, so a
+ * filled `locations` is sent alone: patching an occurrence with the `location` it inherits from its
+ * series makes Exchange fold the address into the name and drop the address and coordinates.
+ */
+function exception_locations(
+  exception: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const written = writable_locations(exception);
+  const { locations } = written;
+  return Array.isArray(locations) && locations.length > 0 ? { locations } : written;
+}
+
 function writable_fields(event: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(event).filter(
@@ -134,6 +175,7 @@ export function build_create_payload(
 ): Record<string, unknown> {
   return {
     ...writable_fields(event),
+    ...writable_locations(event),
     body: body_with_summary(event['body'], attendee_summary_lines(event)),
     singleValueExtendedProperties: tags,
   };
@@ -148,6 +190,7 @@ export function build_exception_patch(
   );
   return {
     ...fields,
+    ...exception_locations(exception),
     body: body_with_summary(exception['body'], attendee_summary_lines(exception)),
   };
 }

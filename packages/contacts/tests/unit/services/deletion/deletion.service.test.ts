@@ -27,6 +27,9 @@ function deletion_storage(objects: Record<string, Buffer>): ObjectStorage {
     list: async (prefix: string) => keys(prefix),
     list_versions: async (prefix: string) =>
       keys(prefix).map((key) => ({ key, version_id: `v-${key}`, is_delete_marker: false })),
+    put: async (key: string, body: Buffer) => {
+      objects[key] = body;
+    },
     delete: async (key: string) => {
       delete objects[key];
     },

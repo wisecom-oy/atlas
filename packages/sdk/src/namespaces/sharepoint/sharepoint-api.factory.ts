@@ -1,7 +1,11 @@
 import type { Container } from 'inversify';
 import type { SharePointApi } from '@wisecom/atlas-types';
+import { canonical_site_id } from '@wisecom/atlas-types/domain/sharepoint/site-id';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
-import { with_camelized_partial_result } from '@/rejection-results/partial-listing';
+import {
+  read_camelized_manifests,
+  with_camelized_partial_result,
+} from '@/rejection-results/partial-listing';
 import { adapt_required_operation_options } from '@/operation-inputs/operation-options';
 import { adapt_prune_options } from '@/operation-inputs/snapshot-prune-options';
 import {
@@ -10,7 +14,9 @@ import {
 } from '@/namespaces/sharepoint/sharepoint-api-scope';
 import { build_sharepoint_backup_api } from '@/namespaces/sharepoint/sharepoint-backup-api';
 import { build_sharepoint_restore_api } from '@/namespaces/sharepoint/sharepoint-restore-api';
+import { read_item_pages } from '@/namespaces/snapshot-item-pages';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
+import { build_referenced_content_api } from '@/namespaces/referenced-content-api';
 
 /** Builds the SharePointApi sub-namespace from the DI container. */
 export function create_sharepoint_api(tenant_id: string, container: Container): SharePointApi {
@@ -23,6 +29,7 @@ export function create_sharepoint_api(tenant_id: string, container: Container): 
     ...build_sharepoint_deletion_api(scope),
     ...build_sharepoint_status_api(scope),
     ...build_quarantine_api(scope),
+    ...build_referenced_content_api(scope, 'sharepoint', canonical_site_id),
   };
 }
 
@@ -50,6 +57,7 @@ function build_sharepoint_catalog_api(
   SharePointApi,
   | 'listSnapshots'
   | 'listSnapshotSummaries'
+  | 'listSnapshotItems'
   | 'listFileVersions'
   | 'listPermissions'
   | 'listSites'
@@ -59,10 +67,8 @@ function build_sharepoint_catalog_api(
   return {
     async listSnapshots(site_input) {
       const resolved_id = await resolve_site_id(site_input);
-      return camelize(
-        await with_camelized_partial_result(() =>
-          catalog.list_sharepoint_snapshots(tenant_id, resolved_id),
-        ),
+      return read_camelized_manifests(() =>
+        catalog.list_sharepoint_snapshots(tenant_id, resolved_id),
       );
     },
     async listSnapshotSummaries(site_input) {
@@ -72,6 +78,12 @@ function build_sharepoint_catalog_api(
           catalog.list_sharepoint_snapshot_summaries(tenant_id, resolved_id),
         ),
       );
+    },
+    listSnapshotItems(site_input, snapshot_id, options) {
+      return read_item_pages(options, 'sharepoint.listSnapshotItems', async (page_size) => {
+        const site_id = await resolve_site_id(site_input);
+        return catalog.list_sharepoint_snapshot_items(tenant_id, site_id, snapshot_id, page_size);
+      });
     },
     async listFileVersions(site_input, file_ref) {
       const site_id = await resolve_site_id(site_input);

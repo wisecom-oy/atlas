@@ -25,6 +25,10 @@ import {
   rethrow_if_access_denied,
   with_graph_retry,
 } from '@wisecom/atlas-m365-graph';
+import {
+  get_active_abort_signal,
+  run_with_abort_signal,
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 
@@ -119,6 +123,11 @@ export class GraphMailboxDiscoveryAdapter implements MailboxDiscoveryService {
   /**
    * Resolves mailboxSettings.userPurpose per user at bounded concurrency. A failed lookup is kept
    * as `{ error }` so tenant backup can tell it apart from an unlicensed user (issue #480).
+   *
+   * An exhausted retry budget is an outage, not one mailbox's gap, so it fails discovery rather than
+   * spending one more budget per remaining user (issue #773). The workers share an abort signal, so
+   * it also ends the retry waits and requests of the other workers. Emptying the queue alone left
+   * them sending lookups for up to a budget after discovery had failed (issue #1140).
    */
   private async fetchPurposes(
     user_ids: string[],
@@ -126,6 +135,9 @@ export class GraphMailboxDiscoveryAdapter implements MailboxDiscoveryService {
     const CONCURRENCY = 5;
     const purposes = new Map<string, MailboxPurpose | { error: string }>();
     const queue = [...user_ids];
+    const outage = new AbortController();
+    const run_signal = get_active_abort_signal();
+    const stop = run_signal ? AbortSignal.any([run_signal, outage.signal]) : outage.signal;
 
     const worker = async (): Promise<void> => {
       while (queue.length > 0) {
@@ -138,12 +150,9 @@ export class GraphMailboxDiscoveryAdapter implements MailboxDiscoveryService {
           );
           if (purpose) purposes.set(user_id, purpose);
         } catch (err) {
-          // An exhausted retry budget is an outage, not one mailbox's gap: stop the other workers
-          // and fail discovery, rather than spend one more budget per remaining user (issue #773).
-          if (is_exhausted_retry(err)) {
-            queue.length = 0;
-            throw err;
-          }
+          if (is_exhausted_retry(err)) outage.abort(err);
+          // Every worker ends with the first reason: the outage, or the run's cancellation.
+          stop.throwIfAborted();
           // A 403/404 here must never fail discovery; tenant backup decides what the gap means.
           const error = err instanceof Error ? err.message : String(err);
           logger.warn(`Could not resolve mailbox purpose for ${user_id} (${error})`);
@@ -152,8 +161,10 @@ export class GraphMailboxDiscoveryAdapter implements MailboxDiscoveryService {
       }
     };
 
-    const workers = Array.from({ length: Math.min(CONCURRENCY, user_ids.length) }, () => worker());
-    await Promise.all(workers);
+    const worker_count = Math.min(CONCURRENCY, user_ids.length);
+    await run_with_abort_signal(stop, () =>
+      Promise.all(Array.from({ length: worker_count }, () => worker())),
+    );
     return purposes;
   }
 

@@ -18,6 +18,7 @@ atlas outlook backup -m user@example.com --retention-days 30 --lock-mode governa
 | --- | --- |
 | `--retention-days <n>` | Retain the backup data this run writes for `n` days. Must be a positive integer |
 | `--lock-mode <mode>` | `governance` (default) or `compliance`. Requires `--retention-days` |
+| `--extend-retention` | Also extend the retention of the stored objects the snapshot reuses. Requires `--retention-days`. See [Extending the retention of reused content](#extending-the-retention-of-reused-content) |
 
 Atlas rejects `--lock-mode` without `--retention-days`, because a mode alone applies no retention and the backup would look immutable without being so.
 
@@ -54,6 +55,7 @@ Run `atlas storage-check` before your first immutable backup. It reports the buc
 | `lock-capable` | Versioning and Object Lock enabled. Usable for retention |
 | `versioned-only (legacy)` | Versioned without Object Lock. Cannot enforce retention |
 | `unversioned (legacy)` | Neither. Cannot enforce retention |
+| `missing` | The bucket does not exist. The first backup creates it, except for a [bucket override](/configuration#bucket-override) |
 
 Before a backup with `--retention-days` writes any data, Atlas checks that the bucket exists and is reachable, that versioning is enabled, and that Object Lock is enabled. If a check fails, the backup stops:
 
@@ -70,7 +72,38 @@ Atlas stops instead of falling back to writes without a lock, so you never learn
 - **The storage backend enforces the lock.** It rejects overwrites and deletes. Atlas never requests a governance bypass, and no S3 client can get past a `compliance` lock.
 - **Retention is set per object.** `--retention-days` locks only the backup data that run writes, listed in [What Object Lock covers](#what-object-lock-covers). Atlas never sets or changes a bucket default retention. If `atlas storage-check` reports one, it was left by Atlas before 6.1.0 or set by hand. See [Removing a bucket default retention](/self-hosting/storage#removing-a-bucket-default-retention).
 - **Manifests record the policy for audit.** Snapshot manifests and Teams snapshot indexes store `object_lock.requested` (what you asked for) and `object_lock.effective` (the mode and retain-until date applied), and the snapshot summary index repeats the effective half for every workload but Teams. OneDrive and SharePoint record it from 7.3.0, and Contacts, Calendar, and Teams from the release after it; an older manifest or index has no `object_lock` even if its run used `--retention-days`. This metadata records the policy. It does not protect anything; the backend does.
-- **Reused content keeps its first retention.** Each unique file or message is stored once. If an object already exists, Atlas skips the upload, with or without Object Lock, so only new content costs storage. A reused object keeps the retention it received on its first write, and a later run does not extend it.
+- **Reused content keeps its first retention.** Each unique file or message is stored once. If an object already exists, Atlas skips the upload, with or without Object Lock, so only new content costs storage. A reused object keeps the retention it received on its first write, and a later run does not extend it unless it uses `--extend-retention`.
+
+## Extending the retention of reused content
+
+```bash
+atlas outlook backup -m user@example.com --retention-days 90 --extend-retention
+```
+
+By default the lock of a new manifest can outlast the lock of the content it references. For data that rarely changes, that is most of the snapshot once the first retention period has passed: the manifest is locked, and the messages or files it names can be deleted.
+
+| | Default | With `--extend-retention` |
+| --- | --- | --- |
+| Objects the run writes | Locked for the retention period | Locked until the run's date, at least the retention period away |
+| Objects the snapshot reuses | Keep the date of their first write | Extended to the same date when theirs is earlier |
+| Retain-until date | The retention period from the start of the run | The retention period, rounded up to the next step |
+| Date recorded on the manifest | True for what the run wrote | True for everything the snapshot restores |
+
+**The date moves in steps.** Extending every object on every run would cost one request per object per run. The date is therefore rounded up to a multiple of 30 days, or of the retention period when that is shorter. All runs within a step share one date, so an unchanged object is extended once per step. The price is that data stays locked for up to 30 days longer than `--retention-days` says, and never for more than twice the period. In `compliance` mode nobody can remove it earlier.
+
+**Nothing is weakened.** Atlas reads each object's current retention first. A date that is late enough stays as it is, in either mode. A lock in force keeps its mode, so a `governance` object stays `governance` in a `compliance` run. An object whose lock has expired, or that never had one, gets the mode of the run. Atlas never requests a governance bypass.
+
+**What is extended.** Everything a restore of the newest snapshot reads: its manifest and the older manifests it builds on, Teams shards, run version indexes, and the content of every item it holds. A run that finds no changes and writes no snapshot extends the newest existing one. These keep their own dates:
+
+- Content only older snapshots reference, such as deleted messages and files.
+- OneDrive and SharePoint file versions recorded by earlier runs. The newest snapshot locks the versions its own run captured.
+- Older snapshots the newest one does not build on. In Contacts, Calendar, and Teams every snapshot is complete, so this is each earlier manifest.
+
+**A failure is an error of the run.** The snapshot is saved before the extension starts, so it stays valid. When an object cannot be extended, the backup reports an error and exits with code `2`. A run interrupted before it reaches every object reports the rest as failed. The next run with the option tries again. The output counts the objects extended, those already locked long enough, and those that failed.
+
+**Cost.** Once per step, a run reads the retention of every object the newest snapshot references with `GetObjectRetention`, and extends it with `PutObjectRetention`, which AWS bills as a PUT request. For a mailbox or drive with 100,000 objects that is 100,000 requests of each kind per 30 days. Against a local MinIO, a backup that extended 100,000 objects took about a minute, with 32 objects at a time. Network latency adds to that. Runs in between look only at the manifests and at new content. The credentials need `s3:GetObjectRetention` and `s3:PutObjectRetention`.
+
+**Deletion.** Extended objects stay until the new date. A prune, delete, or erasure in the meantime reports them as retained, see [Deleting data under Object Lock](#deleting-data-under-object-lock).
 
 ## What Object Lock covers
 
@@ -86,7 +119,9 @@ A run with `--retention-days` locks the objects a restore needs. It writes the s
 | Snapshot summary indexes | No | Replaced by every run, and rebuilt from the manifests when missing or damaged |
 | Outlook snapshot ID sets | No | Derived from the manifest, which is locked, and rebuilt from it when missing or damaged |
 | Outlook `latest.json` and snapshot pointers | No | Shortcuts. A read that finds one missing or damaged lists the manifests instead |
+| Retention records | No | Note the date up to which `--extend-retention` has locked a snapshot. Replaced when it changes |
 | Owner and tenant leases | No | Rewritten every 5 minutes while held and deleted when the operation ends |
+| Erasure records | No | Removed once the snapshots they name are gone |
 | Staging uploads of files of 64 MiB and larger | No | Copied to their locked content key, then deleted |
 
 A lock on an object Atlas replaces every run protects nothing. Object Lock never stops a new version from becoming current, and a delete without a version ID only adds a delete marker, so a credential that could replace or hide the state could do so while it was locked. All the lock did was keep each replaced version until its retain-until date, out of reach of the noncurrent-version rule. Backing up hourly with 365-day retention kept 8,760 locked versions of every cursor, and a drive cursor grows with the number of files in the drive. Earlier versions of Atlas locked the delta cursors and summary indexes of every workload except Outlook this way. Versions already locked keep their retain-until date.
@@ -99,8 +134,11 @@ Removing state costs work, not data:
 | Delta cursor damaged or replaced with another owner's | The run stops before it writes. Recover with `--full` or by deleting the cursor, see [Troubleshooting](/troubleshooting#delta-cursor-or-identity-registry-cannot-be-read) |
 | Older cursor version restored | The run fetches the changes since that version again |
 | Summary index or pointer deleted or damaged | Reads list and decrypt the manifests instead. The next backup writes it again |
+| Retention record deleted or damaged | The next run with `--extend-retention` looks at every object the snapshot references |
+| Erasure record damaged | Every backup of the owner reads in full until the record is removed |
+| Erasure record deleted | The next backup can resume from a snapshot the deletion left behind. Run one `--full` for the owner |
 
-Cursors, checkpoints, summary indexes, and pointers are encrypted with the tenant key and bound to their key, so write access to the bucket cannot forge one. Leases are plaintext, see [Owner leases](/operations/storage-layout#owner-leases).
+Cursors, checkpoints, summary indexes, pointers, and retention records are encrypted with the tenant key and bound to their key, so write access to the bucket cannot forge one. Leases and erasure records are plaintext, see [Owner leases](/operations/storage-layout#owner-leases) and [Erasure records](/operations/storage-layout#erasure-records). A forged erasure record costs a full read and loses no data.
 
 ## Deleting data under Object Lock
 
@@ -111,7 +149,9 @@ These commands remove objects in a fixed order:
 1. **Manifests first.** This removes the index that points to data.
 2. **Data objects second.** These are the encrypted messages and files.
 
-A purge deletes every workload's manifest prefix before it lists the rest of the bucket. If deletion stops between the two steps, the leftover data objects are orphans. They are harmless and can be removed later. The reverse order would leave manifests pointing at missing data. `atlas teams delete` removes the channel cursors first, then the snapshot indexes, then the channel shards, then the message and image blobs.
+A purge deletes every workload's manifest prefix before it lists the rest of the bucket. If deletion stops between the two steps, the leftover data objects are orphans. They are harmless and can be removed later. The reverse order would leave manifests pointing at missing data. `atlas outlook delete --mailbox` removes the mailbox's snapshot pointers before the manifests, because only the manifests tell a repeated delete which pointers belong to the mailbox. `atlas teams delete` removes the channel cursors first, then the snapshot indexes, then the channel shards, then the message and image blobs.
+
+A backup taken after such a deletion does not build on what the lock kept. It reads the owner in full, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 
 While retention is active, a delete removes what it can and reports what it kept:
 

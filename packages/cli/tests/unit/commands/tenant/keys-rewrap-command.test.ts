@@ -123,6 +123,25 @@ describe('atlas keys rewrap --new-passphrase', () => {
     expect(output.join('\n')).toMatch(/old passphrase.*: b\./);
   });
 
+  it('exits 2, keeps the configuration and says why when a tenant lost its key', async () => {
+    const detail = 'The data key is missing: _meta/dek.enc does not exist. Keep the old passphrase';
+    mocks.rewrap_tenant_set.mockResolvedValue({
+      outcomes: [
+        { tenant_id: 'a', status: 'already_rewrapped' },
+        { tenant_id: 'b', status: 'failed', detail },
+      ],
+      complete: false,
+      passphrase_changed: true,
+    });
+
+    await run(['--new-passphrase']);
+
+    expect(process.exitCode).toBe(2);
+    expect(store['encryption_passphrase']).toBe(OLD);
+    expect(output.join('\n')).toContain(`[b] ${detail}`);
+    expect(output.join('\n')).not.toContain('Every data key is re-wrapped');
+  });
+
   it('writes nothing when the passphrase comes from the environment, and says where to change it', async () => {
     vi.stubEnv('ATLAS_ENCRYPTION_PASSPHRASE', OLD);
 

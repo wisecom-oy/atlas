@@ -2,6 +2,7 @@ import { classify_empty_run } from '@wisecom/atlas-drive/backup/run-outcome/empt
 import { resolve_saved_cursor_binding } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import type {
   HeldOwnerLease,
+  SnapshotChainLink,
   OneDriveBackupOptions,
   OneDriveBackupResult,
   OneDriveDeltaCursor,
@@ -27,6 +28,8 @@ export interface DriveRunCommit {
   readonly opened: OpenedDriveBackup;
   readonly start: DriveBackupResume;
   readonly scan: DriveScanAccumulators;
+  /** How the snapshot joins the chain of the ones before it. */
+  readonly link: SnapshotChainLink;
   readonly cursor: OneDriveDeltaCursor;
   readonly figures: DriveRunFigures;
 }
@@ -120,6 +123,7 @@ async function commit_snapshot_run(
     owner_email: options.owner_email,
     owner_display_name: options.owner_display_name,
     object_lock: commit.start.retention.object_lock,
+    ...commit.link,
   });
   await persist_snapshot_backup(
     run,

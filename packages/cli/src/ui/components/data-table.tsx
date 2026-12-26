@@ -1,5 +1,7 @@
 import { Box, Text } from 'ink';
+import { Fragment } from 'react';
 import type { ReactElement } from 'react';
+import { table_width_budget } from '@/ui/output-width';
 
 export interface TableColumn<Row> {
   key: keyof Row & string;
@@ -27,14 +29,13 @@ function fit(text: string, width: number, align: 'left' | 'right'): string {
 }
 
 const MIN_COLUMN_WIDTH = 8;
+const COLUMN_GAP = 2;
 
 /**
- * Shrinks columns widest-first until the table (plus inter-column gaps) fits the terminal.
+ * Shrinks columns widest-first until the table (plus inter-column gaps) fits the budget.
  * Columns never go below their header length or MIN_COLUMN_WIDTH, whichever is larger.
  */
-function fit_widths_to_terminal(widths: number[], header_lengths: number[]): void {
-  const gaps = 2 * Math.max(widths.length - 1, 0);
-  const budget = (process.stdout.columns || 80) - gaps;
+function fit_widths_to_budget(widths: number[], header_lengths: number[], budget: number): void {
   let total = widths.reduce((sum, w) => sum + w, 0);
   while (total > budget) {
     let widest = -1;
@@ -46,6 +47,32 @@ function fit_widths_to_terminal(widths: number[], header_lengths: number[]): voi
     widths[widest]!--;
     total--;
   }
+}
+
+interface TableLineProps {
+  cells: ReactElement[];
+  /** Set for a table that may be wider than Ink's layout: a width no line of it exceeds. */
+  unlimited_width: number | undefined;
+}
+
+/**
+ * One line of the table. Ink draws no gap that lies beyond its layout width, so a table free to
+ * pass that width carries its gaps as text.
+ */
+function TableLine({ cells, unlimited_width }: TableLineProps): ReactElement {
+  if (unlimited_width === undefined) return <Box gap={COLUMN_GAP}>{cells}</Box>;
+  return (
+    <Box width={unlimited_width} flexShrink={0}>
+      <Text>
+        {cells.map((cell, i) => (
+          <Fragment key={cell.key}>
+            {i > 0 ? ' '.repeat(COLUMN_GAP) : ''}
+            {cell}
+          </Fragment>
+        ))}
+      </Text>
+    </Box>
+  );
 }
 
 /** Column-aligned table with bold headers; replaces hand-padded console tables. */
@@ -60,38 +87,45 @@ export function DataTable<Row extends object>({
     );
     return Math.min(content, col.max_width ?? content);
   });
-  fit_widths_to_terminal(
+  const gaps = COLUMN_GAP * Math.max(widths.length - 1, 0);
+  const budget = table_width_budget();
+  fit_widths_to_budget(
     widths,
     columns.map((col) => col.header.length),
+    budget - gaps,
   );
+  // Twice the character count, since a CJK character or an emoji fills two columns.
+  const unlimited_width =
+    budget === Number.POSITIVE_INFINITY
+      ? 2 * widths.reduce((sum, width) => sum + width, gaps)
+      : undefined;
+
+  const header = columns.map((col, i) => (
+    <Text key={col.key} bold>
+      {fit(col.header, widths[i]!, col.align ?? 'left')}
+    </Text>
+  ));
+  const separator = columns.map((col, i) => (
+    <Text key={col.key} dimColor>
+      {'-'.repeat(widths[i]!)}
+    </Text>
+  ));
+  const row_cells = (row: Row): ReactElement[] =>
+    columns.map((col, i) => {
+      const color = col.color?.(row);
+      return (
+        <Text key={col.key} {...(color === undefined ? {} : { color })}>
+          {fit(cell_text(row[col.key]), widths[i]!, col.align ?? 'left')}
+        </Text>
+      );
+    });
 
   return (
     <Box flexDirection="column">
-      <Box gap={2}>
-        {columns.map((col, i) => (
-          <Text key={col.key} bold>
-            {fit(col.header, widths[i]!, col.align ?? 'left')}
-          </Text>
-        ))}
-      </Box>
-      <Box gap={2}>
-        {columns.map((col, i) => (
-          <Text key={col.key} dimColor>
-            {'-'.repeat(widths[i]!)}
-          </Text>
-        ))}
-      </Box>
+      <TableLine cells={header} unlimited_width={unlimited_width} />
+      <TableLine cells={separator} unlimited_width={unlimited_width} />
       {rows.map((row, row_index) => (
-        <Box key={row_index} gap={2}>
-          {columns.map((col, i) => {
-            const color = col.color?.(row);
-            return (
-              <Text key={col.key} {...(color === undefined ? {} : { color })}>
-                {fit(cell_text(row[col.key]), widths[i]!, col.align ?? 'left')}
-              </Text>
-            );
-          })}
-        </Box>
+        <TableLine key={row_index} cells={row_cells(row)} unlimited_width={unlimited_width} />
       ))}
     </Box>
   );

@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { Command } from 'commander';
 import { Container } from 'inversify';
@@ -146,6 +147,44 @@ describe('drive status commands (issue #163)', () => {
 
     expect(h.resolve_site).not.toHaveBeenCalled();
     expect(output.join('\n')).toContain('No previous backup found for this site.');
+  });
+
+  it('says which drives the next backup reads in full, and why (issue #1224)', async () => {
+    const backed_up = { ...SHAREPOINT_STATUS.libraries[0], has_backup: true };
+    h.check_sharepoint_status.mockResolvedValue({
+      ...SHAREPOINT_STATUS,
+      total_libraries: 3,
+      libraries: [
+        { ...backed_up, drive_name: 'Current', is_up_to_date: true },
+        {
+          ...backed_up,
+          drive_name: 'Emptied',
+          full_read_pending: true,
+          checkpoint_expired: true,
+        },
+        { ...backed_up, drive_name: 'Upgraded', full_read_pending: true, pending_changes: 7 },
+      ],
+      total_pending_changes: 7,
+    });
+    const table: string[] = [];
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk, ...rest) => {
+      table.push(stripVTControlCharacters(String(chunk)));
+      const done = rest.find((arg) => typeof arg === 'function');
+      if (typeof done === 'function') done();
+      return true;
+    });
+
+    await h.program.parseAsync(['sharepoint', 'status', '--site', SITE_ID], { from: 'user' });
+    write.mockRestore();
+
+    const rows = table.join('');
+    expect(rows).toMatch(/Current\s+up-to-date\s+0\s+0/);
+    expect(rows).toMatch(/Emptied\s+checkpoint expired, full re-read pending\s+0\s+0/);
+    expect(rows).toMatch(/Upgraded\s+full re-read pending\s+7\s+0/);
+    expect(output.join('\n')).toContain(
+      'Overall: 7 pending change(s), 1 library(s) with an expired checkpoint, ' +
+        '1 library(s) with a full re-read pending across 3 library(s)',
+    );
   });
 
   it('reports failed-item ledger entries and peek failures rather than "up to date" (#630)', async () => {

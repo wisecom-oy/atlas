@@ -106,13 +106,16 @@ function settle_photo_not_found(
 ): ContactManifestEntry {
   const streak = extend_not_found_streak(carried_streak(entry, previous), now);
   if (is_not_found_confirmed(streak, now)) {
-    logger.debug(`${describe_entry(entry)} has no photo (${streak.reads} "not found" answers)`);
+    logger.debug(`Contact ${entry.contact_id} has no photo (${streak.reads} "not found" answers)`);
     return { ...without_photo(entry), photo_not_found: { ...streak, confirmed: true } };
   }
+  // The line repeats on every run until the answer is confirmed, so it says nothing about whose
+  // photo it is. `contacts list` hides the same name unless asked for it (issue #1145).
   logger.warn(
-    `Photo of ${describe_entry(entry)} answered "not found"; requesting it again next run ` +
+    `The photo of a contact answered "not found"; requesting it again next run ` +
       `(${describe_not_found_streak(streak, 'absent')})`,
   );
+  logger.debug(`Photo "not found" for contact ${entry.contact_id}`);
   return { ...without_photo(entry), ...photo_fields(previous), photo_not_found: streak };
 }
 
@@ -145,11 +148,4 @@ function without_photo(entry: ContactManifestEntry): ContactManifestEntry {
     ...rest
   } = entry;
   return rest;
-}
-
-function describe_entry(entry: ContactManifestEntry): string {
-  const name = entry.display_name;
-  return name !== undefined && name !== ''
-    ? `contact ${name} (${entry.contact_id})`
-    : `contact ${entry.contact_id}`;
 }

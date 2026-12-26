@@ -1,7 +1,8 @@
 /**
  * Issue #871: an `AuthError` or `MailboxNotLicensedError` during an Outlook restore failed every
  * remaining message one by one and the run exited 2. It now ends the restore with the typed error,
- * after the messages restored before it, and sends nothing more.
+ * after the messages restored before it, and sends nothing more. A missing grant ends it only while
+ * the mailbox has accepted no write (issue #1161).
  */
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ import {
   AuthError,
   MailboxNotLicensedError,
   MissingGraphPermissionsError,
+  type MailFolder,
   type ManifestEntry,
   type RestoreConnector,
   type TenantContext,
@@ -136,7 +138,7 @@ beforeEach(() => {
 
 describe('Outlook restore refused for the whole mailbox (issue #871)', () => {
   it.each([
-    ['a missing grant', missing_grant],
+    ['a refused credential', () => new AuthError('Entra ID refused the client credentials')],
     ['an unlicensed mailbox', () => new MailboxNotLicensedError('MailboxNotEnabledForRESTAPI')],
   ])('ends on %s and creates no further folder or message', async (_label, failure) => {
     const connector = make_connector('msg-2', failure);
@@ -149,9 +151,8 @@ describe('Outlook restore refused for the whole mailbox (issue #871)', () => {
   it('reports the messages restored before the refusal', async () => {
     const dashboard = make_dashboard();
 
-    await run(make_connector('msg-2', missing_grant), two_folders(), dashboard).catch(
-      () => undefined,
-    );
+    const refusal = (): AuthError => new AuthError('Entra ID refused the client credentials');
+    await run(make_connector('msg-2', refusal), two_folders(), dashboard).catch(() => undefined);
 
     expect(dashboard.finish).toHaveBeenCalledWith(1);
     expect(dashboard.mark_all_pending_interrupted).toHaveBeenCalled();
@@ -171,11 +172,9 @@ describe('Outlook restore refused for the whole mailbox (issue #871)', () => {
 
   it('ends on a refused attachment and sends neither its other attachments nor the next message', async () => {
     const connector = make_connector();
-    vi.mocked(connector.add_attachment).mockRejectedValue(missing_grant());
+    vi.mocked(connector.add_attachment).mockRejectedValue(new AuthError('refused credentials'));
 
-    await expect(run(connector, two_folders(2))).rejects.toBeInstanceOf(
-      MissingGraphPermissionsError,
-    );
+    await expect(run(connector, two_folders(2))).rejects.toBeInstanceOf(AuthError);
     expect(connector.add_attachment).toHaveBeenCalledTimes(1);
     expect(connector.create_message).toHaveBeenCalledTimes(2);
     expect(logger.info).toHaveBeenCalledWith(expect.stringMatching(/^2 restored/));
@@ -221,5 +220,83 @@ describe('Outlook restore refused for the whole mailbox (issue #871)', () => {
     expect(result.interrupted).toBe(true);
     expect(result.restored_count).toBe(1);
     expect(result.errors).toEqual([]);
+  });
+});
+
+/** A connector that refuses every message `refused` names with the code of a missing grant. */
+function refusing_messages(refused: (nth: number) => boolean): RestoreConnector {
+  let sent = 0;
+  const connector = make_connector();
+  vi.mocked(connector.create_message).mockImplementation(async () => {
+    sent++;
+    if (refused(sent)) throw missing_grant();
+    return `new-msg-${sent}`;
+  });
+  return connector;
+}
+
+describe('Outlook restore with one refused item (issue #1161)', () => {
+  it('names a message refused after another was created, and restores the rest', async () => {
+    const connector = make_connector('msg-2', missing_grant);
+
+    const result = await run(connector);
+
+    expect(result.restored_count).toBe(2);
+    expect(result.errors).toEqual([
+      'msg-2: Microsoft Graph refused this write with 403 ErrorAccessDenied',
+    ]);
+  });
+
+  it('goes on past a first message refused before anything was created', async () => {
+    const result = await run(make_connector('msg-1', missing_grant));
+
+    expect(result.restored_count).toBe(2);
+    expect(result.errors).toHaveLength(1);
+  });
+
+  it('names a refused attachment of a created message, and sends the others', async () => {
+    const connector = make_connector();
+    vi.mocked(connector.add_attachment).mockRejectedValueOnce(missing_grant());
+
+    const result = await run(connector, two_folders(2));
+
+    expect(result.restored_count).toBe(3);
+    expect(result.attachment_count).toBe(1);
+    expect(result.errors).toEqual([
+      'msg-2: file-0.pdf: Microsoft Graph refused this write with 403 ErrorAccessDenied',
+    ]);
+  });
+
+  it('names a folder refused after a message was created, and restores the next one', async () => {
+    const connector = make_connector();
+    vi.mocked(connector.create_mail_folder)
+      .mockResolvedValueOnce({ folder_id: 'created-Inbox', display_name: 'Inbox' } as MailFolder)
+      .mockRejectedValueOnce(missing_grant());
+
+    const result = await run(connector);
+
+    expect(result.restored_count).toBe(2);
+    expect(result.errors).toEqual([
+      expect.stringMatching(
+        /^folder Archive: could not be created .*; 1 message\(s\) not restored$/,
+      ),
+    ]);
+  });
+
+  it('ends with the missing grant when every message is refused', async () => {
+    const connector = refusing_messages(() => true);
+
+    await expect(run(connector)).rejects.toBeInstanceOf(MissingGraphPermissionsError);
+    expect(connector.create_message).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops a missing grant after 20 refused messages', async () => {
+    const connector = refusing_messages(() => true);
+    const entries = Array.from({ length: 50 }, (_, i) => make_entry(`msg-${i}`, 'f1'));
+
+    await expect(run(connector, new Map([['f1', entries]]))).rejects.toMatchObject({
+      code: 'ATLAS_AUTH_DENIED',
+    });
+    expect(connector.create_message).toHaveBeenCalledTimes(20);
   });
 });

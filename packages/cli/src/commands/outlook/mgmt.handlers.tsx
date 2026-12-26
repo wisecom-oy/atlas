@@ -1,5 +1,6 @@
 import { Box } from 'ink';
 import type { Container } from 'inversify';
+import { note_unverified_chain } from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import { report_failed_peeks } from '@/commands/shared/status-peek-outcome';
 import type { AtlasConfig } from '@wisecom/atlas-core';
@@ -28,6 +29,11 @@ import { DataTable, type TableColumn } from '@/ui/components/data-table';
 import { KeyValueList } from '@/ui/components/key-value-list';
 import { render_static_view } from '@/ui/render';
 import { resolve_owner, resolve_stored_owner } from '@/commands/shared/owner-resolution';
+import {
+  count_unreadable,
+  note_unreadable_objects,
+  verification_failure_lines,
+} from '@/commands/shared/verification-failure-lines';
 import { print_mailbox_status } from '@/commands/outlook/mailbox-status-report';
 
 /** Archive-enabled mailboxes named individually before the warning summarises. */
@@ -172,9 +178,10 @@ function resolve_tenant_id(container: Container, options: { tenant?: string }): 
 
 function report_verification_result(result: VerificationResult): void {
   logger.info(`Verified merged state across ${result.manifests_in_chain} manifest(s) in the chain`);
+  note_unverified_chain(result);
 
   for (const id of result.unverifiable) {
-    logger.warn(`  unverifiable (no stored blob): ${id}`);
+    logger.warn(`  unverifiable (content not backed up): ${id}`);
   }
 
   if (result.failed.length === 0 && result.unverifiable.length === 0) {
@@ -184,13 +191,14 @@ function report_verification_result(result: VerificationResult): void {
 
   if (result.failed.length > 0) {
     logger.error(`${result.failed.length} of ${result.total_checked} objects failed verification`);
-    for (const id of result.failed) {
-      logger.error(`  - ${id}`);
+    for (const line of verification_failure_lines(result.failed, result.failures)) {
+      logger.error(`  - ${line}`);
     }
+    note_unreadable_objects(count_unreadable(result.failures));
   }
   if (result.unverifiable.length > 0) {
     logger.error(
-      `${result.unverifiable.length} object(s) have no stored blob and cannot be verified`,
+      `${result.unverifiable.length} object(s) have no backed-up content and cannot be verified`,
     );
   }
   process.exitCode = 1;

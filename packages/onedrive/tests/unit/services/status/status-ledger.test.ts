@@ -27,7 +27,7 @@ const FAILED = {
 function build(fetch_delta: OneDriveConnector['fetch_delta']): OneDriveStatusService {
   // One stored snapshot, so the saved cursor is still resumable (issue #725).
   const ctx = {
-    storage: { list: list_one_drive_snapshot() },
+    storage: { list: list_one_drive_snapshot(), exists: async () => false },
     destroy: vi.fn(),
   } as unknown as TenantContext;
   const factory = { create_readonly: vi.fn().mockResolvedValue(ctx) };

@@ -1,3 +1,4 @@
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 import type {
   FullSnapshotBackupTally,
@@ -22,6 +23,8 @@ import {
   new_snapshot_id,
 } from '@/services/backup/backup-snapshot';
 import { folder_label } from '@/services/shared/folder-label';
+import { contact_content_keys } from '@/services/shared/contact-content-keys';
+import { contacts_manifest_key } from '@/services/shared/storage-keys';
 
 /** How the shared full-snapshot backup lists, syncs and records a mailbox's contact folders. */
 export type ContactsBackupTarget = FullSnapshotBackupTarget<
@@ -42,6 +45,7 @@ function empty_summary(): ContactsBackupSummary {
     objects_stored: 0,
     snapshot_created: false,
     errors: [],
+    warnings: [],
     healthy: true,
   };
 }
@@ -58,6 +62,7 @@ function summarize(tally: FullSnapshotBackupTally<GraphContactFolder>): Contacts
       ? { no_snapshot_reason: tally.no_snapshot_reason }
       : {}),
     errors: tally.errors,
+    warnings: tally.warnings,
     healthy: tally.healthy,
     ...(tally.unreadable_keys.length > 0 ? { unreadable_keys: [...tally.unreadable_keys] } : {}),
   };
@@ -67,7 +72,11 @@ function record_of(folder: GraphContactFolder): ContactFolderRecord {
   return { folder_id: folder.id, display_name: folder.display_name, path: folder.path };
 }
 
-/** The contacts backup target: every listed contact folder is read. */
+/**
+ * The contacts backup target: every listed contact folder is read. A folder the previous snapshot
+ * holds that the listing leaves out is read directly before its contacts are recorded as removed
+ * (#1131).
+ */
 export function contacts_backup_target(
   connector: ContactsConnector,
   manifests: ContactsManifestRepository,
@@ -75,6 +84,7 @@ export function contacts_backup_target(
 ): ContactsBackupTarget {
   return {
     names: FOLDER_LOOP_NAMES,
+    probe_of: (mailbox) => availability_probe_of(connector, mailbox),
     store: {
       load_cursor: (ctx, mailbox_id) => cursors.load(ctx, mailbox_id),
       links_of: (cursor) => cursor.delta_link_by_folder,
@@ -92,11 +102,19 @@ export function contacts_backup_target(
     containers: {
       list: (tenant_id, mailbox_id) =>
         connector.list_contact_folders(full_snapshot_owner_ref({ tenant_id, mailbox_id })),
+      find_unlisted: (tenant_id, mailbox_id, folder_id) =>
+        connector.find_contact_folder(
+          full_snapshot_owner_ref({ tenant_id, mailbox_id }),
+          folder_id,
+        ),
       progress_label: folder_label,
       record_of,
       container_records_of: (manifest) => manifest.folders,
+      record_id_of: (record) => record.folder_id,
     },
     entry_changes: CONTACT_CHANGE_RULES,
+    manifest_key: contacts_manifest_key,
+    content_keys_of: contact_content_keys,
     build_loop_steps: (run) => folder_loop_steps({ ...run, connector }),
     new_snapshot_id,
     build_manifest: build_snapshot_manifest,

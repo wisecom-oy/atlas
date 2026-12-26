@@ -22,8 +22,7 @@ import {
   type StubOwnerLeases,
 } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { OutlookSnapshotPruneService } from '@/services/retention/prune.service';
-import { load_snapshot_chain } from '@/services/shared/manifest-chain';
-import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
+import { fold_snapshot_chain } from '@/services/shared/manifest-chain';
 
 export const OWNER = 'aaaaaaaa-0000-4000-8000-000000000001';
 export const TENANT = 'tenant-test';
@@ -234,14 +233,12 @@ export function prune_options(overrides: Partial<SnapshotPruneOptions> = {}): Sn
  * equal views restore and verify the same messages from the same content.
  */
 export async function restored_view(storage: ObjectStorage, snapshot_id: string): Promise<string> {
-  const chain = await load_snapshot_chain(
+  const { entries } = await fold_snapshot_chain(
     outlook_repository(storage),
     context_over(storage),
     snapshot_id,
   );
-  const merged = merge_snapshot_entries(chain).sort((a, b) =>
-    a.object_id.localeCompare(b.object_id),
-  );
+  const merged = entries.sort((a, b) => a.object_id.localeCompare(b.object_id));
   const view = [];
   for (const merged_entry of merged) {
     const keys = [

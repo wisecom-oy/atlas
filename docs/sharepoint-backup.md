@@ -36,7 +36,7 @@ atlas sharepoint verify --site https://contoso.sharepoint.com/sites/Engineering 
 | Library and folder paths        | Recorded in the snapshot                                                |
 | OneNote notebooks               | Section files and table of contents, as ordinary files ([details](#onenote-notebooks)) |
 | Subsites                        | Only with `--include-subsites`, one snapshot per subsite                |
-| Moves, renames, deletions       | Recorded as changes on the next run                                     |
+| Moves, renames, deletions | Recorded as changes on the next run, including every file below a renamed or moved folder ([details](/operations/delta-sync#renamed-and-moved-folders)) |
 | Sharing                         | Each file's and folder's own permissions, without link URLs ([details](#sharing)) |
 | Folder colours                  | Each folder's colour, captured but not restored ([details](#folder-colours)) |
 
@@ -67,6 +67,8 @@ Microsoft Graph returned HTTP 403 accessDenied for site <site-id> and for the te
 ```
 
 If the app's credentials work but Microsoft 365 refuses this one site, the run fails with `GraphAccessRefusedError` (`ATLAS_ACCESS_REFUSED`, exit `4`) instead, and other sites are unaffected. An app that relies on `Sites.Selected` grants can also see this error when the refused site lacks its own grant, and the message names that remedy. See [SharePoint: site refused while the root site is readable](/troubleshooting#sharepoint-site-refused-while-the-root-site-is-readable).
+
+A site that is locked or archived answers `423`, and the run fails with the same error and `reason: 'locked_or_archived'`. See [Site or OneDrive locked or archived](/troubleshooting#site-or-onedrive-locked).
 
 ::: details How Atlas tells a missing grant from a refused site
 Microsoft Graph answers both with the same `403 accessDenied`. After a listing call is refused, Atlas makes one request, `GET /sites/root?$select=id`. If the app can read the tenant's root site, its credentials work and the refusal is about this site alone. An app on `Sites.Selected` grants can read the root site only if it was granted it. The answer is reused for 10 minutes per Graph client, so a run that meets several refused sites checks once.
@@ -105,6 +107,7 @@ Lists every site the tenant's site search returns, with its ID, name, kind, and 
 | `--include-subsites`   | Also back up every subsite beneath the site, one snapshot each | `false`        |
 | `--retention-days <n>` | Lock the backup data this run writes for `n` days              | Off            |
 | `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days`      | `governance`   |
+| `--extend-retention` | Also [extend the retention](/operations/immutability#extending-the-retention-of-reused-content) of stored objects the snapshot reuses; requires `--retention-days` | off |
 | `-t, --tenant <id>`    | Tenant identifier                                              | Config default |
 
 ```bash
@@ -159,7 +162,7 @@ For how `--target-site` picks a library, see [where a cross-site restore lands](
 
 Restored files keep their original created and modified timestamps. Each file is decrypted and checked against its SHA-256 checksum before upload. A file whose stored object is missing, fails AES-GCM authentication, or does not match the snapshot is reported as a restore error with the reason and is not created. The rest of the snapshot is restored, and the run exits `2`. A wrong passphrase stops the run with exit `5` before anything is written.
 
-A refusal that every later write would meet stops the restore at once with exit `4`: an `AuthError` such as a revoked credential, or a `403 accessDenied` on a folder create or upload, reported as `MissingGraphPermissionsError` naming `Sites.ReadWrite.All`. Files restored before it stay at the destination and are logged with their count. Any other failure, including a `403` with another code, fails only its own file.
+A refusal that every later write would meet stops the restore with exit `4`: an `AuthError` such as a revoked credential, or a `403 accessDenied` while the target has accepted no write yet, reported as `MissingGraphPermissionsError` naming `Sites.ReadWrite.All`. Files restored before it stay at the destination and are logged with their count. Any other failure fails only its own file, including a `403 accessDenied` after a folder or file was created, such as an `.aspx` page on a site that blocks custom scripts. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
 
 To stop a restore safely, see [stopping a run](#stopping-a-run).
 
@@ -187,6 +190,7 @@ Writes a snapshot to a local zip archive instead of uploading to Microsoft 365. 
 | `-s, --snapshot <id>`      | Snapshot to save from                    | Required       |
 | `--file-filter <paths...>` | Save only the given files, by ID or path | All files      |
 | `--output <path>`          | Output zip file path                     | Auto-generated |
+| `--output-mode <octal>`    | Permissions of the archive, such as `640` | `600`, owner only |
 | `-y, --yes`                | Overwrite existing output, no prompt     | `false`        |
 | `--skip-verify`            | Skip SHA-256 checks while saving         | `false`        |
 | `-t, --tenant <id>`        | Tenant identifier                        | Config default |
@@ -252,7 +256,7 @@ atlas sharepoint list-permissions --site https://contoso.sharepoint.com/sites/En
 atlas sharepoint status --site https://contoso.sharepoint.com/sites/Engineering
 ```
 
-Reports, per library, the file changes waiting for the next backup and the files in the list of failed files. It reads the sync checkpoint without moving it, so the next backup is unaffected. A library is up to date only when it has no pending file and no failed file, so a site with files still waiting for a retry is not reported as current. A Microsoft Graph `401` or `403` exits with code `4`. A library that could not be checked shows `peek failed` and the command exits `3` when Microsoft Graph was throttling or unavailable through the retries, or `2` for any other failure. See the [status columns](/reference/cli#drive-status-columns).
+Reports, per library, the file changes waiting for the next backup and the files in the list of failed files. It reads the sync checkpoint without moving it, so the next backup is unaffected. A library is up to date only when it has no pending file and no failed file, so a site with files still waiting for a retry is not reported as current. A library whose checkpoint expired shows `checkpoint expired, full re-read pending` and is never up to date, because its deletions since the last backup are unknown. A Microsoft Graph `401` or `403` exits with code `4`. A library that could not be checked shows `peek failed` and the command exits `3` when Microsoft Graph was throttling or unavailable through the retries, or `2` for any other failure. See the [status columns](/reference/cli#drive-status-columns).
 
 ### delete
 
@@ -270,16 +274,32 @@ atlas sharepoint delete --site https://contoso.sharepoint.com/sites/Engineering 
 `-s` accepts only the site's newest snapshot, because each snapshot builds on the ones before it. For an older snapshot Atlas exits with code `11` and deletes nothing. Deleting the newest snapshot also removes the sync checkpoint, so the next backup reads every library in full and captures again what that snapshot held. See [what `-s` does](/reference/cli#drive-snapshot-delete).
 
 ::: danger Deletion is permanent
-Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`.
+Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`. The next backup reads everything again, also when some snapshots were kept, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ## Where restored files land
 
 A restore creates `Restore-<timestamp>` in each destination library and recreates the original folder structure beneath it. A file backed up from `/Reports/2026/Report.docx` restores to `/Restore-2026-08-27T10-15-30/Reports/2026/Report.docx`. Deleting that folder undoes the restore.
 
-A separate folder is the default because the `rename` conflict mode alone would scatter suffixed copies through live library content. Use `--in-place` to restore to the original paths, and `--destination` to choose the folder name. With `--in-place`, each file returns to the library it came from, using the `drive_id` stored in the snapshot.
+A separate folder is the default because the `rename` conflict mode alone would scatter suffixed copies through live library content. Use `--in-place` to restore to the original paths, and `--destination` to choose the folder name. With `--in-place`, each file returns to the library it came from, using the `drive_id` stored in the snapshot, unless [that library was deleted](#restoring-a-deleted-library).
 
 `--name` is rejected when a restore matches more than one file, so pair it with `--file-filter`. Nesting under a restore folder lengthens every path. A file that exceeds SharePoint's path length limit is reported as skipped and does not abort the run.
+
+### Restoring a deleted library
+
+Deleting a library and creating it again gives it a new `drive_id`. A restore into the source site therefore checks that each recorded library still exists. The files of a deleted one go to the library that carries its name now, compared as in rule 1 of a [cross-site restore](#where-a-cross-site-restore-lands).
+
+```bash
+# Create the library "Projects" in the site first, then restore a snapshot that still holds its files
+atlas sharepoint restore --site https://contoso.sharepoint.com/sites/Engineering -s sp-snap-123
+```
+
+- When the library was renamed before it was deleted, the name it had last counts.
+- When no library or more than one carries the name, its files are skipped, the error names the missing library, and the command exits non-zero. Another library of the site is never used instead, even when it is the only one.
+- Snapshots taken by Atlas 7.6.1 and earlier after such a deletion list the files of both libraries. With `--conflict replace`, a file of the deleted library is skipped with an error when the current library has a file at the same path, so older content never replaces newer content.
+- When Microsoft Graph cannot say whether a library exists, the restore writes to it by its recorded ID, and logs a warning.
+
+A backup records the files of a deleted library as deleted. To restore them, use a snapshot taken before the deletion. See [Deleted libraries](/operations/delta-sync#deleted-libraries).
 
 ## Where a cross-site restore lands
 
@@ -336,8 +356,26 @@ atlas sharepoint restore-version --site https://contoso.sharepoint.com/sites/Eng
 - Content comes from the verified backup, not from the live file.
 - By default Atlas writes `report (restored <timestamp>).docx` beside the original and leaves the live file untouched. `--in-place` overwrites the original.
 - A file with no version before the cutoff is reported as skipped.
-- Versions return to the library they were captured from, so a site with several libraries needs no extra flag.
+- `--path` ignores case, so `/projects` and `/Projects` select the same files, also after a rename that only changed case.
+- When several files of a library have had the same path, `--in-place` writes only the one that was there at the cutoff and reports the others with their file IDs. The same path in two libraries is not a conflict. See [When two files have had the same path](/onedrive-backup#when-two-files-have-had-the-same-path).
+- Versions return to the library they were captured from, so a site with several libraries needs no extra flag. A renamed library is still the same library.
+- The versions of a deleted library go to the library that carries its last recorded name. See [Versions of a deleted library](#versions-of-a-deleted-library).
 - Version restore works only within the same tenant and site. To put files into another site, use `restore --target-site`, which restores snapshot state, not history.
+
+### Versions of a deleted library
+
+A library that was deleted and created again has a new `drive_id`. `restore-version` finds its replacement by the last name the site's snapshots recorded, as [a snapshot restore](#restoring-a-deleted-library) does. When no library or more than one carries that name, the versions are skipped with one error that names the library, and the command exits `2`.
+
+The new library can hold files of its own at the same paths. With `--in-place`, a version from the deleted library is written only where the path is free. When a file is already there, the version is skipped with an error and the file stays as it is. To overwrite it, name the deleted library's file by its ID:
+
+```bash
+atlas sharepoint restore-version --site https://contoso.sharepoint.com/sites/Engineering \
+  -f <file-id> --version 3.0 --in-place
+```
+
+- Without `--in-place`, versions from both libraries are written as copies. When two copies would get the same name, the one from the deleted library is skipped.
+- Repeating an interrupted `--in-place` rollback reports the deleted library's files that the first run already wrote as skipped, because their paths are now taken.
+- A damaged snapshot manifest may hold a newer library name, so the deleted library's versions are skipped until it is [quarantined](/troubleshooting#damaged-manifests-and-version-indexes). Versions of other libraries are restored.
 
 ## Reading the result
 
@@ -380,6 +418,7 @@ One file that cannot be read never stops the rest of the library. Atlas keeps th
 | Malware quarantine                          | Skips the download and reports the file as permanently skipped by service policy | Resolve the file in Microsoft 365 if it should be backed up |
 | `403` with a protection code, listed below  | Records a permanent failure for that file, with the Graph error code | Review the policy on that file |
 | Application permission missing (`403 accessDenied` or `403 ErrorAccessDenied`) | Stops the run                           | Grant the permission, see [Permissions](#permissions) |
+| The same `403` on one file while the app can read the site | Fails that file and retries it next run, up to 5 attempts | Check who may read the file |
 | Any other `403`, including one with no code | Fails that file for this run and retries it next run, up to 5 attempts | Check the Graph error code in the run output |
 | File changes size during the download       | Reads the file again at its current size                             | Nothing, unless it keeps changing |
 | Earlier version cannot be downloaded        | Marks the run UNHEALTHY, or counts the version as `unavailable`      | See [version failures](#version-failures) |
@@ -420,9 +459,13 @@ Only a failure that belongs to the file uses one of its 5 attempts. A scheduled 
 | File larger than 312.5 GiB, which one S3 multipart upload cannot hold | Permanent at once, never retried, reported as `PERMANENTLY SKIPPED by service policy, not retried` |
 | Storage failure while writing the file, at any size: a full disk or quota, an S3 `5xx` once the retries are spent, or an endpoint that never answers | No. The library fails instead and the file is not listed, see below |
 
-A file that has failed only for reasons outside it is reported as `will retry (no attempt counted yet)`, and the run stays UNHEALTHY with exit code `2`, so an outage stays visible. Such a file is retried on every run until it backs up. When a Microsoft Graph call spends its whole retry budget, the run also stops there and exits `3`, keeping the file listed with its attempts unchanged. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+A file that has failed only for reasons outside it is reported as `will retry (no attempt counted yet)`, and the run stays UNHEALTHY with exit code `2`, so an outage stays visible. Such a file is retried on every run until it backs up. When a Microsoft Graph call spends its whole retry budget and Microsoft Graph answers nothing else either, the run also stops there and exits `3`, keeping the file listed with its attempts unchanged. If it answers, [only that file fails](/operations/reliability#one-failing-item). See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 A storage failure is the backend's, not the file's. It fails the library like a missing permission does: the library keeps its sync checkpoint, so the next run reads the file again from the change listing, and the failure is reported as the library's error with exit code `2`. When storage stays full or down, the run's own commit fails as well and the command exits with that storage error's code, as listed in [Exit codes](/reference/cli#exit-codes).
+
+::: warning Library failures in 7.2.0 to 7.6.1
+In these versions, a library that failed partway could leave out files it had already processed: later runs reported HEALTHY while the newest snapshot missed them or held their previous content. A site may be affected when one of its backups on these versions reported an error starting with `Library <name>`, or stopped with exit code `3`, and no `--full` backup of it has finished since. Upgrading does not add those files. Run one `--full` backup of the site after the upgrade, which stores every file again as described below. OneDrive backups are not affected.
+:::
 
 After 5 attempts the file is no longer retried, but every run reports it as `PERMANENTLY SKIPPED after 5 attempts`. The run stays UNHEALTHY until the file is fixed or removed in the source. To fetch it again once the cause is fixed, run a full backup:
 
@@ -471,13 +514,14 @@ For files of 64 MiB and larger, a run can refresh the link any number of times, 
 | `404` or `410`, and the version is no longer in the file's version list (purged by the site's retention policy) | Counted as `unavailable`. Health is unaffected. |
 | `404` or `410`, and the version is still listed | Error. The run is UNHEALTHY. Counted as `unavailable` once the answer repeats on 3 runs in a row spanning at least 24 hours |
 | Download delivers fewer or more bytes than listed | Fails with `DownloadIntegrityError` before anything is stored. The run is UNHEALTHY. |
+| The version list itself fails or is refused, for example with `423` | Error naming the file. Its current content is stored, and the next run lists its versions again. The run is UNHEALTHY. |
 | Version larger than 312.5 GiB | Counted as `unavailable` without being downloaded, and never retried. Health is unaffected. |
 
 Only the HTTP status of the response decides between error and `unavailable`. An error whose message text happens to contain "404" or "Not Found" is an ordinary failure. A `404` is not proof the version is gone: Microsoft Graph returns one during incidents, and the run listed the version moments earlier. Atlas therefore reads the version list once more for that file before counting a version as purged, which costs one extra request per file and only when a `404` or `410` occurs.
 
 A failed version stops the file's [watermark](/operations/delta-sync#file-version-capture-onedrive-and-sharepoint), so it is downloaded again, along with every newer version, by the next backup that picks up the file. Newer versions already stored deduplicate.
 
-The same holds when a run stores a file's content and then stops before capturing its versions: the library or the file fails, the version listing fails, or Ctrl+C ends the run. The cursor records the file as owing versions, and the next run that sees it captures them even though the content is already stored. A file whose versions were all captured costs no version request when its content deduplicates, for example on a `--full` run.
+The same holds when a run stores a file's content and then stops before capturing its versions: the library or the file fails, the version listing fails, or Ctrl+C ends the run. The cursor records the file as owing versions, and the next run that sees it captures them even though the content is already stored. A process that is killed saves no cursor. The next run then finds no record that the file's versions were read at its current eTag, and captures them too. A file whose versions were all read costs no version request when its content deduplicates, for example on a repeated `--full` run. The first `--full` run after an upgrade from 7.6.1 or earlier asks [once per file](/operations/delta-sync#upgrades-and-full).
 
 ### Files that change size
 

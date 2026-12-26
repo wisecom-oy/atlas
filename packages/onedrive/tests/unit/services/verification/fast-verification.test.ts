@@ -107,10 +107,23 @@ describe('drive verify fast mode (issue #1052)', () => {
     expect(result.failed_file_ids).toEqual(['present']);
   });
 
-  it('propagates a storage failure from the existence check instead of counting it as damage', async () => {
+  it('names one blob storage refuses to answer for as unreadable (issue #1215)', async () => {
+    const storage = fake_storage(['b']);
+    storage.exists.mockRejectedValueOnce(
+      Object.assign(new Error('AccessDenied'), { $metadata: { httpStatusCode: 403 } }),
+    );
+
+    const result = await verify([make_entry('a'), make_entry('b')], storage, true);
+
+    expect(result).toMatchObject({ total_checked: 2, passed: 1, failed_file_ids: ['a'] });
+    expect(result.failures).toEqual([{ id: 'a', reason: 'unreadable' }]);
+  });
+
+  it('propagates a storage failure when storage refuses everything', async () => {
     const storage = fake_storage([]);
     const denied = Object.assign(new Error('AccessDenied'), { $metadata: { httpStatusCode: 403 } });
     storage.exists.mockRejectedValue(denied);
+    storage.get.mockRejectedValue(denied);
 
     await expect(verify([make_entry('a')], storage, true)).rejects.toBe(denied);
   });

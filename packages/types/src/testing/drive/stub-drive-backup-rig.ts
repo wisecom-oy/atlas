@@ -34,6 +34,8 @@ export interface StubGraphDrive {
   /** Creates the file, or changes its content when it exists. */
   readonly put_file: (file_name: string) => void;
   readonly remove_file: (file_name: string) => void;
+  /** Brings a removed file back as it was, with its item id and eTag, as from the recycle bin. */
+  readonly recover_file: (file_name: string) => void;
   /**
    * Replaces the file's grants, with an empty list unsharing it. Delta re-presents the file with
    * its eTag unchanged, as Graph does for a sharing change.
@@ -59,6 +61,7 @@ export function stub_graph_drive(drive_id = 'drive-1'): StubGraphDrive {
   let sequence = 0;
   const live = new Map<string, StubLiveFile>();
   const removed = new Map<string, number>();
+  const recycle_bin = new Map<string, StubLiveFile>();
   const requested_links: (string | undefined)[] = [];
   const live_item = (file_name: string, file: StubLiveFile): StubDriveItem => ({
     item_id: `id-${file_name}`,
@@ -100,8 +103,16 @@ export function stub_graph_drive(drive_id = 'drive-1'): StubGraphDrive {
     permissions_of: (item_id) =>
       [...live].find(([file_name]) => `id-${file_name}` === item_id)?.[1].permissions,
     remove_file: (file_name): void => {
+      const file = live.get(file_name);
+      if (file) recycle_bin.set(file_name, file);
       live.delete(file_name);
       removed.set(file_name, ++sequence);
+    },
+    recover_file: (file_name): void => {
+      const file = recycle_bin.get(file_name);
+      if (!file) throw new Error(`stub drive has no removed file ${file_name} to recover`);
+      removed.delete(file_name);
+      live.set(file_name, { ...file, changed_at: ++sequence });
     },
     delta: (delta_link): StubDriveDelta => {
       requested_links.push(delta_link);

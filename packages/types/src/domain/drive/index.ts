@@ -11,3 +11,4 @@ export type {
   DrivePermissionGranteeType,
   DriveSharingLink,
 } from '@/domain/drive/permission';
+export type { DriveFolderRecord } from '@/domain/drive/folder-record';

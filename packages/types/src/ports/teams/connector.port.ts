@@ -1,4 +1,5 @@
 import type { TeamsFilesFolderRef, TeamsGraphResource } from '@/domain/teams/manifest';
+import type { AvailabilityProbeConnector } from '@/ports/shared/availability-probe.port';
 import type { ChannelRef, TeamRef } from '@/ports/teams/team-ref.port';
 
 /** A channel root message reported by a read. `deleted` roots carry only their `id`. */
@@ -51,7 +52,7 @@ export interface TeamsHostedContent {
  * as "read this channel in full": they restart from the first page of
  * {@link list_channel_messages_page}.
  */
-export interface TeamsConnector {
+export interface TeamsConnector extends AvailabilityProbeConnector<TeamRef> {
   /** Lists every team in the tenant. */
   list_teams(tenant_id: string): Promise<TeamsGraphResource[]>;
 

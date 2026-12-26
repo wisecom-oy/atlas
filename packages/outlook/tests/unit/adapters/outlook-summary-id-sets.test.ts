@@ -3,7 +3,11 @@ import type { Manifest, OutlookSnapshotSummary, TenantContext } from '@wisecom/a
 import { OwnerLeaseLostError } from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
-import { outlook_id_set_key } from '@/services/catalog/snapshot-id-sets';
+import {
+  outlook_id_set_key,
+  read_outlook_id_sets,
+  write_outlook_id_sets,
+} from '@/services/catalog/snapshot-id-sets';
 import { count_objects_by_snapshot } from '@/services/catalog/snapshot-object-count';
 import {
   load_snapshot_summaries,
@@ -65,6 +69,65 @@ async function saved(manifests: readonly Manifest[]) {
 function stored_summary(mem: ReturnType<typeof in_memory_tenant_context>): string {
   const key = outlook_summary_key(OWNER);
   return mem.ctx.decrypt(mem.raw(key)!, key).toString('utf-8');
+}
+
+/** One message, moved from the inbox to the archive while a run failed, as 7.6 recorded it. */
+const MOVED_CHAIN = [
+  moved_message_run('s1', 1, { inbox: 'i1', archive: 'a1' }, 'inbox'),
+  moved_message_run('s2', 2, { inbox: 'i1', archive: 'a2' }, 'archive'),
+  { ...moved_message_run('s3', 3, { inbox: 'i2', archive: 'a2' }), removed_object_ids: ['m'] },
+];
+
+function moved_message_run(
+  snapshot_id: string,
+  day: number,
+  delta_links: Record<string, string>,
+  folder_id?: string,
+): Manifest {
+  const manifest = run(snapshot_id, day, folder_id ? ['m'] : []);
+  return {
+    ...manifest,
+    delta_links,
+    folders: ['inbox', 'archive'].map((id) => ({
+      folder_id: id,
+      display_name: id,
+      folder_path: id,
+      total_item_count: 1,
+    })),
+    entries: manifest.entries.map((entry) => ({ ...entry, ...(folder_id && { folder_id }) })),
+  };
+}
+
+/** Rewrites the summary's counts and the ID-set objects as a release before #1156 left them. */
+async function store_as_before_1156(
+  mem: ReturnType<typeof in_memory_tenant_context>,
+  counts: Record<string, number>,
+): Promise<void> {
+  const stored = await load_snapshot_summaries(mem.ctx, OUTLOOK_SUMMARY_LAYOUT, OWNER);
+  const rows = stored!.summaries.map((row) => ({
+    ...row,
+    chain_object_count: counts[row.snapshot_id],
+  }));
+  await write_snapshot_summaries(mem.ctx, OUTLOOK_SUMMARY_LAYOUT, OWNER, rows, stored?.etag);
+  for (const { snapshot_id } of rows) {
+    const { placement: _placement, ...sets } = (await read_outlook_id_sets(
+      fresh_context(mem),
+      OWNER,
+      snapshot_id,
+    ))!;
+    await write_outlook_id_sets(fresh_context(mem), OWNER, snapshot_id, sets);
+  }
+}
+
+/** A second context over the same bucket that also lists the key of every object it reads. */
+function recording_context(mem: ReturnType<typeof in_memory_tenant_context>) {
+  const reads: string[] = [];
+  const get = async (key: string): Promise<Buffer> => {
+    reads.push(key);
+    return mem.ctx.storage.get(key);
+  };
+  const ctx: TenantContext = { ...mem.ctx, storage: { ...mem.ctx.storage, get } };
+  return { ctx, reads };
 }
 
 /** A second context over the same bucket, as a later run opens: it starts with no cached ID sets. */
@@ -167,6 +230,28 @@ describe('Outlook summary index without message IDs (#921)', () => {
 
     expect(counts_of(listing.summaries)).toEqual({ ...EXPECTED_COUNTS, s4: 5 });
     expect(mem.raw(outlook_id_set_key(OWNER, 's1'))).toBeDefined();
+  });
+
+  it('corrects the counts of a chain with a moved message on the first backup, reading it once', async () => {
+    const { mem, repo } = await saved(MOVED_CHAIN);
+    await store_as_before_1156(mem, { s1: 1, s2: 1, s3: 0 });
+    const { ctx: upgraded, reads } = recording_context(mem);
+
+    const before = await repo.list_snapshot_summaries(upgraded, OWNER);
+    const reads_of_listing = reads.filter((key) => key.startsWith('manifests/'));
+    await repo.save(upgraded, { ...run('s4', 4, []), unfinished_folder_ids: [] });
+    const after = await repo.list_snapshot_summaries(fresh_context(mem), OWNER);
+    const { ctx: next, reads: later_reads } = recording_context(mem);
+    await repo.save(next, { ...run('s5', 5, ['n']), unfinished_folder_ids: [] });
+
+    expect(counts_of(before.summaries)).toEqual({ s1: 1, s2: 1, s3: 0 });
+    expect(reads_of_listing).toEqual([]);
+    expect(counts_of(after.summaries)).toEqual({ s1: 1, s2: 1, s3: 1, s4: 1 });
+    for (const { snapshot_id } of MOVED_CHAIN) {
+      const key = outlook_manifest_key(OWNER, snapshot_id);
+      expect(reads.filter((read) => read === key)).toHaveLength(1);
+      expect(later_reads).not.toContain(key);
+    }
   });
 
   it('writes no ID set for a run that lost its owner lease', async () => {

@@ -50,7 +50,7 @@ export class OneDriveDeletionService implements OneDriveDeletionUseCase {
     const owner = { workload: 'onedrive', owner_id } as const;
     return run_owner_erasure(this._ports, tenant_id, owner, async (storage, lease) => {
       const staging_prefix = `onedrive/staging/${owner_id}/`;
-      const result = await erase_leased_owner_scopes(storage, lease, [
+      const result = await erase_leased_owner_scopes(storage, lease, owner, [
         `onedrive/manifests/${owner_id}/`,
         `onedrive/manifest-parts/${owner_id}/`,
         `onedrive/data/${owner_id}/`,

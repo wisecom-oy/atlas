@@ -1,5 +1,5 @@
-import { ArchiveDestinationError } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
-import type { ManifestEntry } from '@wisecom/atlas-types';
+import { read_decrypted_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
+import { UnreadableContentError, type ManifestEntry } from '@wisecom/atlas-types';
 import type { ArchiveFolderSlot, EntryResult } from '@/services/save/save-entry-writer';
 import { save_json_entry, save_mime_entry } from '@/services/save/save-entry-writer';
 import { verify_checksum } from '@/services/save/save-integrity-validator';
@@ -80,7 +80,10 @@ export interface ArchiveWritePass {
   readonly counters: FolderEntryCounters;
 }
 
-/** Processes all manifest entries in one folder, updating dashboard progress. */
+/**
+ * Processes all manifest entries in one folder, updating dashboard progress. A damaged message is
+ * recorded and left out; any other error propagates, and the caller publishes no archive.
+ */
 async function process_folder_entries(
   pass: ArchiveWritePass,
   slot: ArchiveFolderSlot,
@@ -112,11 +115,11 @@ async function process_folder_entries(
       integrity_fail += result.integrity_fail;
       append_all(counters.integrity_failures, result.integrity_failures);
     } catch (err) {
-      // A destination that is gone fails the run rather than every remaining message one at a
-      // time: each would be downloaded and decrypted only to be dropped (issue #344).
-      if (err instanceof ArchiveDestinationError) throw err;
-      const msg = err instanceof Error ? err.message : String(err);
-      counters.all_errors.push(`${entry.object_id}: ${msg}`);
+      // Only damaged content is this message's own problem. Storage that stopped answering or
+      // refused the read (issue #1209) and a destination that is gone (issue #344) would fail every
+      // remaining message too, so they end the run.
+      if (!(err instanceof UnreadableContentError)) throw err;
+      counters.all_errors.push(`${entry.object_id}: ${err.message}`);
       error_count++;
     }
 
@@ -162,8 +165,7 @@ async function process_single_entry(
     integrity_failures: [],
   };
 
-  const ciphertext = await ctx.storage.get(entry.storage_key);
-  const plaintext = ctx.decrypt(ciphertext, entry.storage_key);
+  const plaintext = await read_decrypted_content(ctx, entry.storage_key);
 
   if (!skip_integrity && entry.checksum) {
     if (!verify_checksum(plaintext, entry.checksum)) {

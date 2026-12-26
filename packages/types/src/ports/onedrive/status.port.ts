@@ -2,10 +2,24 @@ export interface OneDriveDriveStatus {
   readonly drive_id: string;
   readonly drive_name: string;
   readonly has_backup: boolean;
-  /** File changes the next backup would process. Folders are not counted, as backup skips them. */
+  /**
+   * File changes the next backup would process. Folders are not counted, as backup skips them. With
+   * `full_read_pending` it counts the files the drive holds now instead.
+   */
   readonly pending_changes: number;
   /** Files of this drive in the failed-item ledger, awaiting retry or permanently skipped. */
   readonly failed_items: number;
+  /**
+   * The saved sync link cannot be resumed, so status listed the drive in full, as the next backup
+   * does. Such a listing names no deletions, so the drive is not up to date. False without a saved
+   * link, which `has_backup` reports.
+   */
+  readonly full_read_pending?: boolean;
+  /**
+   * Graph rejected the saved sync link as expired. `full_read_pending` is then true as well; it is
+   * true on its own when the link was saved by an Atlas version that requested fewer fields.
+   */
+  readonly checkpoint_expired?: boolean;
   readonly is_up_to_date: boolean;
   /** `<ErrorClass>: <message>` when the delta peek failed; the drive then reports not up to date. */
   readonly peek_error?: string | undefined;

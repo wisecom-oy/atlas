@@ -105,6 +105,17 @@ A replica protects you only if deletions on the primary do not reach it.
 With retention on the replica, `atlas delete` on the primary no longer removes that data everywhere. Plan erasure requests with the replica's retention in mind.
 :::
 
+## Pruning a replica
+
+A replica that ignores deletes keeps the content `prune` removed from the primary. To remove it there with your own job, ask the SDK which objects the replica's snapshots still reference:
+
+```ts
+const answer = await replica.outlook.findReferencedContent(mailboxObjectId, { candidates });
+if (answer.status === 'complete') await deleteFromReplica(answer.unreferenced);
+```
+
+The call works with the read-only credentials above and holds for every workload. Only your delete step needs write access. Run it after a copy has finished and while nothing else writes to the replica, and delete nothing when the status is `unknown`. See [Finding referenced content](/reference/sdk#finding-referenced-content) for the rules.
+
 ## Key rotation and replicas
 
 All copies share the passphrase and the tenant data key. `atlas keys rewrap` writes a new `_meta/dek.enc` on the primary. Provider replication carries it to the replica as a new version, and a copy tool carries it on its next run.

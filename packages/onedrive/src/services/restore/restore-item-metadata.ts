@@ -1,14 +1,16 @@
 import { is_active_run_cancelled } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
+import type { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import type {
   OneDriveConnector,
   OneDriveManifestEntry,
   OperationControlOptions,
 } from '@wisecom/atlas-types';
+import { folder_creator_noting_accepted } from '@wisecom/atlas-drive/restore/folder-path';
 import {
   restore_item_metadata_entry,
   type ItemSharingRestoreDeps,
 } from '@wisecom/atlas-drive/restore/item-sharing-restore';
-import { rethrow_if_restore_run_refusal } from '@wisecom/atlas-drive/restore/restore-run-refusal';
+import { restore_write_failure } from '@wisecom/atlas-drive/restore/restore-run-refusal';
 import type { RoutedDrive } from '@/services/restore/drive-router';
 import { ensure_onedrive_folder_path } from '@/services/restore/restore-folder-path';
 
@@ -18,6 +20,8 @@ export interface ItemMetadataRestoreTarget {
   readonly target_owner: string;
   readonly restore_root: string;
   readonly folder_ids: Map<string, string>;
+  /** Tells a refused folder from a missing write grant (issue #1161). */
+  readonly refusals: RestoreWriteRefusals;
   readonly resolve_target_drive: (entry: OneDriveManifestEntry) => RoutedDrive;
 }
 
@@ -48,7 +52,7 @@ export async function restore_onedrive_item_metadata(
         restore_root: target.restore_root,
         ensure_folder: (path) =>
           ensure_onedrive_folder_path(
-            connector,
+            folder_creator_noting_accepted(connector, target.refusals),
             {
               tenant_id: target.tenant_id,
               owner_id: target.target_owner,
@@ -60,8 +64,10 @@ export async function restore_onedrive_item_metadata(
       });
     } catch (err) {
       if (is_active_run_cancelled()) return { errors, interrupted: true };
-      rethrow_if_restore_run_refusal('onedrive', err);
-      errors.push(`${entry.file_name}: ${err instanceof Error ? err.message : String(err)}`);
+      const failure = restore_write_failure('onedrive', target.refusals, 'folder', err);
+      errors.push(
+        `${entry.file_name}: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
     }
   }
   return { errors, interrupted: false };

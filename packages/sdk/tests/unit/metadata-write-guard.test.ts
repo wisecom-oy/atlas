@@ -37,6 +37,10 @@ const RAW_PUT_ALLOWLIST: Record<string, string> = {
   // only ever written under a condition and read back for its holder id.
   'core/src/services/lease/owner-lease-record.ts':
     'owner lease, unencrypted, create-only and compare-and-swap',
+  // Plain JSON by design too: an erasure needs no tenant key, and the snapshot ids in it already
+  // stand in the manifest keys. A damaged record makes the next backup read in full.
+  'core/src/services/shared/snapshot-manifests/owner-erasure-record.ts':
+    'owner erasure record, unencrypted',
   // A throwaway plaintext object the conditional-write probe writes to see whether the conditions
   // are enforced, then removes. `storage-check` and the guard before each first conditional write
   // run it.

@@ -20,44 +20,33 @@ export interface DriveChainEntry<Entry> {
 }
 
 /**
- * Reduces a newest-first chain to the newest state of every file.
+ * Reduces a chain, added newest first, to the newest state of every file, holding no manifest
+ * longer than it takes to add it.
  *
  * A file keeps the first entry seen, which is its newest version. Tombstones are entries like any
  * other: a file whose newest entry is a deletion stays in the result carrying `change_type:
  * 'deleted'`, so the existing restore and export filters skip it instead of resurrecting a file the
  * user removed. Callers that need only the entries map over `.entry`.
  */
+export class DriveSnapshotFold<Entry extends { readonly file_id: string }> {
+  readonly entries: DriveChainEntry<Entry>[] = [];
+  private readonly _seen = new Set<string>();
+
+  /** Adds the next manifest of the chain: the target first, then each older one. */
+  add({ snapshot_id, entries }: ChainFoldManifest<Entry>): void {
+    for (const entry of entries) {
+      if (this._seen.has(entry.file_id)) continue;
+      this._seen.add(entry.file_id);
+      this.entries.push({ snapshot_id, entry });
+    }
+  }
+}
+
+/** Folds a whole newest-first chain at once; see {@link DriveSnapshotFold}. */
 export function fold_drive_snapshot_chain<Entry extends { readonly file_id: string }>(
   manifests: readonly ChainFoldManifest<Entry>[],
 ): DriveChainEntry<Entry>[] {
-  const seen = new Set<string>();
-  const folded: DriveChainEntry<Entry>[] = [];
-
-  for (const manifest of manifests) {
-    for (const entry of manifest.entries) {
-      if (seen.has(entry.file_id)) continue;
-      seen.add(entry.file_id);
-      folded.push({ snapshot_id: manifest.snapshot_id, entry });
-    }
-  }
-
-  return folded;
-}
-
-/**
- * Selects the target manifest and every older one for the same scope, newest-first.
- *
- * `created_at` ties are broken by keeping the target first, so a chain never depends on the order
- * the storage listing happened to return.
- */
-export function select_drive_manifest_chain<
-  Manifest extends { readonly snapshot_id: string; readonly created_at: Date },
->(all: readonly Manifest[], target: Manifest): Manifest[] {
-  const cutoff = target.created_at.getTime();
-  const older = all.filter(
-    (candidate) =>
-      candidate.snapshot_id !== target.snapshot_id && candidate.created_at.getTime() <= cutoff,
-  );
-  older.sort((a, b) => b.created_at.getTime() - a.created_at.getTime());
-  return [target, ...older];
+  const fold = new DriveSnapshotFold<Entry>();
+  for (const manifest of manifests) fold.add(manifest);
+  return fold.entries;
 }

@@ -40,17 +40,18 @@ function open_chunk_source(stream: NodeJS.ReadableStream): ChunkSource {
 
 /**
  * Drains a readable stream into a buffer with a wall-clock timeout, rejecting with
- * `TransferTimeoutError` when it runs out.
+ * `TransferTimeoutError` when it runs out, or with the signal's reason when `abort_signal` fires.
  *
- * On timeout the stream is released (destroyed, or cancelled for a web stream) so its socket is
- * freed. The timer is cleared in `finally`, so a drain that ends, fails or times out leaves nothing
- * armed. The SharePoint copy this replaced cleared it only on a clean end: a stream that errored
- * kept the timer, the event loop and the buffered chunks alive for the whole drain budget, then
- * destroyed a stream that had already failed (issue #676).
+ * Either way the stream is released (destroyed, or cancelled for a web stream) so its socket is
+ * freed. The timer and the listener are removed in `finally`, so a drain that ends, fails, times
+ * out or is cancelled leaves nothing armed. The SharePoint copy this replaced cleared its timer only
+ * on a clean end: a stream that errored kept the timer, the event loop and the buffered chunks alive
+ * for the whole drain budget, then destroyed a stream that had already failed (issue #676).
  */
 export async function stream_to_buffer(
   stream: NodeJS.ReadableStream,
   timeout_ms: number,
+  abort_signal?: AbortSignal,
 ): Promise<Buffer> {
   const source = open_chunk_source(stream);
   const chunks: Uint8Array[] = [];
@@ -59,19 +60,24 @@ export async function stream_to_buffer(
       chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
     }
   };
-  let timer: NodeJS.Timeout | undefined;
+  const { promise: given_up, reject } = Promise.withResolvers<never>();
+  // Rejected before the release, which settles the pending read as if the stream had ended.
+  const give_up = (reason: unknown): void => {
+    reject(reason);
+    source.release();
+  };
+  const cancel = (): void => give_up(abort_signal?.reason);
+  const timer = setTimeout(
+    () => give_up(new TransferTimeoutError('Graph content stream timed out')),
+    timeout_ms,
+  );
+  abort_signal?.addEventListener('abort', cancel, { once: true });
+  if (abort_signal?.aborted === true) cancel();
   try {
-    await Promise.race([
-      read_stream(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          source.release();
-          reject(new TransferTimeoutError('Graph content stream timed out'));
-        }, timeout_ms);
-      }),
-    ]);
+    await Promise.race([given_up, read_stream()]);
   } finally {
     clearTimeout(timer);
+    abort_signal?.removeEventListener('abort', cancel);
   }
   return Buffer.concat(chunks);
 }

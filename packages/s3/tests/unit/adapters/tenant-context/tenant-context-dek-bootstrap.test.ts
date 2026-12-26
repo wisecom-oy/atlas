@@ -35,6 +35,7 @@ function make_racing_s3(force_missing_heads: number) {
     const key = cmd.input.Key ?? '';
 
     if (name === 'HeadBucketCommand') return {};
+    if (name === 'ListObjectsV2Command') return { Contents: [] };
     if (name === 'HeadObjectCommand') {
       if (++head_count <= force_missing_heads || !objects.has(key)) throw not_found();
       return {};

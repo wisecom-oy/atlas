@@ -1,4 +1,9 @@
-import type { AttachmentEntry, MailboxPurpose, Manifest } from '@/domain/outlook/manifest';
+import type {
+  AttachmentEntry,
+  MailboxPurpose,
+  Manifest,
+  ManifestEntry,
+} from '@/domain/outlook/manifest';
 import type { OutlookSnapshotSummary } from '@/domain/shared/snapshot-summary';
 
 export interface MailboxSummary {
@@ -44,6 +49,15 @@ export interface CatalogUseCase {
   list_snapshots(tenant_id: string, owner_id: string): Promise<Manifest[]>;
   /** Lists a mailbox's snapshots from its summary index, newest first, without their entries. */
   list_snapshot_summaries(tenant_id: string, owner_id: string): Promise<OutlookSnapshotListing[]>;
+  /**
+   * Yields the messages a snapshot holds, `page_size` at a time: the newest entry of each, merged
+   * from the snapshot and every older one, as restore and save select them.
+   */
+  list_snapshot_items(
+    tenant_id: string,
+    snapshot_id: string,
+    page_size: number,
+  ): AsyncGenerator<ManifestEntry[]>;
   get_snapshot_detail(tenant_id: string, snapshot_id: string): Promise<Manifest | undefined>;
   read_message(
     tenant_id: string,

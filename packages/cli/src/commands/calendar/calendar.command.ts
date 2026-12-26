@@ -28,7 +28,7 @@ import {
 } from '@/commands/calendar/status.handlers';
 import {
   collect_repeated_value,
-  with_object_lock,
+  with_backup_object_lock,
   with_output,
   with_overwrite_yes,
   with_required_snapshot,
@@ -87,7 +87,7 @@ function register_calendar_backup(group: Command, get_container: ContainerFactor
     .description('Back up changed calendar events for one mailbox')
     .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION)
     .option('--full', 'force full crawl ignoring saved delta state');
-  with_object_lock(command, 'lock the backup data this run writes for N days');
+  with_backup_object_lock(command, 'lock the backup data this run writes for N days');
   with_tenant(command).action((options: CalendarBackupCommandOptions) =>
     execute_calendar_backup(get_container(), options),
   );

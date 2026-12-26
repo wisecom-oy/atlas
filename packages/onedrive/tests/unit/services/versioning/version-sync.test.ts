@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { OneDriveConnector, OneDriveDeltaItem, TenantContext } from '@wisecom/atlas-types';
 import { stub_drive_version_download } from '@wisecom/atlas-types/testing/drive/stub-drive-version-download';
 import { stub_tenant_create_content_hmac } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-create-content-hmac';
@@ -83,8 +84,12 @@ describe('sync_file_versions', () => {
       download_file_version: vi.fn().mockImplementation(stub_drive_version_download('content')),
     });
 
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
     const result = await sync_file_versions(scope(), item, {});
 
+    // Issue #1145: a run log carries no file names.
+    expect(info.mock.calls).toEqual([['Stored 2 historical version(s) of a file']]);
+    info.mockRestore();
     expect(result.new_versions_stored).toBe(2);
     expect(result.versions_deduplicated).toBe(0);
     expect(result.versions_unavailable).toBe(0);

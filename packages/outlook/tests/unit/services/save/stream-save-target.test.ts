@@ -123,7 +123,11 @@ describe('outlook save to a stream target', () => {
   it('destroys the stream when the run fails, so a short archive is never a success', async () => {
     const sink = new PassThrough();
     const ctx = {
-      storage: { get: vi.fn().mockRejectedValue(new Error('storage unavailable')) },
+      storage: {
+        get: vi
+          .fn()
+          .mockRejectedValue(Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' })),
+      },
       decrypt: vi.fn(),
       destroy: vi.fn(),
     } as unknown as TenantContext;

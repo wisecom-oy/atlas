@@ -11,7 +11,7 @@ export interface GraphDeltaDriveItem {
   fileSystemInfo?: GraphFileSystemInfo;
   createdBy?: GraphIdentitySet;
   lastModifiedBy?: GraphIdentitySet;
-  parentReference?: { path?: string };
+  parentReference?: { id?: string; path?: string };
   file?: Record<string, unknown>;
   folder?: Record<string, unknown>;
   package?: { type?: string };

@@ -9,6 +9,10 @@ import {
   type TeamsRootFetchResult,
   type TeamsThread,
 } from '@wisecom/atlas-types';
+import {
+  attribute_item_refusal,
+  is_item_unavailable,
+} from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
@@ -74,7 +78,8 @@ export function drop_unlisted_root_tracking(
  * (an exhausted retry budget): recording it would spend a ledger attempt on every root left in the
  * channel (issue #881). A failure during an interrupt is reported as `interrupted`, not as a root
  * failure. A 404 is a miss; any other failure, a 400 included, spends one of the root's retry
- * attempts (issue #896).
+ * attempts (issue #896). A 403 on this root alone counts the same way: the channel's page was just
+ * read with the same permission. A budget spent on this root alone leaves its attempts (#1161).
  */
 async function apply_task(
   scope: BackupRunScope,
@@ -88,12 +93,17 @@ async function apply_task(
     if (fetched.status === 'not_found') return not_found_outcome(scope, task, previous);
     const thread = await apply_one_root(scope, channel_id, fetched.change, previous, warnings);
     return { kind: 'applied', thread };
-  } catch (err) {
-    throw_if_storage_full(err);
+  } catch (caught) {
+    throw_if_storage_full(caught);
+    const err = await attribute_item_refusal(caught);
     if (err instanceof AuthError || is_graph_outage(err)) throw err;
     if (scope.should_interrupt()) return { kind: 'interrupted' };
     if (err instanceof RootRefusal && err.status === 404) return { kind: 'missing' };
-    return { kind: 'failed', message: error_message(err) };
+    return {
+      kind: 'failed',
+      message: error_message(err),
+      consumes_attempt: !is_item_unavailable(err),
+    };
   }
 }
 

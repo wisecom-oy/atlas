@@ -1,4 +1,8 @@
-import type { HeldOwnerLease, SnapshotSummary } from '@wisecom/atlas-types';
+import type {
+  HeldOwnerLease,
+  ReadableSnapshotSummaries,
+  SnapshotSummary,
+} from '@wisecom/atlas-types';
 import { UnreadableContentError, UnreadableObjectsError } from '@wisecom/atlas-types';
 import {
   baseline_chain_keys,
@@ -8,6 +12,7 @@ import type {
   PrunableManifest,
   SnapshotPruneTarget,
 } from '@/services/retention/snapshot-prune-target';
+import { SnapshotChainCheck } from '@/services/shared/snapshot-manifests/snapshot-chain-check';
 
 /** A baseline folded in memory, and whether storage already holds exactly it. */
 export interface FoldedBaseline<M> {
@@ -22,14 +27,26 @@ export interface FoldedBaseline<M> {
  * Every link must read: a missing or damaged one may hold the newest state of an item, or the
  * removal that hides it, and folding without it would change what the kept snapshot restores. The
  * prune is refused with each such key named, before anything is written.
+ *
+ * A snapshot that was already gone does not stop the prune: the baseline goes on naming it, so its
+ * restore is refused as before (issue #1217).
  */
 export async function fold_baselines<M extends PrunableManifest>(
   target: SnapshotPruneTarget<M>,
   plan: SnapshotPrunePlan<SnapshotSummary>,
+  listing: ReadableSnapshotSummaries<SnapshotSummary>,
 ): Promise<FoldedBaseline<M>[]> {
   const folded: FoldedBaseline<M>[] = [];
   for (const baseline of plan.baselines) {
-    folded.push(await fold_baseline(target, baseline_chain_keys(plan, baseline)));
+    const check = new SnapshotChainCheck(listing);
+    const { stored, baseline: contents } = await fold_baseline(
+      target,
+      baseline_chain_keys(plan, baseline),
+      check,
+    );
+    const linked = with_baseline_link(contents, check, plan);
+    const already_stored = target.baseline_matches(stored, linked) && same_link(stored, linked);
+    folded.push({ baseline: linked, already_stored });
   }
   return folded;
 }
@@ -53,17 +70,40 @@ export async function commit_baselines<M extends PrunableManifest>(
 async function fold_baseline<M extends PrunableManifest>(
   target: SnapshotPruneTarget<M>,
   chain_keys: readonly string[],
-): Promise<FoldedBaseline<M>> {
+  check: SnapshotChainCheck,
+): Promise<{ readonly stored: M; readonly baseline: M }> {
   const fold = target.start_fold();
   let stored: M | undefined;
   for (const key of chain_keys) {
     const manifest = await read_chain_link(target, key);
     stored ??= manifest;
     fold.add(manifest);
+    check.add(manifest);
   }
   if (stored === undefined) throw new Error('A baseline chain always holds the baseline');
-  const baseline = fold.result();
-  return { baseline, already_stored: target.baseline_matches(stored, baseline) };
+  return { stored, baseline: fold.result() };
+}
+
+/** The baseline with the links that hold once the pruned snapshots are gone. */
+function with_baseline_link<M extends PrunableManifest>(
+  baseline: M,
+  check: SnapshotChainCheck,
+  { kept, baselines, pruned }: SnapshotPrunePlan<SnapshotSummary>,
+): M {
+  const { builds_on: _parent, replaced_snapshot_ids: _replaced, ...unlinked } = baseline;
+  const linked_ids = kept
+    .filter((row) => !baselines.includes(row))
+    .flatMap(({ builds_on }) => builds_on ?? []);
+  const link = check.baseline_link(new Set(pruned.map((row) => row.snapshot_id)), linked_ids);
+  // The rest of a manifest without its optional link fields is still that manifest.
+  return { ...unlinked, ...link } as M;
+}
+
+function same_link(stored: PrunableManifest, folded: PrunableManifest): boolean {
+  return (
+    stored.builds_on === folded.builds_on &&
+    JSON.stringify(stored.replaced_snapshot_ids) === JSON.stringify(folded.replaced_snapshot_ids)
+  );
 }
 
 async function read_chain_link<M extends PrunableManifest>(

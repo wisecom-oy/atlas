@@ -12,7 +12,7 @@ export interface CalendarStatus {
   readonly pending_removed: number;
   /**
    * True when the peek stopped at its page cap before the end of the delta, so `pending_new` and
-   * `pending_removed` are a lower bound.
+   * `pending_removed` are a lower bound and the calendar is not up to date.
    */
   readonly pending_capped: boolean;
   /**
@@ -29,7 +29,10 @@ export interface CalendarStatusResult {
   readonly owner_id: string;
   readonly last_backup_at: Date | undefined;
   readonly last_snapshot_id: string | undefined;
-  /** Calendars a backup would read. Read-only calendars other than the default are not counted. */
+  /**
+   * Calendars a backup would read. A read-only calendar is counted only when it is the default or
+   * the latest snapshot holds it.
+   */
   readonly total_calendars: number;
   readonly calendars: CalendarStatus[];
   readonly is_up_to_date: boolean;

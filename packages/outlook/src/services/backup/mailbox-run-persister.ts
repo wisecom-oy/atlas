@@ -7,21 +7,26 @@ import type {
   Snapshot,
   TenantContext,
 } from '@wisecom/atlas-types';
+import { open_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
 import {
   mark_snapshot_completed,
   resolve_saved_delta_links,
   resolve_sync_mode,
 } from '@/services/backup/snapshot-manifest-builder';
-import { resumable_delta_links } from '@/services/shared/resumable-delta-links';
+import { resume_since_erasure } from '@/services/shared/resumable-delta-links';
 
 export interface MailboxResumeState {
   /** The head manifest, for the stale-delta safeguard and the quiet-run decision. */
   readonly previous: Manifest | undefined;
   readonly saved_links: Record<string, string>;
   readonly previous_entry_count: number;
+  /** Full reads of earlier runs still to be compared with the chain, as the cursor holds them. */
+  readonly uncompared_full_reads: Readonly<Record<string, string>>;
   readonly mode: BackupSyncMode;
   /** Manifests newer than `previous` that could not be read, reported with the run. */
   readonly unreadable_keys: string[];
+  /** Whether an erasure covers the newest manifest; absent when a full run did not look. */
+  readonly starts_over?: boolean | undefined;
 }
 
 /**
@@ -39,34 +44,54 @@ export interface MailboxResumeState {
  * The cursor's links are resumed only while the cursor names the head as its snapshot. A cursor
  * left behind by a deleted or quarantined snapshot, or by `delete -m`, would skip every change that
  * snapshot recorded, so the run reads every folder in full instead (issues #703, #704).
+ * A head or cursor from before an erasure of the mailbox supplies no links either (issue #1154),
+ * and nor does a chain with missing snapshots, which only a full read makes up for (issue #1217).
  */
 export async function resolve_resume_state(
   deps: MailboxRunPersistence,
   ctx: TenantContext,
+  lease: HeldOwnerLease,
   owner_id: string,
   force_full: boolean,
+  missing_snapshot_ids: readonly string[] = [],
 ): Promise<MailboxResumeState> {
-  if (force_full) {
-    return {
-      previous: undefined,
-      saved_links: {},
-      previous_entry_count: 0,
-      mode: resolve_sync_mode(true, {}),
-      unreadable_keys: [],
-    };
-  }
+  if (force_full) return full_read_state(true, []);
 
   const latest = await deps.manifests.find_latest_readable(ctx, owner_id);
-  const previous = latest.manifest;
   const cursor = await deps.cursors.load(ctx, owner_id);
-  const saved_links = resumable_delta_links(cursor, previous, resolve_saved_delta_links);
+  const erasure = await open_owner_erasure(ctx.storage, { workload: 'outlook', owner_id }, lease);
+  const { previous, saved_links, starts_over } = resume_since_erasure(
+    erasure,
+    latest,
+    cursor,
+    resolve_saved_delta_links,
+  );
+  if (missing_snapshot_ids.length > 0 && !starts_over) {
+    return { ...full_read_state(false, latest.unreadable_keys), starts_over };
+  }
 
   return {
     previous,
     saved_links,
     previous_entry_count: previous?.total_objects ?? 0,
+    // Without a link to resume, every folder is read in full again.
+    uncompared_full_reads:
+      (Object.keys(saved_links).length > 0 && cursor?.uncompared_full_reads) || {},
     mode: resolve_sync_mode(false, saved_links),
     unreadable_keys: latest.unreadable_keys,
+    starts_over,
+  };
+}
+
+/** The state of a run that reads every folder in full and compares itself with no head. */
+function full_read_state(force_full: boolean, unreadable_keys: string[]): MailboxResumeState {
+  return {
+    previous: undefined,
+    saved_links: {},
+    previous_entry_count: 0,
+    uncompared_full_reads: {},
+    mode: resolve_sync_mode(force_full, {}),
+    unreadable_keys,
   };
 }
 
@@ -81,6 +106,8 @@ export interface MailboxRunCommit {
   readonly snapshot: Snapshot;
   readonly previous: Manifest | undefined;
   readonly object_count: number;
+  /** Full reads the next run still has to compare with the chain. */
+  readonly uncompared_full_reads: Readonly<Record<string, string>>;
 }
 
 export interface MailboxRunOutcome {
@@ -124,7 +151,7 @@ export async function persist_mailbox_run(
   lease: HeldOwnerLease,
   commit: MailboxRunCommit,
 ): Promise<MailboxRunOutcome> {
-  const { manifest, snapshot, previous, object_count } = commit;
+  const { manifest, snapshot, previous, object_count, uncompared_full_reads } = commit;
   const wrote_snapshot = run_writes_snapshot(manifest, previous);
   if (wrote_snapshot) {
     lease.assert_held();
@@ -140,6 +167,7 @@ export async function persist_mailbox_run(
     delta_links: manifest.delta_links,
     updated_at: new Date().toISOString(),
     snapshot_id: head_snapshot_id,
+    ...(Object.keys(uncompared_full_reads).length > 0 && { uncompared_full_reads }),
   });
 
   return {

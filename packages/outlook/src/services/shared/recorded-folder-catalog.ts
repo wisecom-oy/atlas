@@ -5,19 +5,19 @@
  * the manifests fall short, as those written before folders were recorded do.
  */
 import { MailboxNotLicensedError, NotFoundError } from '@wisecom/atlas-types';
-import type { MailboxConnector, MailFolder, Manifest, ManifestEntry } from '@wisecom/atlas-types';
+import type { MailboxConnector, MailFolder, ManifestEntry } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { folder_listing_for } from '@/services/restore/recoverable-items-filter';
 import { select_folders, type SelectableFolder } from '@/services/shared/folder-selector';
 import { owner_mailbox_ref } from '@/services/shared/owner-mailbox-ref';
 
-/** The source mailbox, and the manifests whose recorded folders name its folders. */
+/** The source mailbox, and the folders its manifests recorded. */
 export interface SourceFolders {
   readonly connector: MailboxConnector;
   readonly tenant_id: string;
   readonly owner_id: string;
-  /** The first manifest that records a folder names it, so pass the most relevant first. */
-  readonly manifests: readonly Manifest[];
+  /** The first record of a folder names it, so pass the most relevant first. */
+  readonly recorded_folders: readonly MailFolder[];
 }
 
 /** Recorded folders by `folder_id`. */
@@ -33,7 +33,7 @@ export async function resolve_folder_paths(
   source: SourceFolders,
   entries: readonly ManifestEntry[],
 ): Promise<Map<string, string>> {
-  const catalog = collect_recorded_folders(source.manifests);
+  const catalog = catalog_folders(source.recorded_folders);
   const unrecorded = count_unrecorded_folders(catalog, entries);
   if (unrecorded > 0) {
     add_live_folders(catalog, await list_folders_for_unrecorded(source, entries, unrecorded));
@@ -53,7 +53,7 @@ export async function list_selectable_folders(
   entries: readonly ManifestEntry[],
   selector: string,
 ): Promise<SelectableFolder[]> {
-  const catalog = collect_recorded_folders(source.manifests);
+  const catalog = catalog_folders(source.recorded_folders);
   const unrecorded = count_unrecorded_folders(catalog, entries);
   if (unrecorded > 0) {
     add_live_folders(catalog, await list_folders_for_unrecorded(source, entries, unrecorded));
@@ -63,13 +63,11 @@ export async function list_selectable_folders(
   return [...catalog.values()];
 }
 
-/** Collects each folder the manifests record, the first manifest naming a folder winning. */
-function collect_recorded_folders(manifests: readonly Manifest[]): FolderCatalog {
+/** Indexes the recorded folders by ID, the first record of a folder winning. */
+function catalog_folders(recorded_folders: readonly MailFolder[]): FolderCatalog {
   const catalog: FolderCatalog = new Map();
-  for (const manifest of manifests) {
-    for (const folder of manifest.folders ?? []) {
-      if (!catalog.has(folder.folder_id)) catalog.set(folder.folder_id, to_selectable(folder));
-    }
+  for (const folder of recorded_folders) {
+    if (!catalog.has(folder.folder_id)) catalog.set(folder.folder_id, to_selectable(folder));
   }
   return catalog;
 }

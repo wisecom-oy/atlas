@@ -35,7 +35,7 @@ const DAMAGE = {
 };
 
 describe.each(Object.entries(DAMAGE))('a --full rebuild of a %s shard (#708)', (_kind, damage) => {
-  it('reports identical rebuilt content as repaired in place, not as no changes', async () => {
+  it('reports identical rebuilt content as repaired in place, beside the snapshot', async () => {
     const env = await backed_up_env();
     const key = await latest_shard_key(env);
     damage(env, key);
@@ -43,7 +43,7 @@ describe.each(Object.entries(DAMAGE))('a --full rebuild of a %s shard (#708)', (
     const result = await env.service.backup_team(TENANT, TEAM, { force_full: true });
 
     expect(result.summary.healthy).toBe(true);
-    expect(result.snapshot).toBeUndefined();
+    expect(result.snapshot).toBeDefined();
     expect(result.summary.repaired_shard_keys).toEqual([key]);
     expect(await latest_shard_key(env)).toBe(key);
   });

@@ -23,6 +23,7 @@ import {
 const SITE = 'contoso.sharepoint.com,site-guid,web-guid';
 
 type PurgeStorage = DeletionStorage & {
+  put: ReturnType<typeof vi.fn>;
   abort_incomplete_uploads: ReturnType<typeof vi.fn>;
 };
 
@@ -32,6 +33,7 @@ function make_storage(): PurgeStorage {
     delete_version: vi.fn().mockResolvedValue(undefined),
     list: vi.fn().mockResolvedValue([]),
     list_versions: vi.fn().mockResolvedValue([]),
+    put: vi.fn().mockResolvedValue(undefined),
     abort_incomplete_uploads: vi.fn().mockResolvedValue(0),
   };
 }
@@ -78,9 +80,10 @@ describe('workload deletion', () => {
 
   describe('SharePointDeletionService', () => {
     it('erases versions rather than hiding them behind a delete marker', async () => {
-      vi.mocked(storage.list_versions).mockResolvedValueOnce([
-        { key: `sharepoint/data/${SITE}/blob`, version_id: 'v1', is_delete_marker: false },
-      ]);
+      const key = `sharepoint/data/${SITE}/blob`;
+      vi.mocked(storage.list_versions).mockImplementation(async (prefix) =>
+        key.startsWith(prefix) ? [{ key, version_id: 'v1', is_delete_marker: false }] : [],
+      );
 
       const result = await sharepoint.delete_site_data('t', SITE);
 

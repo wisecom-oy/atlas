@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { describe, it, expect, vi } from 'vitest';
 import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
 import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
@@ -25,6 +26,16 @@ function make_entry(file_id: string): DriveManifestEntry {
     backup_at: '2026-03-02T00:00:00.000Z',
     change_type: 'created',
   };
+}
+
+/** A body that sends part of the object and then loses its connection. */
+function broken_stream(stored: Buffer): Readable {
+  return Readable.from(
+    (async function* (): AsyncGenerator<Buffer> {
+      yield stored.subarray(0, 30);
+      throw Object.assign(new Error('aborted'), { code: 'ECONNRESET' });
+    })(),
+  );
 }
 
 function verify(entries: DriveManifestEntry[], storage: Record<string, unknown>) {
@@ -89,5 +100,31 @@ describe('drive verify separates damage from storage failures (issue #439)', () 
     await expect(
       verify([make_entry('a')], { get_stream: vi.fn().mockRejectedValue(reset) }),
     ).rejects.toBe(reset);
+  });
+
+  it('names the one blob storage refuses and checks the rest (issue #1215)', async () => {
+    const denied = Object.assign(new Error('AccessDenied'), { $metadata: { httpStatusCode: 403 } });
+
+    const result = await verify(['refused', 'a', 'b'].map(make_entry), {
+      get: async () => Buffer.from('wrapped key'),
+      get_stream: async (key: string) => {
+        if (key.endsWith('/refused')) throw denied;
+        return store.stream(store.encrypt(CONTENT));
+      },
+    });
+
+    expect(result).toMatchObject({ total_checked: 3, passed: 2, failed_file_ids: ['refused'] });
+    expect(result.failures).toEqual([{ id: 'refused', reason: 'unreadable' }]);
+  });
+
+  it('reads a blob again when its stream breaks off once (issue #1215)', async () => {
+    const get_stream = vi
+      .fn(async () => store.stream(store.encrypt(CONTENT)))
+      .mockImplementationOnce(async () => broken_stream(store.encrypt(CONTENT)));
+
+    const result = await verify([make_entry('a')], { get_stream });
+
+    expect(result).toMatchObject({ passed: 1, failures: [] });
+    expect(get_stream).toHaveBeenCalledTimes(2);
   });
 });

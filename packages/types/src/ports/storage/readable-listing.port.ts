@@ -19,6 +19,11 @@ export interface ReadableManifestListing<T> {
 export interface LatestReadableManifest<T> {
   readonly manifest: T | undefined;
   readonly unreadable_keys: string[];
+  /**
+   * Snapshots that newer ones build on and whose manifests are gone, newest gap first. A run must
+   * not build on such a chain. Absent when none is missing (issue #1217).
+   */
+  readonly missing_snapshot_ids?: string[] | undefined;
 }
 
 /**

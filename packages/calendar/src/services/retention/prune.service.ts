@@ -1,12 +1,10 @@
 import { inject, injectable } from 'inversify';
 import type {
   CalendarManifestRepository,
-  CalendarSnapshotManifest,
   OwnerLeasePort,
   SnapshotPruneOptions,
   SnapshotPruneResult,
   SnapshotPruneUseCase,
-  TenantContext,
   TenantContextFactory,
 } from '@wisecom/atlas-types';
 import {
@@ -14,17 +12,8 @@ import {
   OWNER_LEASE_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import type { PrunableSnapshot } from '@wisecom/atlas-core/services/retention/complete-snapshot-prune-target';
-import {
-  full_snapshot_prune_target,
-  prune_full_snapshot_mailbox,
-} from '@wisecom/atlas-core/services/retention/full-snapshot-prune-target';
-import type { SnapshotPruneTarget } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
-import {
-  calendar_data_prefix,
-  calendar_manifest_prefix,
-  calendar_attachment_prefix,
-} from '@/services/shared/storage-keys';
+import { prune_full_snapshot_mailbox } from '@wisecom/atlas-core/services/retention/full-snapshot-prune-target';
+import { calendar_prune_target } from '@/services/retention/prune-target';
 
 /**
  * Removes a mailbox's calendar snapshots older than a cut-off, and the event and attachment objects
@@ -54,26 +43,7 @@ export class CalendarSnapshotPruneService implements SnapshotPruneUseCase {
       tenant_id,
       mailbox_id,
       options,
-      (ctx, mailbox) => this.prune_target(ctx, mailbox),
+      (ctx, mailbox) => calendar_prune_target(ctx, this._manifests, mailbox),
     );
-  }
-
-  private prune_target(
-    ctx: TenantContext,
-    mailbox: string,
-  ): SnapshotPruneTarget<PrunableSnapshot<CalendarSnapshotManifest>> {
-    return full_snapshot_prune_target({
-      label: 'Calendar',
-      ctx,
-      mailbox_id: mailbox,
-      manifests: this._manifests,
-      manifest_prefix: calendar_manifest_prefix(mailbox),
-      content_prefixes: [calendar_data_prefix(mailbox), calendar_attachment_prefix(mailbox)],
-      references_of: (manifest) =>
-        manifest.entries.flatMap((entry) => [
-          entry.storage_key,
-          ...(entry.attachments ?? []).map((attachment) => attachment.storage_key),
-        ]),
-    });
   }
 }

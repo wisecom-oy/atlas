@@ -10,8 +10,9 @@ export interface S3TransportSettings {
   readonly connection_timeout_ms: number;
   /**
    * Milliseconds a request's socket may stay silent, nothing sent and nothing received, before the
-   * request is cut off. Measured per socket read and write, never across the whole request, so a
-   * slow transfer that keeps moving bytes never reaches it. 0 disables the timeout.
+   * request is cut off, up to the last byte of the response body. Measured per socket read and
+   * write, never across the whole request, so a slow transfer that keeps moving bytes never reaches
+   * it. 0 disables the timeout.
    */
   readonly idle_timeout_ms: number;
   /** Attempts per request, the first one included. */

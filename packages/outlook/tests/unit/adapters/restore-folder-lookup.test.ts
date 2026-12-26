@@ -65,6 +65,42 @@ describe('find_child_folder_by_name', () => {
   });
 });
 
+/** Pairs created side by side in Exchange Online: it refused the second name, or accepted it (#1167). */
+describe('folder names compared as Exchange compares them', () => {
+  const find = (existing: string[], wanted: string) =>
+    find_child_folder_by_name(
+      async () => ({ value: existing.map((name) => ({ id: name, displayName: name })) }),
+      'u',
+      wanted,
+      'parent-1',
+    );
+
+  it.each([
+    ['case', '\u00e4x', '\u00c4X'],
+    ['sharp s', 'Stra\u00dfe', 'STRASSE'],
+    ['final sigma', 'b\u03c3', 'b\u03c2'],
+    ['composed and combining accents', 'caf\u00e9', 'cafe\u0301'],
+    ['full-width letters', 'Wide', '\uff37ide'],
+    ['half-width kana', '\u30ab', '\uff76'],
+    ['hiragana and katakana', '\u3042y', '\u30a2y'],
+    ['ligatures', '\ufb01x', 'fix'],
+  ])('finds a folder that differs only in %s', async (_label, existing, wanted) => {
+    expect((await find([existing], wanted))?.folder_id).toBe(existing);
+    expect((await find([wanted], existing))?.folder_id).toBe(wanted);
+  });
+
+  it.each([
+    ['an accent', 'r\u00e9sume', 'resume'],
+    ['a trailing space', 'Trail', 'Trail '],
+    ['a no-break space', 'N b', 'N\u00a0b'],
+    ['a dotless i', 'zI', 'z\u0131'],
+    ['a dotted capital I', 'q\u0130', 'qi'],
+  ])('keeps names apart that differ in %s', async (_label, existing, wanted) => {
+    expect(await find([existing], wanted)).toBeUndefined();
+    expect(await find([wanted], existing)).toBeUndefined();
+  });
+});
+
 describe('find_well_known_role', () => {
   it('names the role whose id matches, whatever the localized display name', async () => {
     const read = vi.fn(async (name: string) =>

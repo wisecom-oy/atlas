@@ -22,11 +22,42 @@ export function scope_api_logging<T extends object>(api: T, tenant_id: string, s
       continue;
     }
     const scope: LogScope = { sink, fields: { tenant_id, operation: name } };
-    scoped[name] = (...args: unknown[]): unknown =>
-      run_with_log_scope(scope, () => (value as (...a: unknown[]) => unknown)(...args));
+    scoped[name] = (...args: unknown[]): unknown => {
+      const result = run_with_log_scope(scope, () =>
+        (value as (...a: unknown[]) => unknown)(...args),
+      );
+      return is_async_iterable(result) ? iterate_in_log_scope(scope, result) : result;
+    };
   }
 
   return scoped as T;
+}
+
+function is_async_iterable(value: unknown): value is AsyncIterable<unknown> {
+  return typeof value === 'object' && value !== null && Symbol.asyncIterator in value;
+}
+
+/**
+ * Runs every step of an iteration in the scope. The body of an async generator runs when the caller
+ * asks for a value, long after the scope of the call that created it has ended.
+ */
+function iterate_in_log_scope(
+  scope: LogScope,
+  source: AsyncIterable<unknown>,
+): AsyncIterable<unknown> {
+  return {
+    [Symbol.asyncIterator](): AsyncIterator<unknown> {
+      const steps = source[Symbol.asyncIterator]();
+      return {
+        next: () => run_with_log_scope(scope, () => steps.next()),
+        return: async () =>
+          run_with_log_scope(scope, async () => {
+            await steps.return?.();
+            return { done: true, value: undefined };
+          }),
+      };
+    },
+  };
 }
 
 /** The sink an instance uses: the host's, or silence. */

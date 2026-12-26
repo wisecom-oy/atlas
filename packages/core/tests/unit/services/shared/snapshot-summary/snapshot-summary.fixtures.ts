@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { SnapshotSummary, TenantContext } from '@wisecom/atlas-types';
+import type { SnapshotChainLink, SnapshotSummary, TenantContext } from '@wisecom/atlas-types';
 import { UnreadableObjectsError } from '@wisecom/atlas-types';
 import {
   in_memory_tenant_context,
@@ -8,11 +8,12 @@ import {
 import { read_encrypted_json } from '@/services/shared/stored-objects/stored-json-reader';
 import {
   stored_count,
+  summary_link,
   type SnapshotSummaryLayout,
 } from '@/services/shared/snapshot-summary/snapshot-summary-layout';
 
 /** A minimal workload manifest: what the summary machinery needs and nothing more. */
-export interface FixtureManifest {
+export interface FixtureManifest extends SnapshotChainLink {
   readonly owner_id: string;
   readonly snapshot_id: string;
   readonly created_at: Date;
@@ -65,6 +66,7 @@ export const LAYOUT: SnapshotSummaryLayout<FixtureManifest, FixtureSummary> = {
     total_size_bytes: manifest.total_size_bytes,
     owner_id: manifest.owner_id,
     total_files: manifest.entries.length,
+    ...summary_link(manifest.builds_on),
   }),
   parse_details: (row, common) => {
     const total_files = stored_count(row, 'total_files');

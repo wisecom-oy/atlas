@@ -17,13 +17,16 @@ import type { VersionStats } from '@/services/backup/delta-item-processor';
 export function summarize_run_figures(
   scan: DriveScanAccumulators,
   version_stats: VersionStats,
-  outlived_warning: string | undefined,
+  ...chain_warnings: (string | undefined)[]
 ): DriveRunFigures {
-  const warnings: string[] = outlived_warning === undefined ? [] : [outlived_warning];
+  const warnings = chain_warnings.filter((warning) => warning !== undefined);
   // Version downloads that failed for an unexpected reason leave history out
   // of the snapshot: an error, not a warning, so the run exits EXIT_PARTIAL
   // like every other incomplete backup (issue #92).
-  const errors = [...scan.errors, ...build_version_errors(version_stats.total_versions_failed)];
+  const errors = [
+    ...scan.errors,
+    ...build_version_errors(version_stats.total_versions_failed, version_stats.version_failures),
+  ];
   append_all(warnings, build_package_warnings(scan.package_report));
   // Files left un-backed-up are the run's headline problem: warn per item and
   // hold the run unhealthy until the ledger is empty.

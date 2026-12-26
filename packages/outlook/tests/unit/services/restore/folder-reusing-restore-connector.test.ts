@@ -118,4 +118,22 @@ describe('FolderReusingRestoreConnector', () => {
       created: true,
     });
   });
+
+  it('passes the inline flag and content id of an upload session through', async () => {
+    const create_upload_session = vi.fn();
+    const reusing = new FolderReusingRestoreConnector({
+      create_upload_session,
+    } as unknown as RestoreConnector);
+    const body_link = { is_inline: true, content_id: 'logo@example.com' };
+
+    await reusing.create_upload_session(MAILBOX, 'msg-1', 'logo.png', 4_000_000, body_link);
+
+    expect(create_upload_session).toHaveBeenCalledWith(
+      MAILBOX,
+      'msg-1',
+      'logo.png',
+      4_000_000,
+      body_link,
+    );
+  });
 });

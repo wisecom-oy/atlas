@@ -110,6 +110,7 @@ const SAVE_CASES: SaveCase[] = [
       images_inlined: 0,
       hosted_files: 0,
       hosted_missing: [],
+      incomplete_channel_ids: [],
       errors: [],
       interrupted: false,
       total_bytes: 0,

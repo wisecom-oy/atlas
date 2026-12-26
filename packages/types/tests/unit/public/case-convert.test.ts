@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { camelize, snakeize, type Camelize } from '@/public/case-convert';
+import { camelize, camelize_in_place, snakeize, type Camelize } from '@/public/case-convert';
 
 describe('camelize', () => {
   it('renames nested keys and keeps values', () => {
@@ -91,6 +91,23 @@ describe('camelize', () => {
   it('leaves an empty object and null alone', () => {
     expect(camelize({})).toEqual({});
     expect(camelize({ target_mailbox: null })).toEqual({ targetMailbox: null });
+  });
+});
+
+describe('camelize_in_place', () => {
+  it('converts as camelize does and reuses the arrays it was given (issue #1169)', () => {
+    const listing = () => [
+      { snapshot_id: 's1', entries: [{ object_id: 'a', delta_links: { a_b: 'c' } }] },
+      { snapshot_id: 's2', entries: [], created_at: new Date(0) },
+    ];
+    const given = listing();
+    const { entries } = given[0]!;
+
+    const converted = camelize_in_place(given);
+
+    expect(converted).toEqual(camelize(listing()));
+    expect(converted).toBe(given);
+    expect(converted[0]!.entries).toBe(entries);
   });
 });
 

@@ -66,6 +66,25 @@ describe('peek_delta_containers', () => {
     ]);
   });
 
+  it('is not up to date when the cap stopped the read before any change (issue #1141)', async () => {
+    const rows = await peek_delta_containers({
+      containers: CONTAINERS,
+      delta_link_by_id: { 'c-1': 'link-1', 'c-2': 'link-2' },
+      fetch_delta: async (id) => changes(0, 0, { capped: id === 'c-1' }),
+      item_label: 'calendar',
+    });
+
+    expect(rows.map((row) => [row.pending_capped, row.is_up_to_date])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    expect(summarize_delta_peeks(rows)).toEqual({
+      is_up_to_date: false,
+      total_pending_changes: 0,
+      pending_capped: true,
+    });
+  });
+
   it('reads nothing for a container without a link and reports it as never backed up', async () => {
     const fetch_delta = vi.fn(async () => changes(5, 0));
 

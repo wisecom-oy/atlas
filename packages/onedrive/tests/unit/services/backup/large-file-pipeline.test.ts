@@ -1,5 +1,6 @@
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   OneDriveConnector,
   OneDriveDeltaItem,
@@ -103,6 +104,26 @@ beforeEach(() => {
 });
 
 describe('process_large_file', () => {
+  it.each([{ exists: false }, { exists: true }])(
+    'logs a large file by size, not by name or ID (issue #1145, already stored: $exists)',
+    async (options) => {
+      const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+
+      await process_large_file(
+        make_connector('https://cdn.example/abc'),
+        make_item(),
+        OWNER,
+        make_ctx(options).ctx,
+      );
+
+      const logged = info.mock.calls.map((call) => String(call[0])).join('\n');
+      expect(logged).toContain('Streaming a large file');
+      expect(logged).toContain(options.exists ? 'already stored' : 'Stored a large file');
+      expect(logged).not.toMatch(/movie|item-1/);
+      info.mockRestore();
+    },
+  );
+
   // Issue #718: the URL in the delta listing may be an hour old by the time this file is reached.
   it('resolves a fresh URL even when the delta item carries one', async () => {
     const recorded = make_ctx();

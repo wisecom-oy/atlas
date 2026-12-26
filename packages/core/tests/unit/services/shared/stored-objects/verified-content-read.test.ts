@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { UnreadableContentError, type TenantContext } from '@wisecom/atlas-types';
+import {
+  UnreadableContentError,
+  UnsupportedFormatVersionError,
+  type TenantContext,
+} from '@wisecom/atlas-types';
 import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/in-memory-tenant-context';
-import { read_verified_content } from '@/services/shared/stored-objects/verified-content-read';
+import {
+  read_decrypted_content,
+  read_verified_content,
+} from '@/services/shared/stored-objects/verified-content-read';
 
 const KEY = 'contacts/data/mailbox/object';
 const BYTES = Buffer.from('{"id":"c1"}');
@@ -16,6 +23,24 @@ async function stored(bytes: Buffer) {
   await harness.ctx.storage.put(KEY, harness.ctx.encrypt(bytes, KEY));
   return harness;
 }
+
+describe('read_decrypted_content', () => {
+  it('returns the plaintext whatever checksum the manifest records', async () => {
+    const { ctx } = await stored(BYTES);
+    await expect(read_decrypted_content(ctx, KEY)).resolves.toEqual(BYTES);
+  });
+
+  it('keeps the text of a newer format, which says to upgrade', async () => {
+    const { ctx } = await stored(BYTES);
+    const newer = new UnsupportedFormatVersionError('Unsupported content envelope version 2');
+    const decrypt = (): never => {
+      throw newer;
+    };
+    await expect(read_decrypted_content({ ...ctx, decrypt }, KEY)).rejects.toThrow(
+      new UnreadableContentError('Unsupported content envelope version 2'),
+    );
+  });
+});
 
 describe('read_verified_content', () => {
   it('returns the plaintext when it matches its recorded checksum', async () => {

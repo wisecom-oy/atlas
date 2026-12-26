@@ -126,6 +126,7 @@ function empty_save_result(
     images_inlined: 0,
     hosted_files: 0,
     hosted_missing: [],
+    incomplete_channel_ids: [],
     errors: [],
     output_path,
     total_bytes: 0,

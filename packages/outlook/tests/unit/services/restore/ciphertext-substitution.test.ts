@@ -8,6 +8,7 @@ import type {
 } from '@wisecom/atlas-types';
 import { restore_one_entry } from '@/services/restore/restore-execution-orchestrator';
 import { restore_entry_attachments } from '@/services/restore/restore-attachment-writer';
+import { read_entry_attachments } from '@/services/restore/stored-attachment-read';
 
 /**
  * Issue #340: content is encrypted with one tenant key and nothing in the ciphertext says which
@@ -140,13 +141,12 @@ describe('Outlook restore under ciphertext substitution (issue #340)', () => {
 
     const result = await restore_entry_attachments(
       {
-        ctx,
         restore_connector: connector,
         tenant_id: 'tenant-1',
         target_mailbox: 'user@test.com',
       },
       'new-msg-1',
-      [make_attachment(sha(ATTACHMENT_A))],
+      await read_entry_attachments(ctx, [make_attachment(sha(ATTACHMENT_A))]),
     );
 
     expect(connector.add_attachment).not.toHaveBeenCalled();

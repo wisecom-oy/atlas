@@ -206,6 +206,7 @@ Key rules:
 pnpm run test           # run tests
 pnpm run test:watch     # watch mode
 pnpm run test:coverage  # merged coverage, one row per package (docs/development/test-coverage.md)
+pnpm run test:scale     # chains of 500,000 entries in a fixed heap (docs/development/test-coverage.md)
 ```
 
 ## Pull request guidelines

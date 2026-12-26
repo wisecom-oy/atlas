@@ -1,6 +1,7 @@
 import { type Container } from 'inversify';
 import {
   SHAREPOINT_QUARANTINE_USE_CASE_TOKEN,
+  SHAREPOINT_REFERENCED_CONTENT_USE_CASE_TOKEN,
   SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   SHAREPOINT_CONNECTOR_TOKEN,
   SHAREPOINT_MANIFEST_REPOSITORY_TOKEN,
@@ -34,6 +35,7 @@ import { SharePointCatalogService } from '@/services/catalog/catalog.service';
 import { SharePointStatusService } from '@/services/status/status.service';
 import { SharePointQuarantineService } from '@/services/quarantine/quarantine.service';
 import { SharePointSnapshotPruneService } from '@/services/retention/prune.service';
+import { SharePointReferencedContentService } from '@/services/retention/referenced-content.service';
 import { SharePointDeletionService } from '@/services/deletion/deletion.service';
 
 /** Registers SharePoint-specific DI bindings. Requires TENANT_CONTEXT_FACTORY_TOKEN to be bound first. */
@@ -101,6 +103,10 @@ export function bind_sharepoint(container: Container): void {
   container
     .bind(SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
     .to(SharePointSnapshotPruneService)
+    .inSingletonScope();
+  container
+    .bind(SHAREPOINT_REFERENCED_CONTENT_USE_CASE_TOKEN)
+    .to(SharePointReferencedContentService)
     .inSingletonScope();
   container
     .bind(SHAREPOINT_DELETION_USE_CASE_TOKEN)

@@ -228,4 +228,43 @@ describe('TeamsVerificationService.verify_teams_snapshot', () => {
       NotFoundError,
     );
   });
+
+  it('names a blob storage refuses as unreadable and checks the rest (issue #1215)', async () => {
+    const store = stub_encrypted_object_store();
+    const bucket = new Map<string, Buffer>([['_meta/dek.enc', Buffer.from('wrapped key')]]);
+    const shards = new Map<string, TeamsChannelShard>();
+    const refused = put_blob(bucket, store, 'teams/data/t/a', 'refused');
+    const intact = put_blob(bucket, store, 'teams/data/t/b', 'intact');
+    const threads = { 'root-1': thread(message(refused)), 'root-2': thread(message(intact)) };
+    put_shard(bucket, store, shards, shard_with(threads));
+    const { service, find_by_snapshot, get } = setup(store, bucket, shards);
+    find_by_snapshot.mockResolvedValue(index_listing(SHARD_KEY));
+    get.mockRejectedValueOnce(
+      Object.assign(new Error('AccessDenied'), { $metadata: { httpStatusCode: 403 } }),
+    );
+
+    const result = await service.verify_teams_snapshot('tenant', TEAM, SNAPSHOT);
+
+    expect(result).toMatchObject({
+      total_checked: 3,
+      passed: 2,
+      failed_storage_keys: [refused.storage_key],
+      unreadable_storage_keys: [refused.storage_key],
+      missing_storage_keys: [],
+    });
+  });
+
+  it('ends with the storage error when storage refuses everything (issue #1215)', async () => {
+    const store = stub_encrypted_object_store();
+    const bucket = new Map<string, Buffer>();
+    const shards = new Map<string, TeamsChannelShard>();
+    const root = put_blob(bucket, store, 'teams/data/t/a', 'hello');
+    put_shard(bucket, store, shards, shard_with({ 'root-1': thread(message(root)) }));
+    const { service, find_by_snapshot, get } = setup(store, bucket, shards);
+    find_by_snapshot.mockResolvedValue(index_listing(SHARD_KEY));
+    const denied = Object.assign(new Error('AccessDenied'), { $metadata: { httpStatusCode: 403 } });
+    get.mockRejectedValue(denied);
+
+    await expect(service.verify_teams_snapshot('tenant', TEAM, SNAPSHOT)).rejects.toBe(denied);
+  });
 });

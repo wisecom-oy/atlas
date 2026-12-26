@@ -28,7 +28,7 @@ import {
 } from '@/commands/contacts/status.handlers';
 import {
   collect_repeated_value,
-  with_object_lock,
+  with_backup_object_lock,
   with_output,
   with_overwrite_yes,
   with_required_snapshot,
@@ -87,7 +87,7 @@ function register_contacts_backup(group: Command, get_container: ContainerFactor
     .description('Back up changed personal contacts for one mailbox')
     .requiredOption(MAILBOX_FLAG, MAILBOX_DESCRIPTION)
     .option('--full', 'force full crawl ignoring saved delta state');
-  with_object_lock(command, 'lock the backup data this run writes for N days');
+  with_backup_object_lock(command, 'lock the backup data this run writes for N days');
   with_tenant(command).action((options: ContactsBackupCommandOptions) =>
     execute_contacts_backup(get_container(), options),
   );

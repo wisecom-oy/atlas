@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SnapshotSummary, TenantContext } from '@wisecom/atlas-types';
 import { NotFoundError, UnreadableObjectsError } from '@wisecom/atlas-types';
 import {
-  load_drive_manifest_chain,
+  visit_drive_manifest_chain,
   snapshot_epoch_of_key,
   type DriveChainLink,
   type DriveManifestLookup,
@@ -41,19 +41,27 @@ function lookup(
   };
 }
 
-describe('load_drive_manifest_chain', () => {
-  it('returns the target and every older manifest, newest first, leaving newer ones out', async () => {
+describe('visit_drive_manifest_chain', () => {
+  it('visits the target and every older manifest, newest first, leaving newer ones out', async () => {
     const all = [link(1000), link(3000), link(2000), link(4000)];
 
-    const chain = await load_drive_manifest_chain(lookup(all), CTX, 'owner', 'od-snap-3000-abc');
+    const visited: number[] = [];
+
+    const chain = await visit_drive_manifest_chain(
+      lookup(all),
+      CTX,
+      'owner',
+      'od-snap-3000-abc',
+      (manifest) => visited.push(manifest.created_at.getTime()),
+    );
 
     expect(chain.target.snapshot_id).toBe('od-snap-3000-abc');
-    expect(chain.manifests.map((m) => m.created_at.getTime())).toEqual([3000, 2000, 1000]);
+    expect(visited).toEqual([3000, 2000, 1000]);
   });
 
   it('raises NotFoundError naming the workload when the snapshot is absent', async () => {
     await expect(
-      load_drive_manifest_chain(lookup([]), CTX, 'owner', 'od-snap-1-abc'),
+      visit_drive_manifest_chain(lookup([]), CTX, 'owner', 'od-snap-1-abc', () => undefined),
     ).rejects.toThrow(NotFoundError);
   });
 
@@ -66,11 +74,12 @@ describe('load_drive_manifest_chain', () => {
     const all = [link(1000), link(2000), link(3000)];
     const gone = 'onedrive/manifests/owner/od-snap-2000-abc.json';
 
-    const resolve = load_drive_manifest_chain(
+    const resolve = visit_drive_manifest_chain(
       lookup(all, [gone]),
       CTX,
       'owner',
       'od-snap-3000-abc',
+      () => undefined,
     );
 
     await expect(resolve).rejects.toBeInstanceOf(UnreadableObjectsError);

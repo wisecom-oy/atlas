@@ -12,6 +12,7 @@ import {
   AtlasError,
   AuthError,
   BUCKET_NAME_RESOLVER_TOKEN,
+  DataKeyMissingError,
   GraphUnavailableError,
   NotFoundError,
   StorageError,
@@ -51,7 +52,8 @@ async function validate_bucket_access(container: Container, tenant_id: string): 
  *
  * `create_readonly` is the one existing path that gets `_meta/dek.enc`, unwraps it with the
  * configured passphrase and never creates missing state. A fresh tenant has no wrapper yet and is
- * valid; any other deliberate Atlas error, especially `WrongPassphraseError`, is the result. The
+ * valid; any other deliberate Atlas error, especially `WrongPassphraseError`, is the result. A
+ * bucket that holds backups but no wrapper is not fresh, so `DataKeyMissingError` is one too. The
  * context is destroyed immediately so neither the DEK nor derived key material outlives the check.
  */
 async function validate_existing_passphrase(
@@ -63,7 +65,7 @@ async function validate_existing_passphrase(
     const ctx = await tenant_factory.create_readonly(tenant_id);
     ctx.destroy();
   } catch (cause) {
-    if (cause instanceof NotFoundError) return;
+    if (cause instanceof NotFoundError && !(cause instanceof DataKeyMissingError)) return;
     // An unanswered read is still a storage failure here: `validate()` promises `StorageError`.
     if (cause instanceof AtlasError && !(cause instanceof StorageUnavailableError)) throw cause;
     throw new StorageError(

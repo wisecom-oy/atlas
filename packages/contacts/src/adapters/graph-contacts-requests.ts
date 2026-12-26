@@ -1,6 +1,8 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
 import {
+  assert_item_listing_complete,
   assert_listing_complete,
+  item_class_count_url,
   reported_collection_count,
   rethrow_if_access_denied,
   rethrow_if_mailbox_not_licensed,
@@ -128,6 +130,42 @@ export async function collect_listing<T>(
 ): Promise<T[]> {
   const pages = await read_pages<T>(client, with_collection_count(first_url), permission);
   assert_listing_complete(listing, pages.items.length, pages.reported_count);
+  return pages.items;
+}
+
+/** A collection of mailbox items, as `collect_item_listing` reads and checks it. */
+export interface ItemCollection {
+  readonly url: string;
+  /** The query that selects and expands the fields the caller needs. */
+  readonly query: string;
+  /** The message class every item of the collection starts with, e.g. `IPM.Contact`. */
+  readonly item_class: string;
+  /** How a listing error names it, e.g. `contacts in the target folder`. */
+  readonly listing: string;
+}
+
+/**
+ * Lists a collection of items with `$count=true`. Throws `ListingIncompleteError` when the pages
+ * end before every item of the collection's class was listed (issue #1142). A complete listing
+ * costs no extra request.
+ */
+export async function collect_item_listing<T>(
+  client: Client,
+  collection: ItemCollection,
+  permission: string,
+  prefer?: string,
+): Promise<T[]> {
+  const first_url = with_collection_count(`${collection.url}?${collection.query}`);
+  const pages = await read_pages<T>(client, first_url, permission, prefer);
+  await assert_item_listing_complete({
+    listing: collection.listing,
+    listed_count: pages.items.length,
+    reported_count: pages.reported_count,
+    read_class_count: async () => {
+      const url = item_class_count_url(collection.url, collection.item_class);
+      return reported_collection_count(await get_json(client, url, permission), undefined);
+    },
+  });
   return pages.items;
 }
 

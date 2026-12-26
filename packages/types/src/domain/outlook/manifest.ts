@@ -1,4 +1,6 @@
+import type { SnapshotChainLink } from '@/domain/shared/snapshot-chain';
 import type { ExcludedFolder, MailFolder } from '@/ports/outlook/connector.port';
+
 /** Mailbox purpose from Graph mailboxSettings.userPurpose. 'shared' identifies shared mailboxes. */
 export type MailboxPurpose = 'user' | 'linked' | 'shared' | 'room' | 'equipment' | 'others';
 
@@ -19,7 +21,34 @@ export interface ManifestObjectLockPolicy {
   readonly effective: ManifestObjectLockEffectivePolicy;
 }
 
-export interface Manifest {
+/** Consecutive entries of `removed_object_ids` with the same scope. */
+export interface RemovedObjectRun {
+  readonly count: number;
+  /**
+   * The folder the messages are gone from. They may live on in another folder, so the removal
+   * hides only entries of this one. Absent when the messages are gone from the whole mailbox.
+   */
+  readonly folder_id?: string | undefined;
+}
+
+/** Messages that left a folder whose removal of them no manifest has recorded yet. */
+export interface AwaitedFolderRemovals {
+  readonly folder_id: string;
+  readonly object_ids: readonly string[];
+}
+
+/**
+ * What a prune's baseline keeps from the manifests it replaces about messages whose move or
+ * capture was only half recorded, so newer snapshots still read the same (issue #1156).
+ */
+export interface OpenMessageLocations {
+  /** Entries captured by a run that did not save their folder's delta link. */
+  readonly unfinished_object_ids: readonly string[];
+  /** Entries whose earlier folder has not reported them gone yet. */
+  readonly awaited_removals: readonly AwaitedFolderRemovals[];
+}
+
+export interface Manifest extends SnapshotChainLink {
   readonly id: string;
   readonly tenant_id: string;
   /** Entra object ID (UUID) of the mailbox owner; used as the storage partition key. */
@@ -67,6 +96,30 @@ export interface Manifest {
    * folder filter; absent otherwise and on older manifests.
    */
   readonly removed_object_ids?: string[] | undefined;
+  /**
+   * What each removal covers, as consecutive runs from the start of `removed_object_ids`. An ID
+   * past the last run was recorded before the field existed, so its folder is unknown (issue
+   * #1156).
+   */
+  readonly removed_object_runs?: RemovedObjectRun[] | undefined;
+  /**
+   * Folders with entries here whose new delta link the run did not save, because the folder or the
+   * run did not finish. The next run lists their changes again, so one of these entries that is not
+   * listed then has left the folder without a removal being reported. Empty when every link was
+   * saved; absent on manifests written before the field (issue #1156).
+   */
+  readonly unfinished_folder_ids?: string[] | undefined;
+  /**
+   * Set on a manifest that others were folded into: the baseline a prune writes, and the manifest
+   * of a full run that carried older messages over. It also marks that manifest: it holds
+   * everything older ones did, so a reader needs none behind it.
+   */
+  readonly open_locations?: OpenMessageLocations | undefined;
+  /**
+   * The entries a full run repeated from older snapshots because it could not list or store them.
+   * The next run compares them with that full read, which did not show them (issue #1217).
+   */
+  readonly carried_object_ids?: string[] | undefined;
   readonly entries: ManifestEntry[];
 }
 
@@ -85,6 +138,13 @@ export interface AttachmentEntry {
   readonly checksum: string;
   readonly is_inline: boolean;
   readonly content_id?: string;
+  /**
+   * True when the backup recorded the attachment but could not capture its content, such as an
+   * attachment type Graph added after this version (issue #1073). Absent on every other entry and
+   * on manifests written before the field; an older entry with no `storage_key` and a
+   * `size_bytes` above 0 reads as missing content too.
+   */
+  readonly content_missing?: boolean | undefined;
 }
 
 /** A MAPI single-value extended property in Graph's `{ id, value }` shape. */
@@ -191,4 +251,10 @@ export interface MailboxDeltaCursor {
    * newest readable manifest (issues #703, #704). Absent on cursors written before 7.0.
    */
   readonly snapshot_id?: string;
+  /**
+   * Folders read in full by a run that could not record removals, and when (ISO). A message an
+   * older snapshot holds there, and no later one, has left the folder. The next run that captures
+   * every folder records it as removed and clears this (issue #1165).
+   */
+  readonly uncompared_full_reads?: Readonly<Record<string, string>> | undefined;
 }

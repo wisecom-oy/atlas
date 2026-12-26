@@ -35,8 +35,14 @@ vi.mock('@wisecom/atlas-core/services/deletion/shared/prefix-deleter', () => ({
 const TENANT = 'tenant-1';
 const TEAM = 'a1b2c3d4-e5f6-4789-8abc-0123456789ab';
 const SNAPSHOT = 'teams-snap-2000-bbbbbb';
-const STORAGE = { name: 'storage-only' };
+const STORAGE = {
+  name: 'storage-only',
+  list: vi.fn(async () => []),
+  list_versions: vi.fn(async () => []),
+  put: vi.fn(),
+};
 const LEASE_KEY = `stub-lease/teams/${TEAM}.json`;
+const ERASURE_KEY = `${teams_meta_prefix_for(TEAM)}erasure.json`;
 
 function setup() {
   const create_storage_only = vi.fn(async () => ({ storage: STORAGE }));
@@ -60,8 +66,9 @@ describe('TeamsDeletionService.delete_team_data', () => {
 
     await service.delete_team_data(TENANT, TEAM);
 
-    expect(delete_scopes).toHaveBeenCalledTimes(2);
-    // The team's `_meta` prefix holds its lease, which is skipped here and erased last (#623).
+    expect(delete_scopes).toHaveBeenCalledTimes(3);
+    // The team's `_meta` prefix holds its lease, which is skipped here and erased last (#623), and
+    // the erasure's own record, which goes once no index is left (#1154).
     expect(delete_scopes).toHaveBeenNthCalledWith(
       1,
       STORAGE,
@@ -72,9 +79,10 @@ describe('TeamsDeletionService.delete_team_data', () => {
         TEAMS_KEYS.data_prefix_for(TEAM),
         `_quarantine/${TEAMS_KEYS.manifest_prefix_for(TEAM)}`,
       ],
-      [LEASE_KEY],
+      [LEASE_KEY, ERASURE_KEY],
     );
-    expect(delete_scopes).toHaveBeenNthCalledWith(2, STORAGE, [LEASE_KEY]);
+    expect(delete_scopes).toHaveBeenNthCalledWith(2, STORAGE, [ERASURE_KEY]);
+    expect(delete_scopes).toHaveBeenNthCalledWith(3, STORAGE, [LEASE_KEY]);
   });
 
   it('builds the same scopes for an uppercase team id (issue #38)', async () => {
@@ -91,7 +99,7 @@ describe('TeamsDeletionService.delete_team_data', () => {
         TEAMS_KEYS.data_prefix_for(TEAM),
         `_quarantine/${TEAMS_KEYS.manifest_prefix_for(TEAM)}`,
       ],
-      [LEASE_KEY],
+      [LEASE_KEY, ERASURE_KEY],
     );
   });
 

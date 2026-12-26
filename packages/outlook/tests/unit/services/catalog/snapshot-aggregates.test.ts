@@ -9,9 +9,9 @@ import { in_memory_tenant_context } from '@wisecom/atlas-types/testing/tenant-co
 import { aggregate_mailbox_stats } from '../stats/manifest-stats-oracle';
 import {
   build_outlook_aggregates,
-  hash_object_id,
   parse_outlook_aggregates,
 } from '@/services/catalog/snapshot-aggregates';
+import { hash_object_id } from '@/services/catalog/hashed-object-ids';
 import {
   OUTLOOK_SUMMARY_LAYOUT,
   outlook_summary_key,

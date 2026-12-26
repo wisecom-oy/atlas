@@ -5,6 +5,7 @@ import type {
   BackupProgressReporter,
   NoSnapshotReason,
   ObjectLockRequest,
+  RetentionExtensionReport,
 } from '@/ports/backup/use-case.port';
 import type {
   CalendarStoredAttachment,
@@ -15,7 +16,7 @@ import type { OperationControlOptions } from '@/ports/atlas/progress-event.port'
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
 
 export interface CalendarBackupOptions extends OperationControlOptions {
-  /** Ignore stored delta links and re-read every calendar. */
+  /** Ignore stored delta links, re-read every calendar and write a snapshot even when nothing changed. */
   readonly force_full?: boolean | undefined;
   readonly object_lock_request?: ObjectLockRequest | undefined;
   /** CLI presenter hook; when absent the service reports progress nowhere. */
@@ -25,7 +26,10 @@ export interface CalendarBackupOptions extends OperationControlOptions {
 
 export interface CalendarBackupSummary {
   readonly calendars_scanned: number;
-  /** Read-only calendars (Birthdays, read-only shares) that were not backed up. */
+  /**
+   * Read-only calendars (Birthdays, read-only shares) that were not backed up. One the previous
+   * snapshot holds is still read and not counted here.
+   */
   readonly calendars_skipped: number;
   readonly events_changed: number;
   readonly events_removed: number;
@@ -60,6 +64,8 @@ export interface CalendarBackupResult {
    * Absent when the run requested none, and when it was cancelled before it started (#987).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: CalendarBackupSummary;
 }

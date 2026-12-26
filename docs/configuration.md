@@ -53,7 +53,7 @@ Three variables bound how long the S3 client waits on a backend that stops answe
 | Environment variable             | Default  | Accepted                       | Description                                                                         |
 | -------------------------------- | -------- | ------------------------------ | ----------------------------------------------------------------------------------- |
 | `ATLAS_S3_CONNECTION_TIMEOUT_MS` | `10000`  | `0` (no timeout), 1000–600000  | Time for the TCP connection to the endpoint to open                                 |
-| `ATLAS_S3_IDLE_TIMEOUT_MS`       | `300000` | `0` (no timeout), 1000–3600000 | Time a request's socket may stay silent, nothing sent or received, before the attempt is cut off |
+| `ATLAS_S3_IDLE_TIMEOUT_MS`       | `300000` | `0` (no timeout), 1000–3600000 | Time a request's socket may stay silent, nothing sent or received, before the attempt is cut off. Covers the download of the answer too |
 | `ATLAS_S3_MAX_ATTEMPTS`          | `3`      | 1–10                           | Attempts per request, the first one included                                        |
 
 A value outside its range exits `6` (`ATLAS_CONFIG_INVALID`) before any request. A backend that never answers fails with exit `3` (`ATLAS_STORAGE_UNAVAILABLE`). [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries) explains what each timeout measures and when to change it.

@@ -6,6 +6,7 @@ export type {
   CompletedMultipartUpload,
   StorageObjectLockMode,
   StorageObjectLockPolicy,
+  StorageObjectRetention,
   StorageImmutabilityProbeRequest,
   StorageImmutabilityProbeResult,
   StorageObjectVersion,

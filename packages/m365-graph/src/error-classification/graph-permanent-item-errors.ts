@@ -6,7 +6,11 @@
  * Only codes seen failing for good belong here. A code that is sometimes transient would turn a
  * recoverable failure into a permanent fallback.
  */
-const PERMANENT_ITEM_ERROR_CODES = new Set(['errormimecontentconversionfailed']);
+const PERMANENT_ITEM_ERROR_CODES = new Set([
+  'errormimecontentconversionfailed',
+  // The item is damaged in the mailbox store (issue #1161).
+  'errorcorruptdata',
+]);
 
 /** True when Graph answered with an error code that will not change for this item on retry. */
 export function is_permanent_item_error(err: unknown): boolean {

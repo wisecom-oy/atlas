@@ -176,8 +176,11 @@ export function item_target(
       progress_label: (candidate) => candidate.display_name,
       record_of: (candidate) => ({ box_id: candidate.id, display_name: candidate.display_name }),
       container_records_of: (manifest) => manifest.boxes,
+      record_id_of: (record) => record.box_id,
     },
     entry_changes: ITEM_RULES,
+    manifest_key: (mailbox_id, snapshot_id) => `boxes/${mailbox_id}/${snapshot_id}.json`,
+    content_keys_of: (entry) => [entry.storage_key, entry.side_key],
     build_loop_steps: () => steps,
     new_snapshot_id: (now_ms) => `box-snap-${now_ms}`,
     build_manifest: (input: FullSnapshotManifestInput<Item, BoxRecord>) => ({

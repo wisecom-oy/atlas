@@ -10,7 +10,7 @@ import logging
 import sys
 from collections.abc import Callable
 
-from atlas_e2e import cleanup, config, drive, marker, people
+from atlas_e2e import cleanup, config, drive, marker, people, scrub
 from atlas_e2e.atlas import Cli
 from atlas_e2e.graph import Graph
 
@@ -30,6 +30,12 @@ def main() -> int:
         log.warning("Nothing to sweep: %s", err)
         return 0
 
+    with scrub.scrubbed_logging(settings):
+        return _sweep_tenant(settings, log)
+
+
+def _sweep_tenant(settings: config.Settings, log: logging.Logger) -> int:
+    """Sweeps the mailbox, both drives and the bucket, returning the process exit code."""
     tag = marker.marker(marker.new_run_id())
     graph = Graph(settings)
     try:

@@ -66,7 +66,8 @@ const GRAPH_ATTEMPT_TIMEOUT_MARGIN_MS = 5_000;
  * does not repeat: the download host behind `/content` has stalled, and the file-level loop retries
  * it within its 3 attempts instead of spending Graph's 12-retry budget on it (issues #885, #890).
  * The timed-out request is aborted, so its socket is released before the next attempt.
- * `abort_signal` cancels the request with the run.
+ * `abort_signal` cancels the request with the run, and the body read after it: a run that is
+ * cancelled keeps no transfer in flight, on this path as on the download URL's (issue #1135).
  */
 export async function download_via_graph_content(
   client: DriveGraphClient,
@@ -85,7 +86,11 @@ export async function download_via_graph_content(
   );
   const drain_timeout_ms = stream_timeout_ms * 2;
   // A web stream on Node's fetch; the drain reads it through a reader.
-  const body = await stream_to_buffer(stream as unknown as NodeJS.ReadableStream, drain_timeout_ms);
+  const body = await stream_to_buffer(
+    stream as unknown as NodeJS.ReadableStream,
+    drain_timeout_ms,
+    abort_signal,
+  );
   assert_transferred_size(item.item_id, body.length, item.size_bytes);
   return body;
 }
@@ -99,8 +104,9 @@ interface ContentRequest {
 
 /**
  * Sends one `/content` request under its timeout, aborting it when the timeout fires or any of
- * `cancel_signals` does. The listeners are removed once the request settles, so the stream it
- * returns is not torn down by a later abort.
+ * `cancel_signals` does. The listeners are removed once the request settles, because the attempt
+ * they belong to is over by then. The stream it returns is the caller's to read under the run's
+ * signal; removing them here is not meant to let a cancelled run finish the file.
  */
 async function open_content_stream(
   client: DriveGraphClient,

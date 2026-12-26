@@ -1,6 +1,7 @@
 import type {
   DriveEntryKind,
   DriveFolderColor,
+  DriveFolderRecord,
   OneDriveChangeType,
   OneDriveConnector,
   OneDriveDeltaItem,
@@ -18,14 +19,18 @@ import { is_listed_size_part_limit_refusal } from '@wisecom/atlas-core/services/
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
 import { spares_failed_item_attempt } from '@wisecom/atlas-drive/backup/error-classification/transient-download-failure';
 import { classify_change_type } from '@/services/backup/change-classifier';
+import { track_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/tombstone-tracking';
 import { process_folder_item } from '@wisecom/atlas-drive/backup/metadata-capture/folder-item-processor';
 import {
   permission_digests,
   record_file_permission_digest,
   with_captured_permissions,
   type DriveSharingCapture,
-  type PermissionObservation,
 } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import {
+  relocate_unchanged_file,
+  type ListedFileChange,
+} from '@wisecom/atlas-drive/backup/folder-moves/unchanged-file-relocation';
 import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-only-change';
 import { carry_forward_unread_permissions } from '@wisecom/atlas-drive/backup/metadata-capture/unread-permissions';
 import {
@@ -43,12 +48,16 @@ export interface DriveTrackingState {
   permission_digest_by_item_id?: Record<string, string>;
   /** Colour of each coloured folder's newest entry; see `OneDriveDeltaCursor`. */
   folder_color_by_item_id?: Record<string, DriveFolderColor>;
+  /** Every folder of each indexed drive; see `OneDriveDeltaCursor`. */
+  folder_by_item_id?: Record<string, DriveFolderRecord>;
 }
 
 export interface VersionStats {
   total_versions_stored: number;
   total_versions_unavailable: number;
   total_versions_failed: number;
+  /** Version failures reported by file rather than only counted (issue #1161). */
+  version_failures?: string[];
 }
 
 export interface DeltaItemOutcome {
@@ -129,12 +138,13 @@ export async function process_delta_item(
   if (item.deleted) {
     forget_pending_versions(versions, item.item_id);
     if (!classified) return NOTHING;
-    delete permission_digests(state)[item.item_id];
     // Graph omits `name` for a removed item, so the last name we saw is the
     // only one there is (issue #139).
     const file_name = item.file_name || (state.previous_name_by_file_id[item.item_id] ?? '');
+    const entry = build_deleted_entry({ ...item, file_name }, classified);
+    track_tombstones(state, [entry]);
     return {
-      entry: build_deleted_entry({ ...item, file_name }, classified),
+      entry,
       files_stored: 0,
       files_deduplicated: 0,
       deleted_items: 1,
@@ -142,8 +152,8 @@ export async function process_delta_item(
   }
 
   const observation = await capture.sharing.observe(item, state);
-  const change_type =
-    classified ?? (await sharing_only_change(item, observation, state, capture.sharing));
+  const change = { change_type: classified, observation };
+  const change_type = await resolve_file_change(item, change, state, capture.sharing);
   if (change_type === undefined) return NOTHING;
   if (typeof change_type !== 'string') return entry_only(change_type.entry);
 
@@ -206,15 +216,21 @@ export async function process_delta_item(
 }
 
 /**
- * What to do with a file whose content and location did not change: nothing, an entry carrying its
- * new permissions over the earlier blob, or (`updated`) a download when no earlier blob is known.
+ * What to do with a live file: nothing, an entry over the earlier blob when only its folder or its
+ * sharing changed, or a download under the returned change type. A sharing change whose earlier
+ * blob is not known downloads the file as `updated`.
  */
-async function sharing_only_change(
+async function resolve_file_change(
   item: OneDriveDeltaItem,
-  observation: PermissionObservation,
+  change: ListedFileChange,
   state: DriveTrackingState,
   sharing: DriveSharingCapture,
 ): Promise<OneDriveChangeType | { entry: OneDriveManifestEntry } | undefined> {
+  const { change_type, observation } = change;
+  if (change_type !== undefined) {
+    const entry = await relocate_unchanged_file(item, change, state, sharing);
+    return entry === undefined ? change_type : { entry };
+  }
   const plan = await plan_sharing_only_change(item, observation, sharing);
   if (plan.kind === 'none') return undefined;
   if (plan.kind === 'download') return 'updated';

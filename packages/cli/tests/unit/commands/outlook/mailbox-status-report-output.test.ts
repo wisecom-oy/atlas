@@ -123,6 +123,58 @@ describe('outlook status output', () => {
     ]);
   });
 
+  it('says which folders a capped read left unfinished without a change (issue #1141)', async () => {
+    await print_mailbox_status(
+      result([
+        folder('Inbox', { pending_new: 2, is_up_to_date: false }),
+        folder('Projects', { pending_capped: true, is_up_to_date: false }),
+      ]),
+    );
+
+    expect(output.lines).toEqual([
+      'log:[*] Last backup: 2026-08-01 10:00 (snap-1)\n',
+      [
+        'stdout:Folder    Status             Pending',
+        '--------  -----------------  -------',
+        'Inbox     2 change(s)        2',
+        'Projects  not fully checked  0+',
+        '',
+      ].join('\n'),
+      'log:[*] Overall: 2+ pending change(s), 1 folder(s) not fully checked across 2 folder(s)',
+    ]);
+  });
+
+  it('gives a verdict when a capped read is all there is to report (issue #1141)', async () => {
+    await print_mailbox_status(
+      result([folder('Inbox', { pending_capped: true, is_up_to_date: false })]),
+    );
+
+    expect(output.lines.at(-1)).toBe(
+      'log:[*] Overall: 1 folder(s) not fully checked across 1 folder(s)',
+    );
+  });
+
+  it('says that a folder whose sync link expired is read in full next (issue #1212)', async () => {
+    await print_mailbox_status(
+      result([
+        folder('Inbox'),
+        folder('Emptied', { checkpoint_expired: true, is_up_to_date: false }),
+      ]),
+    );
+
+    expect(output.lines).toEqual([
+      'log:[*] Last backup: 2026-08-01 10:00 (snap-1)\n',
+      [
+        'stdout:Folder   Status                                    Pending',
+        '-------  ----------------------------------------  -------',
+        'Inbox    up-to-date                                0',
+        'Emptied  checkpoint expired, full re-read pending  0',
+        '',
+      ].join('\n'),
+      'log:[*] Overall: 1 folder(s) with an expired checkpoint across 2 folder(s)',
+    ]);
+  });
+
   it('warns when the mailbox has no previous backup', async () => {
     await print_mailbox_status(
       result([folder('Inbox', { has_backup: false, is_up_to_date: false })], {

@@ -4,12 +4,13 @@ import type {
   DriveSharingRestoreOptions,
   DriveSharingRestoreSummary,
 } from '@/ports/drive/sharing-restore.port';
+import type { ChainReadOptions, ChainReadReport } from '@/ports/shared/chain-read.port';
 import type { DriveFolderColorRestoreSummary } from '@/ports/drive/folder-color.port';
 
 export type SharePointRestoreConflictBehavior = 'replace' | 'rename' | 'fail';
 
 export interface SharePointRestoreOptions
-  extends OperationControlOptions, DriveSharingRestoreOptions {
+  extends OperationControlOptions, DriveSharingRestoreOptions, ChainReadOptions {
   readonly snapshot_id: string;
   /**
    * Site to restore into, as a site ID. The SDK and the CLI also take a site URL or
@@ -17,7 +18,7 @@ export interface SharePointRestoreOptions
    * source site.
    */
   readonly target_site_id?: string;
-  /** Only restore specific files (by file ID or full path). */
+  /** Only restore specific files (by file ID or full path). An empty list is refused. */
   readonly file_filter?: string[];
   readonly conflict_behavior?: SharePointRestoreConflictBehavior;
   /**
@@ -36,7 +37,7 @@ export interface SharePointRestoreOptions
  * {@link DriveFolderColorRestoreSummary} fields, never in `errors`.
  */
 export interface SharePointRestoreResult
-  extends DriveSharingRestoreSummary, DriveFolderColorRestoreSummary {
+  extends DriveSharingRestoreSummary, DriveFolderColorRestoreSummary, ChainReadReport {
   readonly snapshot_id: string;
   readonly files_restored: number;
   readonly folders_created: number;

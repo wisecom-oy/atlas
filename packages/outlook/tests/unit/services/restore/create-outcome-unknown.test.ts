@@ -211,9 +211,10 @@ describe('Outlook single-message restore whose create outcome is unknown (issue 
         target_mailbox: 'john.doe@example.com',
         snapshot_id: 'snap-1',
         entry: make_entry('msg-1', 'f1'),
-        manifests: [],
+        recorded_folders: [],
       },
       {
+        created: true,
         folder: {
           folder_id: 'root-1',
           display_name: 'Restore-2026',
@@ -246,9 +247,10 @@ describe('Outlook single-message restore whose create outcome is unknown (issue 
           target_mailbox: 'john.doe@example.com',
           snapshot_id: 'snap-1',
           entry: make_entry('msg-1', 'f1'),
-          manifests: [],
+          recorded_folders: [],
         },
         {
+          created: true,
           folder: {
             folder_id: 'root-1',
             display_name: 'Restore-2026',

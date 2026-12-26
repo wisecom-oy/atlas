@@ -2,6 +2,7 @@ import {
   begin_operation_progress,
   finish_operation_progress,
 } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
+import { StoredObjectChecker } from '@wisecom/atlas-core/services/verification/stored-object-checker';
 import { inject, injectable } from 'inversify';
 import {
   NotFoundError,
@@ -39,7 +40,8 @@ export class TeamsVerificationService implements TeamsVerificationUseCase {
   /**
    * Checks every object a snapshot references: each channel shard, then each message, hosted, and
    * kept blob its threads reference. Shards are always loaded, so `fast` only skips the download
-   * and checksum of each message blob and checks that it exists.
+   * and checksum of each message blob and checks that it exists. An object storage cannot return
+   * fails alone; a storage that is down ends the verification with its error.
    */
   async verify_teams_snapshot(
     tenant_id: string,
@@ -55,6 +57,7 @@ export class TeamsVerificationService implements TeamsVerificationUseCase {
         total_checked: 0,
         passed: 0,
         failed_storage_keys: [],
+        unreadable_storage_keys: [],
         missing_storage_keys: [],
         unsupported_storage_keys: [],
         interrupted: true,
@@ -82,14 +85,22 @@ export class TeamsVerificationService implements TeamsVerificationUseCase {
   ): Promise<TeamsVerificationResult> {
     const shard_keys = index.channels.map((channel) => channel.shard_key);
     const shard_tally = new IntegrityTally();
-    const shards = await check_channel_shards(ctx, this._shards, shard_keys, options, shard_tally);
+    const checker = new StoredObjectChecker(ctx);
+    const shards = await check_channel_shards(
+      ctx,
+      checker,
+      this._shards,
+      shard_keys,
+      options,
+      shard_tally,
+    );
     const all_refs = shards.loaded.flatMap((shard) =>
       Object.values(shard.threads).flatMap(message_thread_blobs),
     );
     // A kept version can share its blob with a live version; each stored object is checked once.
     const refs = [...new Map(all_refs.map((ref) => [ref.storage_key, ref])).values()];
     const blob_tally = new IntegrityTally();
-    const blobs_interrupted = await check_message_blobs(ctx, refs, options, blob_tally);
+    const blobs_interrupted = await check_message_blobs(ctx, checker, refs, options, blob_tally);
 
     const total_checked = shard_tally.checked + blob_tally.checked;
     const missing_storage_keys = [
@@ -117,6 +128,10 @@ export class TeamsVerificationService implements TeamsVerificationUseCase {
         failed_storage_keys.length -
         shard_tally.unsupported_storage_keys.length,
       failed_storage_keys,
+      unreadable_storage_keys: [
+        ...shard_tally.unreadable_storage_keys,
+        ...blob_tally.unreadable_storage_keys,
+      ],
       missing_storage_keys,
       unsupported_storage_keys: shard_tally.unsupported_storage_keys,
       interrupted,

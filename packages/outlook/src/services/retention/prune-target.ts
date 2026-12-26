@@ -1,6 +1,7 @@
 import type { Manifest, ManifestRepository, TenantContext } from '@wisecom/atlas-types';
 import { quarantined_copies_of } from '@wisecom/atlas-core/services/quarantine/stored-object-quarantine';
 import { OutlookBaselineFold, outlook_baseline_matches } from '@/services/retention/baseline-fold';
+import { message_content_keys } from '@/services/shared/manifest-content-keys';
 import type { ReferencedKeySet } from '@wisecom/atlas-core/services/retention/referenced-key-set';
 import type { SnapshotPruneTarget } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
 
@@ -41,7 +42,6 @@ export function outlook_prune_target(
 /** Records the message blobs and legacy attachment blobs a manifest names. */
 function add_outlook_references(manifest: Manifest, references: ReferencedKeySet): void {
   for (const entry of manifest.entries) {
-    references.add(entry.storage_key);
-    for (const attachment of entry.attachments ?? []) references.add(attachment.storage_key);
+    for (const key of message_content_keys(entry)) references.add(key);
   }
 }

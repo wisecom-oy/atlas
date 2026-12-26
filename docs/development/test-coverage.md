@@ -29,6 +29,14 @@ Read the merged row above. Shared code is mostly exercised through other package
 
 Use a per-package run only to see what one package's tests reach on their own, for example when deciding whether a helper deserves tests next to it.
 
+## Large snapshot chains
+
+```bash
+pnpm run test:scale
+```
+
+`packages/sdk/tests/scale/` generates an Outlook and a OneDrive chain of 500,000 entries each, then lists, saves, and restores them through the real services in a Node.js process limited to a 224 MB heap. A change that holds a whole chain in memory again runs out of heap there. The tests take about 30 seconds, and a heap limit applies to a whole process, so `pnpm run test` and `test:coverage` leave them out. CI runs them as a step of their own.
+
 ## Reading a gap
 
 Low numbers are a lead, not a verdict. Before writing tests for a file, check the per-file entry in the HTML report and the lines it marks uncovered:

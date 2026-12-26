@@ -2,6 +2,7 @@ import type {
   HeldOwnerLease,
   ManifestObjectLockEffectivePolicy,
   ReadableSnapshotSummaries,
+  SnapshotChainLink,
   SnapshotSummary,
   TenantContext,
 } from '@wisecom/atlas-types';
@@ -31,7 +32,7 @@ export interface RetainableSnapshotSummary extends SnapshotSummary {
 }
 
 /** What the prune needs from a manifest of any workload whose snapshots form a chain. */
-export interface PrunableManifest {
+export interface PrunableManifest extends SnapshotChainLink {
   readonly snapshot_id: string;
   readonly created_at: Date;
 }
@@ -42,8 +43,14 @@ export interface BaselineFold<M> {
   result(): M;
 }
 
-/** Why a reference scan could not account for every object it had to read. */
-export type ReferenceScanOutcome = 'complete' | 'unreadable';
+/** A reference scan that met an object it could not read, so what it collected is not everything. */
+export interface UnreadableReferences {
+  /** The objects that could not be read, as far as the failure named them. */
+  readonly unreadable_keys: readonly string[];
+}
+
+/** Whether a reference scan accounted for every object it had to read. */
+export type ReferenceScanOutcome = 'complete' | UnreadableReferences;
 
 /**
  * Objects beside the manifests that outlive their snapshot unless removed, found by listing a
@@ -90,7 +97,10 @@ export interface SnapshotPruneTarget<M extends PrunableManifest> {
   read_manifest(key: string): Promise<M | undefined>;
   /** A fresh fold for one baseline. */
   start_fold(): BaselineFold<M>;
-  /** Whether the stored manifest already is the folded baseline, so no write is needed. */
+  /**
+   * Whether the stored manifest already holds what the fold produced. The links between snapshots
+   * are compared by the prune itself.
+   */
   baseline_matches(stored: M, folded: M): boolean;
   /**
    * Makes the folded baseline the stored manifest of its snapshot, and anything the workload keeps

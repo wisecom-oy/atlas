@@ -8,9 +8,14 @@ export interface FolderStatus {
   readonly pending_removed: number;
   /**
    * True when the peek stopped at its page cap before the end of the delta, so `pending_new` and
-   * `pending_removed` are a lower bound rather than an exact count.
+   * `pending_removed` are a lower bound rather than an exact count and the folder is not up to date.
    */
   readonly pending_capped: boolean;
+  /**
+   * True when Graph rejected the stored delta link as expired. The next backup reads the folder in
+   * full, `pending_new` counts its current content, and the folder is not up to date.
+   */
+  readonly checkpoint_expired?: boolean;
   readonly is_up_to_date: boolean;
   /** `<ErrorClass>: <message>` when the delta peek failed; the folder then reports not up to date. */
   readonly peek_error?: string | undefined;

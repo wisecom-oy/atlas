@@ -1,3 +1,4 @@
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import type {
   FullSnapshotBackupTally,
   FullSnapshotBackupTarget,
@@ -22,6 +23,8 @@ import {
 } from '@/services/backup/backup-snapshot';
 import { is_backed_up_calendar } from '@/services/shared/backed-up-calendar';
 import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
+import { event_content_keys } from '@/services/shared/event-content-keys';
+import { calendar_manifest_key } from '@/services/shared/storage-keys';
 
 /** How the shared full-snapshot backup lists, syncs and records a mailbox's calendars. */
 export type CalendarBackupTarget = FullSnapshotBackupTarget<
@@ -81,8 +84,10 @@ function record_of(calendar: GraphCalendar): CalendarRecord {
 }
 
 /**
- * The calendar backup target. Read-only calendars (Birthdays, read-only shares) are skipped:
- * restore could not write them back.
+ * The calendar backup target. Read-only calendars (Birthdays, read-only shares) are skipped, since
+ * restore could not write them back, unless the previous snapshot holds them (#1132). A calendar
+ * the previous snapshot holds and the listing leaves out is read directly before its events are
+ * recorded as removed (#1075).
  */
 export function calendar_backup_target(
   connector: CalendarConnector,
@@ -91,6 +96,7 @@ export function calendar_backup_target(
 ): CalendarBackupTarget {
   return {
     names: CALENDAR_LOOP_NAMES,
+    probe_of: (mailbox) => availability_probe_of(connector, mailbox),
     store: {
       load_cursor: (ctx, mailbox_id) => cursors.load(ctx, mailbox_id),
       links_of: (cursor) => cursor.delta_link_by_calendar,
@@ -108,12 +114,17 @@ export function calendar_backup_target(
     containers: {
       list: (tenant_id, mailbox_id) =>
         connector.list_calendars(full_snapshot_owner_ref({ tenant_id, mailbox_id })),
+      find_unlisted: (tenant_id, mailbox_id, calendar_id) =>
+        connector.find_calendar(full_snapshot_owner_ref({ tenant_id, mailbox_id }), calendar_id),
       is_backed_up: is_backed_up_calendar,
       progress_label: (calendar) => calendar.display_name,
       record_of,
       container_records_of: (manifest) => manifest.calendars,
+      record_id_of: (record) => record.calendar_id,
     },
     entry_changes: EVENT_CHANGE_RULES,
+    manifest_key: calendar_manifest_key,
+    content_keys_of: event_content_keys,
     build_loop_steps: (run) => calendar_loop_steps({ ...run, connector }),
     new_snapshot_id,
     build_manifest: build_snapshot_manifest,

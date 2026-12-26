@@ -35,15 +35,21 @@ export async function peek_folder_delta(
   );
 
   const pending_removed = result.removed_ids.length;
+  // Only the final page carries a delta link, so a cap that landed on it lost nothing.
+  const pending_capped = stopped_at_cap && result.delta_link === '';
   return {
     folder_id: folder.folder_id,
     folder_name: folder.folder_path,
     has_backup: true,
     pending_new,
     pending_removed,
-    // Only the final page carries a delta link, so a cap that landed on it lost nothing.
-    pending_capped: stopped_at_cap && result.delta_link === '',
-    is_up_to_date: pending_new === 0 && pending_removed === 0,
+    pending_capped,
+    checkpoint_expired: result.delta_reset,
+    // A delta page can be empty before the final one, so a capped read that counted nothing has not
+    // shown that nothing is pending (issue #1141). Neither has the full read that replaces a
+    // rejected link: it lists what the folder holds now, not what left it since (issue #1212).
+    is_up_to_date:
+      pending_new === 0 && pending_removed === 0 && !pending_capped && !result.delta_reset,
   };
 }
 
@@ -70,6 +76,7 @@ export async function peek_folder_or_record_error(
       pending_new: 0,
       pending_removed: 0,
       pending_capped: false,
+      checkpoint_expired: false,
       is_up_to_date: false,
       peek_error,
     };

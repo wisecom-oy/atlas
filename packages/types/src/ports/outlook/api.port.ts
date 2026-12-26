@@ -7,9 +7,15 @@ import type {
   OutlookSnapshotListing,
   ReadMessageResult,
 } from '@/ports/catalog/use-case.port';
-import type { Manifest } from '@/domain/outlook/manifest';
+import type { SnapshotItemPageOptions } from '@/ports/catalog/snapshot-item-page.port';
+import type { Manifest, ManifestEntry } from '@/domain/outlook/manifest';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
-import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
+import type {
+  ReferencedContentSdkOptions,
+  ReferencedContentSdkResult,
+  SnapshotPruneSdkOptions,
+  SnapshotPruneSdkResult,
+} from '@/ports/retention/api.port';
 import type { MailboxStats } from '@/domain/stats/stats';
 import type { MailboxStatusResult } from '@/ports/status/use-case.port';
 import type { TenantMailbox, MailboxDiscoveryOptions } from '@/ports/outlook/discovery.port';
@@ -59,6 +65,7 @@ export type OutlookRestoreResult = Camelize<RestoreResult>;
 export type OutlookSaveResult = Camelize<SaveResult>;
 export type OutlookMailboxSummary = Camelize<MailboxSummary>;
 export type OutlookSnapshotManifest = Camelize<Manifest>;
+export type OutlookSnapshotItem = Camelize<ManifestEntry>;
 export type OutlookSdkSnapshotSummary = Camelize<OutlookSnapshotListing>;
 export type OutlookReadMessageResult = Camelize<ReadMessageResult>;
 export type OutlookDeletionResult = Camelize<DeletionResult>;
@@ -82,6 +89,18 @@ export interface OutlookApi {
   listSnapshots(mailboxId: string): Promise<OutlookSnapshotManifest[]>;
   /** Snapshots from the mailbox's summary index, newest first, without decrypting each manifest. */
   listSnapshotSummaries(mailboxId: string): Promise<OutlookSdkSnapshotSummary[]>;
+  /**
+   * The messages a snapshot holds, in pages: the newest entry of each, merged from the snapshot and
+   * every older one, as `restore` and `save` select them.
+   *
+   * The chain is read before the first page, one manifest at a time, and items already handed out
+   * are released, so it needs memory for the current messages only (issue #1169). `listSnapshots`
+   * holds every entry of every snapshot. Nothing is read until the result is iterated.
+   */
+  listSnapshotItems(
+    snapshotId: string,
+    options?: SnapshotItemPageOptions,
+  ): AsyncIterable<OutlookSnapshotItem[]>;
   getSnapshotDetail(snapshotId: string): Promise<OutlookSnapshotManifest | undefined>;
   readMessage(
     snapshotId: string,
@@ -98,6 +117,20 @@ export interface OutlookApi {
     mailboxId: string,
     options: SnapshotPruneSdkOptions,
   ): Promise<SnapshotPruneSdkResult>;
+  /**
+   * Reports which of the owner's content objects its stored manifests still reference, for a
+   * consumer that prunes a copy of the bucket itself (issue #1150). The references are the ones
+   * `pruneSnapshots` keeps content for. A key may be reported as referenced when nothing needs it;
+   * a referenced key is never reported as unreferenced.
+   *
+   * Reads storage only: no lease, no write, no Graph request. `mailboxId` is the owner segment of
+   * the storage keys, the Entra object ID, and is never looked up. Rejects with a `TypeError` when
+   * a candidate is not a content key of that owner.
+   */
+  findReferencedContent(
+    mailboxId: string,
+    options: ReferencedContentSdkOptions,
+  ): Promise<ReferencedContentSdkResult>;
   purgeTenantData(): Promise<OutlookDeletionResult>;
   getMailboxStats(mailboxId: string): Promise<OutlookMailboxStats>;
   checkMailboxStatus(mailboxId: string): Promise<OutlookMailboxStatus>;

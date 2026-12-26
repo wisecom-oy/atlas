@@ -8,25 +8,27 @@ import {
   CREATE_ONCE,
   WRITE_FINISHES_ONCE_SENT,
   IMMUTABLE_ID_PREFER,
+  collect_item_listing,
   collect_pages,
   graph_call,
   is_not_found,
   mailbox_url,
   string_field,
 } from '@/adapters/graph-contacts-requests';
-import { SOURCE_CONTACT_PROPERTY_ID } from '@/services/shared/source-tag';
+import { HAS_ATTACHMENTS_PROPERTY_ID } from '@/services/shared/contact-attachment-flag';
+import { PHOTO_STATE_PROPERTY_ID, SOURCE_CONTACT_PROPERTY_ID } from '@/services/shared/source-tag';
 
-/** The fields restore matches on: identity fields plus the Atlas source tag. */
+/** The Atlas restore tags, and whether the contact carries an attachment, as a photo is one. */
+const MATCH_PROPERTY_IDS = [
+  SOURCE_CONTACT_PROPERTY_ID,
+  PHOTO_STATE_PROPERTY_ID,
+  HAS_ATTACHMENTS_PROPERTY_ID,
+];
+
+/** The fields restore matches on: identity fields plus `MATCH_PROPERTY_IDS`. */
 const MATCH_QUERY =
   '$select=displayName,emailAddresses,businessPhones,homePhones,mobilePhone,companyName' +
-  `&$top=100&$expand=${extended_properties_expand([SOURCE_CONTACT_PROPERTY_ID])}`;
-
-/**
- * PidTagHasAttachments. Exchange computes it from a contact's attachment table, and a contact
- * photo is stored as an attachment, so every contact with a photo carries it as true. The
- * client-set PidLidHasPicture flag is not relied on because nothing forces a client to set it.
- */
-const HAS_ATTACHMENTS_PROPERTY_ID = 'Boolean 0x0E1B';
+  `&$top=100&$expand=${extended_properties_expand(MATCH_PROPERTY_IDS)}`;
 
 /** Ids only, filtered on the server to contacts that carry an attachment. */
 const WITH_ATTACHMENTS_QUERY =
@@ -47,15 +49,23 @@ function contact_url(mailbox_id: string, folder_id: string, contact_id: string):
 /**
  * Lists every contact currently in a folder under its immutable id, which is the id a backup
  * records, with the fields restore matches on and the Atlas source tag.
+ *
+ * @throws ListingIncompleteError when the listing ends before every contact was listed.
  */
 export async function list_folder_contacts(
   client: Client,
   mailbox_id: string,
   folder_id: string,
 ): Promise<GraphContactPayload[]> {
-  return collect_pages<GraphContactPayload>(
+  const contacts = {
+    url: folder_contacts_url(mailbox_id, folder_id),
+    query: MATCH_QUERY,
+    item_class: 'IPM.Contact',
+    listing: 'contacts in the target folder',
+  };
+  return collect_item_listing<GraphContactPayload>(
     client,
-    `${folder_contacts_url(mailbox_id, folder_id)}?${MATCH_QUERY}`,
+    contacts,
     CONTACTS_READ,
     IMMUTABLE_ID_PREFER,
   );
@@ -131,6 +141,21 @@ export async function upload_contact_photo(
   await graph_call(
     CONTACTS_READ_WRITE,
     () => client.api(url).header('Content-Type', 'image/jpeg').put(Buffer.from(photo)),
+    WRITE_FINISHES_ONCE_SENT,
+  );
+}
+
+/** Changes only the fields and extended properties `patch` names on a contact. */
+export async function update_contact(
+  client: Client,
+  mailbox_id: string,
+  folder_id: string,
+  contact_id: string,
+  patch: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  await graph_call(
+    CONTACTS_READ_WRITE,
+    () => client.api(contact_url(mailbox_id, folder_id, contact_id)).patch(patch),
     WRITE_FINISHES_ONCE_SENT,
   );
 }

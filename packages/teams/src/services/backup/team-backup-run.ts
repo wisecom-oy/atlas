@@ -10,6 +10,7 @@ import type {
   TeamsIndexRepository,
   TenantContext,
 } from '@wisecom/atlas-types';
+import type { RetentionExtension } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import type { TeamsBaseline } from '@/services/backup/team-baseline-loader';
 import type { TeamsRequestStats } from '@/services/backup/teams-request-stats';
 import type { UnlistedChannelProbe } from '@/services/backup/unlisted-channel-probe';
@@ -24,6 +25,8 @@ export interface RunSettings {
   readonly unreadable_keys: string[];
   /** The retention the run applied, recorded on the index it writes. */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** Present when the run also extends the retention of what its snapshot reuses. */
+  readonly extension?: RetentionExtension | undefined;
 }
 
 /** The ports a team backup run reads from and writes through. */

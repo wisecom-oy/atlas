@@ -11,6 +11,7 @@ export type {
   OneDriveSdkSaveOptions,
   OneDriveSdkSaveResult,
   OneDriveSdkSnapshotManifest,
+  OneDriveSdkSnapshotItem,
   OneDriveSdkSnapshotSummary,
   OneDriveSdkFileVersion,
   OneDriveSdkPermissionListing,

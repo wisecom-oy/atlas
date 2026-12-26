@@ -1,12 +1,18 @@
 import type { Writable } from 'node:stream';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
+import type { ChainReadOptions, ChainReadReport } from '@/ports/shared/chain-read.port';
 
-export interface FileSaveOptions extends OperationControlOptions {
+export interface FileSaveOptions extends OperationControlOptions, ChainReadOptions {
   readonly snapshot_id: string;
-  /** Only save specific files (by file ID or full path). */
+  /** Only save specific files (by file ID or full path). An empty list is refused. */
   readonly file_filter?: string[];
   /** Output zip file path (default: auto-generated). Mutually exclusive with `output`. */
   readonly output_path?: string;
+  /**
+   * POSIX mode of the archive file, whatever the umask, such as `0o640` to share it with a group.
+   * Default `0o600`, readable by its owner only. No effect on Windows, refused with `output`.
+   */
+  readonly output_mode?: number;
   /**
    * A stream to write the archive to instead of a file, for exports that must not touch local
    * disk (issue #44). Ended when the archive finalizes, destroyed when the run fails.
@@ -16,7 +22,7 @@ export interface FileSaveOptions extends OperationControlOptions {
   readonly skip_integrity_check?: boolean;
 }
 
-export interface FileSaveResult {
+export interface FileSaveResult extends ChainReadReport {
   readonly snapshot_id: string;
   readonly files_saved: number;
   readonly files_skipped: number;

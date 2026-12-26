@@ -10,18 +10,25 @@ import type { DriveGraphClient } from '@/backup/download/graph-item-content';
 
 /**
  * Tells a missing grant from a refusal of one resource when Graph answers a drive enumeration call
- * with 403 (issue #772).
+ * with 403 (issue #772), and names a whole site or drive that is locked or archived (issue #1168).
  *
  * Graph answers both with the same `accessDenied` code: a SharePoint Embedded container site is
  * refused to an app holding `Sites.ReadWrite.All` with exactly the body a missing grant gets. So
- * the error alone cannot say which it is. A provider that can tell supplies `verify_read_grant`, one
- * request every holder of the grant may make. When it succeeds, Atlas reports a refusal of this
- * resource rather than a missing grant. It shows only that the app can read that resource: an app
- * on per-site grants that cover it passes too, so the refusal message names the per-site remedy.
+ * the error alone cannot say which it is. A provider that can tell supplies `verify_read_grant`:
+ * SharePoint reads the root site, which every holder of the grant may do, and OneDrive looks for the
+ * permission in the app's own token. When it succeeds, Atlas reports a refusal of this resource
+ * rather than a missing grant.
  */
 
-/** Whether the app can read a resource every holder of the read grant can read. */
-export type ReadGrantCheck = (client: DriveGraphClient) => Promise<boolean>;
+/** How a provider tells whether the app holds the read grant, and how messages describe that. */
+export interface ReadGrantCheck {
+  /** Whether the app holds a grant for the provider's reads. */
+  readonly holds_grant: (client: DriveGraphClient) => Promise<boolean>;
+  /** What else was refused when the check failed, e.g. ` and for the tenant's root site`. */
+  readonly also_refused: string;
+  /** What a passed check shows, and what to do about the refused resource. */
+  readonly explanation: string;
+}
 
 /** The provider values the denial classification reads. */
 export interface DenialBinding {
@@ -30,7 +37,7 @@ export interface DenialBinding {
   readonly read_permissions: readonly string[];
   /** A narrower grant that also works, named after the permissions, e.g. a `Sites.Selected` grant. */
   readonly grant_alternative?: string | undefined;
-  /** Reads a resource every holder of the grant can read; absent when the provider has none. */
+  /** Checks the read grant itself; absent when the provider has no way to. */
   readonly verify_read_grant?: ReadGrantCheck | undefined;
 }
 
@@ -40,6 +47,8 @@ export interface DeniedResource extends RefusedGraphResource {
   readonly label: string;
   /** True when the caller knows the site's web URL is a SharePoint Embedded container's. */
   readonly is_file_storage_container?: boolean | undefined;
+  /** True when the call addressed one item, whose 423 says nothing about its whole site or drive. */
+  readonly is_item?: boolean | undefined;
 }
 
 /**
@@ -54,16 +63,22 @@ interface CachedGrantCheck {
   readonly answer: Promise<boolean>;
 }
 
-const grant_checks = new WeakMap<DriveGraphClient, CachedGrantCheck>();
+/** Per client and per check: OneDrive and SharePoint share one client and ask different questions. */
+const grant_checks = new WeakMap<DriveGraphClient, Map<ReadGrantCheck, CachedGrantCheck>>();
 
-/** Rethrows a Graph 403 from an enumeration call as a typed error, and returns for anything else. */
+/**
+ * Rethrows a Graph 403 from an enumeration call, or a 423 for a whole site or drive, as a typed
+ * error, and returns for anything else.
+ */
 export async function rethrow_enumeration_denial(
   binding: DenialBinding,
   client: DriveGraphClient,
   err: unknown,
   resource: DeniedResource,
 ): Promise<void> {
-  if (graph_status_of(err) !== 403) return;
+  const status = graph_status_of(err);
+  if (status === 423 && resource.is_item !== true) throw locked_error(binding, err, resource);
+  if (status !== 403) return;
   if (classify_download_failure(err) !== 'missing_permission') {
     throw access_refused_error(binding, err, resource, 'code');
   }
@@ -76,7 +91,7 @@ export async function rethrow_enumeration_denial(
   throw missing_permissions_error(
     binding,
     err,
-    `for ${resource.label} and for the tenant's root site`,
+    `for ${resource.label}${binding.verify_read_grant.also_refused}`,
   );
 }
 
@@ -103,20 +118,39 @@ export function missing_permissions_error(
 
 /** Runs the grant check, reusing a definite answer for its client until it expires. */
 async function check_read_grant_once(
-  verify_read_grant: ReadGrantCheck,
+  check: ReadGrantCheck,
   client: DriveGraphClient,
 ): Promise<boolean> {
-  const cached = grant_checks.get(client);
+  const answers = grant_checks.get(client) ?? new Map<ReadGrantCheck, CachedGrantCheck>();
+  grant_checks.set(client, answers);
+  const cached = answers.get(check);
   if (cached !== undefined && cached.expires_at > Date.now()) return await cached.answer;
-  const answer = verify_read_grant(client);
-  grant_checks.set(client, { expires_at: Date.now() + GRANT_CHECK_TTL_MS, answer });
+  const answer = check.holds_grant(client);
+  answers.set(check, { expires_at: Date.now() + GRANT_CHECK_TTL_MS, answer });
   try {
     return await answer;
   } catch (check_err) {
     // A check that failed says nothing about the grant, so the next refusal asks again.
-    grant_checks.delete(client);
+    answers.delete(check);
     throw check_err;
   }
+}
+
+/** The 423 of a whole site or drive, which an administrator locked or archived. */
+function locked_error(
+  binding: DenialBinding,
+  err: unknown,
+  resource: DeniedResource,
+): GraphAccessRefusedError {
+  const graph_code = read_graph_error_code(err);
+  return new GraphAccessRefusedError(
+    `Microsoft Graph refused ${DRIVE_WORKLOAD_LABEL[binding.workload]} ${resource.label}: ` +
+      `HTTP 423 ${graph_code}. It is locked or archived. Unlock or reactivate it in the ` +
+      'SharePoint admin center, or leave it out of the run. Its earlier backups stay readable.',
+    { site_id: resource.site_id, drive_id: resource.drive_id, owner_id: resource.owner_id },
+    'locked_or_archived',
+    { status_code: 423, graph_code, cause: err },
+  );
 }
 
 /** The refusal of one resource, worded for why Atlas did not report it as a missing grant. */
@@ -138,12 +172,7 @@ function access_refused_error(
   );
 }
 
-/**
- * Why Atlas reports a refusal rather than a missing grant, and what to do about it. A readable root
- * site shows only that: an app on `Sites.Read.All` reads it, and so does an app whose `Sites.Selected`
- * grants include it but not this site. The message states the observation, not which grant the app
- * holds, and names the per-site remedy alongside the container case.
- */
+/** Why Atlas reports a refusal rather than a missing grant, and what to do about it. */
 function refusal_explanation(
   binding: DenialBinding,
   known_by: 'code' | 'grant',
@@ -155,18 +184,9 @@ function refusal_explanation(
       'FileStorageContainer.Selected. Atlas does not back these up; leave it out of the run.'
     );
   }
-  if (known_by === 'code') {
-    return 'The code does not name a missing permission. Retrying returns the same answer.';
-  }
-  const per_site =
-    binding.grant_alternative === undefined
-      ? ''
-      : ` If the app registration uses per-site grants, it needs ${binding.grant_alternative}.`;
-  return (
-    "The same app can read the tenant's root site, so Graph refused this resource alone. A " +
-    'SharePoint Embedded container site (URL under /contentstorage/) is refused this way: leave ' +
-    `it out of the run, since retrying returns the same answer.${per_site}`
-  );
+  const explanation = known_by === 'grant' ? binding.verify_read_grant?.explanation : undefined;
+  if (explanation !== undefined) return explanation;
+  return 'The code does not name a missing permission. Retrying returns the same answer.';
 }
 
 /** The HTTP status a Graph error carries, or undefined. */

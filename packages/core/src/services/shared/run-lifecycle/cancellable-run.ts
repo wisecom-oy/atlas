@@ -1,6 +1,7 @@
 import type { OperationControlOptions } from '@wisecom/atlas-types';
 import { run_with_abort_signal } from '@/services/shared/graph-traffic/graph-request-context';
 import { run_stopping_on_graph_outage } from '@/services/shared/graph-traffic/graph-outage-latch';
+import type { GraphAvailabilityProbe } from '@/services/shared/graph-traffic/graph-item-attribution';
 import { find_storage_full_error } from '@/services/shared/error-classification/storage-full';
 
 /** How far down a `cause` chain a wrapped cancellation is looked for. */
@@ -38,16 +39,18 @@ export async function run_cancellable<T>(
 /**
  * Runs one backup as `run_cancellable` does, under its own Graph outage latch: once a Graph call
  * spends its retry budget, the run starts no other Graph call, commits what it finished, and
- * rejects with that outage (issue #881).
+ * rejects with that outage (issue #881). `probe` tells such an outage from one item that keeps
+ * failing, which fails alone (issue #1161).
  */
 export function run_cancellable_backup<T>(
   control: OperationControlOptions,
   run: () => Promise<T>,
   interrupted_result: () => T,
+  probe?: GraphAvailabilityProbe,
 ): Promise<T> {
   return run_cancellable(
     control,
-    () => run_stopping_on_graph_outage(control.abort_signal, run),
+    () => run_stopping_on_graph_outage(control.abort_signal, run, probe),
     interrupted_result,
   );
 }

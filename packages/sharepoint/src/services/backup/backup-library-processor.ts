@@ -1,11 +1,9 @@
 import { throw_if_storage_full } from '@wisecom/atlas-core/services/shared/error-classification/storage-full';
-import type {
-  SharePointDeltaResult,
-  SharePointDocumentLibrary,
-  SharePointManifestEntry,
-} from '@wisecom/atlas-types';
+import type { SharePointDocumentLibrary, SharePointManifestEntry } from '@wisecom/atlas-types';
 import type { FailedItemLedger } from '@wisecom/atlas-core/services/shared/backup-item-tracking/failed-item-ledger';
+import { fetch_library_delta } from '@/services/backup/library-delta-fetch';
 import { retry_failed_items } from '@/services/backup/library-item-retry';
+import { finish_library_pending_versions } from '@/services/backup/pending-version-revisit';
 import {
   process_item_guarded,
   type FileTrackingState,
@@ -21,8 +19,8 @@ import {
   completed_recrawl,
   type DriveRecrawl,
 } from '@wisecom/atlas-drive/backup/delta-scan/recrawl-tombstones';
+import { settle_folder_moves } from '@wisecom/atlas-drive/backup/folder-moves/folder-move-settlement';
 import { permission_digests } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
-import { assert_delta_listing_complete } from '@wisecom/atlas-drive/backup/delta-scan/delta-listing-end';
 
 export interface LibraryProcessingResult {
   entries: SharePointManifestEntry[];
@@ -68,7 +66,9 @@ export function clear_file_tracking_on_reset(
 }
 
 /**
- * Processes one document library delta and accumulates its manifest entries.
+ * Processes one document library delta and accumulates its manifest entries: the failed-item
+ * retries first, then the delta batch, then the pending files with uncaptured versions neither of
+ * them presented.
  *
  * The delta link advances even when individual items fail: successful entries are kept and each
  * failure is recorded in the ledger for retry on the next run, so a single unreadable file can no
@@ -85,16 +85,7 @@ export async function process_single_library(
   on_item_processed?: (item: ProcessedItemRef) => void,
 ): Promise<LibraryProcessingResult> {
   const { options, tracking, capture } = run;
-  const prev_delta =
-    options.force_full === true
-      ? undefined
-      : run.previous_cursor?.delta_link_by_drive[library.drive_id];
-  const delta: SharePointDeltaResult = await run.connector.fetch_delta(
-    { tenant_id: run.tenant_id, owner_id: run.site_id, drive_id: library.drive_id },
-    prev_delta,
-  );
-  // Before any tracking is touched: a library that throws here keeps its previous checkpoint.
-  assert_delta_listing_complete(delta, `library ${library.drive_id}`);
+  const { delta, prev_delta, folder_moves } = await fetch_library_delta(run, library);
 
   if (delta.reset_detected) {
     clear_file_tracking_on_reset(
@@ -142,6 +133,8 @@ export async function process_single_library(
     on_item_processed?.(item);
   }
   interrupted ||= options.should_interrupt?.() === true;
+  // Delta never presents an unchanged file again, so a failed version would wait for its next edit.
+  interrupted = await finish_library_pending_versions(run, library.drive_id, interrupted);
 
   const incomplete_item_ids = new Set(library_state.failed_item_ids);
   if (interrupted) {
@@ -150,7 +143,10 @@ export async function process_single_library(
   }
   const package_report = summarize_package_items(delta.items, incomplete_item_ids);
 
-  if (!interrupted) run.delta_link_by_drive[library.drive_id] = delta.delta_link;
+  if (!interrupted) {
+    settle_folder_moves(library.drive_id, folder_moves, tracking, library_state.library_entries);
+    run.delta_link_by_drive[library.drive_id] = delta.delta_link;
+  }
 
   return {
     entries: library_state.library_entries,

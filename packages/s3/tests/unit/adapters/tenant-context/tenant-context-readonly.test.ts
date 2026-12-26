@@ -25,6 +25,7 @@ function make_s3(objects: Map<string, Buffer>) {
     const name = cmd.constructor.name;
     const key = cmd.input.Key ?? '';
 
+    if (name === 'ListObjectsV2Command') return { Contents: [] };
     if (name === 'GetObjectCommand') {
       const data = objects.get(key);
       if (!data) {
@@ -100,8 +101,10 @@ describe('read-only tenant context (issue #93)', () => {
     expect(error).toBeInstanceOf(NotFoundError);
     expect((error as NotFoundError).code).toBe('ATLAS_NOT_FOUND');
     expect((error as Error).message).toBe(`No backups found for tenant ${TENANT_ID}`);
-    const commands = s3.send.mock.calls.map(([cmd]) => cmd.constructor.name);
-    expect(commands).toEqual(['GetObjectCommand']);
+    // The listings look for backups whose key was lost (issue #1216). They write nothing.
+    const [first, ...rest] = s3.send.mock.calls.map(([cmd]) => cmd.constructor.name);
+    expect(first).toBe('GetObjectCommand');
+    expect(new Set(rest)).toEqual(new Set(['ListObjectsV2Command']));
   });
 
   it('reports that no backups exist when the bucket itself is absent', async () => {

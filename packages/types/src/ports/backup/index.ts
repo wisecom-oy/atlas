@@ -11,6 +11,7 @@ export type {
   ObjectLockPolicy,
   ObjectLockMode,
   ObjectLockRequest,
+  RetentionExtensionReport,
 } from '@/ports/backup/use-case.port';
 export type {
   TenantBackupOptions,

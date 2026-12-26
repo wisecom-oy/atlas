@@ -2,14 +2,20 @@ import type { Writable } from 'node:stream';
 import type { OperationCost } from '@/domain/graph/cost';
 import type { TransferProgressReporter } from '@/ports/shared/transfer-progress.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
+import type { ChainReadOptions, ChainReadReport } from '@/ports/shared/chain-read.port';
 
-export interface SaveOptions extends OperationControlOptions {
+export interface SaveOptions extends OperationControlOptions, ChainReadOptions {
   readonly folder_name?: string;
   readonly message_ref?: string;
   readonly start_date?: Date;
   readonly end_date?: Date;
   /** Where the archive lands on disk. Mutually exclusive with {@link SaveOptions.output}. */
   readonly output_path?: string;
+  /**
+   * POSIX mode of the archive file, whatever the umask, such as `0o640` to share it with a group.
+   * Default `0o600`, readable by its owner only. No effect on Windows, refused with `output`.
+   */
+  readonly output_mode?: number;
   /**
    * A stream to write the archive to instead of a file, so an export can be piped straight to an
    * HTTP response or an upload without staging tens of gigabytes on local disk (issue #44).
@@ -30,7 +36,7 @@ export interface SaveOptions extends OperationControlOptions {
   ) => TransferProgressReporter;
 }
 
-export interface SaveResult {
+export interface SaveResult extends ChainReadReport {
   readonly snapshot_id: string;
   readonly saved_count: number;
   readonly attachment_count: number;

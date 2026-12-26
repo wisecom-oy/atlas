@@ -70,7 +70,11 @@ function make_entry(file_id: string): OneDriveManifestEntry {
   } as OneDriveManifestEntry;
 }
 
-function make_service(entries: OneDriveManifestEntry[]): {
+/** Builds a save service over healthy objects, except that `damaged_key` fails to decrypt. */
+function make_service(
+  entries: OneDriveManifestEntry[],
+  damaged_key?: string,
+): {
   service: OneDriveSaveService;
   reads: () => string[];
 } {
@@ -85,7 +89,12 @@ function make_service(entries: OneDriveManifestEntry[]): {
       exists: vi.fn(),
       delete: vi.fn(),
     },
-    decrypt: vi.fn((buf: Buffer) => buf),
+    decrypt: vi.fn((buf: Buffer, key: string) => {
+      if (key === damaged_key) {
+        throw new Error('Unsupported state or unable to authenticate data');
+      }
+      return buf;
+    }),
     encrypt: vi.fn((buf: Buffer) => buf),
     destroy: vi.fn(),
   } as unknown as TenantContext;
@@ -144,10 +153,9 @@ describe('OneDrive save against a destination that went away (issue #344)', () =
   });
 
   it('still reports a single bad entry and carries on', async () => {
-    const { service, reads } = make_service([make_entry('file-1'), make_entry('file-2')]);
-    vi.mocked(add_file_to_archive)
-      .mockRejectedValueOnce(new Error('one bad entry'))
-      .mockResolvedValue(undefined);
+    const damaged = make_entry('file-1');
+    const { service, reads } = make_service([damaged, make_entry('file-2')], damaged.storage_key);
+    vi.mocked(add_file_to_archive).mockResolvedValue(undefined);
 
     const result = await service.save_snapshot('tenant-1', 'owner-1', {
       snapshot_id: 'od-snap-1',

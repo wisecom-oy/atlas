@@ -55,6 +55,13 @@ export class BucketCache {
     this._immutability_probes.set(probe_key(bucket, mode), result);
   }
 
+  /** Forgets this bucket's immutability probes for every requested mode. */
+  forget_immutability_probes(bucket: string): void {
+    for (const [key, result] of this._immutability_probes) {
+      if (result.bucket === bucket) this._immutability_probes.delete(key);
+    }
+  }
+
   /**
    * The bucket's conditional-write check, running `probe` only when none is remembered. Callers
    * that arrive while a probe runs share it. A provisional answer is forgotten once it settles,

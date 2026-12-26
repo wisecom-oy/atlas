@@ -31,6 +31,7 @@ function fake_s3(buckets: Record<string, Map<string, Buffer>>) {
     if (objects === undefined)
       throw missing(name === 'HeadBucketCommand' ? 'NotFound' : 'NoSuchBucket');
     if (name === 'HeadBucketCommand') return {};
+    if (name === 'ListObjectsV2Command') return { Contents: [] };
     const data = objects.get(cmd.input.Key ?? '');
     if (name === 'HeadObjectCommand') {
       if (!data) throw missing('NotFound');

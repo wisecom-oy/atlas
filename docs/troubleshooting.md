@@ -53,7 +53,7 @@ For any other AADSTS code, look it up in Microsoft's AADSTS error reference, the
 The app registration needs these Application permissions with admin consent:
 ```
 
-The token was accepted, but Graph refused the call. When the code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`, or `Forbidden` on a Teams call, the app registration lacks a permission. The command exits `4` with `ATLAS_AUTH_DENIED`.
+The token was accepted, but Graph refused the call. When the code is `accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`, or `Forbidden` on a Teams call, the app registration lacks a permission. The command exits `4` with `ATLAS_AUTH_DENIED`. When Atlas can see that the app does hold the permission, it reports the one refused resource instead, see [One mailbox or OneDrive refused](#mailbox-or-onedrive-refused).
 
 1. Add the permissions the message lists, as Application permissions.
 2. Select **Grant admin consent for \<tenant\>**.
@@ -64,6 +64,37 @@ Channel <channel-id>: Microsoft Graph returned 403 UnknownError, which does not 
 ```
 
 Any other code is not a missing permission, and Atlas does not report it as one. The request fails alone: one message, event, contact, or channel. The run continues, exits `2`, and the next run asks again. If the same item fails on every run, look up the code in the Microsoft Graph documentation for that endpoint. [Which `403` responses stop a run](/operations/reliability#forbidden-responses) lists the codes.
+
+### One mailbox or OneDrive refused {#mailbox-or-onedrive-refused}
+
+```text
+[x] Microsoft Graph refused mailbox <mailbox>: HTTP 403 ErrorAccessDenied. The app holds the permission for this call, so Exchange refused this mailbox alone.
+[x]   Atlas code: ATLAS_ACCESS_REFUSED
+```
+
+Microsoft Graph sends the same `403` for a missing permission and for one refused mailbox or OneDrive. Atlas looks for the permission in the `roles` claim of its own access token. When it is there, admin consent is in place and only this mailbox or OneDrive is refused. The run exits `4`, and other mailboxes are unaffected.
+
+1. For a mailbox, check whether an Exchange [application access policy](https://learn.microsoft.com/en-us/graph/auth-limit-mailbox-access) limits the app to some mailboxes. Add the mailbox to that policy's scope if Atlas should back it up.
+2. For a OneDrive, check for a restriction on the account, or on its OneDrive site in the SharePoint admin center.
+3. If the restriction is intended, leave the mailbox or OneDrive out of scheduled runs. Retrying returns the same answer.
+
+A permission granted through Exchange RBAC for Applications is not listed in the token. A mailbox outside such a scope is therefore still reported as `ATLAS_AUTH_DENIED`.
+
+In the SDK the error is `GraphAccessRefusedError`, with the mailbox or owner in `owner_id`.
+
+### Site or OneDrive locked or archived {#site-or-onedrive-locked}
+
+```text
+[x] Microsoft Graph refused SharePoint site <site-id>: HTTP 423 resourceLocked. It is locked or archived.
+[x]   Atlas code: ATLAS_ACCESS_REFUSED
+```
+
+Microsoft Graph answers `423 Locked` for a site or OneDrive that an administrator locked or archived. The run exits `4` before any file is read. Earlier snapshots stay in the bucket and can be restored to another site or owner.
+
+1. Find the site in the SharePoint admin center, under the active or the archived sites.
+2. Unlock or reactivate it, then rerun, or leave it out of scheduled runs.
+
+In the SDK the error is `GraphAccessRefusedError` with `reason: 'locked_or_archived'`. A `423` on one file is a failure of that file only.
 
 ## Throttling and Microsoft Graph errors {#graph-throttling-and-transient-server-errors}
 
@@ -91,7 +122,7 @@ Microsoft Graph returns `429` when it throttles a request, and occasionally `500
 | `ATLAS_GRAPH_UNAVAILABLE`, exit `3` | Microsoft Graph kept failing a call through its retry budget, and the backup stopped. A restore or save fails only that item, with this message on its error line, and exits `2` | See [Microsoft Graph unavailable after retries](#microsoft-graph-unavailable-after-retries) |
 | `ATLAS_GRAPH_UNAVAILABLE`, exit `3`, naming a `404` or `400` | A run's first read kept answering it for an owner that exists | See [A run's first read kept answering 404 or 400](#first-read-kept-answering-4xx) |
 | `ATLAS_THROTTLED`, exit `3` | A `429`, or SharePoint's `509 Bandwidth Limit Exceeded`, outlasted the retry budget, or `Retry-After` exceeded 1 hour, and the backup stopped. A restore or save fails only that item and exits `2` | Schedule the run again later, or run fewer jobs at once for that mailbox or tenant |
-| `ATLAS_LISTING_INCOMPLETE`, exit `2` | A listing of calendars, contact folders, mail folders, or teams ended with fewer items than Microsoft Graph counted. Nothing was written | Rerun. If it repeats for the same mailbox or tenant, open an issue with the message, which names both counts. See [Unit listings that end early](/operations/reliability#unit-listings) |
+| `ATLAS_LISTING_INCOMPLETE`, exit `2` | A listing of calendars, contact folders, mail folders, or teams ended with fewer items than Microsoft Graph counted, or a calendar listing left out the mailbox's default calendar. Nothing was written | Rerun. If it repeats for the same mailbox or tenant, open an issue with the message, which names the counts or the missing calendar. See [Unit listings that end early](/operations/reliability#unit-listings) |
 
 Throttling caps throughput even with unlimited bandwidth. For a first full tenant backup, measure the real transfer rate and plan the schedule from it. See [Scheduling and bandwidth](/self-hosting/scheduling).
 
@@ -109,7 +140,9 @@ Microsoft Graph answered `408`, `500`, `502`, `503`, or `504`, answered `200` wi
 
 The message always names the HTTP status and the Microsoft Graph error code when the last attempt got a response, even one with an empty body. When no response arrived, it names the transport error and its Node or undici code instead, for example `no HTTP response (ECONNRESET: fetch failed: read ECONNRESET)` for a reset connection or `no HTTP response (ENOTFOUND: fetch failed: getaddrinfo ENOTFOUND graph.microsoft.com)` for a name that did not resolve. A failure that got no response also prints `Cannot reach the remote service. Check DNS, network connectivity and endpoints.`
 
-One outage costs a backup one retry budget. The first call that spends its budget stops every other Graph call of the run, whether it was reading a message, a folder, an event, a channel, or a lookup that may otherwise fail without failing the backup. The run still writes the snapshot of the folders, drives, calendars, and channels it finished, keeps the previous checkpoint of the rest, and releases the owner lease, so the next scheduled run does not meet `ATLAS_OWNER_BUSY`. `atlas teams backup --all` and `atlas sharepoint backup --include-subsites` do not start the next team or subsite. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+If the message ends with `Graph answered another request meanwhile, so only this item failed`, there was no outage. Microsoft Graph never answers for that one item, the backup stored everything else, and it exits `2`. Open the item in Microsoft 365 to see whether it is damaged. See [One item that never answers](/operations/reliability#one-failing-item).
+
+One outage costs a backup one retry budget. The first call that spends its budget without Microsoft Graph answering anything else stops every other Graph call of the run, whether it was reading a message, a folder, an event, a channel, or a lookup that may otherwise fail without failing the backup. The run still writes the snapshot of the folders, drives, calendars, and channels it finished, keeps the previous checkpoint of the rest, and releases the owner lease, so the next scheduled run does not meet `ATLAS_OWNER_BUSY`. `atlas teams backup --all` and `atlas sharepoint backup --include-subsites` do not start the next team or subsite. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 The lookup of an email address before the run counts too. When it spends its budget, the backup exits `3` before it takes the owner lease, instead of continuing on the identity registry entry and spending a second budget. Commands that only read backups, such as `verify` and `list -m`, use the registry entry after 15 s instead. See [Owner lookup](/operations/reliability#owner-lookup).
 
@@ -165,7 +198,9 @@ Run incomplete: 1 message error(s) -- exit 2
 
 A restore create is sent once. When it ends with a `408`, `500`, `502`, `504`, `509`, a `503` without `Retry-After`, a dropped connection, or a timeout, the item may or may not exist in the target: Microsoft 365 can commit a create and still lose the response, so Atlas does not repeat it and risk two copies. A connection that was refused or never reached Microsoft 365, or a host name that did not resolve, sent nothing and is reported as a plain error. The error line reads `outcome unknown, the item may exist`, the run summary counts these items with a link to this section, and the restore continues with the other items and exits `2`.
 
-This covers messages, message and event attachments, events, contacts, mail, contact, and calendar folders, and OneDrive or SharePoint files restored with `--conflict rename` or `--conflict fail`. Outlook, OneDrive, and SharePoint restores count the messages, attachments, and files in the summary line and list them in the SDK result's `outcomeUnknown`, so a host can show exactly which items to check. A folder whose create ended this way is named in its error line; its messages were not sent and are reported as not restored.
+This covers messages, message and event attachments, events, contacts, contact and calendar folders, and OneDrive or SharePoint files restored with `--conflict rename` or `--conflict fail`. Outlook, OneDrive, and SharePoint restores count the messages, attachments, and files in the summary line and list them in the SDK result's `outcomeUnknown`, so a host can show exactly which items to check. A contact or calendar folder whose create ended this way is named in its error line; its items were not sent and are reported as not restored.
+
+A mail folder is settled instead of reported. Exchange refuses a second folder with the same name under one parent, so Atlas looks the folder up, uses it when it exists, and creates it once more when it does not. Only when that fails too is the folder named in an error line, with the number of messages it held. Those messages were not sent.
 
 An item Graph refused, such as a `400`, `403`, `404`, `409`, or `413`, was not created. Its error line carries no `outcome unknown` marker and it is not counted.
 
@@ -264,6 +299,15 @@ Nothing is listening on the configured endpoint.
 
 The endpoint accepted the connection and then sent nothing for the idle timeout, or the connection did not open within the connection timeout, on every attempt. The command exits `3`. A backend overloaded past saturation often slows down this way rather than answering `503` or `SlowDown`.
 
+`got no complete answer` means the endpoint sent the headers and part of the body, then went silent for the idle timeout or broke the connection:
+
+```
+[x] S3 GetObject got no complete answer from the storage endpoint after 3 attempt(s): the response body stalled: no byte arrived for 300000 ms
+[x]   Atlas code: ATLAS_STORAGE_UNAVAILABLE
+```
+
+A message without the number of attempts comes from a OneDrive or SharePoint file that was read as a stream, which is [not retried like other reads](/self-hosting/storage#retries).
+
 1. Check the storage service's health and load, and the network path to it.
 2. Rerun later. A scheduler that retries exit `3` handles this case.
 3. If the backend is healthy but performs long server-side copies without sending progress bytes, raise `ATLAS_S3_IDLE_TIMEOUT_MS`. See [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries).
@@ -361,7 +405,7 @@ Generic `500` and `503` replies carry no capacity signal and retain their normal
 
 ## Decryption failures
 
-A decryption failure means the passphrase does not match the one that protected the tenant's data, or the stored key or data is damaged. Atlas never generates a key over an existing one, so a damaged key cannot be replaced in place.
+A decryption failure means the passphrase does not match the one that protected the tenant's data, or the stored key or data is damaged. Atlas never generates a key over an existing one, or into a bucket that already holds backups, so a damaged or lost key has to be recovered.
 
 ### Wrong passphrase
 
@@ -392,7 +436,7 @@ One profile works and another fails with `ATLAS_WRONG_PASSPHRASE`. The failing t
 
 ### Re-wrap exits 2
 
-`atlas keys rewrap` exits `2` when some tenant was not re-wrapped: busy, failed, or opened by neither passphrase. The table names each one, and the configuration is unchanged.
+`atlas keys rewrap` exits `2` when some tenant was not re-wrapped: busy, failed, without its [data key](#missing-data-key), or opened by neither passphrase. The table names each one, and the configuration is unchanged.
 
 1. Keep the old passphrase configured.
 2. Fix the cause named in the table.
@@ -407,6 +451,58 @@ The passphrase is correct and `ATLAS_WRONG_PASSPHRASE` persists, so `_meta/dek.e
 ::: danger No replica, no recovery
 Without an intact copy of `_meta/dek.enc`, the data encrypted under that key cannot be read.
 :::
+
+### Missing data key
+
+```
+The data key of tenant <tenant-id> is missing: _meta/dek.enc does not exist, but the bucket holds data encrypted with it, such as <object-key>. Nothing was written.
+```
+
+The bucket holds backups but no `_meta/dek.enc`. Something removed the key object, or a copy of the bucket left it out. Every backup, and every command that decrypts, stops with `ATLAS_NOT_FOUND` (exit `7`) and writes nothing. In the SDK the error is `DataKeyMissingError`. Atlas does not create a new key here, because a new key opens none of the existing backups and the loss would go unnoticed.
+
+`atlas keys rewrap` prints `The data key is missing` for such a tenant and exits `2`. It does so for an older version of the key too, even when the bucket holds no backups.
+
+::: warning Keep the old passphrase
+A recovered key opens only with the passphrase it was wrapped under. Do not retire any passphrase the tenant used until the key is back and re-wrapped.
+:::
+
+Recover the key first, and do not delete backups or purge the bucket until you have. Deletes need no key, so they still work.
+
+1. Stop scheduled runs. If a tool is still copying into the bucket, let it finish.
+2. List the versions of the key object:
+
+   ```bash
+   aws s3api list-object-versions --bucket <bucket> --prefix _meta/dek.enc
+   ```
+
+3. Put the key back, by the first route that applies:
+
+   | What you find | What to do |
+   | --- | --- |
+   | A delete marker with `IsLatest: true` over an older version | Remove the marker, and the version under it is current again: `aws s3api delete-object --bucket <bucket> --key _meta/dek.enc --version-id <marker-version-id>` |
+   | No version, but a replica or another copy of the bucket | Copy the object to the same path: `aws s3 cp s3://<replica-bucket>/_meta/dek.enc s3://<bucket>/_meta/dek.enc` |
+   | Neither | The existing backups cannot be read. See [Start fresh without the key](#start-fresh-without-the-key) |
+
+4. Run a verify command, such as `atlas outlook verify -m <mailbox> -s <snapshot-id>`, then the backup. It continues from where the last one ended.
+
+- **Give the marker's version ID.** A `delete-object` that names the key's own version deletes the key for good.
+- **Time limit.** In a bucket Atlas created, a deleted key's version expires after 30 days. See [Old versions of overwritten objects](/operations/storage-layout#noncurrent-versions). Without versioning, a deleted key is gone at once and only another copy helps.
+- **Object Lock** on the key keeps its version for the retention period, but does not stop a delete from placing a marker over it. The marker itself is not locked, so you can remove it.
+- **During a passphrase change.** After step 3, run the same `atlas keys rewrap` command again. It re-wraps the recovered key and skips the tenants already done. If recovery takes time, those tenants open only with the new passphrase: [configure it](/reference/cli#atlas-config), store the old one safely, and finish later with `atlas keys rewrap --old-passphrase`.
+- **After a passphrase change.** If the recovered key is still under an older passphrase, run `atlas keys rewrap --old-passphrase` and type that one.
+- **No way back, or nothing to keep.** The rotation stays incomplete while the bucket is in this state. [Start fresh](#start-fresh-without-the-key), or empty the bucket with `atlas delete --purge`, which also removes the older versions of the key. The tenant then counts as one without a key.
+- **Releases up to 7.6.1 stored a new key.** They created a new `_meta/dek.enc` in this situation. If older snapshots stopped decrypting after such a run, look for the original among the noncurrent versions of the key before they expire. Snapshots written since then may need the new key, so save a copy of both.
+
+#### Start fresh without the key
+
+No option makes a new key over existing backups. Records in the same bucket that only the lost key opens would make later backups fail, or write snapshots that cannot be restored. Start with an empty bucket instead:
+
+| Route | Cost |
+| --- | --- |
+| **A new bucket.** Create it, name it with [`ATLAS_S3_BUCKET`](/configuration#bucket-override), the profile's `bucket`, or the SDK's `s3Bucket`, and back up | The old bucket stays as it is, in case the key turns up. You pay for both |
+| **The same bucket, emptied.** Run [`atlas delete --purge`](/reference/cli#atlas-delete), which works without the key, then back up | Deletes every backup, so a key found later has nothing to open |
+
+Either way, the next backup of each owner reads everything from Microsoft 365 again, and what only the old backups held is lost: deleted items, older versions, and departed users. Objects under Object Lock survive a purge until their retention ends, and Atlas refuses the bucket until then. Use a new bucket in that case.
 
 ### Authentication failure on an object
 
@@ -559,7 +655,7 @@ The copied checkpoints are never sent to Microsoft Graph, because Outlook folder
 | `atlas outlook backup --full` | Reads neither the cursor nor the latest manifest. Every selected folder is read in full, and the cursor is replaced with the checkpoints of the folders that finished. Also recovers from an unreadable cursor | Yes |
 | Delete `_meta/outlook-cursors/{owner_id}.json` | The next run resumes from the checkpoints in the mailbox's latest manifest. Changes since that snapshot are fetched again and deduplicate. A full read happens only when the mailbox has no manifest, or its manifest predates immutable IDs | No, when a manifest written after the copy carries them, which is the usual case |
 
-A `--full` run costs what a first backup costs in Microsoft Graph requests and time, but storage barely grows. See [What a full backup costs](/operations/delta-sync#what-a-full-run-costs). A full read records no removals, so a message deleted since the previous run stays restorable from older snapshots in the chain. See [Deleted and moved messages](/operations/delta-sync#deleted-and-moved-messages-outlook).
+A `--full` run costs what a first backup costs in Microsoft Graph requests and time, but storage barely grows. See [What a full backup costs](/operations/delta-sync#what-a-full-run-costs). The run also records messages deleted since the previous run, so the new snapshot no longer holds them. They stay restorable from older snapshots. See [Deletions found by a full read](/operations/delta-sync#outlook-full-read-deletions).
 
 ::: warning Do not combine `--full` with `--folder`
 `--full` starts the new cursor empty. With `--folder`, it holds checkpoints only for the selected folders, and the next unfiltered run reads every other folder in full.
@@ -642,6 +738,35 @@ A manifest or index that fails stops the run before the owner's delta cursor is 
 
 A refused write stores nothing, so `quarantine` does not apply to it.
 
+## An older snapshot is missing
+
+```
+Snapshot od-snap-1767398400000-c3d4e5 cannot be resolved: 1 older OneDrive snapshot(s) its chain builds on are missing: onedrive/manifests/<owner-id>/od-snap-1767312000000-b2c3d4.json
+```
+
+An Outlook, OneDrive, or SharePoint snapshot holds one run's changes, so a restore needs the older snapshots it was built on. The manifest of one of them is no longer in the bucket. Restoring without it would leave out files or messages and bring back deleted ones, so `restore`, `save`, and `verify` refuse the snapshot with `ATLAS_CONTENT_UNREADABLE` (exit `9`). Snapshots older than the missing one still restore.
+
+| Cause | What to do about it |
+| --- | --- |
+| A lifecycle rule that expires current objects by age | Remove the rule. Use [`prune`](/operations/retention), which folds old snapshots into the oldest kept one first |
+| Objects deleted with S3 tooling | In a versioned bucket, remove the delete marker or restore the previous version |
+| A bucket copied or restored only in part | Copy the missing `manifests/` objects again from the source |
+| `quarantine` of a damaged manifest | Expected. See [Damaged manifests and version indexes](#damaged-manifests-and-version-indexes) |
+
+`atlas prune` and `delete -s` never cause this.
+
+1. **Bring the manifest back** if a copy exists. The snapshots built on it restore again at once.
+2. **Run a backup.** It notices the gap, reads everything in full, and writes a snapshot that holds every current item and needs no older one. `status` reports the owner as not up to date until then.
+3. **Restore what is left of an older point in time** with `--allow-incomplete` when you need one that is refused. The command names the missing snapshot and exits `2`.
+
+If the backup warns that the new snapshot still builds on a missing one, it read less than earlier runs did. Run it once without `--folder`, and with the Junk Email and Recoverable Items options earlier runs used. A folder or drive that failed has the same effect, and the next run tries again.
+
+::: warning Snapshots from 7.6.1 and earlier
+These releases did not record what a snapshot was built on, so Atlas cannot see that one is missing between them. They restore as before, and `verify` says that they were not checked. Run one `backup --full` after the upgrade to get a snapshot that can be checked.
+
+Upgrade every machine that writes to the bucket. When 7.6.1 or earlier backs up or prunes a newer chain, or when the [summary index](/operations/storage-layout#snapshot-summary-index) is lost, Atlas can no longer tell a missing snapshot from a pruned one. It then warns that a snapshot may be incomplete instead of refusing it, also where nothing is missing. A `backup --full` ends the warning for the snapshots that follow.
+:::
+
 ## Damaged manifests and version indexes
 
 ```
@@ -675,11 +800,11 @@ atlas onedrive backup -o user@example.com --full
 | --- | --- |
 | Contacts, Calendar | Nothing to do. Quarantine removes the mailbox's delta cursor, so the next backup reads in full |
 | Teams | Nothing to do. Every index is complete on its own, and channels whose cursor no longer matches the older index are read in full |
-| Outlook | Run one `backup --full`. Snapshots taken after the quarantined manifest no longer include the changes it recorded |
-| OneDrive, SharePoint | Run one `backup --full` when newer snapshots exist. When the quarantined manifest was the newest, the next backup reads every drive or library in full by itself, because the cursor records the snapshot it was saved with. Cursors written before 7.0 record no snapshot, so run `backup --full` in either case until a 7.0 or later backup has run for that owner or site |
+| Outlook | Run one `backup --full` when newer snapshots were written by 7.6.1 or earlier, because those do not show that an older one is [missing](#an-older-snapshot-is-missing). Otherwise the next backup reads in full by itself |
+| OneDrive, SharePoint | Same as Outlook. When the quarantined manifest was the newest, the next backup reads every drive or library in full by itself, because the cursor records the snapshot it was saved with. Cursors written before 7.0 record no snapshot, so run `backup --full` in either case until a 7.0 or later backup has run for that owner or site |
 
 ::: warning Older points in time stay incomplete
-Quarantine cannot rebuild what the object held. Points in time before the next full backup stay incomplete for items first captured in the quarantined run.
+Quarantine cannot rebuild what the object held. Points in time between the quarantined run and the next full backup stay incomplete. Restoring them is refused unless you pass `--allow-incomplete`, except for snapshots written by 7.6.1 or earlier, which restore without the changes of the quarantined run.
 :::
 
 A quarantined object is kept, not destroyed. Its ciphertext stays bound to its original path, so it does not decrypt at the quarantine path. To retry it after repairing storage, copy it back to the original path. Owner deletion (`atlas <workload> delete -o`, `-m`, `--site`, or `--team`) removes the quarantined copies of that owner, and `atlas delete --purge` removes all of them.

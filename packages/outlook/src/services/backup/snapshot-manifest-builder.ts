@@ -3,15 +3,16 @@ import type { Snapshot } from '@wisecom/atlas-types';
 import { SnapshotStatus } from '@wisecom/atlas-types';
 import type {
   ExcludedFolder,
-  FolderExclusionReason,
   MailFolder,
   MailboxPurpose,
   Manifest,
   ManifestEntry,
   ManifestObjectLockPolicy,
+  RemovedObjectRun,
 } from '@wisecom/atlas-types';
 import type { BackupSyncMode } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import { excluded_a_mail_destination } from '@/services/shared/folder-exclusion';
 import type { BackupMailbox } from '@/services/backup/mailbox-sync-run';
 
 export interface OwnerIdentityHint {
@@ -59,6 +60,10 @@ export interface ManifestBuildExtras extends OwnerIdentityHint {
   readonly folders?: MailFolder[] | undefined;
   /** Message IDs this run's delta removed; recorded only when non-empty. */
   readonly removed_object_ids?: string[] | undefined;
+  /** Which folder reported each of those IDs. */
+  readonly removed_object_runs?: RemovedObjectRun[] | undefined;
+  /** Folders with entries whose new delta link is not saved. */
+  readonly unfinished_folder_ids?: string[] | undefined;
 }
 
 /**
@@ -98,44 +103,54 @@ export function build_manifest(
       : {}),
     ...(extras.folders && extras.folders.length > 0 ? { folders: extras.folders } : {}),
     ...(extras.removed_object_ids && extras.removed_object_ids.length > 0
-      ? { removed_object_ids: extras.removed_object_ids }
+      ? {
+          removed_object_ids: extras.removed_object_ids,
+          ...(extras.removed_object_runs && { removed_object_runs: extras.removed_object_runs }),
+        }
       : {}),
+    ...(extras.unfinished_folder_ids && { unfinished_folder_ids: extras.unfinished_folder_ids }),
     entries,
   };
 }
 
 /**
- * Whether a user can move mail into a folder pruned for this reason. Junk Email takes moved mail;
- * an unrecognised Recoverable Items subfolder might. Client-state and non-mail folders cannot.
+ * Whether a run captured every folder mail could have moved to, so it may record removals. A move
+ * shows up as a removal from one folder and an entry in another, so a run that filtered, excluded,
+ * or failed to finish such a folder could record the removal without the new location and hide a
+ * live message (issues #512, #534).
  */
-const EXCLUSION_CAN_RECEIVE_MAIL: Record<FolderExclusionReason, boolean> = {
-  'junk-excluded': true,
-  'recoverable-items-unrecognised': true,
-  'hidden-system-folder': false,
-  'recoverable-items-not-mail': false,
-  'deleted-during-listing': true,
-};
-
-/**
- * Returns the run's removals when it captured every folder mail could have moved to, otherwise
- * `undefined`. A move shows up as a removal from one folder and an entry in another, so a run that
- * filtered, excluded, or failed to finish such a folder could record the removal without the new
- * location and hide a live message (issues #512, #534).
- */
-export function select_recordable_removals(
-  removed_ids: string[],
+export function captured_every_mail_folder(
   folder_filter: readonly string[] | undefined,
   folders: {
     readonly completed: number;
     readonly selected: number;
     readonly excluded: readonly ExcludedFolder[];
   },
-): string[] | undefined {
-  const captured_every_folder =
+): boolean {
+  return (
     !folder_filter?.length &&
     folders.completed === folders.selected &&
-    !folders.excluded.some((folder) => EXCLUSION_CAN_RECEIVE_MAIL[folder.reason]);
-  return captured_every_folder ? removed_ids : undefined;
+    !excluded_a_mail_destination(folders.excluded)
+  );
+}
+
+/** Names the folder behind each stretch of a run's removals, which it gathered in folder order. */
+export function removal_runs_by_folder(
+  folders: readonly MailFolder[],
+  removal_counts: Readonly<Record<string, number>>,
+): RemovedObjectRun[] {
+  return folders
+    .map(({ folder_id }) => ({ count: removal_counts[folder_id] ?? 0, folder_id }))
+    .filter((run) => run.count > 0);
+}
+
+/** The folders that hold entries of this run while its saved links do not include their new one. */
+export function folders_without_saved_link(
+  entries: readonly ManifestEntry[],
+  saved_links: Readonly<Record<string, string>>,
+): string[] {
+  const folder_ids = new Set(entries.map((entry) => entry.folder_id));
+  return [...folder_ids].filter((id): id is string => !!id && saved_links[id] === undefined);
 }
 
 /**

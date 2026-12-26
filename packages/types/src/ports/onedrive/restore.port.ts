@@ -4,18 +4,20 @@ import type {
   DriveSharingRestoreOptions,
   DriveSharingRestoreSummary,
 } from '@/ports/drive/sharing-restore.port';
+import type { ChainReadOptions, ChainReadReport } from '@/ports/shared/chain-read.port';
 import type { DriveFolderColorRestoreSummary } from '@/ports/drive/folder-color.port';
 
 export type OneDriveRestoreConflictBehavior = 'replace' | 'rename' | 'fail';
 
 export interface OneDriveRestoreOptions
-  extends OperationControlOptions, DriveSharingRestoreOptions {
+  extends OperationControlOptions, DriveSharingRestoreOptions, ChainReadOptions {
   readonly snapshot_id: string;
   /**
    * Owner whose drive to restore into, as an Entra object ID. The SDK and the CLI also take an
    * email and resolve it in the tenant the restore writes to. Defaults to the source owner.
    */
   readonly target_owner_id?: string;
+  /** Only restore specific files (by file ID or full path). An empty list is refused. */
   readonly file_filter?: string[];
   readonly conflict_behavior?: OneDriveRestoreConflictBehavior;
   /**
@@ -34,7 +36,7 @@ export interface OneDriveRestoreOptions
  * {@link DriveFolderColorRestoreSummary} fields, never in `errors`.
  */
 export interface OneDriveRestoreResult
-  extends DriveSharingRestoreSummary, DriveFolderColorRestoreSummary {
+  extends DriveSharingRestoreSummary, DriveFolderColorRestoreSummary, ChainReadReport {
   readonly snapshot_id: string;
   readonly files_restored: number;
   readonly folders_created: number;

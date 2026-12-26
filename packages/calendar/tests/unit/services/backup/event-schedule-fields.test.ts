@@ -176,13 +176,16 @@ describe('calendar entries written before the schedule fields', () => {
     expect(second.summary.events_changed).toBe(0);
   });
 
-  it('writes no snapshot when a full read records the same fields again', async () => {
+  it('writes no snapshot when a full read the cursor forced records the same fields again', async () => {
     const h = backup_harness();
     h.script.deltas['cal-work'] = delta_of('work-1', [calendar_event('e-1', { isAllDay: false })]);
     await h.service.backup_calendar('tenant-1', MAILBOX);
+    // Without a cursor the run reads in full on its own. An operator's full run always writes one.
+    h.cursors.saved.length = 0;
 
-    const second = await h.service.backup_calendar('tenant-1', MAILBOX, { force_full: true });
+    const second = await h.service.backup_calendar('tenant-1', MAILBOX);
 
+    expect(h.calls.delta.at(-1)?.delta_link).toBeUndefined();
     expect(second.summary.snapshot_created).toBe(false);
   });
 });

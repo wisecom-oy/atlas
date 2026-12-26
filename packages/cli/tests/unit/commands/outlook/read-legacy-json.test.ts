@@ -95,19 +95,21 @@ describe('execute_outlook_read on a legacy Graph JSON entry', () => {
     expect(text).toMatch(/To:\s+\(unknown\)/);
   });
 
-  it('lists attachments with inline and not-stored markers', async () => {
+  it('lists attachments with inline and not-backed-up markers', async () => {
     const text = await read_legacy({ subject: 'With files' }, [
       attachment({}),
       attachment({ name: 'logo.png', content_type: 'image/png', is_inline: true }),
       attachment({ name: 'huge.zip', storage_key: '' }),
+      attachment({ name: 'empty.txt', storage_key: '', size_bytes: 0 }),
     ]);
 
-    expect(text).toContain('Attachments (3):');
+    expect(text).toContain('Attachments (4):');
     expect(text).toContain('1. report.pdf');
     expect(text).toContain('application/pdf');
     expect(text).toContain('2.0 KB');
     expect(text).toMatch(/2\. logo\.png.*\(inline\)/);
-    expect(text).toMatch(/3\. huge\.zip.*\[binary not stored\]/);
+    expect(text).toMatch(/3\. huge\.zip.*\[content not backed up\]/);
+    expect(text).not.toMatch(/4\. empty\.txt.*\[content not backed up\]/);
   });
 
   it('prints no attachment section when the message has none', async () => {

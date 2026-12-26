@@ -21,7 +21,11 @@ import {
   DEK_REWRAP_USE_CASE_TOKEN,
   STORAGE_USAGE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
-import { NotFoundError, type TenantContextFactory } from '@wisecom/atlas-types';
+import {
+  DataKeyMissingError,
+  NotFoundError,
+  type TenantContextFactory,
+} from '@wisecom/atlas-types';
 import { create_outlook_api } from '@/namespaces/outlook/outlook-api.factory';
 import { create_onedrive_api } from '@/namespaces/onedrive/onedrive-api.factory';
 import { create_contacts_api } from '@/namespaces/contacts-api.factory';
@@ -106,7 +110,8 @@ export function createAtlasInstance(config: AtlasInstanceConfig): AtlasInstance 
         ctx = await tenant_factory.create_readonly(tenant_id);
       } catch (err) {
         // No bucket or data key yet: nothing is registered, and nothing is provisioned to say so.
-        if (err instanceof NotFoundError) return undefined;
+        // A lost key is not that: the registry is there and cannot be read (issue #1216).
+        if (err instanceof NotFoundError && !(err instanceof DataKeyMissingError)) return undefined;
         throw err;
       }
       try {

@@ -12,6 +12,7 @@ import {
 } from '@/adapters/backup-operation.adapter';
 import { run_interruptible } from '@/adapters/interruptible-run';
 import { resolve_under_gate } from '@/adapters/gated-resolution';
+import { report_retention_extension } from '@/commands/shared/retention-extension-line';
 import { build_object_lock_policy, build_object_lock_request } from '@/command-object-lock';
 import { format_bytes } from '@/command-formatters';
 import { report_run_outcome } from '@/command-run-outcome';
@@ -30,6 +31,7 @@ export interface OutlookBackupOptions {
   pageSize?: string;
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
   excludeJunk?: boolean;
   includeRecoverableItems?: boolean;
 }
@@ -118,6 +120,7 @@ async function backup_single_mailbox(
         `(${format_bytes(result.manifest.total_size_bytes)} captured by this run)`,
     );
   }
+  report_retention_extension(result.retention_extension);
   report_excluded_folders(result.summary.excluded_folders);
   report_run_outcome(
     {

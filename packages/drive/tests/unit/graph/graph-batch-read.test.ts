@@ -8,6 +8,7 @@ import {
   ATTEMPTS_PER_RETRY_CHAIN,
   RETRY_BUDGET_SPAN_MS,
 } from '@wisecom/atlas-types/testing/graph-traffic/graph-outage-fault';
+import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { batch_read_each, type BatchReadRequest } from '@/graph/graph-batch-read';
 
@@ -44,6 +45,30 @@ describe('batch_read_each under a Graph outage (#881)', () => {
 
     expect(await read).toBeInstanceOf(GraphUnavailableError);
     expect(stub.calls).toHaveLength(ATTEMPTS_PER_RETRY_CHAIN);
+  });
+
+  it('skips one request that keeps failing while Graph answers others, and reads on (#1161)', async () => {
+    const stub = stub_graph_client((call: GraphCall) => {
+      const subs = (call.body as { requests: (SubRequest & { url: string })[] }).requests;
+      return {
+        responses: subs.map((sub) => ({
+          id: sub.id,
+          status: sub.url === '/items/item-3' ? 500 : 200,
+          body: { value: [] },
+        })),
+      };
+    });
+
+    const read = run_stopping_on_graph_outage(
+      undefined,
+      () => batch_read_each(stub.client, requests(45), SPEC),
+      async () => undefined,
+    );
+    await vi.advanceTimersByTimeAsync(RETRY_BUDGET_SPAN_MS);
+
+    const found = await read;
+    expect(found.size).toBe(44);
+    expect(found.has('item-3')).toBe(false);
   });
 
   it('still logs and skips the items Graph refused for good', async () => {

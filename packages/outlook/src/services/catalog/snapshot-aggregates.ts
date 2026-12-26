@@ -1,15 +1,17 @@
-import { createHash } from 'node:crypto';
-import {
-  HASHED_OBJECT_ID_LENGTH,
-  type Manifest,
-  type ManifestEntry,
-  type OutlookSnapshotAggregates,
-  type SnapshotFolderTotals,
+import type {
+  Manifest,
+  ManifestEntry,
+  OutlookSnapshotAggregates,
+  SnapshotFolderTotals,
 } from '@wisecom/atlas-types';
 import { is_json_record } from '@wisecom/atlas-core/services/shared/stored-objects/stored-json-reader';
 import { stored_count } from '@wisecom/atlas-core/services/shared/snapshot-summary/snapshot-summary-layout';
+import { is_hashed_ids, join_hashed_ids } from '@/services/catalog/hashed-object-ids';
+import {
+  parse_id_placement,
+  placement_of_manifest,
+} from '@/services/catalog/snapshot-id-placement';
 
-const HASHED_ID_PATTERN = /^[A-Za-z0-9_-]*$/;
 /** The folder `stats -m` reports for an entry that names none. */
 const UNKNOWN_FOLDER = 'unknown';
 
@@ -23,18 +25,6 @@ interface FolderAccumulator {
   total_size_bytes: number;
   attachment_count: number;
   attachment_size_bytes: number;
-}
-
-/**
- * Hashes one Graph object ID to the 16 characters a summary row keeps. 96 bits leave the chance of
- * two IDs of one mailbox colliding, and so of a wrong merged count, far below any real risk.
- */
-export function hash_object_id(object_id: string): string {
-  return createHash('sha256')
-    .update(object_id, 'utf8')
-    .digest()
-    .subarray(0, 12)
-    .toString('base64url');
 }
 
 /**
@@ -56,6 +46,7 @@ export function build_outlook_aggregates(manifest: Manifest): OutlookSnapshotAgg
     attachment_size_bytes += attached.size;
     add_entry_to_folder(folders, entry.folder_id ?? UNKNOWN_FOLDER, entry_total, attached);
   }
+  const placement = placement_of_manifest(manifest);
   return {
     entry_size_bytes,
     attachment_count,
@@ -63,6 +54,7 @@ export function build_outlook_aggregates(manifest: Manifest): OutlookSnapshotAgg
     folders: folder_totals(folders),
     object_ids: join_hashed_ids(manifest.entries.map((entry) => entry.object_id)),
     removed_ids: join_hashed_ids(manifest.removed_object_ids ?? []),
+    ...(placement && { placement }),
   };
 }
 
@@ -91,14 +83,17 @@ export function parse_outlook_aggregates(
   ) {
     return null;
   }
+  const { object_ids, removed_ids } = value;
+  const has_ids = object_ids !== undefined && removed_ids !== undefined;
+  const id_sets = has_ids ? { object_ids, removed_ids } : undefined;
+  const placement = id_sets && parse_id_placement(value.placement, id_sets);
   return {
     entry_size_bytes,
     attachment_count,
     attachment_size_bytes,
     folders,
-    ...(value.object_ids === undefined
-      ? {}
-      : { object_ids: value.object_ids, removed_ids: value.removed_ids }),
+    ...id_sets,
+    ...(placement && { placement }),
   };
 }
 
@@ -135,20 +130,6 @@ function folder_totals(folders: Map<string, FolderAccumulator>): SnapshotFolderT
   return [...folders]
     .map(([folder_id, totals]) => ({ folder_id, ...totals }))
     .sort((a, b) => a.folder_id.localeCompare(b.folder_id));
-}
-
-/** Hashes each distinct ID once and concatenates the 16-character results. */
-export function join_hashed_ids(object_ids: readonly string[]): string {
-  return [...new Set(object_ids)].map(hash_object_id).join('');
-}
-
-/** Whether a value is a concatenation of 16-character hashed IDs. */
-export function is_hashed_ids(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length % HASHED_OBJECT_ID_LENGTH === 0 &&
-    HASHED_ID_PATTERN.test(value)
-  );
 }
 
 function is_optional_hashed_ids(value: unknown): value is string | undefined {

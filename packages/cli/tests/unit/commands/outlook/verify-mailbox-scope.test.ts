@@ -6,7 +6,7 @@ import {
   USER_IDENTITY_RESOLVER_TOKEN,
   VERIFICATION_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
-import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
+import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
 import { execute_outlook_verify } from '@/commands/outlook/mgmt.handlers';
 
 /**
@@ -86,5 +86,37 @@ describe('atlas outlook verify -m', () => {
   it('reports a missing snapshot as not found', async () => {
     get_snapshot_detail.mockResolvedValue(undefined);
     await expect(verify('john.doe@example.com')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('shows the three reasons an object failed for apart (issue #1215)', async () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    verify_snapshot_integrity.mockResolvedValue({
+      snapshot_id: 'snap-1',
+      total_checked: 4,
+      passed: 1,
+      failed: ['item-1', 'item-2', 'item-3'],
+      failures: [
+        { id: 'item-1', reason: 'absent' },
+        { id: 'item-2', reason: 'damaged' },
+        { id: 'item-3', reason: 'unreadable' },
+      ],
+      unverifiable: [],
+      interrupted: false,
+      manifests_in_chain: 1,
+    });
+
+    await verify('john.doe@example.com');
+    const exit_code = process.exitCode;
+    process.exitCode = undefined;
+
+    expect(error.mock.calls.flat()).toEqual([
+      '3 of 4 objects failed verification',
+      '  - missing: item-1',
+      '  - blob mismatch: item-2',
+      '  - could not be read: item-3',
+    ]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('1 object(s) could not be read'));
+    expect(exit_code).toBe(1);
   });
 });

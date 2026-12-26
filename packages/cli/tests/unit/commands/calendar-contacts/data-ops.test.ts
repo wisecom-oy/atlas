@@ -170,6 +170,27 @@ describe.each(WORKLOADS)('atlas $name verify', (workload) => {
     expect(process.exitCode).toBe(1);
   });
 
+  it('shows the three reasons apart (issue #1215)', async () => {
+    verify.mockResolvedValue({
+      ...result,
+      passed: 3,
+      failed: ['item-1', 'item-2', 'item-3'],
+      failures: [
+        { id: 'item-1', reason: 'absent' },
+        { id: 'item-2', reason: 'damaged' },
+        { id: 'item-3', reason: 'unreadable' },
+      ],
+    });
+
+    await run(workload, 'verify', '-s', 'snap-1');
+
+    expect(stdout.text()).toContain('missing: item-1');
+    expect(stdout.text()).toContain('blob mismatch: item-2');
+    expect(stdout.text()).toContain('could not be read: item-3');
+    expect(logged()).toContain('1 object(s) could not be read');
+    expect(process.exitCode).toBe(1);
+  });
+
   it('exits 2 when verification was interrupted', async () => {
     verify.mockResolvedValue({ ...result, passed: 2, interrupted: true });
 

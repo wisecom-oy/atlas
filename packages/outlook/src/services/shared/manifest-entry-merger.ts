@@ -1,14 +1,15 @@
 import type { Manifest, ManifestEntry } from '@wisecom/atlas-types';
+import { SnapshotChainMerge } from '@/services/shared/snapshot-chain-merge';
 
 /**
- * Filters manifests to those whose created_at falls within the date range.
+ * Filters manifests, or their summary rows, to those whose created_at falls within the date range.
  * Both boundaries are inclusive. Undefined means unbounded.
  */
-export function filter_manifests_by_date(
-  manifests: Manifest[],
+export function filter_manifests_by_date<T extends Pick<Manifest, 'created_at'>>(
+  manifests: readonly T[],
   start_date?: Date,
   end_date?: Date,
-): Manifest[] {
+): T[] {
   return manifests.filter((m) => {
     const ts = m.created_at.getTime();
     if (start_date && ts < start_date.getTime()) return false;
@@ -18,29 +19,19 @@ export function filter_manifests_by_date(
 }
 
 /**
- * Merges entries from multiple manifests, deduplicating by object_id.
- * Manifests must be sorted newest-first; the first occurrence of each
- * object_id wins (newest snapshot version takes precedence).
+ * Merges the entries of `manifests`, sorted newest first, into one entry per live message: its
+ * newest, unless a newer manifest recorded the message as gone from where that entry has it. See
+ * `SnapshotChainMerge` for the rule.
  *
- * A manifest's `removed_object_ids` hide those messages in every older manifest, so a message
- * deleted before the newest snapshot is not brought back (issue #512). The manifest's own entries
- * still win over its removals: a message moved between folders in one run is removed from the old
- * folder and recorded in the new one, and must survive.
- *
- * Returns a flat deduplicated array preserving insertion order.
+ * `older` are the mailbox's manifests before the first ones merged, newest first, when a date range
+ * left them out. They add no message, only where the merged ones were before.
  */
-export function merge_snapshot_entries(manifests: Manifest[]): ManifestEntry[] {
-  const seen = new Set<string>();
-  const merged: ManifestEntry[] = [];
-
-  for (const manifest of manifests) {
-    for (const entry of manifest.entries) {
-      if (seen.has(entry.object_id)) continue;
-      seen.add(entry.object_id);
-      merged.push(entry);
-    }
-    for (const removed_id of manifest.removed_object_ids ?? []) seen.add(removed_id);
-  }
-
-  return merged;
+export function merge_snapshot_entries(
+  manifests: readonly Manifest[],
+  older: readonly Manifest[] = [],
+): ManifestEntry[] {
+  const merge = new SnapshotChainMerge();
+  for (const manifest of manifests) merge.add(manifest);
+  for (const manifest of older) merge.add_location_history(manifest);
+  return merge.entries();
 }

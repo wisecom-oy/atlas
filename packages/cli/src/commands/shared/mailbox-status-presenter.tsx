@@ -10,7 +10,7 @@ export interface StatusReportItem {
   readonly pending_removed: number;
   /** The peek stopped at its page cap, so the count is a lower bound and prints as `N+`. */
   readonly pending_capped: boolean;
-  /** Graph rejected the stored delta link. Outlook leaves it unset. */
+  /** Graph rejected the stored delta link, so the next backup reads the item in full. */
   readonly checkpoint_expired?: boolean;
   readonly is_up_to_date: boolean;
   readonly peek_error?: string | undefined;
@@ -70,6 +70,18 @@ function format_pending(count: number, capped: boolean): string {
   return capped ? `${count}+` : String(count);
 }
 
+/**
+ * Whether the page cap stopped the read before it found a change. Its count of `0+` says neither
+ * that something is pending nor that nothing is, so it gets a status of its own (issue #1141).
+ */
+function is_unfinished_without_change(item: StatusReportItem): boolean {
+  return (
+    item.pending_capped &&
+    item.checkpoint_expired !== true &&
+    item.pending_new + item.pending_removed === 0
+  );
+}
+
 /** Derives the status and pending cells, and their colours, for one item. */
 function build_status_report_row(item: StatusReportItem): StatusReportRow {
   const name = item.name;
@@ -82,6 +94,9 @@ function build_status_report_row(item: StatusReportItem): StatusReportRow {
   const total = format_pending(item.pending_new + item.pending_removed, item.pending_capped);
   if (item.checkpoint_expired === true) {
     return { name, ...cells('checkpoint expired, full re-read pending', 'yellow', total, 'red') };
+  }
+  if (is_unfinished_without_change(item)) {
+    return { name, ...cells('not fully checked', 'yellow', total, 'yellow') };
   }
   if (item.is_up_to_date) return { name, ...cells('up-to-date', 'green', total, 'green') };
   return { name, ...cells(`${total} change(s)`, 'red', total, 'red') };
@@ -107,12 +122,14 @@ function print_status_verdict(report: StatusReport): void {
     report.items.filter(match).length;
   const never_backed_up = count((item) => !item.has_backup);
   const expired = count((item) => item.checkpoint_expired === true);
+  const unfinished = count(is_unfinished_without_change);
   const failed_peeks = count((item) => item.peek_error !== undefined);
   const parts: string[] = [];
   if (report.total_pending_changes > 0) {
     const total = format_pending(report.total_pending_changes, report.pending_capped);
     parts.push(`${total} pending change(s)`);
   }
+  if (unfinished > 0) parts.push(`${unfinished} ${noun}(s) not fully checked`);
   if (expired > 0) parts.push(`${expired} ${noun}(s) with an expired checkpoint`);
   if (never_backed_up > 0) parts.push(`${never_backed_up} ${noun}(s) never backed up`);
   if (failed_peeks > 0) parts.push(`${failed_peeks} ${noun}(s) could not be checked`);

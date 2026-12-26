@@ -17,7 +17,12 @@ import type {
 import type { CalendarSaveOptions, CalendarSaveResult } from '@/ports/calendar/save.port';
 import type { CalendarStatusResult } from '@/ports/calendar/status.port';
 import type { CalendarMailboxStats } from '@/domain/stats/full-snapshot-stats';
-import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
+import type {
+  ReferencedContentSdkOptions,
+  ReferencedContentSdkResult,
+  SnapshotPruneSdkOptions,
+  SnapshotPruneSdkResult,
+} from '@/ports/retention/api.port';
 import type { Camelize } from '@/public/case-convert';
 import type { SdkQuarantineResult } from '@/ports/storage/quarantine.port';
 
@@ -98,6 +103,11 @@ export interface CalendarApi {
     mailbox: string,
     options: SnapshotPruneSdkOptions,
   ): Promise<SnapshotPruneSdkResult>;
+  /** Reports which of the mailbox's calendar objects are still referenced; see `OutlookApi.findReferencedContent`. */
+  findReferencedContent(
+    mailbox: string,
+    options: ReferencedContentSdkOptions,
+  ): Promise<ReferencedContentSdkResult>;
   /**
    * Moves an unreadable snapshot manifest to `_quarantine/{storageKey}` so listings, status and
    * backups stop reporting it. Refuses an object that reads cleanly or does not exist.

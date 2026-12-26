@@ -118,3 +118,18 @@ describe('SharePointCatalogService.list_sharepoint_permissions', () => {
     );
   });
 });
+
+describe('SharePointCatalogService.list_sharepoint_snapshot_items (issue #1169)', () => {
+  it('pages through the newest entry of every item, leaving deleted ones out', async () => {
+    const catalog = await catalog_over([
+      manifest('sp-snap-1', 1, [entry('f1'), entry('f2'), entry('f3')]),
+      manifest('sp-snap-2', 2, [entry('f2', { change_type: 'deleted' }), entry('f4')]),
+    ]);
+
+    const pages: string[][] = [];
+    const listing = catalog.list_sharepoint_snapshot_items('tenant-1', SITE, 'sp-snap-2', 2);
+    for await (const page of listing) pages.push(page.map((item) => item.file_id));
+
+    expect(pages).toEqual([['f4', 'f1'], ['f3']]);
+  });
+});

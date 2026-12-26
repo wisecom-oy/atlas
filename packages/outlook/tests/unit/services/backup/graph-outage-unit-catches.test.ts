@@ -116,6 +116,7 @@ describe('flush_pending_attachments', () => {
           { entry_index: 1, message_id: 'msg-2' },
         ],
         message_errors,
+        message_losses: [],
       },
       () => false,
     );

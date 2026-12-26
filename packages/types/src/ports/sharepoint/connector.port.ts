@@ -2,6 +2,7 @@ import type { DriveFileSystemInfo, DriveItemIdentity } from '@/domain/drive/item
 import type { DriveSharingConnector } from '@/ports/drive/drive-sharing.port';
 import type { DriveFolderColorConnector } from '@/ports/drive/folder-color.port';
 import type { LargeFileContent } from '@/ports/drive/large-file-content.port';
+import type { AvailabilityProbeConnector } from '@/ports/shared/availability-probe.port';
 import type { DriveOwnerRef, DriveRef } from '@/ports/drive/drive-ref.port';
 import type { DriveUploadOptions, DriveUploadTarget } from '@/ports/drive/upload-target.port';
 /**
@@ -43,6 +44,8 @@ export interface SharePointDeltaItem {
   readonly kind: SharePointDeltaItemKind;
   readonly file_name: string;
   readonly parent_path: string;
+  /** Item id of the containing folder; absent on the drive root. */
+  readonly parent_id?: string;
   readonly web_url?: string;
   /** Graph package facet type (e.g. `oneNote`) when this item is a package root. */
   readonly package_type?: string | undefined;
@@ -103,7 +106,11 @@ export interface SharePointSiteLookup {
  * and a method that works inside one library takes a {@link DriveRef}, the way uploads take a
  * `DriveUploadTarget`.
  */
-export interface SharePointSiteConnector extends DriveSharingConnector, DriveFolderColorConnector {
+export interface SharePointSiteConnector
+  extends
+    DriveSharingConnector,
+    DriveFolderColorConnector,
+    AvailabilityProbeConnector<DriveOwnerRef> {
   /** Lists all SharePoint sites in the tenant. */
   list_sites(tenant_id: string): Promise<SharePointSite[]>;
 
@@ -115,6 +122,13 @@ export interface SharePointSiteConnector extends DriveSharingConnector, DriveFol
 
   /** Lists document libraries (drives) within a site. */
   list_document_libraries(site: DriveOwnerRef): Promise<SharePointDocumentLibrary[]>;
+
+  /**
+   * Whether a library still exists, read by its drive id. Graph leaves some libraries out of a
+   * site's listing, so a library missing there may still exist. Resolves false only when Graph
+   * answers that there is no such item, and rejects when the answer decides nothing.
+   */
+  document_library_exists(library: DriveRef): Promise<boolean>;
 
   /** Fetches delta changes since the last sync for a document library. */
   fetch_delta(drive: DriveRef, prev_delta_link?: string): Promise<SharePointDeltaResult>;

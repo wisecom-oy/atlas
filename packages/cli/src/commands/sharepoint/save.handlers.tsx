@@ -1,5 +1,6 @@
 import type { Container } from 'inversify';
 import { Box } from 'ink';
+import { is_missing_snapshots, report_missing_snapshots } from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import { logger } from '@wisecom/atlas-core';
 import type { SharePointSaveUseCase } from '@wisecom/atlas-types';
@@ -26,7 +27,9 @@ export interface SharePointSaveCommandOptions extends SharePointTenantOptions {
   snapshot: string;
   fileFilter?: string[];
   output?: string;
+  outputMode?: number;
   skipVerify?: boolean;
+  allowIncomplete?: boolean;
   yes?: boolean;
 }
 
@@ -44,7 +47,9 @@ export async function execute_sharepoint_save(
     snapshot_id: options.snapshot,
     ...(options.fileFilter ? { file_filter: options.fileFilter } : {}),
     ...(options.output ? { output_path: options.output } : {}),
+    ...(options.outputMode === undefined ? {} : { output_mode: options.outputMode }),
     ...(options.skipVerify ? { skip_integrity_check: true } : {}),
+    ...(options.allowIncomplete === true ? { allow_incomplete: true } : {}),
   });
 
   await render_static_view(
@@ -61,6 +66,7 @@ export async function execute_sharepoint_save(
   report_skipped_items(result.files_skipped, 'File');
   report_unreadable_keys(result.unreadable_keys);
   report_unmatched_file_filters(result.unmatched_file_filters);
+  report_missing_snapshots(result);
   if (result.integrity_failures.length > 0)
     logger.warn(`Integrity failures: ${result.integrity_failures.length}`);
   if (result.errors.length > 0) {
@@ -69,6 +75,8 @@ export async function execute_sharepoint_save(
     process.exitCode = EXIT_PARTIAL;
   } else {
     const size_mb = (result.total_bytes / (1024 * 1024)).toFixed(1);
-    logger.success(`Saved to ${result.output_path} (${size_mb} MB)`);
+    const saved = `Saved to ${result.output_path} (${size_mb} MB)`;
+    if (is_missing_snapshots(result)) logger.warn(saved);
+    else logger.success(saved);
   }
 }

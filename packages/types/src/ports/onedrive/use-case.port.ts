@@ -1,5 +1,7 @@
+import type { ChainReadReport } from '@/ports/shared/chain-read.port';
 import type {
   OneDriveFileVersionRecord,
+  OneDriveManifestEntry,
   OneDriveSnapshotManifest,
 } from '@/domain/onedrive/manifest';
 import type { OneDriveSnapshotSummary } from '@/domain/shared/snapshot-summary';
@@ -8,10 +10,11 @@ import type {
   BackupProgressReporter,
   NoSnapshotReason,
   ObjectLockRequest,
+  RetentionExtensionReport,
 } from '@/ports/backup/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { DrivePermissionListing } from '@/ports/drive/permission-listing.port';
-import type { VerificationOptions } from '@/ports/verification/use-case.port';
+import type { VerificationFailure, VerificationOptions } from '@/ports/verification/use-case.port';
 import type {
   DriveVersionRestoreOptions,
   DriveVersionRestoreResult,
@@ -53,6 +56,8 @@ export interface OneDriveBackupResult {
    * Absent when the run requested none, and when it was cancelled before its scan started (#975).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: OneDriveBackupSummary;
 }
@@ -65,7 +70,8 @@ export interface OneDriveBackupOptions extends OperationControlOptions {
    * Restrict the backup to one folder and its descendants, e.g. `/Projects`.
    * Absent backs up the whole drive. Changing the scope between runs forces a
    * full re-crawl, because a delta link is drive-wide and cannot be resumed
-   * under a different filter.
+   * under a different filter. A scope that matches no folder is reported in
+   * `summary.errors`, and the run is unhealthy.
    */
   readonly folder_scope?: string | undefined;
   /**
@@ -98,6 +104,19 @@ export interface OneDriveCatalogUseCase {
     tenant_id: string,
     owner_id: string,
   ): Promise<OneDriveSnapshotSummary[]>;
+
+  /**
+   * Yields the live items a snapshot holds, `page_size` at a time: the newest entry of each file
+   * and folder, merged from the snapshot and every older one of the owner.
+   *
+   * @throws NotFoundError when the owner has no such snapshot.
+   */
+  list_onedrive_snapshot_items(
+    tenant_id: string,
+    owner_id: string,
+    snapshot_id: string,
+    page_size: number,
+  ): AsyncGenerator<OneDriveManifestEntry[]>;
 
   /** Lists all version records for a specific file. */
   list_onedrive_file_versions(
@@ -144,11 +163,13 @@ export interface OneDriveBackupUseCase {
   ): Promise<OneDriveBackupResult>;
 }
 
-export interface OneDriveVerificationResult {
+export interface OneDriveVerificationResult extends Pick<ChainReadReport, 'chain_unverified'> {
   readonly snapshot_id: string;
   readonly total_checked: number;
   readonly passed: number;
   readonly failed_file_ids: string[];
+  /** The files in `failed_file_ids` with the reason for each. Atlas always sets it. */
+  readonly failures?: VerificationFailure[] | undefined;
   readonly index_issues: string[];
   readonly interrupted: boolean;
   /** Damaged manifests outside the snapshot's chain, and damaged version indexes, by key (issue #631). */

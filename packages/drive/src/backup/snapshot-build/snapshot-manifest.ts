@@ -1,16 +1,16 @@
-import type { ManifestObjectLockPolicy } from '@wisecom/atlas-types';
+import type { ManifestObjectLockPolicy, SnapshotChainLink } from '@wisecom/atlas-types';
 import type { DriveManifestEntry } from '@/drive-ports';
 import type { DriveOwnerSegment } from '@/backup/snapshot-build/owner-segment';
 import { count_file_entries } from '@/shared/manifest-entries/entry-kind';
 
-/** The manifest fields a run takes from its clock and retention rather than from its scan. */
-export interface DriveSnapshotStamp {
+/** The manifest fields a run takes from its clock, retention and chain rather than from its scan. */
+export interface DriveSnapshotStamp extends SnapshotChainLink {
   readonly created_at: Date;
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
 }
 
 /** The manifest fields every drive provider writes, around its owning segment and labels. */
-export interface DriveSnapshotManifestBody<TEntry> {
+export interface DriveSnapshotManifestBody<TEntry> extends SnapshotChainLink {
   readonly id: string;
   readonly tenant_id: string;
   readonly snapshot_id: string;
@@ -38,7 +38,7 @@ export function build_drive_snapshot_manifest<
   stamp: DriveSnapshotStamp,
 ): DriveSnapshotManifestBody<TEntry> & TOwner & TLabels {
   const { tenant_id, snapshot_id } = run;
-  const { created_at, object_lock } = stamp;
+  const { created_at, object_lock, builds_on, captured_scopes } = stamp;
   return {
     id: `${owner.id}-${snapshot_id}`,
     tenant_id,
@@ -49,6 +49,8 @@ export function build_drive_snapshot_manifest<
     total_files: count_file_entries(entries),
     total_size_bytes: entries.reduce((sum, entry) => sum + entry.size_bytes, 0),
     ...(object_lock !== undefined && { object_lock }),
+    ...(builds_on !== undefined && { builds_on }),
+    ...(captured_scopes !== undefined && { captured_scopes }),
     entries,
   };
 }

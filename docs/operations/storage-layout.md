@@ -37,6 +37,7 @@ atlas-{tenant_id}/
 │   ├── dek.enc                                  # wrapped data encryption key
 │   ├── outlook-cursors/{owner_id}.json          # Outlook delta links, one per folder
 │   ├── outlook-leases/{owner_id}.json           # owner lease, present while an operation runs
+│   ├── outlook-erasures/{owner_id}.json         # erasure record, present after an incomplete deletion
 │   ├── tenant-lease.json                        # tenant lease, present while a purge or key re-wrap runs
 │   ├── outlook-manifests/
 │   │   ├── owners/{owner_id}/latest.json        # latest manifest pointer per mailbox
@@ -60,6 +61,8 @@ atlas-{tenant_id}/
 │   ├── manifests/{owner_id}/{snapshot_id}.json # contacts manifests
 │   ├── _meta/{owner_id}/delta.json             # delta cursor
 │   ├── _meta/{owner_id}/snapshots.json         # snapshot summary index
+│   ├── _meta/{owner_id}/erasure.json           # erasure record
+│   ├── _meta/{owner_id}/retention.json         # retention record
 │   └── _meta/{owner_id}/lease.json             # owner lease
 ├── calendar/
 │   ├── data/{owner_id}/{content_name}          # event records, keyed HMAC-SHA256 name
@@ -67,6 +70,8 @@ atlas-{tenant_id}/
 │   ├── manifests/{owner_id}/{snapshot_id}.json # calendar manifests
 │   ├── _meta/{owner_id}/delta.json             # delta cursors, one per calendar
 │   ├── _meta/{owner_id}/snapshots.json         # snapshot summary index
+│   ├── _meta/{owner_id}/erasure.json           # erasure record
+│   ├── _meta/{owner_id}/retention.json         # retention record
 │   └── _meta/{owner_id}/lease.json             # owner lease
 ├── onedrive/
 │   ├── data/{owner_id}/{content_name}           # file blobs
@@ -78,6 +83,8 @@ atlas-{tenant_id}/
 │   ├── _meta/{owner_id}/delta.json              # delta cursors
 │   ├── _meta/{owner_id}/delta/                  # large delta cursor: head and parts
 │   ├── _meta/{owner_id}/snapshots.json          # snapshot summary index
+│   ├── _meta/{owner_id}/erasure.json            # erasure record
+│   ├── _meta/{owner_id}/retention.json          # retention record
 │   └── _meta/{owner_id}/lease.json              # owner lease
 ├── sharepoint/
 │   ├── data/{site_id}/{content_name}
@@ -89,6 +96,8 @@ atlas-{tenant_id}/
 │   ├── _meta/{site_id}/delta.json
 │   ├── _meta/{site_id}/delta/
 │   ├── _meta/{site_id}/snapshots.json
+│   ├── _meta/{site_id}/erasure.json
+│   ├── _meta/{site_id}/retention.json
 │   └── _meta/{site_id}/lease.json
 └── teams/
     ├── data/{team_id}/{content_name}
@@ -97,6 +106,8 @@ atlas-{tenant_id}/
     ├── shards/{team_id}/{channel_id}/{content_name}.json
     ├── _meta/{team_id}/channels/{channel_id}.json
     ├── _meta/{team_id}/checkpoints/{channel_id}/
+    ├── _meta/{team_id}/erasure.json
+    ├── _meta/{team_id}/retention.json
     └── _meta/{team_id}/lease.json
 ```
 
@@ -126,10 +137,11 @@ The CLI's [tenant profiles](/configuration#tenant-profiles) share one S3 access 
 
 | Prefix | Contents | Notes |
 | --- | --- | --- |
-| `_meta/outlook-cursors/{owner_id}.json` | Delta cursor: one Graph delta link per mail folder | Encrypted, bound to its owner. Overwritten by every run |
-| `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`), snapshot summary index (`summary.json`), and one hashed ID set per snapshot (`id-sets/`) | Lets backups and lists read one object, not the full history |
+| `_meta/outlook-cursors/{owner_id}.json` | Delta cursor: one Graph delta link per mail folder, and the folders whose [full read](/operations/delta-sync#outlook-full-read-deletions) is still to be compared | Encrypted, bound to its owner. Overwritten by every run |
+| `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`), snapshot summary index (`summary.json`), one hashed ID set per snapshot (`id-sets/`), and the [retention record](#retention-records) (`retention.json`) | Lets backups and lists read one object, not the full history |
 | `_meta/outlook-manifests/snapshots/{snapshot}` | Pointer from a snapshot ID to its manifest | Direct lookup by snapshot ID |
 | `_meta/outlook-leases/{owner_id}.json` | Owner lease | See [Owner leases](#owner-leases) |
+| `_meta/outlook-erasures/{owner_id}.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
 | `data/{owner_id}/` | Messages as RFC 5322 MIME, named by keyed hash | Content encrypted; S3 metadata visible |
 | `attachments/{owner_id}/` | Attachments from legacy JSON entries, named by keyed hash | Content encrypted; S3 metadata visible |
 | `manifests/{owner_id}/` | Snapshot manifests | Include subjects, senders, folder names, and delta URLs, all encrypted |
@@ -163,10 +175,12 @@ Each Outlook manifest records `mailbox_purpose` (Graph's `mailboxSettings.userPu
 | `onedrive/index/{owner_id}/runs/` | One version index per backup run | Maps file IDs to the versions that run captured |
 | `onedrive/index/{owner_id}/files/` | Legacy per-file version indexes | Still readable. Removed only by purging the owner |
 | `onedrive/staging/{owner_id}/` | Temporary multipart uploads of large files | Moved to `data/` when the upload completes |
-| `onedrive/_meta/{owner_id}/delta.json` | Delta cursors | Include delta links, file paths and names, ETags, and version watermarks |
+| `onedrive/_meta/{owner_id}/delta.json` | Delta cursors | Include delta links, file paths and names, folder names, ETags, version watermarks, and the ETag each file's versions were last read at |
 | `onedrive/_meta/{owner_id}/delta/` | A large delta cursor: `head.json` and `parts/` | See [Large manifests and cursors](#large-manifests-and-cursors) |
 | `onedrive/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `onedrive/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
+| `onedrive/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
+| `onedrive/_meta/{owner_id}/retention.json` | Retention record | See [Retention records](#retention-records) |
 | `sharepoint/...` | The same layout, keyed by Graph site ID | Site ID replaces owner ID |
 
 ### Version indexes
@@ -210,7 +224,7 @@ A manifest records only the changes of its run, so incremental manifests stay on
 
 #### Memory
 
-Measured with synthetic drives of 2 million files, about 1.2 KB of manifest entry and 470 bytes of cursor state per file, on Node.js 26. Peaks count the heap and encryption buffers together.
+Measured with synthetic drives of 2 million files, about 1.2 KB of manifest entry and 470 bytes of cursor state per file, on Node.js 26. Peaks count the heap and encryption buffers together. Since that measurement a cursor also stores the eTag each file's versions were read at, which adds about 90 bytes per file.
 
 | Document | Stored | Objects in memory | Peak while saving | Peak while loading |
 | --- | --- | --- | --- | --- |
@@ -242,6 +256,8 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `teams/_meta/{team_id}/channels/` | Per-channel delta cursors |
 | `teams/_meta/{team_id}/checkpoints/{channel_id}/` | Checkpoints of an unfinished channel read |
 | `teams/_meta/{team_id}/lease.json` | Owner lease |
+| `teams/_meta/{team_id}/erasure.json` | [Erasure record](#erasure-records) |
+| `teams/_meta/{team_id}/retention.json` | [Retention record](#retention-records) |
 
 ## Contacts
 
@@ -253,6 +269,8 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `contacts/_meta/{owner_id}/delta.json` | Delta cursor | Graph delta link used by the next backup |
 | `contacts/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `contacts/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
+| `contacts/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
+| `contacts/_meta/{owner_id}/retention.json` | Retention record | See [Retention records](#retention-records) |
 
 ## Calendar
 
@@ -264,14 +282,16 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `calendar/_meta/{owner_id}/delta.json` | Delta cursors | One Graph delta link per calendar, used by the next backup |
 | `calendar/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `calendar/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
+| `calendar/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
+| `calendar/_meta/{owner_id}/retention.json` | Retention record | See [Retention records](#retention-records) |
 
 ## Baseline manifests
 
-A manifest normally holds one run's changes. After a [prune](/operations/retention), the oldest kept snapshot's manifest is rewritten in place as a baseline: the same key, snapshot ID, `created_at`, and `object_lock`, with the entries of every removed snapshot its restore showed. Its totals (`total_size_bytes`, and `total_files` for OneDrive and SharePoint) and its summary row describe those entries. The format adds no field, so any reader of a manifest reads a baseline.
+A manifest normally holds one run's changes. After a [prune](/operations/retention), the oldest kept snapshot's manifest is rewritten in place as a baseline: the same key, snapshot ID, `created_at`, and `object_lock`, with the entries of every removed snapshot its restore showed. Its totals (`total_size_bytes`, and `total_files` for OneDrive and SharePoint) and its summary row describe those entries. Every reader of a manifest reads a baseline. Outlook adds one field to it, `open_locations`, which earlier 7.x releases ignore.
 
 | Workload | Also rewritten | Removed for each pruned snapshot |
 | --- | --- | --- |
-| Outlook | `removed_object_ids` gains the IDs of older messages the baseline hides, and `folders` the older folders | Manifest, `_meta/outlook-manifests/snapshots/{snapshot}.json`, Atlas 6 replication records, summary row |
+| Outlook | `removed_object_ids` gains the IDs of older messages the baseline hides, and `folders` the older folders. `open_locations` keeps the moves that were only half recorded, so newer snapshots still read the same | Manifest, `_meta/outlook-manifests/snapshots/{snapshot}.json`, Atlas 6 replication records, summary row |
 | OneDrive, SharePoint | The baseline's run version index gains a row for each file it carries | Manifest, `manifest-parts/{owner}/{snapshot}/`, `index/{owner}/runs/{snapshot}.json`, summary row |
 | Contacts, Calendar | Nothing: each manifest is complete | Manifest, summary row |
 | Teams | Nothing: each index and its shards are complete | Snapshot index |
@@ -306,9 +326,9 @@ A manifest damaged after its row was written still appears in `list-snapshots`, 
 
 ### Outlook rows
 
-An Outlook row also holds the figures the mailbox overview and `stats` sum, computed from the manifest when the backup saves it: message and attachment bytes, and per-folder counts and sizes. It also holds `chain_object_count`, the number of messages the chain it heads holds: a message counts once, at its newest appearance, and a removal hides the same ID in every older snapshot. `atlas outlook list` and the mailbox overview read the counts from the rows, so the summary's size grows with the number of snapshots and not with the number of messages.
+An Outlook row also holds the figures the mailbox overview and `stats` sum, computed from the manifest when the backup saves it: message and attachment bytes, and per-folder counts and sizes. It also holds `chain_object_count`, the number of messages the chain it heads holds: a message counts once, at its newest appearance, and a removal hides it in every older snapshot when that appearance is in the folder the removal names. See [Deleted and moved messages](/operations/delta-sync#deleted-and-moved-messages-outlook). `atlas outlook list` and the mailbox overview read the counts from the rows, so the summary's size grows with the number of snapshots and not with the number of messages.
 
-The counts are computed from each snapshot's ID set, stored in its own encrypted object at `_meta/outlook-manifests/owners/{owner_id}/id-sets/{snapshot_id}.json`. It holds the object IDs of the snapshot's entries and removals, each reduced to a 96-bit SHA-256 prefix (16 characters), so a mailbox of 500,000 messages has about 8 MB of them in total. Each ID set is written once, before the row that relies on it, and is not locked; a prune rewrites the one of the snapshot that becomes its baseline.
+The counts are computed from each snapshot's ID set, stored in its own encrypted object at `_meta/outlook-manifests/owners/{owner_id}/id-sets/{snapshot_id}.json`. It holds the object IDs of the snapshot's entries and removals, each reduced to a 96-bit SHA-256 prefix (16 characters), so a mailbox of 500,000 messages has about 8 MB of them in total. Consecutive IDs share one hashed folder ID. Each ID set is written before the row that relies on it and is not locked. A prune rewrites the one of the snapshot that becomes its baseline.
 
 | Operation | Reads | Writes |
 | --- | --- | --- |
@@ -319,9 +339,22 @@ The counts are computed from each snapshot's ID set, stored in its own encrypted
 
 Recomputing every count on each write keeps them right after a snapshot in the middle of the chain is quarantined. An ID set that is missing or does not decrypt is rebuilt from its manifest on the next write.
 
-Rows written by 7.4.0 or earlier hold the hashed IDs inline instead of a count. Reads count them from those IDs, so lists and `stats` give the same answers as before. The first backup that writes a snapshot moves them into ID sets. Atlas 7.4.0 or earlier, reading a summary written by a later release, finds rows without IDs and decrypts those manifests instead, with the same results.
+Rows written by 7.4.0 or earlier hold the hashed IDs inline instead of a count. Reads count them from those IDs, so lists and `stats` give the same answers as before. The first backup that writes a snapshot moves them into ID sets. ID sets written by 7.6.1 or earlier hold no folders. Once a snapshot of the mailbox records a removal, the next write adds them, which reads each of those manifests once. Atlas 7.4.0 or earlier, reading a summary written by a later release, finds rows without IDs and decrypts those manifests instead, with the same results.
 
 A row written before the figures existed has none of these fields. The overview, `stats`, and `stats storage` decrypt that one manifest until the next backup that stores a snapshot rewrites the row.
+
+### Links between snapshots
+
+Each Outlook, OneDrive, and SharePoint manifest records which snapshot it needs, and its summary row repeats `builds_on`:
+
+| Field | Meaning |
+| --- | --- |
+| `builds_on` | The snapshot this one was built on. `null` when the manifest holds everything the backup held, as the first backup, a full read of every folder, drive, or library, and a prune's baseline write it. Absent on manifests from 7.6.1 and earlier |
+| `captured_scopes` | What the snapshot and those before it captured, such as the whole mailbox (`*`) or one folder. A backup that reads less cannot replace a missing snapshot |
+| `replaced_snapshot_ids` | On a prune's baseline: removed snapshots that a kept one still names |
+| `carried_object_ids` | Outlook only: messages a full read repeated from older snapshots because it did not list them |
+
+A restore checks these links against the listed manifests, and a backup checks them from the rows, which costs no request. A link whose snapshot is not listed is a gap, see [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing). Atlas 7.6.1 and earlier ignore the fields. They keep them in manifests and drop them from the rows they rewrite. A missing snapshot that only a manifest names, and not its row, may have been pruned by such a release, so Atlas restores the snapshot and logs a warning instead of refusing it. The same applies when the summary was lost: a row rebuilt from its manifest leaves out a link to a snapshot that is not listed.
 
 ### How reads reconcile the index
 
@@ -337,6 +370,8 @@ Every read lists the owner's manifest keys and reconciles them with the summary 
 Tenant-wide reads discover owners from the bucket using a delimiter and reconcile one group of owners at a time. Reconciliation still lists the keys under each owner's prefix so it finds new manifests, notices deleted ones, and reports unreadable manifests that lack a summary row.
 
 A stale summary therefore costs reads, never a wrong answer. Readers never write the repair back, since `list` and `status` may run with read-only credentials or against a locked bucket. The next backup's summary write records the missing rows. The first backup of an owner whose summary lacks rows for older manifests decrypts them once to seed it.
+
+A read of what a snapshot holds (`restore`, `save`, `verify`, `listSnapshotItems`) needs that snapshot's manifest and the older ones of the owner. It decrypts them one at a time, newest first, and keeps only the newest entry of each item. Small manifests are read up to eight ahead while they hold at most 20,000 entries together. See [Memory](/reference/sdk#memory).
 
 Some reads still decrypt every manifest: recrawl tombstones, and the Contacts and Calendar `listSnapshots` SDK call, which returns whole manifests. Contacts and Calendar `list -m` answers from the index, and their backups read only the newest manifest.
 
@@ -400,6 +435,32 @@ The owner ID is in the key, as it is for every object of that owner. The lease h
 Do not delete a lease by hand while its operation may still be running. See [Another operation holds the owner](/troubleshooting#another-operation-holds-the-owner).
 :::
 
+## Erasure records
+
+```text
+_meta/outlook-erasures/{owner_id}.json   # Outlook
+{workload}/_meta/{owner_id}/erasure.json # contacts/, calendar/, onedrive/, sharepoint/, teams/
+```
+
+Deleting an owner, site, or team writes this object before it deletes anything. It names every snapshot that existed at that moment, so that the next backup does not mistake a snapshot the deletion left behind for one it can resume from. See [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
+
+| Property | Behavior |
+| --- | --- |
+| Contents | `format_version` and `snapshot_ids`. No item names, no backup content, and nothing derived from the tenant key |
+| Encryption | Plain JSON, because a deletion must also work without the tenant key. The snapshot IDs in it are already visible in the manifest keys |
+| Removal | At the end of a deletion that left no manifest, with all versions. Otherwise by a later backup or a repeated deletion, once the last manifest it names is gone |
+| Why it outlives the next full backup | Deleting that backup's snapshot with `delete -s` makes the retained snapshot the newest again |
+| Damaged | Every snapshot of the owner counts as deleted, so each backup reads in full and logs the key. Delete the object once the owner has a snapshot from after the deletion |
+| Deletion counts | Not counted as an object or a manifest, like the owner lease |
+
+Releases up to 7.6.1 ignore the record.
+
+## Retention records
+
+A backup with `--extend-retention` writes one when everything its newest snapshot references is locked until the run's date. It names that snapshot and the date. While both still apply, the next run looks only at manifests and new content, not at every object again. See [Extending the retention of reused content](/operations/immutability#extending-the-retention-of-reused-content).
+
+The record is encrypted with the tenant key, names its owner, and is written without a lock. It can be deleted at any time. A missing, damaged, or foreign record costs one full look at the snapshot's objects.
+
 ## Quarantined objects
 
 ```text
@@ -421,7 +482,7 @@ _quarantine/teams/manifests/{team_id}/{snapshot_id}.json
 `_meta/dek.enc` holds the **data encryption key (DEK)**, wrapped with a key encryption key (KEK) derived from your passphrase. Without it, no message can be decrypted, no manifest can be read, and no restore is possible.
 
 ::: danger Losing dek.enc loses the whole bucket
-If the file is lost or corrupted and you have no separate copy, every object in the bucket becomes permanently unreadable.
+If the file is lost or corrupted and you have no separate copy, every object in the bucket becomes permanently unreadable. Atlas then refuses to back up into the bucket rather than hide the loss behind a new key. See [Missing data key](/troubleshooting#missing-data-key).
 :::
 
 Protect it:

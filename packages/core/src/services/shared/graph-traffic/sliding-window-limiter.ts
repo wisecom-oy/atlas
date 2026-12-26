@@ -19,7 +19,9 @@ export interface WindowGrant {
 
 interface PendingAcquire {
   needed: number;
-  resolve: (grant?: WindowGrant) => void;
+  resolve: (grant: WindowGrant) => void;
+  /** Ends the wait without a grant, for a limiter that shuts down. */
+  reject: (err: Error) => void;
 }
 
 export class SlidingWindowLimiter {
@@ -66,7 +68,7 @@ export class SlidingWindowLimiter {
    * leaves tokens to be granted to nobody (issue #874).
    */
   async acquire(n = 1, signal?: AbortSignal): Promise<WindowGrant | undefined> {
-    if (this._shut_down) throw new Error('SlidingWindowLimiter: already shut down');
+    if (this._shut_down) throw window_shut_down_error();
     if (signal?.aborted) throw wait_cancelled_error(signal);
     if (n <= 0) return undefined;
 
@@ -82,6 +84,10 @@ export class SlidingWindowLimiter {
         resolve: (grant) => {
           signal?.removeEventListener('abort', on_abort);
           resolve(grant);
+        },
+        reject: (err) => {
+          signal?.removeEventListener('abort', on_abort);
+          reject(err);
         },
       };
       this._queue.push(pending);
@@ -110,6 +116,11 @@ export class SlidingWindowLimiter {
     return this._available;
   }
 
+  /** True once `shutdown()` ran; nothing is granted from then on. */
+  get is_shut_down(): boolean {
+    return this._shut_down;
+  }
+
   /** Returns the configured capacity. */
   get capacity(): number {
     return this._capacity;
@@ -133,7 +144,11 @@ export class SlidingWindowLimiter {
     this.syncProcessHold();
   }
 
-  /** Stops the slide timer. The limiter cannot be used after shutdown. */
+  /**
+   * Stops the slide timer and rejects every parked caller as cancelled. None of them is granted
+   * anything: a caller let go without tokens would send its request unpaced (issue #1136). The
+   * limiter cannot be used after shutdown.
+   */
   shutdown(): void {
     if (this._shut_down) return;
     this._shut_down = true;
@@ -141,10 +156,9 @@ export class SlidingWindowLimiter {
       clearInterval(this._timer);
       this._timer = undefined;
     }
-    for (const pending of this._queue) {
-      pending.resolve();
-    }
+    const parked = this._queue;
     this._queue = [];
+    for (const pending of parked) pending.reject(window_shut_down_error());
   }
 
   private grantTokens(n: number): WindowGrant {
@@ -210,6 +224,11 @@ export class SlidingWindowLimiter {
     if (this._holds_process && this._queue.length > 0) this._timer.ref();
     else this._timer.unref();
   }
+}
+
+/** The error for a request whose window was shut down before it was sent; no retry loop repeats it. */
+export function window_shut_down_error(): Error {
+  return new Error('The run was cancelled: its request window was shut down');
 }
 
 /**

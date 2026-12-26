@@ -3,6 +3,7 @@ import { save_json_entry } from '@/services/save/save-entry-writer';
 import type { EntryResult } from '@/services/save/save-entry-writer';
 import type { SaveArchive } from '@/services/save/save-zip-writer';
 import type { AttachmentEntry, ManifestEntry, TenantContext } from '@wisecom/atlas-types';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import { stub_tenant_context } from '@wisecom/atlas-types/testing/tenant-context/stub-tenant-context';
 
 interface AppendedEml {
@@ -104,6 +105,23 @@ describe('save_json_entry attachment failures', () => {
     appended.length = 0;
   });
 
+  it('warns without the attachment name or an ID, which the result carries (issue #1145)', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const ctx = make_context({ 'content/broken': Buffer.from('x') }, new Set(['content/broken']));
+
+    const result = await write_entry(
+      ctx,
+      make_entry([make_attachment('att-1', 'payslip.pdf', 'content/broken')]),
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const warned = String(warn.mock.calls[0]?.[0]);
+    expect(warned).toContain('not saved intact: object does not decrypt');
+    expect(warned).not.toMatch(/payslip|att-1|msg-json/);
+    expect(result.integrity_failures).toEqual(['message:msg-json attachment:att-1']);
+    warn.mockRestore();
+  });
+
   it('records the one attachment that fails to decrypt and still writes the rest of the message', async () => {
     const ctx = make_context(
       { 'content/ok': Buffer.from('ok-bytes'), 'content/broken': Buffer.from('x') },
@@ -137,7 +155,7 @@ describe('save_json_entry attachment failures', () => {
     expect(ctx.storage.get).not.toHaveBeenCalled();
   });
 
-  it('does not flag a zero-byte attachment that has no stored key', async () => {
+  it('saves a zero-byte attachment that has no stored key as an empty MIME part (#1073)', async () => {
     const ctx = make_context({});
     const entry = make_entry([make_attachment('att-empty', 'empty.txt', '', { size_bytes: 0 })]);
 
@@ -145,6 +163,21 @@ describe('save_json_entry attachment failures', () => {
 
     expect(result.integrity_failures).toEqual([]);
     expect(result.integrity_fail).toBe(0);
+    expect(result.attachment_count).toBe(1);
+    expect(ctx.storage.get).not.toHaveBeenCalled();
+    expect(appended[0]!.content.toString('utf-8')).toContain('filename="empty.txt"');
+  });
+
+  it('records a zero-size attachment marked content_missing as not saved intact (#1073)', async () => {
+    const ctx = make_context({});
+    const entry = make_entry([
+      make_attachment('att-unknown', 'mystery', '', { size_bytes: 0, content_missing: true }),
+    ]);
+
+    const result = await write_entry(ctx, entry);
+
+    expect(result.integrity_failures).toEqual(['message:msg-json attachment:att-unknown']);
+    expect(result.attachment_count).toBe(0);
   });
 
   it('names the message and attachment when a checksum does not match', async () => {

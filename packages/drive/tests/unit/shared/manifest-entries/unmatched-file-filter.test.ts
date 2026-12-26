@@ -37,7 +37,14 @@ describe('unmatched file filter values', () => {
 
   it('does not reject when no filter was given, even for an empty snapshot', () => {
     expect(select_drive_entries([], undefined).entries).toEqual([]);
-    expect(select_drive_entries([], []).entries).toEqual([]);
+  });
+
+  it.each([
+    ['a snapshot with files', [ENTRY]],
+    ['an empty snapshot', []],
+  ])('rejects an empty filter over %s rather than selecting everything', (_case, entries) => {
+    expect(() => select_drive_entries(entries, [])).toThrow(NotFoundError);
+    expect(() => select_drive_entries(entries, [])).toThrow('omit it to select every file');
   });
 
   it('returns the partial selection when some values matched', () => {

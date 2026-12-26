@@ -24,7 +24,7 @@ minimumReleaseAgeExclude:
 overrides:
   flatted: 3.4.2
   fast-xml-parser: 5.7.2
-  vite: ^6.4.5
+  vite: ^6.4.6
   'esbuild@<0.25.0': ^0.25.0
   'esbuild@>=0.27.3 <0.28.1': ^0.28.1
   'shell-quote@<1.11.0': ^1.11.0
@@ -45,3 +45,10 @@ overrides:
   'defu@<6.1.5': ^6.1.5
   'source-map-js@<1.2.2': ^1.2.2
   'pbkdf2@<3.1.7': ^3.1.7
+  # The 3.x line has no fix. mailparser 3.14 reaches it through html-to-text > htmlparser2@10,
+  # which calls domutils only from parseFeed(), never while parsing mail. mailparser >=3.15.11
+  # drops the dependency but brings nodemailer 11, which loses the address of a malformed From,
+  # To or Cc header (mime-malformed-address.test.ts), so it is not an alternative.
+  'domutils@<4.1.0': ^4.1.0
+  'semver@>=6.0.0 <6.3.2': ^6.3.2
+  'semver@>=7.0.0 <7.8.6': ^7.8.6

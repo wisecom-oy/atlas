@@ -7,6 +7,7 @@ import type { CatalogUseCase, MailboxSummary } from '@wisecom/atlas-types';
 import { CATALOG_USE_CASE_TOKEN, NotFoundError } from '@wisecom/atlas-types';
 import type { AttachmentEntry, OutlookSnapshotListing } from '@wisecom/atlas-types';
 import { format_bytes } from '@/command-formatters';
+import { attachment_content_state } from '@wisecom/atlas-outlook';
 import { logger } from '@wisecom/atlas-core';
 import { describe_scope_conflict, resolve_outlook_scope } from '@/commands/outlook/scope';
 import { banner_title } from '@/ui/banner-title';
@@ -277,7 +278,9 @@ async function print_attachment_list(attachments: AttachmentEntry[]): Promise<vo
           <Text dimColor>{a.content_type}</Text>
           {`  ${format_bytes(a.size_bytes)}`}
           {a.is_inline ? <Text dimColor>{'  (inline)'}</Text> : undefined}
-          {a.storage_key ? undefined : <Text color="yellow">{'  [binary not stored]'}</Text>}
+          {attachment_content_state(a) === 'missing' ? (
+            <Text color="yellow">{'  [content not backed up]'}</Text>
+          ) : undefined}
         </Text>
       ))}
     </Box>,

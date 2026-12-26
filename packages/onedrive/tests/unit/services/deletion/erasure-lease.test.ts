@@ -59,7 +59,9 @@ describe('owner erasure under the owner lease (issue #623)', () => {
 
     expect(deleted.at(-1)).toBe(LEASE_KEY);
     expect(deleted.filter((key) => key === LEASE_KEY)).toHaveLength(1);
-    expect(deleted.slice(0, -1).sort()).toEqual([...OWNER_KEYS].sort());
+    // The erasure's own record goes just before the lease, once no manifest is left (#1154).
+    expect(deleted.at(-2)).toBe(`onedrive/_meta/${OWNER}/erasure.json`);
+    expect(deleted.slice(0, -2).sort()).toEqual([...OWNER_KEYS].sort());
   });
 
   it('is refused while a backup holds the owner, and deletes nothing', async () => {

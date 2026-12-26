@@ -7,7 +7,7 @@ import {
 } from '@/adapters/bucket-lifecycle/s3-bucket-lifecycle';
 import { is_s3_not_implemented } from '@/adapters/error-classification/s3-error-classifier';
 import { add_missing_atlas_rules } from '@/adapters/bucket-lifecycle/s3-lifecycle-update';
-import { probe_bucket_immutability } from '@/adapters/bucket-management/s3-bucket-manager';
+import { refresh_bucket_immutability } from '@/adapters/bucket-management/s3-bucket-manager';
 import { read_bucket_default_retention } from '@/adapters/object-lock/s3-default-retention';
 import { S3ObjectStorage } from '@/adapters/s3-object-storage.adapter';
 import { BucketCache } from '@/adapters/bucket-management/bucket-cache';
@@ -40,7 +40,9 @@ export class StorageCheckService implements StorageCheckUseCase {
    * writes and deletes one object, so it needs write access to the bucket. With `apply_lifecycle`
    * it first adds the Atlas lifecycle rules the bucket lacks (issue #918), so the lifecycle check
    * reports the result. The probe always sends real conditions, so it reports the backend even in an
-   * opt-in writer-exclusion mode, and the result names that mode (issue #974).
+   * opt-in writer-exclusion mode, and the result names that mode (issue #974). Every call asks the
+   * backend again and refreshes what this instance's backups remember about the bucket, so a bucket
+   * created or fixed since the last call is seen (issue #1151).
    */
   async check_storage(
     tenant_id: string,
@@ -53,7 +55,7 @@ export class StorageCheckService implements StorageCheckUseCase {
     const resolved_retain_until = request.retention_days
       ? compute_retain_until_utc(request.retention_days)
       : undefined;
-    const probe = await probe_bucket_immutability(this._s3, bucket, this._buckets, {
+    const probe = await refresh_bucket_immutability(this._s3, bucket, this._buckets, {
       mode: request.mode,
       retain_until: resolved_retain_until,
     });
@@ -79,6 +81,7 @@ export class StorageCheckService implements StorageCheckUseCase {
 
     return {
       bucket: probe.bucket,
+      ...(probe.bucket_exists !== undefined ? { bucket_exists: probe.bucket_exists } : {}),
       reachable: probe.reachable,
       versioning_enabled: probe.versioning_enabled,
       object_lock_enabled: probe.object_lock_enabled,

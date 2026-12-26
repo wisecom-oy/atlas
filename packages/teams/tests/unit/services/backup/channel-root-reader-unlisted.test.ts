@@ -46,7 +46,7 @@ function scope_over(connector: TeamsConnector): BackupRunScope {
   return { ...make_scope(connector), checkpoints: new InMemoryTeamsChannelCheckpointRepository() };
 }
 
-async function full_read(scope: BackupRunScope): Promise<ChannelRun> {
+async function full_read(scope: BackupRunScope, has_email = false): Promise<ChannelRun> {
   const run = await open_channel_run(
     scope,
     CHANNEL.id,
@@ -58,7 +58,7 @@ async function full_read(scope: BackupRunScope): Promise<ChannelRun> {
       hosted_recheck: {},
     },
     'full',
-    false,
+    has_email,
   );
   await read_channel_pages(scope, CHANNEL, run);
   return run;
@@ -155,12 +155,12 @@ describe('read_channel_pages, a live root the listing missed', () => {
         }),
       },
     };
-    const first = await full_read(stopping);
+    const first = await full_read(stopping, true);
     expect(first.phase).toBe('retry');
     expect(connector.get_channel_message).not.toHaveBeenCalled();
 
     const scope: BackupRunScope = { ...make_scope(connector), checkpoints };
-    const resumed = await full_read(scope);
+    const resumed = await full_read(scope, true);
 
     expect(resumed.resumed).toBe(true);
     expect(connector.list_channel_messages_page).toHaveBeenCalledTimes(2);

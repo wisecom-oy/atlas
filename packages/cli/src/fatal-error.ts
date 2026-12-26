@@ -4,12 +4,15 @@ import { is_storage_capacity_refusal } from '@wisecom/atlas-core/services/shared
 import { is_tls_certificate_failure } from '@wisecom/atlas-core/services/shared/error-classification/tls-certificate-failure';
 import {
   AtlasError,
+  DataKeyMissingError,
   GraphUnavailableError,
+  SnapshotChainGapError,
   StorageFullError,
   UnreadableObjectsError,
   UnreadableStateError,
   type AtlasErrorCode,
 } from '@wisecom/atlas-types';
+import { log_chain_gap_hint } from '@/command-chain-gap';
 import { log_quarantine_hint, log_state_object_hint } from '@/command-unreadable-objects';
 
 const ATLAS_EXIT_CODES = {
@@ -193,12 +196,19 @@ function log_remediation(error: AtlasError): void {
     logger.error(`  Owners not attempted (${error.unattempted_owners.length}):`);
     for (const owner of error.unattempted_owners) logger.error(`    ${owner}`);
   }
-  if (error instanceof UnreadableObjectsError) log_quarantine_hint(error.unreadable_keys);
+  if (error instanceof SnapshotChainGapError) log_chain_gap_hint();
+  else if (error instanceof UnreadableObjectsError) log_quarantine_hint(error.unreadable_keys);
   if (error instanceof UnreadableStateError) log_state_object_hint(error);
   if (error.code === 'ATLAS_WRONG_PASSPHRASE') {
     logger.error(
       'Use the original encryption passphrase for this tenant. Do not replace or pad it, or ' +
         'delete the wrapped data key. If the passphrase is correct, investigate possible corruption.',
+    );
+  }
+  if (error instanceof DataKeyMissingError) {
+    logger.error(
+      'Do not purge the bucket while the key may still be recovered. See ' +
+        'docs/troubleshooting.md, "Missing data key", for the recovery steps.',
     );
   }
   if (error.code === 'ATLAS_THROTTLED') {

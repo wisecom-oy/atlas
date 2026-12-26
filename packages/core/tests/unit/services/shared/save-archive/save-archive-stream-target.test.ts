@@ -108,6 +108,23 @@ describe('resolve_save_target', () => {
   });
 });
 
+describe('resolve_save_target with an output mode (issue #1144)', () => {
+  it('refuses decimal digits meant as octal, and bits beyond the permissions', () => {
+    for (const output_mode of [640, 0o1777, -1, 6.4, Number.NaN]) {
+      expect(() =>
+        resolve_save_target({ output_path: 'out.zip', output_mode }, () => 'default.zip'),
+      ).toThrow(ConfigError);
+    }
+  });
+
+  it('refuses a mode for a stream, which has no file to apply it to', () => {
+    const output = new PassThrough();
+    expect(() => resolve_save_target({ output, output_mode: 0o640 }, () => 'default.zip')).toThrow(
+      ConfigError,
+    );
+  });
+});
+
 describe('settle_empty_save_target', () => {
   it('hands a completed empty export a valid empty archive rather than a zero-byte body', async () => {
     const sink = new PassThrough();

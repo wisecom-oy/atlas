@@ -24,7 +24,8 @@ import { calendar_backup_target, type CalendarBackupTarget } from '@/services/ba
 /**
  * Backs up one mailbox's calendars as a full snapshot manifest. Each calendar keeps its own delta
  * link; a run that changes nothing writes no snapshot but still advances the cursor. Read-only
- * calendars (Birthdays, read-only shares) are skipped: restore could not write them back.
+ * calendars (Birthdays, read-only shares) are skipped, since restore could not write them back,
+ * unless the previous snapshot holds them.
  */
 @injectable()
 export class CalendarBackupService implements CalendarBackupUseCase {

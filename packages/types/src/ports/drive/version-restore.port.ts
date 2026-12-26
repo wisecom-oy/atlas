@@ -23,7 +23,7 @@ export interface DriveVersionRestoreOptions extends OperationControlOptions {
    * encrypt-and-sync event has a known start time, not a known version id.
    */
   readonly before?: Date | undefined;
-  /** Bulk rollback: limit to files under this rooted path prefix. */
+  /** Bulk rollback: limit to files under this rooted path prefix. Case is ignored. */
   readonly path_prefix?: string | undefined;
   /** Defaults to `copy`. */
   readonly placement?: DriveVersionPlacement | undefined;

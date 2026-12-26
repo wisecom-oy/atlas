@@ -66,6 +66,10 @@ export async function scan_all_libraries(
       break;
     }
     result.libraries_scanned++;
+    // A library that throws loses its entries and keeps its old delta link, so the replay must see
+    // its items as unrecorded. Tracking written before the throw would make the replay skip them for
+    // good (issue #1157), as on OneDrive (issue #433).
+    const tracking_before = structuredClone(run.tracking);
     try {
       const library_result = await process_single_library(
         run,
@@ -97,6 +101,7 @@ export async function scan_all_libraries(
       }
     } catch (err) {
       throw_if_storage_full(err);
+      Object.assign(run.tracking, tracking_before);
       // A Graph call cut short by cancellation is the run stopping, not the library failing. The
       // library keeps its old delta link either way (issue #673).
       if (options.abort_signal?.aborted === true) {

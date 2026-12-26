@@ -3,7 +3,11 @@
  * reach the caller as retained or failed counts, never as a clean result (issue #634).
  */
 import { describe, expect, it, vi } from 'vitest';
-import { ObjectLockRetainedError, type TenantContextFactory } from '@wisecom/atlas-types';
+import {
+  ObjectLockRetainedError,
+  type ObjectStorage,
+  type TenantContextFactory,
+} from '@wisecom/atlas-types';
 import type { DeletionStorage } from '@wisecom/atlas-core/services/deletion/shared/prefix-deleter';
 import { TeamsDeletionService } from '@/services/deletion/deletion.service';
 import {
@@ -23,9 +27,12 @@ const DATA_KEYS = [
 ];
 const ALL_KEYS = [CURSOR_KEY, MANIFEST_KEY, SHARD_KEY, ...DATA_KEYS];
 
+type ErasureStorage = DeletionStorage & Pick<ObjectStorage, 'put'>;
+
 /** A versioned bucket holding one version of every key, whose deletes `refuse` may reject. */
-function versioned_storage(refuse: (key: string) => Error | undefined): DeletionStorage {
+function versioned_storage(refuse: (key: string) => Error | undefined): ErasureStorage {
   return {
+    put: vi.fn(),
     delete: vi.fn(),
     list: vi.fn(async () => []),
     list_versions: vi.fn(async (prefix: string) =>
@@ -42,7 +49,7 @@ function versioned_storage(refuse: (key: string) => Error | undefined): Deletion
   };
 }
 
-function service_over(storage: DeletionStorage): TeamsDeletionService {
+function service_over(storage: ErasureStorage): TeamsDeletionService {
   return new TeamsDeletionService(
     {
       create_storage_only: vi.fn(async () => ({ tenant_id: 'tenant-1', storage })),

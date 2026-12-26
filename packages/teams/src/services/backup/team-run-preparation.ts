@@ -1,3 +1,4 @@
+import { open_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
 import { append_all } from '@wisecom/atlas-core/utils/append-all';
 import { create_backup_counters, type BackupRunScope } from '@/services/backup/backup-run-scope';
 import { split_owned_channels } from '@/services/backup/channel-entry-merger';
@@ -33,11 +34,13 @@ export async function load_starting_point(
   run: TeamBackupRun,
   listing: TeamListing,
 ): Promise<RunStartingPoint> {
+  const owner = { workload: 'teams', owner_id: run.team_id } as const;
   const baseline = await load_team_baseline(
     run.ctx,
     { indexes: run.ports.indexes, cursors: run.ports.cursors },
     run.team_id,
     listing.owned.map((channel) => channel.id),
+    await open_owner_erasure(run.ctx.storage, owner, run.lease),
   );
   append_all(run.settings.unreadable_keys, baseline.unreadable_keys);
   const unlisted = await probe_unlisted_channels(

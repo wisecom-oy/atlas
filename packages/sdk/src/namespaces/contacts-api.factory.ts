@@ -1,10 +1,18 @@
 import type { Container } from 'inversify';
-import type { QuarantineUseCase, SnapshotPruneUseCase } from '@wisecom/atlas-types';
+import type {
+  QuarantineUseCase,
+  ReferencedContentUseCase,
+  SnapshotPruneUseCase,
+} from '@wisecom/atlas-types';
 import {
   CONTACTS_QUARANTINE_USE_CASE_TOKEN,
+  CONTACTS_REFERENCED_CONTENT_USE_CASE_TOKEN,
   CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
 } from '@wisecom/atlas-types';
-import { with_camelized_partial_result } from '@/rejection-results/partial-listing';
+import {
+  read_camelized_manifests,
+  with_camelized_partial_result,
+} from '@/rejection-results/partial-listing';
 import { with_camelized_outage_result } from '@/rejection-results/outage-partial-result';
 import type {
   ContactsApi,
@@ -41,6 +49,7 @@ import { resolve_target_owner_id } from '@/restore-target/restore-target-lookup'
 import { resolve_owner_object_id } from '@/operation-inputs/owner-resolution';
 import { split_target_tenant, with_restore_side } from '@/restore-target/target-tenant';
 import { build_quarantine_api } from '@/namespaces/quarantine-api';
+import { build_referenced_content_api } from '@/namespaces/referenced-content-api';
 
 /** What the ContactsApi capability builders read: the tenant, its container and use cases. */
 interface ContactsApiScope {
@@ -53,6 +62,7 @@ interface ContactsApiScope {
   readonly verification: ContactsVerificationUseCase;
   readonly deletion: ContactsDeletionUseCase;
   readonly prune: SnapshotPruneUseCase;
+  readonly referenced_content: ReferencedContentUseCase;
   readonly save: ContactsSaveUseCase;
   readonly status: ContactsStatusUseCase;
   readonly stats: ContactsStatsUseCase;
@@ -74,6 +84,7 @@ export function create_contacts_api(tenant_id: string, container: Container): Co
     ...build_contacts_catalog_api(scope),
     ...build_contacts_deletion_api(scope),
     ...build_quarantine_api(scope),
+    ...build_referenced_content_api(scope, 'contacts'),
   };
 }
 
@@ -87,6 +98,9 @@ function resolve_contacts_api_scope(tenant_id: string, container: Container): Co
   );
   const deletion = container.get<ContactsDeletionUseCase>(CONTACTS_DELETION_USE_CASE_TOKEN);
   const prune = container.get<SnapshotPruneUseCase>(CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
+  const referenced_content = container.get<ReferencedContentUseCase>(
+    CONTACTS_REFERENCED_CONTENT_USE_CASE_TOKEN,
+  );
   const save = container.get<ContactsSaveUseCase>(CONTACTS_SAVE_USE_CASE_TOKEN);
   const status = container.get<ContactsStatusUseCase>(CONTACTS_STATUS_USE_CASE_TOKEN);
   const stats = container.get<ContactsStatsUseCase>(CONTACTS_STATS_USE_CASE_TOKEN);
@@ -101,6 +115,7 @@ function resolve_contacts_api_scope(tenant_id: string, container: Container): Co
     verification,
     deletion,
     prune,
+    referenced_content,
     save,
     status,
     stats,
@@ -234,10 +249,8 @@ function build_contacts_catalog_api(
   return {
     async listSnapshots(mailbox) {
       const resolved_id = await resolve_stored_mailbox_id(mailbox);
-      return camelize(
-        await with_camelized_partial_result(() =>
-          catalog.list_contacts_snapshots(tenant_id, resolved_id),
-        ),
+      return read_camelized_manifests(() =>
+        catalog.list_contacts_snapshots(tenant_id, resolved_id),
       );
     },
     async getSnapshot(mailbox, snapshot_id) {

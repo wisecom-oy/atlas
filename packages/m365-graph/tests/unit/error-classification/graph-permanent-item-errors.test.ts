@@ -23,6 +23,13 @@ describe('is_permanent_item_error', () => {
     ).toBe(true);
   });
 
+  it('matches ErrorCorruptData, an item damaged in the mailbox store (issue #1161)', () => {
+    const err = { statusCode: 500, code: 'ErrorCorruptData' };
+
+    expect(is_permanent_item_error(err)).toBe(true);
+    expect(is_transient_error(err)).toBe(false);
+  });
+
   it.each([
     ['a plain 500', { statusCode: 500, code: 'InternalServerError' }],
     ['a 500 without a code', { statusCode: 500 }],

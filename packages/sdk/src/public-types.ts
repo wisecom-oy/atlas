@@ -1,5 +1,6 @@
 import type {
   ObjectLockRequest as InternalObjectLockRequest,
+  RetentionExtensionReport as InternalRetentionExtensionReport,
   StorageOwnerUsage as InternalStorageOwnerUsage,
   StorageUsage as InternalStorageUsage,
   StorageUsageTotals as InternalStorageUsageTotals,
@@ -10,6 +11,9 @@ export type { GraphServiceLimits, OperationCost, ServicePoolCost } from '@/publi
 
 /** Requested Object Lock protection, as a caller writes it: `{ mode, retentionDays }`. */
 export type ObjectLockRequest = Camelize<InternalObjectLockRequest>;
+
+/** What a backup with `extendRetention` did to the objects its snapshot reuses. */
+export type RetentionExtensionReport = Camelize<InternalRetentionExtensionReport>;
 
 /** Physical usage of a tenant bucket, as `getStorageUsage` returns it. */
 export type StorageUsage = Camelize<InternalStorageUsage>;

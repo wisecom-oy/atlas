@@ -86,16 +86,19 @@ function warn_what_was_lost(spec: QuarantineCommandSpec, kind: string): void {
     );
   } else if (spec.workload === 'onedrive' || spec.workload === 'sharepoint') {
     // The cursor names the snapshot it was saved with, so a backup notices by itself when the
-    // newest one is gone. An older one leaves a hole no cursor points at (issue #725).
+    // newest one is gone (issue #725). It also notices a missing older one that snapshots record
+    // they build on, which those of 7.6.1 and earlier do not (issue #1217).
     logger.warn(
       'If this was the newest snapshot, the next backup reads every drive in full by itself and ' +
-        'captures the changes it recorded again. If newer snapshots exist, they no longer include ' +
-        `those changes: run one \`atlas ${spec.workload} backup --full\` so the newest snapshot ` +
+        'captures the changes it recorded again. If newer snapshots exist, a restore of them is ' +
+        'refused, or lacks those changes when Atlas 7.6.1 or earlier wrote them: run one ' +
+        `\`atlas ${spec.workload} backup --full\` so the newest snapshot ` +
         'holds every current file.',
     );
   } else {
     logger.warn(
-      'Snapshots taken after this one no longer include the changes it recorded. Run one ' +
+      'A restore of snapshots taken after this one is refused, or lacks the changes it recorded ' +
+        'when Atlas 7.6.1 or earlier wrote them. Run one ' +
         `\`atlas ${spec.workload} backup --full\` so the newest snapshot holds every current item.`,
     );
   }

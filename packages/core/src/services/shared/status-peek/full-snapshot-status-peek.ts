@@ -89,7 +89,7 @@ export async function peek_delta_containers(
   return rows;
 }
 
-/** Totals the rows. A failed or never backed up container makes the owner not up to date. */
+/** Totals the rows. A failed, capped, or never backed up container makes the owner not up to date. */
 export function summarize_delta_peeks(rows: readonly DeltaContainerPeek[]): DeltaPeekSummary {
   return {
     is_up_to_date: rows.every((row) => row.is_up_to_date),
@@ -143,19 +143,22 @@ async function peek_one_container(
 }
 
 /**
- * Counts a delta read. An expired checkpoint is never up to date, even on an empty container: the
- * next backup re-reads it in full and drops whatever the snapshot holds that Graph no longer does.
+ * Counts a delta read. A read the page cap stopped is never up to date, even when it counted no
+ * change: a delta page can be empty before the final one, so the pages left unread may hold some
+ * (issue #1141). An expired checkpoint is not either, even on an empty container: the next backup
+ * re-reads it in full and drops whatever the snapshot holds that Graph no longer does.
  */
 function count_changes(
   changes: DeltaPeekChanges,
 ): Omit<DeltaContainerPeek, keyof DeltaPeekContainer | 'has_backup' | 'peek_error'> {
   const pending_new = changes.upserted.length;
   const pending_removed = changes.removed_ids.length;
+  const pending_capped = changes.capped === true;
   return {
     pending_new,
     pending_removed,
-    pending_capped: changes.capped === true,
+    pending_capped,
     checkpoint_expired: changes.reset,
-    is_up_to_date: pending_new === 0 && pending_removed === 0 && !changes.reset,
+    is_up_to_date: pending_new === 0 && pending_removed === 0 && !pending_capped && !changes.reset,
   };
 }

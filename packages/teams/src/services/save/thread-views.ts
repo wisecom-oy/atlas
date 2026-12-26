@@ -1,4 +1,9 @@
-import type { TeamsGraphResource, TeamsMessageRef, TeamsThread } from '@wisecom/atlas-types';
+import {
+  UnreadableContentError,
+  type TeamsGraphResource,
+  type TeamsMessageRef,
+  type TeamsThread,
+} from '@wisecom/atlas-types';
 import type { HostedOwner } from '@/services/backup/hosted-reference-scanner';
 import { error_message } from '@/services/shared/error-message';
 import { shown_message_version } from '@/services/shared/message-version';
@@ -32,8 +37,8 @@ export interface SavedThread {
 }
 
 /**
- * Loads one thread from storage. A root that cannot be read drops the whole thread (replies hang
- * off it); unreadable replies are skipped and reported.
+ * Loads one thread from storage. A damaged root drops the whole thread (replies hang off it);
+ * damaged replies are skipped and reported. Any other storage error propagates.
  */
 export async function load_saved_thread(
   context: ThreadExportContext,
@@ -65,6 +70,7 @@ async function load_saved_message(
   try {
     content = await read_message_content(context.ctx, source.blob);
   } catch (err) {
+    if (!(err instanceof UnreadableContentError)) throw err;
     context.tally.errors.push(`${owner_label(owner)}: ${error_message(err)}`);
     return undefined;
   }

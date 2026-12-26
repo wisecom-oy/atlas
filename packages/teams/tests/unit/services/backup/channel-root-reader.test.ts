@@ -105,10 +105,10 @@ describe('read_channel_pages', () => {
     });
     const scope = scope_over(connector);
     await expect(
-      read_channel_pages(scope, CHANNEL, await open(scope, 'full', false)),
+      read_channel_pages(scope, CHANNEL, await open(scope, 'full', true)),
     ).rejects.toThrow('connection reset');
 
-    const resumed = await open(scope, 'full', false);
+    const resumed = await open(scope, 'full', true);
     expect(resumed.resumed).toBe(true);
     expect(resumed.next_page).toBe('page-2');
     await read_channel_pages(scope, CHANNEL, resumed);
@@ -132,10 +132,10 @@ describe('read_channel_pages', () => {
     });
     const scope = scope_over(connector);
     await expect(
-      read_channel_pages(scope, CHANNEL, await open(scope, 'full', false)),
+      read_channel_pages(scope, CHANNEL, await open(scope, 'full', true)),
     ).rejects.toThrow('connection reset');
 
-    const resumed = await open(scope, 'full', false);
+    const resumed = await open(scope, 'full', true);
     await read_channel_pages(scope, CHANNEL, resumed);
 
     expect(vi.mocked(connector.list_channel_messages_page).mock.calls.map((c) => c[1])).toEqual([

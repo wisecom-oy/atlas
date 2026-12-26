@@ -4,6 +4,7 @@ import {
   list_drive_item_versions,
   GRAPH_CLIENT_TOKEN,
   is_invalid_delta_error,
+  probe_graph_read,
   with_graph_retry,
 } from '@wisecom/atlas-m365-graph';
 import type {
@@ -34,6 +35,7 @@ import {
   fetch_drive_item_by_id,
   type GraphCollectionResponse,
 } from '@/adapters/graph-sharepoint-delta-fetch';
+import { graph_library_exists } from '@/adapters/graph-library-existence';
 import { has_item_id, map_delta_item } from '@/adapters/graph-sharepoint-delta-mapper';
 import { create_graph_drive_sharing } from '@wisecom/atlas-drive/permissions/graph-drive-sharing';
 import { fetch_drive_folder_colors } from '@wisecom/atlas-drive/graph/graph-folder-color-fetch';
@@ -49,6 +51,7 @@ import {
 } from '@/adapters/graph-sharepoint-stream-utils';
 import { compute_chunk_timeout_ms } from '@wisecom/atlas-drive/backup/download/cdn-chunk-request';
 import { stream_to_buffer } from '@wisecom/atlas-drive/backup/download/stream-drain';
+import { get_active_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
 interface GraphDriveRecord {
   id?: string;
@@ -64,6 +67,11 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
 
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {
     this._sharing = create_graph_drive_sharing(_client);
+  }
+
+  /** Reads the site's id, which needs the same permission as every file read. */
+  async probe_availability(site: DriveOwnerRef): Promise<void> {
+    await probe_graph_read(this._client, `/sites/${site.owner_id}?$select=id`);
   }
 
   /** Lists all SharePoint sites in the tenant via search, flagging container sites by `kind`. */
@@ -117,6 +125,21 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
     return libraries;
   }
 
+  /** Whether a library still exists, read by its drive id; rejects when Graph's answer decides nothing. */
+  async document_library_exists(library: DriveRef): Promise<boolean> {
+    const { owner_id: site_id, drive_id } = library;
+    try {
+      return await graph_library_exists(this._client, drive_id);
+    } catch (err) {
+      await SHAREPOINT_DOWNLOAD_EXECUTOR.rethrow_if_access_denied(this._client, err, {
+        label: `library ${drive_id} of site ${site_id}`,
+        site_id,
+        drive_id,
+      });
+      throw err;
+    }
+  }
+
   /** Fetches delta changes since the last sync, with automatic reset handling. */
   async fetch_delta(drive: DriveRef, prev_delta_link?: string): Promise<SharePointDeltaResult> {
     const { owner_id: site_id, drive_id } = drive;
@@ -149,6 +172,7 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
     } catch (err) {
       await SHAREPOINT_DOWNLOAD_EXECUTOR.rethrow_if_access_denied(this._client, err, {
         label: `item ${item_id} in library ${drive_id}`,
+        is_item: true,
         site_id,
         drive_id,
       });
@@ -200,10 +224,10 @@ export class GraphSharePointConnector implements SharePointSiteConnector {
     const stream = await open_version_content_stream(this._client, drive_id, item_id, version_id);
     // Never below the 120 s floor: the size only ever lengthens the drain timeout.
     const timeout_ms = Math.max(STREAM_TIMEOUT_MS, compute_chunk_timeout_ms(size_bytes ?? 0));
-    return await stream_to_buffer(stream, timeout_ms);
+    return await stream_to_buffer(stream, timeout_ms, get_active_abort_signal());
   }
 
-  /** Opens a version's content as a stream, for sizes not safe to buffer. */
+  /** Opens a version's content as a stream that closes with the run, for sizes not safe to buffer. */
   async stream_file_version(
     drive_id: string,
     item_id: string,

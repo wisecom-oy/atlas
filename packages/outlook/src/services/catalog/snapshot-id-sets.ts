@@ -4,7 +4,12 @@ import {
   type OutlookSnapshotIdSets,
   type TenantContext,
 } from '@wisecom/atlas-types';
-import { is_hashed_ids, join_hashed_ids } from '@/services/catalog/snapshot-aggregates';
+import { is_hashed_ids, join_hashed_ids } from '@/services/catalog/hashed-object-ids';
+import {
+  parse_id_placement,
+  placement_of_manifest,
+  type PlacementFacts,
+} from '@/services/catalog/snapshot-id-placement';
 import { UNLOCKED_STATE_WRITE } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import {
   is_json_record,
@@ -26,11 +31,16 @@ export function outlook_id_set_key(owner_id: string, snapshot_id: string): strin
   return `_meta/outlook-manifests/owners/${owner_id}/id-sets/${snapshot_id}.json`;
 }
 
-/** The hashed IDs a manifest adds and removes. */
-export function id_sets_of_manifest(manifest: Manifest): OutlookSnapshotIdSets {
+/** The hashed IDs a manifest adds and removes, with their folders. */
+export function id_sets_of_manifest(
+  manifest: Manifest,
+  facts?: PlacementFacts,
+): OutlookSnapshotIdSets {
+  const placement = placement_of_manifest(manifest, facts);
   return {
     object_ids: join_hashed_ids(manifest.entries.map((entry) => entry.object_id)),
     removed_ids: join_hashed_ids(manifest.removed_object_ids ?? []),
+    ...(placement && { placement }),
   };
 }
 
@@ -82,6 +92,7 @@ export async function write_outlook_id_sets(
       snapshot_id,
       object_ids: sets.object_ids,
       removed_ids: sets.removed_ids,
+      placement: sets.placement,
     },
   );
   cache_of(ctx).set(key, sets);
@@ -128,5 +139,7 @@ function parse_id_set_document(
   if (parsed.format_version !== ID_SET_FORMAT_VERSION) return undefined;
   if (parsed.owner_id !== owner_id || parsed.snapshot_id !== snapshot_id) return undefined;
   if (!is_hashed_ids(parsed.object_ids) || !is_hashed_ids(parsed.removed_ids)) return undefined;
-  return { object_ids: parsed.object_ids, removed_ids: parsed.removed_ids };
+  const sets = { object_ids: parsed.object_ids, removed_ids: parsed.removed_ids };
+  const placement = parse_id_placement(parsed.placement, sets);
+  return { ...sets, ...(placement && { placement }) };
 }

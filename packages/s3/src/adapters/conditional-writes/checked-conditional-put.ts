@@ -1,8 +1,9 @@
-import { GetObjectCommand, HeadObjectCommand, type S3Client } from '@aws-sdk/client-s3';
+import { HeadObjectCommand, type S3Client } from '@aws-sdk/client-s3';
 import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import type { KeyedWriteSerializer } from '@/adapters/conditional-writes/keyed-write-serializer';
 import { PreconditionFailedError } from '@/adapters/conditional-writes/conditional-write.errors';
 import { send_put_object, type S3PutRequest } from '@/adapters/object-mutations/s3-object-put';
+import { read_whole_object } from '@/adapters/response-body/whole-object-read';
 
 /** What the refusal of a condition Atlas checked itself says, by what it found. */
 const LOST_RACE_DETAIL =
@@ -116,9 +117,8 @@ async function read_etag_by_get(
   key: string,
 ): Promise<StoredEtag> {
   try {
-    const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-    await response.Body?.transformToByteArray();
-    return response.ETag ? { present: true, etag: response.ETag } : { present: true };
+    const { etag } = await read_whole_object(client, { Bucket: bucket, Key: key });
+    return etag ? { present: true, etag } : { present: true };
   } catch (err) {
     if (is_absent_object_error(err)) return { present: false };
     throw err;
@@ -146,9 +146,8 @@ async function stored_bytes_equal(
   request: S3PutRequest,
 ): Promise<boolean> {
   try {
-    const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: request.key }));
-    const stored = await response.Body?.transformToByteArray();
-    return stored !== undefined && Buffer.from(stored).equals(request.data);
+    const { data } = await read_whole_object(client, { Bucket: bucket, Key: request.key });
+    return data !== undefined && data.equals(request.data);
   } catch (err) {
     if (is_absent_object_error(err)) return false;
     throw err;

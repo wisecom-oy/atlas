@@ -31,19 +31,25 @@ function message(n: number): MailMessage {
 /**
  * A connector whose delta holds `pages` pages of `per_page` messages and `removed` removals, and
  * that pages the way the Graph adapter does: it stops when `on_page` returns false, and only the
- * final page carries the delta link.
+ * final page carries the delta link. `delta_reset` marks the pages as the full read that follows a
+ * rejected delta link.
  */
-function paged_connector(pages: number, per_page: number, removed = 0): MailboxConnector {
+function paged_connector(
+  pages: number,
+  per_page: number,
+  removed = 0,
+  delta_reset = false,
+): MailboxConnector {
   const fetch_delta = vi.fn(async (_mailbox, _f, _link, on_page): Promise<DeltaSyncResult> => {
     let n = 0;
     for (let page = 1; page <= pages; page++) {
       const batch = Array.from({ length: per_page }, () => message(++n));
       if ((await on_page?.(page, n, batch)) === false && page < pages) {
-        return { messages: [], removed_ids: [], delta_link: '', delta_reset: false };
+        return { messages: [], removed_ids: [], delta_link: '', delta_reset };
       }
     }
     const removed_ids = Array.from({ length: removed }, (_, i) => `del-${i}`);
-    return { messages: [], removed_ids, delta_link: 'https://delta/next', delta_reset: false };
+    return { messages: [], removed_ids, delta_link: 'https://delta/next', delta_reset };
   });
   return { fetch_delta } as unknown as MailboxConnector;
 }
@@ -74,6 +80,23 @@ describe('peek_folder_or_record_error (issue #630)', () => {
 
     expect(result.pending_new).toBe(STATUS_PEEK_MAX_PAGES * 2);
     expect(result.pending_capped).toBe(true);
+  });
+
+  it('is not up to date when the cap stopped the read before any change (issue #1141)', async () => {
+    const result = await peek(paged_connector(STATUS_PEEK_MAX_PAGES + 1, 0));
+
+    expect(result).toMatchObject({
+      pending_new: 0,
+      pending_removed: 0,
+      pending_capped: true,
+      is_up_to_date: false,
+    });
+  });
+
+  it('is up to date when an empty delta ends exactly on the cap page', async () => {
+    const result = await peek(paged_connector(STATUS_PEEK_MAX_PAGES, 0));
+
+    expect(result).toMatchObject({ pending_capped: false, is_up_to_date: true });
   });
 
   it('does not flag a delta that ends exactly on the cap page', async () => {
@@ -113,6 +136,47 @@ describe('peek_folder_or_record_error (issue #630)', () => {
       has_backup: true,
       is_up_to_date: false,
       peek_error: 'TypeError: fetch failed',
+    });
+  });
+});
+
+describe('peek of a folder whose saved delta link Graph rejected (issue #1212)', () => {
+  const peek_after_reset = (pages: number, per_page: number) =>
+    peek(paged_connector(pages, per_page, 0, true));
+
+  it('is not up to date when the folder is empty now', async () => {
+    expect(await peek_after_reset(1, 0)).toMatchObject({
+      has_backup: true,
+      pending_new: 0,
+      pending_removed: 0,
+      pending_capped: false,
+      checkpoint_expired: true,
+      is_up_to_date: false,
+    });
+  });
+
+  it('counts the messages the folder holds now', async () => {
+    expect(await peek_after_reset(2, 3)).toMatchObject({
+      pending_new: 6,
+      pending_capped: false,
+      checkpoint_expired: true,
+      is_up_to_date: false,
+    });
+  });
+
+  it('keeps the expired checkpoint on a full read the page cap stopped', async () => {
+    expect(await peek_after_reset(STATUS_PEEK_MAX_PAGES + 1, 2)).toMatchObject({
+      pending_new: STATUS_PEEK_MAX_PAGES * 2,
+      pending_capped: true,
+      checkpoint_expired: true,
+      is_up_to_date: false,
+    });
+  });
+
+  it('leaves a folder with a valid link and no changes up to date', async () => {
+    expect(await peek(paged_connector(1, 0))).toMatchObject({
+      checkpoint_expired: false,
+      is_up_to_date: true,
     });
   });
 });

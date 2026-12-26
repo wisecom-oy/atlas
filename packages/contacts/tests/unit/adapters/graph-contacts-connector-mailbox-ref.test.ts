@@ -57,6 +57,7 @@ const CALLS: [string, (c: ContactsConnector) => Promise<unknown>][] = [
     'upload_contact_photo',
     (c) => c.upload_contact_photo(MAILBOX, 'folder-1', 'contact-1', new Uint8Array([1, 2, 3])),
   ],
+  ['update_contact', (c) => c.update_contact(MAILBOX, 'folder-1', 'contact-1', {})],
 ];
 
 describe('GraphContactsConnector addresses the mailbox its ref names (issue #1083)', () => {

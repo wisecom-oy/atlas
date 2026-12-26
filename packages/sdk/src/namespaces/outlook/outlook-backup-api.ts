@@ -1,5 +1,6 @@
 import type { OutlookApi, ResolvedUserIdentity } from '@wisecom/atlas-types';
 import { ConfigError } from '@wisecom/atlas-types';
+import { refuse_empty_folder_filter } from '@wisecom/atlas-outlook';
 import { run_with_cost_tracking } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { build_object_lock_policy } from '@wisecom/atlas-core/services/shared/object-lock/object-lock-policy';
 import { camelize } from '@wisecom/atlas-types/public/case-convert';
@@ -18,6 +19,8 @@ export function build_outlook_backup_api(
   return {
     async backup(mailbox, options) {
       assert_page_size(options?.pageSize);
+      // The service refuses it too, but only after an email argument was looked up through Graph.
+      refuse_empty_folder_filter(options?.folderFilter);
       // Resolution is a Graph call too, so it runs inside the tracked scope and counts in graphCost.
       const [result, cost_result] = await with_camelized_outage_result(() =>
         run_with_cost_tracking(async () => {

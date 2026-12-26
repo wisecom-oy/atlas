@@ -16,6 +16,7 @@ import type {
   StorageUploadPage,
 } from '@wisecom/atlas-types';
 import { is_access_denied } from '@/adapters/error-classification/s3-error-classifier';
+import { require_continuation_marker } from '@/adapters/listing/listing-continuation';
 
 /** Uploads per listing page; AWS allows up to 1,000. */
 const UPLOADS_PER_PAGE = 100;
@@ -197,12 +198,8 @@ function prefixes_of(common: readonly { Prefix?: string | undefined }[] | undefi
   return (common ?? []).flatMap((entry) => (entry.Prefix ? [entry.Prefix] : []));
 }
 
-/**
- * A truncated page without a marker to continue from would list the same page forever. Some
- * backends omit the marker on a non-truncated page, which is fine; on a truncated one it is a
- * backend fault worth failing on.
- */
+/** The cursor for the next page, once the truncated page is shown to name a marker. */
 function require_marker<T>(cursor: T, marker: string | undefined): T {
-  if (!marker) throw new Error('Storage listing was truncated without a marker to continue from');
+  require_continuation_marker(marker);
   return cursor;
 }

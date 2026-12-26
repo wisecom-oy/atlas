@@ -70,4 +70,26 @@ describe('teams verify result', () => {
     expect(logger.error).toHaveBeenCalledWith('Failures: missing=0, blobs=0, unsupported=1');
     expect(process.exitCode).toBe(1);
   });
+
+  it('shows an object that could not be read apart from a blob mismatch (issue #1215)', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    verify_teams_snapshot.mockResolvedValueOnce({
+      snapshot_id: 'snap',
+      total_checked: 3,
+      passed: 1,
+      failed_storage_keys: ['key-a', 'key-b'],
+      unreadable_storage_keys: ['key-b'],
+      missing_storage_keys: [],
+      unsupported_storage_keys: [],
+      interrupted: false,
+    } satisfies TeamsVerificationResult);
+
+    await execute_teams_verify(container, { tenant: TENANT, team: 'team-a', snapshot: 'snap' });
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failures: missing=0, blobs=1, unsupported=0, unreadable=1',
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('1 object(s) could not be read'));
+    expect(process.exitCode).toBe(1);
+  });
 });

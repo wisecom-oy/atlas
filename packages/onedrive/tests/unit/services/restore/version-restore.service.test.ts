@@ -2,6 +2,7 @@ import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-lease
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apply_overrides, type Overrides } from '@wisecom/atlas-types/testing/apply-overrides';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import type {
   OneDriveConnector,
   OneDriveFileVersionIndex,
@@ -87,6 +88,18 @@ describe('OneDriveVersionRestoreService', () => {
   const restore = (options: Parameters<typeof service.restore_onedrive_version>[2]) =>
     service.restore_onedrive_version(TENANT_ID, OWNER_ID, options);
 
+  it('logs a restored version without its path or ID (issue #1145)', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+    given_versions({ file_id: 'file-1', owner_id: OWNER_ID, versions: [version()] });
+
+    await restore({ file_ref: 'file-1', version_id: '1.0' });
+
+    const logged = info.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(logged).toContain('Restored a file version (');
+    expect(logged).not.toMatch(/Report|Documents|file-1/);
+    info.mockRestore();
+  });
+
   it('writes a sibling copy by default and never touches the live file', async () => {
     given_versions({ file_id: 'file-1', owner_id: OWNER_ID, versions: [version()] });
 
@@ -106,6 +119,47 @@ describe('OneDriveVersionRestoreService', () => {
       'root',
       'Documents',
     );
+  });
+
+  it('uploads one file to a path that two files have had (issue #1226)', async () => {
+    given_versions(
+      {
+        file_id: 'new-id',
+        owner_id: OWNER_ID,
+        versions: [version({ backup_at: '2026-03-05T00:00:00.000Z' })],
+      },
+      { file_id: 'old-id', owner_id: OWNER_ID, versions: [version()] },
+    );
+
+    const result = await restore({ before: CUTOFF, placement: 'in-place' });
+
+    expect(mocks.connector.upload_small_file).toHaveBeenCalledTimes(1);
+    expect(result.restored).toEqual([expect.objectContaining({ file_id: 'new-id' })]);
+    expect(result).toMatchObject({ files_restored: 1, files_skipped: 1 });
+    expect(result.errors).toEqual([expect.stringContaining('skipped file old-id')]);
+  });
+
+  it('takes both spellings of a folder renamed only in case for --path (issue #1231)', async () => {
+    given_versions({
+      file_id: 'file-1',
+      owner_id: OWNER_ID,
+      versions: [
+        version({ parent_path: '/docs', version_id: '1.0' }),
+        version({
+          parent_path: '/Docs',
+          version_id: '2.0',
+          last_modified_at: '2026-03-04T08:15:00.000Z',
+        }),
+      ],
+    });
+
+    for (const path_prefix of ['/docs', '/Docs']) {
+      const result = await restore({ before: CUTOFF, path_prefix, placement: 'in-place' });
+
+      expect(result.restored).toEqual([
+        expect.objectContaining({ version_id: '2.0', restored_to: '/Docs/Report.docx' }),
+      ]);
+    }
   });
 
   it('uploads over the original path only when in-place is asked for', async () => {

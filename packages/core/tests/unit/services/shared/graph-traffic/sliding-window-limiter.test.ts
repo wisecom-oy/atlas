@@ -40,13 +40,29 @@ describe('SlidingWindowLimiter', () => {
     expect(limiter.available).toBe(50);
   });
 
-  it('shutdown releases pending acquires', async () => {
+  it('shutdown rejects pending acquires and grants them nothing (issue #1136)', async () => {
     limiter = new SlidingWindowLimiter(60_000, 1_000, 1);
     await limiter.acquire(1);
 
-    const promise = limiter.acquire(1);
+    const parked = [limiter.acquire(1), limiter.acquire(1)];
     limiter.shutdown();
-    await promise;
+    const outcomes = await Promise.allSettled(parked);
+
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['rejected', 'rejected']);
+    await expect(parked[0]).rejects.toThrow('The run was cancelled');
+    expect(limiter.available).toBe(0);
+  });
+
+  it('shutdown detaches a parked caller from its abort signal', async () => {
+    limiter = new SlidingWindowLimiter(60_000, 1_000, 1);
+    await limiter.acquire(1);
+    const controller = new AbortController();
+    const parked = limiter.acquire(1, controller.signal);
+
+    limiter.shutdown();
+    controller.abort(new Error('later'));
+
+    await expect(parked).rejects.toThrow('shut down');
   });
 
   it('throws on invalid configuration', () => {

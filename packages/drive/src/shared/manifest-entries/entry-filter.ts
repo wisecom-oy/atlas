@@ -8,12 +8,15 @@ export interface DriveEntrySelection {
   readonly unmatched_filters: string[];
 }
 
-/** Filters manifest entries by file ID or full path, case-insensitively. */
+/**
+ * Filters manifest entries by file ID or full path, case-insensitively. Without a filter every
+ * entry is returned; an empty one selects nothing.
+ */
 export function filter_drive_entries(
   entries: readonly DriveManifestEntry[],
   file_filter?: string[],
 ): DriveEntrySelection {
-  if (!file_filter || file_filter.length === 0) {
+  if (!file_filter) {
     return { entries: [...entries], unmatched_filters: [] };
   }
   const selected = new Set(file_filter.map((value) => value.toLowerCase()));
@@ -35,13 +38,17 @@ function entry_selector_keys(entry: DriveManifestEntry): string[] {
 /**
  * Selects the entries a file filter names. Throws `NotFoundError` when the filter matched no file
  * at all, so a mistyped `--file-filter` fails before any write instead of restoring or saving
- * nothing and exiting 0 (issue #707). Values that matched nothing while others matched are
+ * nothing and exiting 0 (issue #707). An empty filter is refused the same way: it never widens into
+ * the whole snapshot (issue #1133). Values that matched nothing while others matched are
  * returned for the caller to report.
  */
 export function select_drive_entries(
   entries: readonly DriveManifestEntry[],
   file_filter?: string[],
 ): DriveEntrySelection {
+  if (file_filter?.length === 0) {
+    throw new NotFoundError('The file filter is empty; omit it to select every file');
+  }
   const selection = filter_drive_entries(entries, file_filter);
   if (selection.entries.length === 0 && selection.unmatched_filters.length > 0) {
     const values = selection.unmatched_filters.map((value) => `"${value}"`).join(', ');

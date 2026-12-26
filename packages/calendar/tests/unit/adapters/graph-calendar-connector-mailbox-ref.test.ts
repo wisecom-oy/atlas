@@ -32,8 +32,14 @@ const ANSWER = {
   '@odata.deltaLink': 'https://graph.example.com/delta?token=next',
 };
 
+/**
+ * The calendar listing, with no calendar flagged as the default, so `list_calendars` also reads the
+ * default calendar directly and both requests are checked.
+ */
+const LISTING = { value: [{ id: 'graph-id', name: 'Work' }] };
+
 function recording_connector(): { connector: CalendarConnector; calls: GraphCall[] } {
-  const graph = stub_graph_client(() => ANSWER);
+  const graph = stub_graph_client((call) => (call.url.includes('/calendars?') ? LISTING : ANSWER));
   return {
     connector: new GraphCalendarConnector(graph.client as unknown as Client),
     calls: graph.calls,
@@ -49,6 +55,7 @@ const WINDOW = { start: '2030-01-01T00:00:00Z', end: '2030-01-02T00:00:00Z', tim
 /** Each connector method, called with `MAILBOX`. */
 const CALLS: [string, (c: CalendarConnector) => Promise<unknown>][] = [
   ['list_calendars', (c) => c.list_calendars(MAILBOX)],
+  ['find_calendar', (c) => c.find_calendar(MAILBOX, 'cal-1')],
   ['fetch_event_delta', (c) => c.fetch_event_delta(MAILBOX, 'cal-1')],
   ['fetch_series_master', (c) => c.fetch_series_master(MAILBOX, 'evt-1', 'UTC')],
   ['list_event_attachments', (c) => c.list_event_attachments(MAILBOX, 'evt-1')],

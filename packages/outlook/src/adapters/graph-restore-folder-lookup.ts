@@ -2,9 +2,9 @@
  * Folder lookups a restore makes before it creates anything.
  *
  * Graph refuses a second folder with the same display name under one parent, so a restore into a
- * chosen destination has to find each level before it creates it (issue #684). Exchange compares
- * folder names case-insensitively, so `recovered` collides with an existing `Recovered`; the
- * lookup folds case the same way rather than trusting an exact match.
+ * chosen destination has to find each level before it creates it (issue #684). Exchange treats
+ * some different spellings as one name, so `recovered` collides with an existing `Recovered`; the
+ * lookup folds names the same way rather than trusting an exact match.
  */
 import type { MailFolder, WellKnownMailFolder } from '@wisecom/atlas-types';
 import type { GraphFolderRecord } from '@/adapters/graph-mailbox-response-mappers';
@@ -63,9 +63,24 @@ export async function find_well_known_role(
   return undefined;
 }
 
-/** Folds a folder name the way Exchange compares them: case-insensitively. */
+/** Full-width and half-width forms, the ideographic space, and the Latin ligatures. */
+const WIDTH_AND_LIGATURE_FORMS = /[\u3000\ufb00-\ufb06\uff01-\uffef]+/g;
+const KATAKANA = /[\u30a1-\u30f6]/g;
+const KATAKANA_TO_HIRAGANA = 0x60;
+
+/**
+ * Folds a folder name so that two names Exchange refuses side by side become equal. Measured
+ * against Exchange Online (issue #1167): it ignores case, character width, the kind of kana, and
+ * whether an accent is composed, and reads `ß` as `ss`. Accents, spaces and a dotless `ı` count.
+ */
 export function fold_folder_name(name: string): string {
-  return name.toLowerCase();
+  return name
+    .replace(WIDTH_AND_LIGATURE_FORMS, (forms) => forms.normalize('NFKC'))
+    .normalize('NFC')
+    .toLowerCase()
+    .replaceAll('\u00df', 'ss')
+    .replaceAll('\u03c2', '\u03c3')
+    .replace(KATAKANA, (kana) => String.fromCharCode(kana.charCodeAt(0) - KATAKANA_TO_HIRAGANA));
 }
 
 function child_folders_url(owner_id: string, parent_folder_id?: string): string {

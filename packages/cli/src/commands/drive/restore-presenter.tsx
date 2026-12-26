@@ -1,6 +1,7 @@
 import { Box } from 'ink';
 import { logger } from '@wisecom/atlas-core';
 import type {
+  ChainReadReport,
   DriveFolderColorRestoreSummary,
   DriveSharingRestoreSummary,
   OutcomeUnknownFile,
@@ -11,6 +12,7 @@ import {
   report_skipped_items,
   report_unmatched_file_filters,
 } from '@/command-run-outcome';
+import { is_missing_snapshots, report_missing_snapshots } from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import { Banner } from '@/ui/components/banner';
 import { ErrorList } from '@/ui/components/error-list';
@@ -27,7 +29,7 @@ export const DRIVE_RESTORE_INTERRUPT_MESSAGE =
 
 /** The counts both drive snapshot restores report, permissions and folder colours included. */
 export interface DriveRestoreSummary
-  extends DriveSharingRestoreSummary, DriveFolderColorRestoreSummary {
+  extends DriveSharingRestoreSummary, DriveFolderColorRestoreSummary, ChainReadReport {
   readonly snapshot_id: string;
   readonly files_restored: number;
   readonly folders_created: number;
@@ -72,6 +74,7 @@ export async function report_drive_restore(
   report_sharing_skips(result);
   report_unreadable_keys(result.unreadable_keys);
   report_unmatched_file_filters(result.unmatched_file_filters);
+  report_missing_snapshots(result);
   if (result.errors.length > 0) {
     await render_static_view(<ErrorList errors={result.errors} max={result.errors.length} />);
     report_outcome_unknown(result.outcome_unknown.length, 'file');
@@ -81,7 +84,7 @@ export async function report_drive_restore(
       `Restore interrupted after ${result.files_restored} file(s) -- exit ${EXIT_PARTIAL}`,
     );
     process.exitCode = EXIT_PARTIAL;
-  } else if (!result.unmatched_file_filters?.length) {
+  } else if (!result.unmatched_file_filters?.length && !is_missing_snapshots(result)) {
     logger.success('Restore completed successfully');
   }
 }

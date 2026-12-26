@@ -13,10 +13,11 @@ import {
 export interface ObjectLockFlagOptions {
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
 }
 
 /**
- * Parses and validates the Object Lock flag pair.
+ * Parses and validates the Object Lock flags.
  *
  * The core builders return early when no retention was requested, so they never see an invalid
  * mode and never notice a mode that cannot be applied. Both checks therefore belong here, at the
@@ -31,7 +32,16 @@ function parse_object_lock_flags(options: ObjectLockFlagOptions): ObjectLockSett
       '--lock-mode requires --retention-days. Object Lock mode alone applies no retention.',
     );
   }
-  return { retention_days, lock_mode: options.lockMode };
+  if (options.extendRetention && retention_days === undefined) {
+    throw new Error(
+      '--extend-retention requires --retention-days, which says how long to lock reused objects.',
+    );
+  }
+  return {
+    retention_days,
+    lock_mode: options.lockMode,
+    extend_retention: options.extendRetention,
+  };
 }
 
 /** Builds an ObjectLockRequest from CLI flags; undefined when no retention requested. */

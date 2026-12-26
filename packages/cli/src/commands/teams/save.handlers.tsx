@@ -19,6 +19,7 @@ export interface TeamsSaveCommandOptions extends TeamsTenantOptions {
   snapshot: string;
   channel?: string;
   output?: string;
+  outputMode?: number;
   yes?: boolean;
 }
 
@@ -37,6 +38,7 @@ export async function execute_teams_save(
       snapshot_id: options.snapshot,
       ...(options.channel ? { channel_id: options.channel } : {}),
       ...(options.output ? { output_path: options.output } : {}),
+      ...(options.outputMode === undefined ? {} : { output_mode: options.outputMode }),
       should_interrupt: gate.should_interrupt,
       abort_signal: gate.abort_signal,
     });
@@ -55,6 +57,7 @@ export async function execute_teams_save(
           { label: 'Images inlined', value: String(result.images_inlined) },
           { label: 'Hosted files', value: String(result.hosted_files) },
           { label: 'Hosted content missing', value: String(result.hosted_missing.length) },
+          { label: 'Incomplete channels', value: String(result.incomplete_channel_ids.length) },
         ]}
       />
     </Box>,
@@ -66,6 +69,15 @@ export async function execute_teams_save(
     logger.warn('Hosted content the backup never captured, so the archive lacks it:');
     await render_static_view(
       <ErrorList errors={result.hosted_missing} max={result.hosted_missing.length} />,
+    );
+  }
+  if (result.incomplete_channel_ids.length > 0) {
+    logger.warn('Channels the backup captured incompletely, so their messages may be missing:');
+    await render_static_view(
+      <ErrorList
+        errors={result.incomplete_channel_ids}
+        max={result.incomplete_channel_ids.length}
+      />,
     );
   }
   const exit_code = save_exit_code(result);

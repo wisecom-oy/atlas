@@ -1,4 +1,5 @@
 import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
+import type { AvailabilityProbeConnector } from '@/ports/shared/availability-probe.port';
 import type { MailboxRef } from '@/ports/shared/mailbox-ref.port';
 
 /** Raw Graph event JSON. Kept untyped past `id` so a backup preserves every property Graph returns. */
@@ -55,9 +56,15 @@ export interface EventAttachmentUpload {
  * followed by the calendar or event it reads or writes. A restore builds the ref from its target
  * mailbox, never from the mailbox the snapshot was read from.
  */
-export interface CalendarConnector {
+export interface CalendarConnector extends AvailabilityProbeConnector<MailboxRef> {
   /** Lists the mailbox's calendars, default calendar first. */
   list_calendars(mailbox: MailboxRef): Promise<GraphCalendar[]>;
+
+  /**
+   * Reads one calendar by id, for a calendar the previous snapshot holds that the listing left
+   * out. Undefined only when Graph answered 404 on every read of the in-run confirmation rule.
+   */
+  find_calendar(mailbox: MailboxRef, calendar_id: string): Promise<GraphCalendar | undefined>;
 
   /** Reads one calendar's event changes since `delta_link`, or the full calendar when absent. */
   fetch_event_delta(

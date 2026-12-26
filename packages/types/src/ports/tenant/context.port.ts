@@ -65,6 +65,11 @@ export interface TenantContext extends TenantStorageContext, TenantCryptoContext
 
 /** Factory that initializes per-tenant infrastructure (bucket, DEK) on demand. */
 export interface TenantContextFactory {
+  /**
+   * Opens a tenant for writing. Creates the bucket and the DEK of a tenant that has neither.
+   * Rejects with `DataKeyMissingError`, having written nothing, when the bucket holds backups but
+   * no DEK: a new one would open none of them.
+   */
   create(tenant_id: string): Promise<TenantContext>;
 
   /**
@@ -73,7 +78,8 @@ export interface TenantContextFactory {
    * identity registry dumps) MUST use this so a mistyped tenant id cannot
    * leave a bucket and key material behind, and so read-only credentials need
    * neither `s3:CreateBucket` nor write access to `_meta/`.
-   * Rejects when the tenant has no stored DEK.
+   * Rejects with `NotFoundError` when the tenant has no stored DEK, and with its subclass
+   * `DataKeyMissingError` when the bucket holds backups all the same.
    */
   create_readonly(tenant_id: string): Promise<TenantContext>;
 

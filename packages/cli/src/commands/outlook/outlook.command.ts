@@ -30,8 +30,9 @@ import {
 } from '@/commands/outlook/mgmt.handlers';
 import {
   reject_retired_short,
+  with_allow_incomplete,
   with_folder,
-  with_object_lock,
+  with_backup_object_lock,
   with_output,
   with_overwrite_yes,
   with_repeatable_folder,
@@ -99,7 +100,7 @@ function register_outlook_backup(group: Command, get_container: ContainerFactory
     command,
     'folder to back up; repeat for more (e.g. -f Inbox -f "Sent Items")',
   );
-  with_object_lock(command, 'apply object lock retention for N days');
+  with_backup_object_lock(command, 'apply object lock retention for N days');
   with_tenant(command).action((options: OutlookBackupOptions) =>
     execute_outlook_backup(get_container(), options),
   );
@@ -139,6 +140,7 @@ function register_outlook_restore(group: Command, get_container: ContainerFactor
     );
   with_snapshot(command, 'restore from a specific snapshot');
   with_folder(command, 'restore only messages from this folder');
+  with_allow_incomplete(command, 'restore');
   with_target_profile(command);
   with_tenant(command).action((options: OutlookRestoreOptions) =>
     execute_outlook_restore(get_container(), options),
@@ -185,6 +187,7 @@ function register_outlook_save(group: Command, get_container: ContainerFactory):
     );
   with_snapshot(command, 'save from a specific snapshot');
   with_folder(command, 'save only messages from this folder');
+  with_allow_incomplete(command, 'save');
   with_output(command, 'output zip file path (default: Restore-<timestamp>.zip)');
   with_overwrite_yes(command);
   // `-o` was this command's own spelling of --output and is the owner everywhere else.

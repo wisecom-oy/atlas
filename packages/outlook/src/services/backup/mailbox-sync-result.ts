@@ -1,4 +1,9 @@
-import type { Manifest, Snapshot, SyncResult } from '@wisecom/atlas-types';
+import type {
+  Manifest,
+  RetentionExtensionReport,
+  Snapshot,
+  SyncResult,
+} from '@wisecom/atlas-types';
 import type { MailboxSyncPlan } from '@/services/backup/mailbox-sync-plan';
 import type { MailboxSyncTally } from '@/services/backup/mailbox-folder-sync-loop';
 
@@ -8,6 +13,7 @@ export interface MailboxSyncCommit {
   /** The snapshot to report: the one written, or the head a quiet run left in place. */
   readonly snapshot: Snapshot;
   readonly interrupted: boolean;
+  readonly retention_extension: RetentionExtensionReport | undefined;
 }
 
 /** Builds the result of a mailbox backup that committed its manifest and delta cursor. */
@@ -16,7 +22,7 @@ export function build_mailbox_sync_result(
   tally: MailboxSyncTally,
   commit: MailboxSyncCommit,
 ): SyncResult {
-  const { manifest, interrupted } = commit;
+  const { manifest, interrupted, retention_extension } = commit;
   const { folders, excluded: excluded_folders } = plan.folder_selection;
   const unreadable_keys = plan.unreadable_keys;
   return {
@@ -25,6 +31,7 @@ export function build_mailbox_sync_result(
     mode: plan.resume.mode,
     interrupted,
     snapshot_stored: true,
+    ...(retention_extension && { retention_extension }),
     summary: {
       stored: tally.stored,
       deduplicated: tally.deduplicated,

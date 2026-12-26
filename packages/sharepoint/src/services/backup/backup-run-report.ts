@@ -17,10 +17,10 @@ import type { SiteBackupScan } from '@/services/backup/backup-run-scan';
 /** The counts, errors, warnings and health verdict the run reports from its scan. */
 export function summarize_run_figures(
   scan: SharePointLibraryScanResult,
-  outlived_warning: string | undefined,
+  ...chain_warnings: (string | undefined)[]
 ): SiteRunFigures {
   const warnings = [
-    ...(outlived_warning === undefined ? [] : [outlived_warning]),
+    ...chain_warnings.filter((warning) => warning !== undefined),
     ...build_package_warnings(sum_package_reports(scan.package_reports)),
     ...describe_failed_items(scan.failed_items),
   ];
@@ -29,7 +29,10 @@ export function summarize_run_figures(
   // like every other incomplete backup (issue #92).
   const errors = [
     ...scan.errors,
-    ...build_version_errors(scan.version_stats.total_versions_failed),
+    ...build_version_errors(
+      scan.version_stats.total_versions_failed,
+      scan.version_stats.version_failures,
+    ),
   ];
   const healthy =
     !scan.interrupted && errors.length === 0 && Object.keys(scan.failed_items).length === 0;

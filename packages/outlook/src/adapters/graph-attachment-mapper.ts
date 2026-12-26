@@ -91,9 +91,8 @@ function map_item_attachment(record: GraphAttachmentRecord): MessageAttachment {
 function map_reference_attachment(record: GraphAttachmentRecord): MessageAttachment {
   const source_url = record.sourceUrl ?? '';
   if (!source_url) {
-    logger.warn(
-      `Reference attachment "${record.name ?? '?'}" has no sourceUrl; storing its name only`,
-    );
+    logger.warn('A reference attachment has no sourceUrl; storing its name only');
+    logger.debug(`Reference attachment without a sourceUrl: ${record.id ?? '(no id)'}`);
   }
 
   const content = Buffer.from(source_url === '' ? '' : `${source_url}\r\n`, 'utf-8');
@@ -106,22 +105,26 @@ function map_reference_attachment(record: GraphAttachmentRecord): MessageAttachm
 
 /**
  * An attachment type Graph introduced after this code was written. Recorded
- * with its metadata rather than skipped, so a gap is auditable instead of
- * invisible.
+ * with its metadata and Graph's reported size rather than skipped, and marked
+ * `content_missing`, so the backup reports the gap and `verify`, `restore` and
+ * `save` treat it as lost content rather than an empty file (issue #1073).
  */
 function map_unknown_attachment(record: GraphAttachmentRecord): MessageAttachment | undefined {
   const type = record['@odata.type'];
   if (type === undefined) return undefined;
 
   logger.warn(
-    `Attachment "${record.name ?? '?'}" has unsupported type ${type}; ` +
+    `An attachment has the unsupported type ${type}; ` +
       `storing metadata only, its content is not backed up`,
   );
-  return base_attachment(record, {
-    content_type: 'application/octet-stream',
-    content: Buffer.alloc(0),
-    size_bytes: 0,
-  });
+  logger.debug(`Attachment of unsupported type: ${record.id ?? '(no id)'}`);
+  return {
+    ...base_attachment(record, {
+      content_type: 'application/octet-stream',
+      content: Buffer.alloc(0),
+    }),
+    content_missing: true,
+  };
 }
 
 function base_attachment(
@@ -160,6 +163,16 @@ export function item_attachment_filename(name: string, content_type: string): st
   const extension = ITEM_EXTENSIONS[content_type];
   if (extension === undefined) return name;
   return name.toLowerCase().endsWith(extension) ? name : `${name}${extension}`;
+}
+
+/**
+ * True when an attachment's content still has to come from `/$value`: it arrived without bytes,
+ * Graph reports a size, and it has an id to download by. An attachment marked `content_missing`
+ * has no content this code knows how to read, so it is not downloaded.
+ */
+export function needs_content_download(attachment: MessageAttachment): boolean {
+  if (attachment.content.length > 0 || attachment.content_missing === true) return false;
+  return attachment.size_bytes > 0 && attachment.attachment_id !== '';
 }
 
 /**

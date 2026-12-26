@@ -27,6 +27,15 @@ export function drop_repeated_listings<T>(items: readonly T[], id_of: ListedItem
   return create_repeated_listing_filter(id_of)(items);
 }
 
+/**
+ * Drops the repeated items of a delta round, keeping the last copy of each id at its own place. An
+ * item can change while the round is paged, and Graph's rule for a delta feed is that its last
+ * occurrence counts (issue #1143). An item without an id is kept, as above.
+ */
+export function keep_last_listings<T>(items: readonly T[], id_of: ListedItemId<T>): T[] {
+  return drop_repeated_listings([...items].reverse(), id_of).reverse();
+}
+
 /** Records an id as listed; false when it was listed before. */
 function is_first_listing(id: string | undefined, listed_ids: Set<string>): boolean {
   if (id === undefined || id === '') return true;

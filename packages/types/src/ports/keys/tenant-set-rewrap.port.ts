@@ -14,10 +14,13 @@ export interface TenantSetRewrapRequest {
  * - `rewrapped`: it opened with the current passphrase and now opens with the next one.
  * - `already_rewrapped`: it already opened with the next passphrase, so nothing was written.
  *   Only reported when the passphrase changes; a KDF-only refresh re-wraps every key.
- * - `no_key`: the tenant has no bucket or no wrapped key, so nothing is wrapped under either.
+ * - `no_key`: the tenant has no bucket, or one with no key and no sign that it lost one, so nothing
+ *   is wrapped under either.
  * - `unopenable`: neither passphrase opens it. Nothing was written.
  * - `busy`: another operation holds the tenant or one of its owners. Nothing was written.
- * - `failed`: the re-wrap stopped with an error; `detail` says which and what was left.
+ * - `failed`: the re-wrap stopped with an error; `detail` says which and what was left. Also a
+ *   bucket that lost its key: it holds backups, or an older version of the key, but no current
+ *   one. Keep the current passphrase, because a recovered key still needs it (issue #1237).
  */
 export type TenantRewrapOutcome =
   | {

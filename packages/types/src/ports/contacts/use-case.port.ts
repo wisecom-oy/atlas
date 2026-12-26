@@ -5,6 +5,7 @@ import type {
   BackupProgressReporter,
   NoSnapshotReason,
   ObjectLockRequest,
+  RetentionExtensionReport,
 } from '@/ports/backup/use-case.port';
 import type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
@@ -12,7 +13,7 @@ import type { OperationControlOptions } from '@/ports/atlas/progress-event.port'
 import type { VerificationOptions, VerificationResult } from '@/ports/verification/use-case.port';
 
 export interface ContactsBackupOptions extends OperationControlOptions {
-  /** Ignore stored delta links and re-read every folder. */
+  /** Ignore stored delta links, re-read every folder and write a snapshot even when nothing changed. */
   readonly force_full?: boolean | undefined;
   readonly object_lock_request?: ObjectLockRequest | undefined;
   /** CLI presenter hook; when absent the service reports progress nowhere. */
@@ -29,6 +30,8 @@ export interface ContactsBackupSummary {
   /** Set only when a clean run created no snapshot. */
   readonly no_snapshot_reason?: NoSnapshotReason | undefined;
   readonly errors: string[];
+  /** Conditions that did not fail the run, such as a folder the listing left out that still exists. */
+  readonly warnings: string[];
   readonly healthy: boolean;
   /**
    * Newer manifests that could not be read, by key. The run then read every folder in full and
@@ -47,6 +50,8 @@ export interface ContactsBackupResult {
    * Absent when the run requested none, and when it was cancelled before it started (#987).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: ContactsBackupSummary;
 }

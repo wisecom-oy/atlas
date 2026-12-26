@@ -51,6 +51,7 @@ interface Harness {
 function make_harness(connector: Record<string, unknown>): Harness {
   const context = {
     storage: {
+      exists: async () => false,
       list: vi.fn(async () => []),
       list_stale: vi.fn(async () => []),
       abort_incomplete_uploads: vi.fn().mockResolvedValue(0),

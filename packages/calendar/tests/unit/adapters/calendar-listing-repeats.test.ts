@@ -50,7 +50,7 @@ describe('list_calendars with a calendar Graph lists twice (#964)', () => {
   it('keeps the first copy when the copies differ', async () => {
     const graph = stub_graph_client(() => ({
       value: [
-        { id: 'cal-work', name: 'Work', canEdit: true },
+        { id: 'cal-work', name: 'Work', isDefaultCalendar: true, canEdit: true },
         { id: 'cal-work', name: 'Renamed', canEdit: false },
       ],
       '@odata.count': 2,
@@ -59,7 +59,7 @@ describe('list_calendars with a calendar Graph lists twice (#964)', () => {
     const calendars = await list_calendars(graph.client as unknown as Client, MAILBOX);
 
     expect(calendars).toEqual([
-      { id: 'cal-work', display_name: 'Work', is_default: false, can_edit: true },
+      { id: 'cal-work', display_name: 'Work', is_default: true, can_edit: true },
     ]);
   });
 

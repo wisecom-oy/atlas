@@ -1,6 +1,7 @@
 import type {
   LatestReadableManifest,
   ReadableSnapshotSummaries,
+  SnapshotChainLink,
   SnapshotSummary,
   TenantContext,
 } from '@wisecom/atlas-types';
@@ -12,6 +13,7 @@ import {
   type SnapshotSummaryLayout,
 } from '@/services/shared/snapshot-summary/snapshot-summary-layout';
 import { load_snapshot_summaries } from '@/services/shared/snapshot-summary/snapshot-summary-store';
+import { find_missing_chain_links } from '@/services/shared/snapshot-manifests/snapshot-chain-check';
 import { list_snapshot_owners } from '@/services/shared/snapshot-manifests/snapshot-owner-listing';
 import { append_all } from '@/utils/append-all';
 import { logger } from '@/utils/logger';
@@ -76,9 +78,13 @@ export async function list_tenant_snapshot_summaries<TManifest, TSummary extends
 /**
  * Returns an owner's newest readable manifest, choosing it from the summary index so only that
  * manifest is decrypted. A damaged one is named and the next row tried, so damage newer than the
- * returned manifest is reported as a full scan would report it (issue #631).
+ * returned manifest is reported as a full scan would report it (issue #631). Snapshots that the
+ * owner's newest chain builds on and that are gone are named too (issue #1217).
  */
-export async function find_latest_readable_by_summary<TManifest, TSummary extends SnapshotSummary>(
+export async function find_latest_readable_by_summary<
+  TManifest extends SnapshotChainLink,
+  TSummary extends SnapshotSummary,
+>(
   ctx: TenantContext,
   layout: SnapshotSummaryLayout<TManifest, TSummary>,
   owner_id: string,
@@ -90,7 +96,16 @@ export async function find_latest_readable_by_summary<TManifest, TSummary extend
       layout.read_manifest(ctx, key),
     );
     const manifest = read.items[0];
-    if (manifest !== undefined) return { manifest, unreadable_keys };
+    if (manifest !== undefined) {
+      const missing = await find_missing_chain_links(listing, (key) =>
+        layout.read_manifest(ctx, key),
+      );
+      return {
+        manifest,
+        unreadable_keys,
+        ...(missing.length > 0 && { missing_snapshot_ids: missing }),
+      };
+    }
     append_all(unreadable_keys, read.unreadable_keys);
   }
   return { manifest: undefined, unreadable_keys };

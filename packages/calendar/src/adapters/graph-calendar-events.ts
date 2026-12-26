@@ -6,6 +6,7 @@ import {
   CALENDARS_READ_WRITE,
   CREATE_ONCE,
   WRITE_FINISHES_ONCE_SENT,
+  collect_item_listing,
   collect_pages,
   get_json,
   graph_call,
@@ -44,16 +45,23 @@ export async function fetch_series_master(
   return { ...master, id: string_field(master, 'id') };
 }
 
-/** Lists a calendar's single instances and series masters with the fields restore matches on. */
+/**
+ * Lists a calendar's single instances and series masters with the fields restore matches on.
+ *
+ * @throws ListingIncompleteError when the listing ends before every event was listed.
+ */
 export async function list_calendar_events(
   client: Client,
   mailbox_id: string,
   calendar_id: string,
 ): Promise<GraphEventPayload[]> {
-  const url =
-    `${mailbox_url(mailbox_id)}/calendars/${encodeURIComponent(calendar_id)}/events` +
-    `?$select=iCalUId&$top=100&$expand=${extended_properties_expand(RESTORE_TAG_PROPERTY_IDS)}`;
-  return collect_pages<GraphEventPayload>(client, url, CALENDARS_READ);
+  const events = {
+    url: `${mailbox_url(mailbox_id)}/calendars/${encodeURIComponent(calendar_id)}/events`,
+    query: `$select=iCalUId&$top=100&$expand=${extended_properties_expand(RESTORE_TAG_PROPERTY_IDS)}`,
+    item_class: 'IPM.Appointment',
+    listing: 'events in the target calendar',
+  };
+  return collect_item_listing<GraphEventPayload>(client, events, CALENDARS_READ);
 }
 
 /** Creates an event in a calendar and returns its immutable id. */

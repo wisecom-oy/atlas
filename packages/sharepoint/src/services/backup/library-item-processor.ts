@@ -1,7 +1,9 @@
+import { is_item_unavailable } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import type {
   DriveEntryKind,
   DriveFolderColor,
+  DriveFolderRecord,
   SharePointChangeType,
   SharePointDeltaItem,
   SharePointManifestEntry,
@@ -16,19 +18,21 @@ import { build_deleted_entry } from '@/services/backup/backup-builders';
 import { resolve_backed_up_kind } from '@wisecom/atlas-drive';
 import { is_storage_failure } from '@wisecom/atlas-drive/backup/error-classification/storage-failure';
 import { classify_change_type } from '@/services/backup/change-classifier';
+import { track_tombstones } from '@wisecom/atlas-drive/backup/delta-scan/tombstone-tracking';
 import { process_folder_item } from '@wisecom/atlas-drive/backup/metadata-capture/folder-item-processor';
 import {
   type DriveSharingCapture,
-  permission_digests,
   record_file_permission_digest,
   type PermissionObservation,
 } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-capture';
+import { relocate_unchanged_file } from '@wisecom/atlas-drive/backup/folder-moves/unchanged-file-relocation';
 import { plan_sharing_only_change } from '@wisecom/atlas-drive/backup/metadata-capture/sharing-only-change';
 import { forget_pending_versions } from '@/services/versioning/version-sync';
 import type { SiteBackupRun } from '@/services/backup/site-backup-run';
 import {
   record_quarantined_file,
   store_changed_file,
+  type FileChange,
 } from '@/services/backup/changed-file-processor';
 import { record_unread_permissions } from '@/services/backup/library-unread-permissions';
 
@@ -41,6 +45,8 @@ export interface FileTrackingState {
   permission_digest_by_item_id?: Record<string, string>;
   /** Colour of each coloured folder's newest entry; see `SharePointDeltaCursor`. */
   folder_color_by_item_id?: Record<string, DriveFolderColor>;
+  /** Every folder of each indexed library; see `SharePointDeltaCursor`. */
+  folder_by_item_id?: Record<string, DriveFolderRecord>;
 }
 
 export interface LibraryProcessingState {
@@ -63,6 +69,8 @@ export interface VersionStatsState {
   total_versions_stored: number;
   total_versions_unavailable: number;
   total_versions_failed: number;
+  /** Version failures reported by file rather than only counted (issue #1161). */
+  version_failures?: string[];
 }
 
 /** What the run reports per processed item: its name, whether it is a file or a folder, and whether it was deleted. */
@@ -105,6 +113,7 @@ export async function process_delta_item(
     record_unread_permissions(library_state, item, capture);
     return;
   }
+  if (await record_relocated_file(run, item, library_state, { change_type, observation })) return;
 
   // Quarantined content is never served, so attempting the download only burns
   // the Graph retry budget: the refusal arrives as an aborted transfer, which
@@ -116,6 +125,21 @@ export async function process_delta_item(
   }
 
   await store_changed_file(run, item, library_state, { change_type, observation });
+}
+
+/** Records a file whose folder moved over its earlier content; false when it must be downloaded. */
+async function record_relocated_file(
+  run: SiteBackupRun,
+  item: SharePointDeltaItem,
+  library_state: LibraryProcessingState,
+  change: FileChange,
+): Promise<boolean> {
+  const entry = await relocate_unchanged_file(item, change, run.tracking, run.capture.sharing);
+  if (entry === undefined) return false;
+  library_state.library_entries.push({ ...entry, library_name: library_state.library_name });
+  library_state.failed_items = clear_item_failure(library_state.failed_items, item.item_id);
+  record_unread_permissions(library_state, item, run.capture);
+  return true;
 }
 
 /** Records a folder's entry, clears its ledger failure, and records an unread permission read. */
@@ -133,8 +157,8 @@ async function record_folder_item(
 }
 
 /**
- * Drops a deleted file's pending versions and, when the run knew the file, records its tombstone
- * entry and clears its ledger failure.
+ * Drops a deleted file's pending versions, clears its ledger failure and, unless its deletion is
+ * already recorded, records its tombstone entry.
  */
 function record_deleted_file(
   run: SiteBackupRun,
@@ -144,16 +168,15 @@ function record_deleted_file(
 ): void {
   const { tracking } = run;
   forget_pending_versions(run.versions, item.item_id);
+  library_state.failed_items = clear_item_failure(library_state.failed_items, item.item_id);
   if (!classified) return;
-  delete permission_digests(tracking)[item.item_id];
   // Graph omits `name` for a removed item, so the last name we saw is the
   // only one there is (issue #139).
   const file_name = item.file_name || (tracking.previous_name_by_file_id[item.item_id] ?? '');
+  const entry = build_deleted_entry({ ...item, file_name }, classified, library_state.library_name);
   library_state.library_deleted_items++;
-  library_state.library_entries.push(
-    build_deleted_entry({ ...item, file_name }, classified, library_state.library_name),
-  );
-  library_state.failed_items = clear_item_failure(library_state.failed_items, item.item_id);
+  library_state.library_entries.push(entry);
+  track_tombstones(tracking, [entry]);
 }
 
 /** Processes one item, recording a ledger failure instead of failing the library. */
@@ -181,6 +204,8 @@ export async function process_item_guarded(
       drive_id: item.drive_id,
       name: item.file_name,
       reason,
+      // A 5xx is no verdict on the file, even one Graph gave for this file alone (issue #1161).
+      consumes_attempt: !is_item_unavailable(err),
     });
   }
 }

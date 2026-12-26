@@ -235,11 +235,13 @@ describe('SharePointSaveService', () => {
       expect(result.files_saved).toBe(1);
     });
 
-    it('skips files when S3 download fails', async () => {
+    it('skips a file whose object is missing', async () => {
       const entries = [make_entry()];
       const manifest = make_manifest(entries);
       vi.mocked(mock_manifests.find_by_snapshot).mockResolvedValue(manifest);
-      vi.mocked(mock_context.storage.get).mockRejectedValue(new Error('S3 unavailable'));
+      vi.mocked(mock_context.storage.get).mockRejectedValue(
+        Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' }),
+      );
 
       const result = await service.save_snapshot('test-tenant', 'site-1', {
         snapshot_id: 'sp-snap-1',

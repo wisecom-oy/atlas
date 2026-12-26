@@ -274,6 +274,10 @@ describe('SharePointRestoreService cross-site routing', () => {
   });
 
   it('restores in place using the recorded drive when no target site is given', async () => {
+    vi.mocked(connector.list_document_libraries).mockResolvedValue([
+      { drive_id: SOURCE_DRIVE, drive_name: 'Tiedostot' },
+    ]);
+
     const result = await service.restore_sharepoint('tenant', SOURCE_SITE, {
       snapshot_id: 'sp-snap-1',
     });
@@ -290,8 +294,8 @@ describe('SharePointRestoreService cross-site routing', () => {
       CONTENT,
       { conflict_behavior: 'rename', file_system_info: undefined },
     );
-    // Same-site restore must not pay for a library lookup it cannot use.
-    expect(connector.list_document_libraries).not.toHaveBeenCalled();
+    // One listing tells whether the recorded library still exists (issue #1164).
+    expect(connector.list_document_libraries).toHaveBeenCalledTimes(1);
   });
 
   it('treats an explicit target equal to the source as an in-place restore', async () => {

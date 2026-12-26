@@ -4,6 +4,7 @@ import {
   type S3Client,
 } from '@aws-sdk/client-s3';
 import type { StorageKeyPage } from '@wisecom/atlas-types';
+import { require_continuation_marker } from '@/adapters/listing/listing-continuation';
 
 /** Which keys one paginated listing keeps, and how many before it stops. */
 export interface ObjectKeyListing {
@@ -67,9 +68,7 @@ async function* list_pages(
       }),
     );
     continuation_token = response.NextContinuationToken;
-    if (response.IsTruncated && !continuation_token) {
-      throw new Error('Storage listing was truncated without a marker to continue from');
-    }
+    if (response.IsTruncated) require_continuation_marker(continuation_token);
     yield response;
   } while (continuation_token);
 }

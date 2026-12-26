@@ -1,9 +1,11 @@
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import { is_tombstone_recorded } from '@/backup/delta-scan/tombstone-tracking';
 import type { DriveChangeType, DriveDeltaItem } from '@/drive-ports';
 
 /**
  * Determines the type of change for a delta item based on previous state.
- * Returns undefined if no meaningful change is detected (skip the item).
+ * Returns undefined if no meaningful change is detected (skip the item), which includes a deletion
+ * that is already recorded.
  */
 export function classify_drive_change(
   workload_label: string,
@@ -12,7 +14,9 @@ export function classify_drive_change(
   previous_name_by_file_id: Record<string, string>,
   previous_etag_by_file_id: Record<string, string>,
 ): DriveChangeType | undefined {
-  if (item.deleted) return 'deleted';
+  if (item.deleted) {
+    return is_tombstone_recorded(item.item_id, previous_etag_by_file_id) ? undefined : 'deleted';
+  }
 
   const previous_path = previous_path_by_file_id[item.item_id];
   const previous_name = previous_name_by_file_id[item.item_id];

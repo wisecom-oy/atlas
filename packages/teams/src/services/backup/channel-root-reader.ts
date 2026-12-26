@@ -1,10 +1,12 @@
+import { is_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
 import { is_invalid_delta_error } from '@wisecom/atlas-m365-graph';
 import { logger } from '@wisecom/atlas-core/utils/logger';
-import type {
-  TeamsGraphResource,
-  TeamsMessageDeltaPage,
-  TeamsMessageListPage,
-  TeamsRootChange,
+import {
+  AuthError,
+  type TeamsGraphResource,
+  type TeamsMessageDeltaPage,
+  type TeamsMessageListPage,
+  type TeamsRootChange,
 } from '@wisecom/atlas-types';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import {
@@ -15,6 +17,11 @@ import {
   pending_retry_roots,
 } from '@/services/backup/channel-root-applier';
 import { flush_channel_run, type ChannelRun } from '@/services/backup/channel-run-state';
+import {
+  finish_main_read,
+  is_catching_up,
+  restart_resumed_read,
+} from '@/services/backup/resumed-read-catch-up';
 import { graph_status_of } from '@/services/shared/graph-error-status';
 import { channel_ref_of } from '@/services/backup/team-ref-builder';
 
@@ -54,13 +61,31 @@ function is_link_rejection(err: unknown): boolean {
   return status === 400 || status === 404 || status === 410 || is_invalid_delta_error(err);
 }
 
+/**
+ * Requests one page, or returns `interrupted` when Ctrl+C cut the request off. The channel then ends
+ * like one stopped between two pages: it keeps what its earlier pages applied, so the snapshot holds
+ * it and marks it incomplete (issue #1138).
+ */
+async function page_unless_interrupted<T>(
+  scope: BackupRunScope,
+  request: () => Promise<T>,
+): Promise<T | 'interrupted'> {
+  try {
+    return await request();
+  } catch (err) {
+    if (err instanceof AuthError || is_graph_outage(err) || !scope.should_interrupt()) throw err;
+    return 'interrupted';
+  }
+}
+
 /** A delta page and the link it was read from, or a rejected delta the read moved on from. */
 type DeltaFetch =
   { readonly page: TeamsMessageDeltaPage; readonly url: string | undefined } | 'fell_back';
 
 /**
- * Pages the delta feed. A delta read with a stored link that Graph rejects falls back to a full
- * read; a full read whose link-less delta is rejected goes straight to the listing.
+ * Pages the delta feed, for the first pass and for a resumed read's catch-up. A delta read with a
+ * stored link that Graph rejects falls back to a full read; a full read whose link-less delta is
+ * rejected goes straight to the listing.
  */
 async function read_delta_phase(
   scope: BackupRunScope,
@@ -69,13 +94,19 @@ async function read_delta_phase(
 ): Promise<boolean> {
   for (;;) {
     if (scope.should_interrupt()) return true;
-    const fetched = await fetch_delta_page(scope, channel, run);
+    const fetched = await page_unless_interrupted(scope, () =>
+      fetch_delta_page(scope, channel, run),
+    );
+    if (fetched === 'interrupted') return true;
     if (fetched === 'fell_back') return false;
     const { page, url } = fetched;
     const interrupted = await apply_page(scope, channel.id, run, page.roots, url, () => {
+      const lists_next = run.mode === 'full' && !is_catching_up(run);
       run.next_page = page.next_link;
       if (page.delta_link !== undefined) run.pending_delta_link = page.delta_link;
-      if (page.next_link === undefined) run.phase = run.mode === 'delta' ? 'retry' : 'list';
+      if (page.next_link !== undefined) return;
+      if (lists_next) run.phase = 'list';
+      else finish_main_read(run, 'retry');
     });
     if (interrupted) return true;
     if (run.phase !== 'delta') return false;
@@ -83,8 +114,8 @@ async function read_delta_phase(
 }
 
 /**
- * Reads the next delta page. A rejected saved page restarts the phase from its first page; a
- * rejected first page moves the read on (see `fall_back_from_delta`).
+ * Reads the next delta page. A rejected saved page, or a rejected catch-up link, restarts the phase
+ * from its first page; a rejected first page moves the read on (see `fall_back_from_delta`).
  */
 async function fetch_delta_page(
   scope: BackupRunScope,
@@ -106,7 +137,8 @@ async function fetch_delta_page(
         return 'fell_back';
       }
       logger.warn(`Teams channel ${channel.id}: saved delta page rejected, restarting the phase`);
-      run.next_page = undefined;
+      if (run.resumed) restart_resumed_read(run);
+      else run.next_page = undefined;
     }
   }
 }
@@ -159,7 +191,11 @@ async function read_list_phase(
 ): Promise<boolean> {
   for (;;) {
     if (scope.should_interrupt()) return true;
-    const { page, url } = await fetch_list_page(scope, channel, run);
+    const fetched = await page_unless_interrupted(scope, () =>
+      fetch_list_page(scope, channel, run),
+    );
+    if (fetched === 'interrupted') return true;
+    const { page, url } = fetched;
     const fresh = page.roots.filter((change) => !run.seen.has(change.root.id));
     if (page.next_link === undefined) return finish_list_phase(scope, channel.id, run, fresh, url);
     const interrupted = await apply_page(scope, channel.id, run, fresh, url, () => {
@@ -215,8 +251,7 @@ async function finish_list_phase(
   for (const id of batch.processed) run.seen.add(id);
   drop_unlisted_root_tracking(run.state, run.seen);
   const owed = pending_retry_roots(run.state, channel_id, run.seen, true).length > 0;
-  run.phase = owed ? 'retry' : 'done';
-  run.next_page = undefined;
+  finish_main_read(run, owed ? 'retry' : 'done');
   scope.progress.roots_applied(channel_id, batch.processed.length);
   await flush_channel_run(scope, run, { threads: batch.processed, seen: batch.processed });
   return false;

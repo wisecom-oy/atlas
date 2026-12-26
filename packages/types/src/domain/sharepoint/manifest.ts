@@ -1,8 +1,10 @@
+import type { SnapshotChainLink } from '@/domain/shared/snapshot-chain';
 import type {
   DriveFileSystemInfo,
   DriveFolderColor,
   DriveItemIdentity,
 } from '@/domain/drive/item-metadata';
+import type { DriveFolderRecord } from '@/domain/drive/folder-record';
 import type { DriveEntryKind, DrivePermission } from '@/domain/drive/permission';
 import type { FailedItemLedger } from '@/domain/shared/failed-item';
 import type { PendingVersionCapture } from '@/domain/shared/pending-version-capture';
@@ -21,7 +23,7 @@ export type SharePointChangeType =
   | 'deleted'
   | 'permissions_changed';
 
-export interface SharePointSnapshotManifest {
+export interface SharePointSnapshotManifest extends SnapshotChainLink {
   readonly id: string;
   readonly tenant_id: string;
   readonly site_id: string;
@@ -108,6 +110,10 @@ export interface SharePointDeltaCursor {
   readonly delta_link_by_drive: Record<string, string>;
   readonly previous_path_by_file_id: Record<string, string>;
   readonly previous_name_by_file_id: Record<string, string>;
+  /**
+   * The eTag of each file's newest entry. Empty for an item whose newest entry is a tombstone, which
+   * then has no path or name either, so it is recorded as new if it returns (issue #1162).
+   */
   readonly previous_etag_by_file_id: Record<string, string>;
   readonly previous_kind_by_file_id: Record<string, DriveEntryKind>;
   /**
@@ -122,6 +128,13 @@ export interface SharePointDeltaCursor {
    */
   readonly folder_color_by_item_id?: Record<string, DriveFolderColor> | undefined;
   /**
+   * Every folder of each drive read since the index existed, so that a renamed or moved folder
+   * re-paths the files below it, which delta does not return. A drive is indexed when its root has
+   * a record here. Absent on cursors written before folders were indexed; their drives are listed
+   * in full once.
+   */
+  readonly folder_by_item_id?: Record<string, DriveFolderRecord> | undefined;
+  /**
    * Exact historical-version position per file. The timestamp skips older
    * versions; `version_ids` distinguishes versions that share Graph's
    * second-precision timestamp. Legacy string values are upgraded on the next
@@ -134,6 +147,12 @@ export interface SharePointDeltaCursor {
    * already stored still captures these files' versions (issue #858). Absent on older cursors.
    */
   readonly pending_versions_by_file_id?: Record<string, PendingVersionCapture>;
+  /**
+   * The eTag each file had when a run last read all its earlier versions, also when it had none. A
+   * file whose content is already stored has its versions read again when this differs from its
+   * current eTag (issue #1158). Absent on cursors written before this was recorded.
+   */
+  readonly versions_read_etag_by_file_id?: Record<string, string> | undefined;
   /**
    * Items that failed to back up, kept so a later run can retry them: delta
    * will not re-present an unchanged item once the link has advanced past it.

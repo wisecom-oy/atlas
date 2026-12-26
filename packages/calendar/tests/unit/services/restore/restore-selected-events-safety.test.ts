@@ -6,7 +6,11 @@
 import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import 'reflect-metadata';
 
-import { AuthError, GraphUnavailableError } from '@wisecom/atlas-types';
+import {
+  AuthError,
+  GraphUnavailableError,
+  MissingGraphPermissionsError,
+} from '@wisecom/atlas-types';
 import type { GraphEventPayload } from '@wisecom/atlas-types';
 import { calendar_event } from '@wisecom/atlas-types/testing/calendar/stub-calendar-ports';
 import { calendar_rig } from '@wisecom/atlas-types/testing/calendar/stub-calendar-rig';
@@ -73,6 +77,14 @@ function restore(rig: Rig, event_ids: string[], signal?: AbortSignal) {
     snapshot_id: SNAPSHOT,
     event_ids,
     ...(signal ? { abort_signal: signal } : {}),
+  });
+}
+
+function missing_grant(permission: string): MissingGraphPermissionsError {
+  return new MissingGraphPermissionsError('403', {
+    permissions: [permission],
+    status_code: 403,
+    graph_code: 'ErrorAccessDenied',
   });
 }
 
@@ -182,5 +194,38 @@ describe('selected-event restore safety (issue #1011)', () => {
     expect(rig.calls.created_events).toEqual([]);
     expect(result.events_skipped).toBe(0);
     expect(result.errors).toHaveLength(2);
+  });
+
+  it('names an event refused as a missing grant and restores the next (issue #1161)', async () => {
+    const rig = restore_harness();
+    seed_snapshot(rig);
+    rig.script.hooks = {
+      create_event: (payload) =>
+        payload['subject'] === 'Event e-1' ? missing_grant('Calendars.ReadWrite') : undefined,
+    };
+
+    const result = await restore(rig, ['e-1', 'e-2']);
+
+    expect(result.events_restored).toBe(1);
+    expect(result.errors).toEqual([
+      expect.stringContaining('Microsoft Graph refused this write with 403 ErrorAccessDenied'),
+    ]);
+  });
+
+  it('keeps a series whose changes were refused, and names them (issue #1161)', async () => {
+    const rig = restore_harness();
+    seed_snapshot(rig);
+    rig.script.instances['evt-new-1'] = [
+      occurrence('inst-1', '2030-01-20T09:00:00Z', '2030-01-20'),
+      occurrence('inst-3', '2030-01-22T09:00:00Z', '2030-01-22'),
+    ];
+    rig.script.hooks = { delete_occurrence: () => missing_grant('Calendars.ReadWrite') };
+
+    const result = await restore(rig, ['e-series']);
+
+    expect(result.events_restored).toBe(1);
+    expect(result.errors).toEqual([
+      expect.stringMatching(/restored, but .*Microsoft Graph refused this write with 403/),
+    ]);
   });
 });

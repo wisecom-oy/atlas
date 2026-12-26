@@ -3,6 +3,7 @@ import type { Client } from '@microsoft/microsoft-graph-client';
 import {
   assert_listing_complete,
   drop_repeated_listings,
+  probe_graph_read,
   GRAPH_CLIENT_TOKEN,
   with_collection_count,
   with_graph_retry,
@@ -54,6 +55,11 @@ function channel_path(channel: ChannelRef): string {
 @injectable()
 export class GraphTeamsConnector implements TeamsConnector {
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {}
+
+  /** Reads the team's id: one request against the team the run backs up. */
+  async probe_availability(team: TeamRef): Promise<void> {
+    await probe_graph_read(this._client, `${team_path(team)}?$select=id`);
+  }
 
   /**
    * Lists every team in the tenant. The tenant is implicit in the app-only Graph client. A team

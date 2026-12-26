@@ -7,7 +7,7 @@ import {
 } from '@wisecom/atlas-core/services/shared/object-streaming/multipart-part-plan';
 import { assert_transferred_size, size_checked_chunks } from '@/backup/download/download-integrity';
 import { LARGE_FILE_THRESHOLD } from '@/backup/content-capture/large-file-threshold';
-import type { DriveContentConnector, DriveDeltaItem, DriveFileVersion } from '@/drive-ports';
+import type { DriveDeltaItem, DriveFileVersion } from '@/drive-ports';
 import type { VersionContentScope } from '@/versioning/version-capture-scope';
 
 export interface StoredVersionContent {
@@ -63,10 +63,10 @@ async function store_streamed(
   item: DriveDeltaItem,
   version: DriveFileVersion,
 ): Promise<StoredVersionContent> {
-  const { keys, connector, ctx, owner_id, abort_signal } = scope;
+  const { keys, ctx, owner_id, abort_signal } = scope;
   // Before the download opens: a stream refused before its first read is never closed (#925).
   assert_listed_size_fits_part_limit(version.size_bytes);
-  const chunks = await open_version_stream(connector, item, version);
+  const chunks = await open_version_stream(scope, item, version);
 
   let result: Awaited<ReturnType<typeof stream_to_content_addressed_storage>>;
   try {
@@ -99,7 +99,7 @@ async function store_buffered(
   item: DriveDeltaItem,
   version: DriveFileVersion,
 ): Promise<StoredVersionContent> {
-  const { keys, connector, ctx, owner_id } = scope;
+  const { keys, connector, ctx, owner_id, abort_signal } = scope;
   let content: Buffer;
   try {
     content = await connector.download_file_version(
@@ -110,7 +110,7 @@ async function store_buffered(
     );
     assert_transferred_size(version_label(item, version), content.length, version.size_bytes);
   } catch (err) {
-    throw new VersionDownloadError(err);
+    throw as_version_download_failure(err, abort_signal);
   }
 
   const { checksum, content_name } = compute_content_digests(ctx, content);
@@ -136,20 +136,28 @@ function version_label(item: DriveDeltaItem, version: DriveFileVersion): string 
   return `${item.item_id} version ${version.version_id}`;
 }
 
+/**
+ * The failure of a version read: a `VersionDownloadError`, or the cancellation itself when the run
+ * was cancelled, which is not a version Graph failed to serve.
+ */
+function as_version_download_failure(err: unknown, abort_signal: AbortSignal | undefined): unknown {
+  return abort_signal?.aborted === true ? abort_signal.reason : new VersionDownloadError(err);
+}
+
 async function open_version_stream(
-  connector: DriveContentConnector,
+  scope: VersionContentScope,
   item: DriveDeltaItem,
   version: DriveFileVersion,
 ): Promise<AsyncIterable<Buffer>> {
   try {
-    return await connector.stream_file_version(
+    return await scope.connector.stream_file_version(
       item.drive_id,
       item.item_id,
       version.version_id,
       version.size_bytes,
     );
   } catch (err) {
-    throw new VersionDownloadError(err);
+    throw as_version_download_failure(err, scope.abort_signal);
   }
 }
 
@@ -168,14 +176,15 @@ async function* tag_source_errors(
   const iterator = chunks[Symbol.asyncIterator]();
   try {
     while (true) {
-      // The Graph client takes no signal, so cancellation lands here instead: throwing runs the
-      // `finally` below, which closes the stream and drops the connection (issue #344).
+      // A cancelled run stops here between chunks: throwing runs the `finally` below, which closes
+      // the stream and drops the connection (issue #344). A read that is pending when the run is
+      // cancelled ends because the connector closes the stream with the run (issue #1135).
       abort_signal?.throwIfAborted();
       let next: IteratorResult<Buffer>;
       try {
         next = await iterator.next();
       } catch (err) {
-        throw new VersionDownloadError(err);
+        throw as_version_download_failure(err, abort_signal);
       }
       if (next.done === true) return;
       yield next.value;

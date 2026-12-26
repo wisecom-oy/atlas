@@ -19,6 +19,18 @@ export async function read_encrypted_json(
   key: string,
   label: string,
 ): Promise<unknown> {
+  // Parsed out here, where the ciphertext and the plaintext bytes can be collected: a large
+  // manifest would otherwise exist four times over while it is parsed (issue #1169).
+  const text = await read_encrypted_text(ctx, key, label);
+  return text === undefined ? undefined : parse_stored_json(text, key, label);
+}
+
+/** Fetches and decrypts one stored object as text; undefined when it is absent. */
+async function read_encrypted_text(
+  ctx: TenantContext,
+  key: string,
+  label: string,
+): Promise<string | undefined> {
   let payload: Buffer;
   try {
     payload = await ctx.storage.get(key);
@@ -26,7 +38,7 @@ export async function read_encrypted_json(
     if (is_absent_object_error(err)) return undefined;
     throw new StorageError(`Could not read the ${label} at ${key}`, { cause: err });
   }
-  return decode_encrypted_json(ctx, key, label, payload);
+  return decrypt_stored_text(ctx, key, label, payload);
 }
 
 /** Applies the same JSON checks to ciphertext obtained with an ETag. */
@@ -36,15 +48,34 @@ export function decode_encrypted_json(
   label: string,
   payload: Buffer,
 ): unknown {
+  return parse_stored_json(decrypt_stored_text(ctx, key, label, payload), key, label);
+}
+
+function decrypt_stored_text(
+  ctx: TenantContext,
+  key: string,
+  label: string,
+  payload: Buffer,
+): string {
   try {
-    return JSON.parse(ctx.decrypt(payload, key).toString('utf-8')) as unknown;
+    return ctx.decrypt(payload, key).toString('utf-8');
   } catch (err) {
     // Written by a newer Atlas: intact, so it must fail the read, never be skipped as damage.
     if (err instanceof UnsupportedFormatVersionError) throw err;
-    throw new UnreadableObjectsError(`The ${label} does not decrypt or parse`, [key], {
-      cause: err,
-    });
+    throw unreadable_json(key, label, err);
   }
+}
+
+function parse_stored_json(text: string, key: string, label: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (err) {
+    throw unreadable_json(key, label, err);
+  }
+}
+
+function unreadable_json(key: string, label: string, cause: unknown): UnreadableObjectsError {
+  return new UnreadableObjectsError(`The ${label} does not decrypt or parse`, [key], { cause });
 }
 
 /** Whether a parsed JSON value is a plain object, the only shape a stored record can have. */

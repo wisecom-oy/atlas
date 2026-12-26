@@ -2,6 +2,7 @@ import { classify_empty_run } from '@wisecom/atlas-drive/backup/run-outcome/empt
 import { resolve_saved_cursor_binding } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import type {
   HeldOwnerLease,
+  SnapshotChainLink,
   SharePointBackupResult,
   SharePointDeltaCursor,
 } from '@wisecom/atlas-types';
@@ -26,6 +27,8 @@ export interface SiteRunCommit {
   readonly opened: OpenedSiteBackup;
   readonly start: SiteBackupResume;
   readonly scan: SharePointLibraryScanResult;
+  /** How the snapshot joins the chain of the ones before it. */
+  readonly link: SnapshotChainLink;
   readonly cursor: SharePointDeltaCursor;
   readonly figures: SiteRunFigures;
 }
@@ -117,6 +120,7 @@ async function commit_snapshot_run(
     site_url: run.options.site_url,
     site_display_name: run.options.site_display_name,
     object_lock: commit.start.retention.object_lock,
+    ...commit.link,
   });
   await persist_snapshot_backup(
     run,

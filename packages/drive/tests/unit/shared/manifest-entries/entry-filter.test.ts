@@ -46,7 +46,11 @@ describe('drive file_filter', () => {
   });
 
   it('returns everything when no filter is given', () => {
-    expect(filter_drive_entries([ENTRY], []).entries).toHaveLength(1);
+    expect(filter_drive_entries([ENTRY]).entries).toHaveLength(1);
+  });
+
+  it('returns nothing for an empty filter (issue #1133)', () => {
+    expect(filter_drive_entries([ENTRY], [])).toEqual({ entries: [], unmatched_filters: [] });
   });
 
   it('matches a file at the drive root by the path an operator would type (issue #299)', () => {

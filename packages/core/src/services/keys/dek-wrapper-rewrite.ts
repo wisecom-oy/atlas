@@ -1,6 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { HeldOwnerLease, ObjectStorage } from '@wisecom/atlas-types';
+import { DataKeyMissingError } from '@wisecom/atlas-types';
 import type { EnvelopeKeyService } from '@/adapters/keystore/envelope-key-service.adapter';
+import { describe_lost_key, find_lost_key } from '@/services/keys/lost-key-evidence';
+import { DEK_KEY } from '@/services/keys/wrapped-key-path';
 import { parse_dek_blob } from '@/adapters/keystore/dek-blob-codec';
 import { logger } from '@/utils/logger';
 import {
@@ -10,8 +13,6 @@ import {
   DekWrapperMissingError,
   describe_rewrap_write_failure,
 } from '@/services/keys/dek-rewrap.errors';
-
-export const DEK_KEY = '_meta/dek.enc';
 
 /** The KDF a wrapper used before and after a rewrite. */
 export interface WrapperRewrite {
@@ -31,6 +32,8 @@ export interface WrapperKeys {
  *
  * @throws WrongPassphraseError when `keys.current` does not open the stored wrapper, before
  *   anything is written.
+ * @throws DataKeyMissingError when there is no wrapper and the bucket holds backups.
+ * @throws DekWrapperMissingError when there is no wrapper and no backup either.
  */
 export async function rewrite_wrapper(
   storage: ObjectStorage,
@@ -38,7 +41,7 @@ export async function rewrite_wrapper(
   tenant_id: string,
   keys: WrapperKeys,
 ): Promise<WrapperRewrite> {
-  if (!(await storage.exists(DEK_KEY))) throw new DekWrapperMissingError(tenant_id, DEK_KEY);
+  if (!(await storage.exists(DEK_KEY))) throw await explain_missing_wrapper(storage, tenant_id);
 
   // Read the ETag with the blob: every write below is a compare-and-swap against it, so a
   // second re-wrap running at the same time is refused rather than silently overwritten.
@@ -67,6 +70,15 @@ export async function rewrite_wrapper(
   } finally {
     dek.fill(0);
   }
+}
+
+/** The error for a tenant without a wrapper: a lost key is not one that never existed. */
+async function explain_missing_wrapper(storage: ObjectStorage, tenant_id: string): Promise<Error> {
+  const lost = await find_lost_key(storage);
+  if (lost?.found_key !== undefined) {
+    return new DataKeyMissingError(tenant_id, DEK_KEY, lost.found_key);
+  }
+  return new DekWrapperMissingError(tenant_id, DEK_KEY, lost && describe_lost_key(lost));
 }
 
 interface WrittenState {

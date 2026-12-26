@@ -79,7 +79,7 @@ Teams backup uses application permissions only. No user signs in, and Atlas neve
 
 Consent steps are in [Azure AD setup](/azure-ad-setup#teams-application-permissions). Without `Files.Read.All`, Microsoft Graph returns `403` for the files folder lookup. Atlas marks that channel's files folder unavailable, continues, and looks it up again on later runs; see [Files folder](#files-folder).
 
-A `403` on any other Teams call stops the run with exit `4` when its code names a missing permission: `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied`, or `Forbidden`, which Teams also returns while Microsoft has not approved `ChannelMessage.Read.All`. A `403` with another code fails only the channel or thread it answered, and the run exits `2`. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
+A `403` on any other Teams call stops the run with exit `4` when its code names a missing permission: `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied`, or `Forbidden`, which Teams also returns while Microsoft has not approved `ChannelMessage.Read.All`. A `403` with another code fails only the channel or thread it answered, and the run exits `2`. So does a missing-permission code on one thread while the app can read the team. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
 
 ## Commands
 
@@ -95,16 +95,17 @@ atlas teams list-teams
 
 ### backup
 
-| Flag                   | Description                                                                            | Default        |
-| ---------------------- | -------------------------------------------------------------------------------------- | -------------- |
-| `--team <id>`          | Team to back up. Repeat for several teams                                              | None           |
-| `--all`                | Back up every team in the tenant                                                       | `false`        |
-| `--channel <id>`       | Back up only this channel. Needs exactly one `--team`, not allowed with `--all`        | All channels   |
-| `--full`               | Ignore saved sync checkpoints and cached files folders, and read every channel in full | `false`        |
-| `--concurrency <n>`    | Channels backed up at once within a team, 1 to 16                                      | `4`            |
-| `--retention-days <n>` | Lock the backup data this run writes for `n` days with Object Lock                     | Off            |
-| `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days`                              | `governance`   |
-| `-t, --tenant <id>`    | Tenant GUID                                                                            | Config default |
+| Flag                   | Description                                                                                                                                                        | Default        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| `--team <id>`          | Team to back up. Repeat for several teams                                                                                                                          | None           |
+| `--all`                | Back up every team in the tenant                                                                                                                                   | `false`        |
+| `--channel <id>`       | Back up only this channel. Needs exactly one `--team`, not allowed with `--all`                                                                                    | All channels   |
+| `--full`               | Ignore saved sync checkpoints and cached files folders, read every channel in full, and write a snapshot even when nothing changed                                 | `false`        |
+| `--concurrency <n>`    | Channels backed up at once within a team, 1 to 16                                                                                                                  | `4`            |
+| `--retention-days <n>` | Lock the backup data this run writes for `n` days with Object Lock                                                                                                 | Off            |
+| `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days`                                                                                                          | `governance`   |
+| `--extend-retention`   | Also [extend the retention](/operations/immutability#extending-the-retention-of-reused-content) of stored objects the snapshot reuses; requires `--retention-days` | off            |
+| `-t, --tenant <id>`    | Tenant GUID                                                                                                                                                        | Config default |
 
 ```bash
 atlas teams backup --team <team-id>
@@ -143,7 +144,7 @@ Lists the snapshots stored for one team, newest first.
 atlas teams list-snapshots --team <team-id>
 ```
 
-The Coverage column shows `Incomplete` when the snapshot records channels that failed or were only partly captured. The snapshot index names them in `incomplete_channel_ids`. An affected channel can have a partial shard, an older shard, or no shard yet. A later successful read clears that channel's marker in the next snapshot. Older indexes have no recorded coverage.
+The Coverage column shows `Incomplete` when the snapshot records channels that failed or were only partly captured, including a channel that Ctrl+C stopped partway. The snapshot index names them in `incomplete_channel_ids`. An affected channel can have a partial shard, an older shard, or no shard yet. A later successful read clears that channel's marker in the next snapshot. Older indexes have no recorded coverage, and Atlas 7.6.1 and earlier did not mark a channel stopped by Ctrl+C.
 
 An index Atlas cannot read is named with its storage key and the `atlas teams quarantine` command, the rest of the list still prints, and the command exits `9`. One written by a newer Atlas format is named in a warning to upgrade Atlas, and the command also exits `9`. See [Unreadable snapshots](#unreadable-snapshots).
 
@@ -156,26 +157,28 @@ atlas teams verify --team <team-id> -s <snapshot-id>
 atlas teams verify --team <team-id> -s <snapshot-id> --fast
 ```
 
-| Finding     | Meaning                                                                             |
-| ----------- | ----------------------------------------------------------------------------------- |
-| missing     | The object is not in storage                                                        |
-| failed      | The object cannot be decrypted or parsed, or its content does not match its SHA-256 |
-| unsupported | A shard written by a newer Atlas format. The objects it lists are not checked       |
+| Finding     | Meaning                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------- |
+| missing     | The object is not in storage                                                            |
+| failed      | The object cannot be decrypted or parsed, or its content does not match its SHA-256     |
+| unreadable  | Storage kept refusing this object while it answered other reads. The copy may be intact |
+| unsupported | A shard written by a newer Atlas format. The objects it lists are not checked           |
 
-Any finding makes the command exit `1`.
+Any finding makes the command exit `1`. The objects of a shard that could not be read are not checked. A storage that is down or refuses everything stops the run with the storage error instead.
 
 ### save
 
 Writes one snapshot, or one channel of it, as a zip archive that opens in a browser without Atlas. `save` reads storage only and makes no Microsoft Graph calls.
 
-| Option                | Description                                 | Default                               |
-| --------------------- | ------------------------------------------- | ------------------------------------- |
-| `--team <id>`         | Team ID                                     | Required                              |
-| `-s, --snapshot <id>` | Snapshot to save                            | Required                              |
-| `--channel <id>`      | Save only this channel                      | All channels                          |
-| `--output <path>`     | Zip file to write                           | `teams-<snapshot-id>-<timestamp>.zip` |
-| `-y, --yes`           | Overwrite an existing output without asking | `false`                               |
-| `-t, --tenant <id>`   | Override the tenant ID from config          | Config default                        |
+| Option                  | Description                                 | Default                               |
+| ----------------------- | ------------------------------------------- | ------------------------------------- |
+| `--team <id>`           | Team ID                                     | Required                              |
+| `-s, --snapshot <id>`   | Snapshot to save                            | Required                              |
+| `--channel <id>`        | Save only this channel                      | All channels                          |
+| `--output <path>`       | Zip file to write                           | `teams-<snapshot-id>-<timestamp>.zip` |
+| `--output-mode <octal>` | Permissions of the archive, such as `640`   | `600`, owner only                     |
+| `-y, --yes`             | Overwrite an existing output without asking | `false`                               |
+| `-t, --tenant <id>`     | Override the tenant ID from config          | Config default                        |
 
 ```bash
 atlas teams save --team <team-id> -s <snapshot-id> --output teams.zip
@@ -187,7 +190,7 @@ If `--output` names an existing file, Atlas asks `Overwrite? [Y/n]` before it re
 The archive layout:
 
 ```text
-team.json                                                 saved channels and the team's members
+team.json                                                 saved channels, the team's members, incomplete channels
 channels/<channel>/messages.json                          channel, members, tabs, files folder, shared-with teams, threads
 channels/<channel>/index.html                             the messages as a page
 channels/<channel>/hosted/<message-id>/<content-id>.<ext> hosted content files
@@ -197,6 +200,7 @@ channels/<channel>/hosted/<message-id>/<content-id>.<ext> hosted content files
 
 | Field                          | Content                                                                                                    |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `incomplete`                   | `true` when the backup failed or only partly captured the channel                                          |
 | `members`                      | The channel's own members. Empty when `members_from_team` is `true`; the team's members are in `team.json` |
 | `tabs`                         | The channel's tabs                                                                                         |
 | `files_folder`                 | Drive ID, item ID, and web URL of the Files folder, or `null` when none was stored                         |
@@ -220,11 +224,16 @@ A deleted message shows its last kept version, marked as deleted, or a tombstone
 
 | Problem                                                                                                               | Exit |
 | --------------------------------------------------------------------------------------------------------------------- | ---- |
-| A message, reply, or hosted file could not be read or failed its checksum. It is left out of the archive              | `1`  |
+| A channel, message, reply, or hosted file is missing from storage or damaged. It is left out of the archive           | `1`  |
 | Hosted content the backup never captured (`hosted_missing`). The `<img>` keeps its Graph URL and the summary lists it | `2`  |
 | Ctrl+C. The archive is still written with the channels finished so far                                                | `2`  |
+| A channel the snapshot marks incomplete. Its `messages.json` has `incomplete: true` and `team.json` lists it          | `2`  |
 
-The archive holds everything else in each case. An error takes precedence over the `2` for uncaptured content.
+The archive holds everything else in each case. An error takes precedence over a `2`.
+
+A storage failure is not damage. When storage stops answering, the export ends at the first read that fails after its retries, exits `3` with `ATLAS_STORAGE_UNAVAILABLE`, and writes no archive. A file an earlier export left at the output path stays as it was. Run the command again once storage answers. A read that storage refuses ends the export the same way, with exit `4` for a `401` or `403`.
+
+A channel is incomplete when a backup run failed on it or captured only part of it, and no later run has completed it. `atlas teams list-snapshots` shows such a snapshot as `Incomplete`. The archive holds the channel's last stored shard, which can be partial or from an earlier run, so messages can be missing. `team.json` lists these channels in `incomplete_channel_ids`, and the summary names them. An incomplete channel with no stored shard cannot be exported and exits `1`.
 
 ### read
 
@@ -237,16 +246,16 @@ atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --limi
 atlas teams read --team <team-id> -s <snapshot-id> --channel <channel-id> --json > page.json
 ```
 
-| Flag                  | Description                                          | Default        |
-| --------------------- | ---------------------------------------------------- | -------------- |
-| `--team <id>`         | Team ID                                              | Required       |
-| `-s, --snapshot <id>` | Snapshot to read                                     | Required       |
-| `--channel <id>`      | Channel to read                                      | List channels  |
-| `--limit <n>`         | Threads per page, 1 to 200                           | `50`           |
-| `--cursor <cursor>`   | Continue after the page that printed it              | First page     |
-| `-N, --names`         | Without `--channel`, show channel names, in `--json` too | Hidden      |
-| `--json`              | Print the page record or channel list as JSON        | `false`        |
-| `-t, --tenant <id>`   | Tenant identifier                                    | Config default |
+| Flag                  | Description                                              | Default        |
+| --------------------- | -------------------------------------------------------- | -------------- |
+| `--team <id>`         | Team ID                                                  | Required       |
+| `-s, --snapshot <id>` | Snapshot to read                                         | Required       |
+| `--channel <id>`      | Channel to read                                          | List channels  |
+| `--limit <n>`         | Threads per page, 1 to 200                               | `50`           |
+| `--cursor <cursor>`   | Continue after the page that printed it                  | First page     |
+| `-N, --names`         | Without `--channel`, show channel names, in `--json` too | Hidden         |
+| `--json`              | Print the page record or channel list as JSON            | `false`        |
+| `-t, --tenant <id>`   | Tenant identifier                                        | Config default |
 
 The channel list prints each channel's ID, its thread count, and whether Teams reported it deleted or the backup captured it incompletely. A channel ID copied from a Teams link is URL-encoded (`19%3a...`); `--channel` accepts it in that form too.
 
@@ -288,7 +297,7 @@ atlas teams delete --team <team-id> -s <snapshot-id>
 A full delete removes, in order, the channel cursors, snapshot indexes, channel shards, then message and image objects, and finally the quarantined copies of the team's indexes. With `-s`, only that snapshot's index is deleted. Its shards and messages stay, because later snapshots can reference them.
 
 ::: danger Irreversible
-Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. Atlas cannot erase one person's messages from a team backup; see [Erasure](/security#erasure).
+Deletion cannot be undone. Objects under Object Lock retention stay until the retention period ends. Atlas cannot erase one person's messages from a team backup; see [Erasure](/security#erasure). The next backup then reads everything again and builds on none of the snapshots that stayed, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ### prune
@@ -370,11 +379,19 @@ The channel listing asks for 50 threads per page with replies included. When the
 
 Ctrl+C stops the run and exits `2`. Threads already stored are kept. The thread in flight is not recorded as a failure, and the request in flight still completes on Microsoft's side, with its result dropped. The interrupted channel keeps its previous sync checkpoint and its read progress, so the next run resumes it. Channels not reached carry forward unchanged.
 
+When the stop leaves the interrupted channel partly read, the snapshot holds the threads stored so far and marks the channel incomplete. The run that finishes the read clears the marker, also when it finds nothing new. A channel stopped before anything in it changed keeps its previous entry and marker, like a channel not reached.
+
 Ctrl+C while `--all` lists the tenant's teams ends the command with exit `2` before any team starts. Ctrl+C during the team and channel lookups ends the run before any channel is read, with `Status: UNHEALTHY` and exit `2`. A second Ctrl+C exits at once with status `130`. Nothing from that run is referenced: the index is not written, no checkpoint moves, and objects already uploaded stay in storage unreferenced.
 
 ### Resuming an interrupted backup
 
 A channel's read saves its progress after every page of 50 threads, encrypted, under `_meta/{team_id}/checkpoints/{channel_id}/`. If a run stops partway through a channel, by Ctrl+C or a crash, the next run continues from the last saved page. Inline images already stored are not downloaded again.
+
+Messages can change between the stop and the next run. After it finishes the resumed read, Atlas therefore asks Microsoft 365 once more what changed since the stopped run, usually with one extra request. The snapshot then holds the channel as it was when the new run started. If Microsoft 365 rejects that request because the link expired, Atlas reads the channel in full. A channel with no email address has no such link, so the next run lists its threads again from the start.
+
+::: warning A message posted and removed between the two runs
+Its content cannot be recovered, because no run saw it. Atlas records the removal when Microsoft 365 still reports it.
+:::
 
 ::: tip
 A crash can repeat the page that was in flight. Its Microsoft Graph reads run again, but its content is not stored twice and its images are not downloaded twice.
@@ -382,7 +399,7 @@ A crash can repeat the page that was in flight. Its Microsoft Graph reads run ag
 
 | Situation                                                     | What Atlas does                                                                                |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Saved progress matches the run's baseline and sync checkpoint | Resumes                                                                                        |
+| Saved progress matches the run's baseline and sync checkpoint | Resumes, then reads what changed since the stop                                                |
 | A `--full` run finds progress from an incremental read        | Starts the channel from the beginning                                                          |
 | An incremental run finds progress from a full read            | Resumes it. A rejected checkpoint leaves this behind                                           |
 | Saved progress does not match, or cannot be read              | Deletes it with a warning and starts the channel from the beginning                            |
@@ -396,7 +413,7 @@ Each inline image is journaled as its own small encrypted object under `hosted/`
 
 ## When a channel cannot be backed up {#failed-channels}
 
-A channel that cannot be read is recorded as an error, and the run continues with the next channel. So is a channel the previous snapshot holds that the channel listing left out while Microsoft Graph still returns it by ID: its previous entry is kept unchanged rather than marked deleted. Teams under `--all` or repeated `--team` are isolated the same way. A Microsoft Graph outage is the exception: once a call spends its retry budget, the run starts no other channel and no other team, and exits `3`. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+A channel that cannot be read is recorded as an error, and the run continues with the next channel. So is a channel the previous snapshot holds that the channel listing left out while Microsoft Graph still returns it by ID: its previous entry is kept unchanged rather than marked deleted. Teams under `--all` or repeated `--team` are isolated the same way. A Microsoft Graph outage is the exception: once a call spends its retry budget and the team does not answer either, the run starts no other channel and no other team, and exits `3`. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 A thread that fails is added to its channel's list of failed threads and retried on later runs:
 
@@ -413,7 +430,7 @@ Atlas 7.2.0 and earlier gave up on a thread after a single `400` and reported it
 
 While any thread remains on the list, including a `PERMANENTLY SKIPPED` one, the run reports `Status: UNHEALTHY` and exits `2`, even when that run had no channel error. To clear it, see [Permanently skipped threads](#permanently-skipped-roots).
 
-An inline image download that stalls or is cut off mid-transfer is retried within the run like any other Microsoft Graph read, and ends at once on Ctrl+C. A download that receives nothing for 60 s is closed and retried; one that keeps receiving data has 30 min per attempt, so a large image on a slow link still completes. Only after the retry budget is spent does it stop the backup, with exit `3`, as described in [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+An inline image download that stalls or is cut off mid-transfer is retried within the run like any other Microsoft Graph read, and ends at once on Ctrl+C. A download that receives nothing for 60 s is closed and retried; one that keeps receiving data has 30 min per attempt, so a large image on a slow link still completes. Only after the retry budget is spent does it fail the thread, or stop the backup with exit `3` when Microsoft Graph does not answer for the team either, as described in [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 Missing inline images are handled more gently. A thread whose inline image Microsoft Graph did not return, or returned with `404` or `403`, is rechecked on later runs with the warning `hosted content still missing (attempt N of 5); re-checking next run`. After the fifth attempt Atlas warns once that it gave up, and incremental runs stop rechecking that thread. A full read still lists it and applies it again. These are warnings only: a run with nothing else wrong still prints `Status: HEALTHY`.
 
@@ -463,7 +480,7 @@ atlas teams backup --team <team-id> --channel <channel-id> --full
 A channel shard holds one channel's threads for a snapshot. It is unreadable when it is missing, cannot be decrypted or parsed, or does not match the team, channel, and content name in its key. Shards are not quarantined.
 
 - **Without `--full`.** The backup needs the shard as its baseline, so it fails that channel, keeps the channel's previous index entry, and exits `2`. The channel error names the shard's key and the command above.
-- **With `--full`.** Atlas warns with the shard's key, reads the channel from Microsoft 365 as if it had no previous shard, and writes a new shard and index entry. If the rebuilt shard has the same content and nothing else changed, the run writes no new snapshot, prints `Repaired N unreadable channel shard(s) in place; no new snapshot needed.`, and exits `0`.
+- **With `--full`.** Atlas warns with the shard's key, reads the channel from Microsoft 365 as if it had no previous shard, and writes a new shard, index entry, and snapshot. If the rebuilt shard has the same content, it replaces the damaged object, so older snapshots that name it read again. The run then also prints `Repaired N unreadable channel shard(s) in place.` and exits `0`.
 
 ::: warning What a rebuild cannot recover
 The new shard holds what Microsoft 365 returns in that run. Threads that only the unreadable shard recorded, such as threads already removed from Teams, are not carried forward. They remain in older snapshots whose shards are intact. A snapshot that names the unreadable shard stays unreadable for that channel unless the rebuilt shard has the same content.

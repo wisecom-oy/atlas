@@ -3,6 +3,7 @@ import { apply_run_retention } from '@wisecom/atlas-core/services/shared/object-
 import { with_run_object_lock } from '@wisecom/atlas-core/services/shared/object-lock/manifest-object-lock';
 import { run_with_abort_signal } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 import { run_stopping_on_graph_outage } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-outage-latch';
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
 import {
   begin_operation_progress,
@@ -48,6 +49,7 @@ import {
   list_team,
   load_starting_point,
 } from '@/services/backup/team-run-preparation';
+import { extend_run_retention } from '@/services/backup/team-run-retention';
 import { save_channel_shards } from '@/services/backup/team-snapshot-persister';
 import { resolve_channel_concurrency } from '@/services/backup/resolve-channel-concurrency';
 import {
@@ -111,15 +113,19 @@ export class TeamsBackupService implements TeamsBackupUseCase {
         async (lease) => {
           const retention = await apply_run_retention(tenant_ctx, options.object_lock_request);
           const result = await run_with_abort_signal(options.abort_signal, () =>
-            run_stopping_on_graph_outage(options.abort_signal, () =>
-              run_with_teams_request_stats(settings.stats, () =>
-                this.run_backup(retention.ctx, lease, tenant_id, normalized_team_id, options, {
-                  ...settings,
-                  // Checkpoints are short-lived and rewritten every page: never put them under the run's lock.
-                  checkpoint_ctx: tenant_ctx,
-                  object_lock: retention.object_lock,
-                }),
-              ),
+            run_stopping_on_graph_outage(
+              options.abort_signal,
+              () =>
+                run_with_teams_request_stats(settings.stats, () =>
+                  this.run_backup(retention.ctx, lease, tenant_id, normalized_team_id, options, {
+                    ...settings,
+                    // Checkpoints are short-lived and rewritten every page: never put them under the run's lock.
+                    checkpoint_ctx: tenant_ctx,
+                    object_lock: retention.object_lock,
+                    extension: retention.extension,
+                  }),
+                ),
+              availability_probe_of(this._connector, { tenant_id, team_id: normalized_team_id }),
             ),
           );
           // Reported whenever the run applied a policy, also when it wrote no snapshot (#987).
@@ -178,7 +184,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
       state.attempted,
       state.interrupted,
     );
-    return build_backup_result(run, {
+    const result = build_backup_result(run, {
       started,
       listing,
       start,
@@ -188,6 +194,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
       saves,
       persisted,
     });
+    return extend_run_retention(run, settings.extension, start.baseline.previous, result);
   }
 
   /** The injected ports a run reads from and writes through. */

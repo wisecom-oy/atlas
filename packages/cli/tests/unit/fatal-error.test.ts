@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AuthError,
   ConfigError,
+  DataKeyMissingError,
   MailboxNotLicensedError,
   NotFoundError,
   ObjectLockRetainedError,
@@ -92,6 +93,17 @@ describe('fatal CLI errors', () => {
     handle_fatal_error(error);
     expect(process.exitCode).toBe(code);
     expect(diagnostics.join('\n')).toContain(error.code);
+  });
+
+  it('exits 7 on a lost data key and points at the recovery steps (#1216)', () => {
+    handle_fatal_error(new DataKeyMissingError('t', '_meta/dek.enc', 'manifests/m/s.json'));
+
+    expect(process.exitCode).toBe(7);
+    const output = diagnostics.join('\n');
+    expect(output).toContain('_meta/dek.enc does not exist');
+    expect(output).toContain('manifests/m/s.json');
+    expect(output).toContain('Do not purge');
+    expect(output).toContain('"Missing data key"');
   });
 
   it('finds nested Node codes without guessing from message text or labelling Graph as S3', () => {

@@ -21,6 +21,22 @@ const SITE_URL = 'https://contoso.sharepoint.com/sites/Example';
 const PAIRING_ERROR = /--lock-mode requires --retention-days/;
 const INVALID_MODE_ERROR = /Invalid object lock mode "bogus"/;
 
+describe('--extend-retention (issue #1214)', () => {
+  it('is passed on with the retention period', () => {
+    expect(build_object_lock_request({ retentionDays: '30', extendRetention: true })).toEqual({
+      mode: 'GOVERNANCE',
+      retention_days: 30,
+      extend_retention: true,
+    });
+  });
+
+  it('is rejected without --retention-days', () => {
+    expect(() => build_object_lock_request({ extendRetention: true })).toThrow(
+      /--extend-retention requires --retention-days/,
+    );
+  });
+});
+
 describe('Object Lock flag validation (issue #186)', () => {
   it('rejects --lock-mode without --retention-days', () => {
     expect(() => build_object_lock_request({ lockMode: 'compliance' })).toThrow(PAIRING_ERROR);

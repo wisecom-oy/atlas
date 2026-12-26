@@ -10,12 +10,15 @@ Run with `uv run python -m atlas_e2e.self_check`.
 from __future__ import annotations
 
 import base64
+import io
 import json
+import logging
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
-from atlas_e2e import cleanup, drive
+from atlas_e2e import cleanup, config, drive, sweep
 from atlas_e2e.atlas import Cli, Result
 from atlas_e2e.config import Settings
 from atlas_e2e.marker import PREFIX
@@ -79,6 +82,37 @@ def check_scrub_redacts_encoded_tokens() -> None:
     cleaned = scrub(f"atlas stats storage --continue {token}", _FAKE)
     assert token not in cleaned, "scrub left a continuation token intact"
     assert "<opaque-token>" in cleaned, "the token was mangled rather than replaced"
+
+
+def check_standalone_sweep_logs_are_scrubbed() -> None:
+    """The sweep runs outside pytest, so it has to install the log scrubber itself."""
+    drive_id = "b!" + "A" * 40
+    url = f"https://graph.example.com/v1.0/drives/{drive_id}/root:/{_FAKE.sharepoint_site}"
+
+    def log_a_request(_settings: Settings, _log: logging.Logger) -> int:
+        logging.getLogger("httpx").info("HTTP Request: GET %s", url)
+        return 0
+
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    root = logging.getLogger()
+    level = root.level
+    root.addHandler(handler)
+    root.setLevel(logging.INFO)
+    try:
+        with (
+            mock.patch.object(config, "load", return_value=_FAKE),
+            mock.patch.object(sweep, "_sweep_tenant", log_a_request),
+        ):
+            assert sweep.main() == 0
+    finally:
+        root.removeHandler(handler)
+        root.setLevel(level)
+
+    logged = stream.getvalue()
+    assert "HTTP Request" in logged, "the sweep's request line was never captured"
+    assert drive_id not in logged, "the sweep logged a drive id"
+    assert "sharepoint.com" not in logged, "the sweep logged a tenant hostname"
 
 
 def check_result_streams_are_scrubbed() -> None:
@@ -254,6 +288,7 @@ CHECKS = (
     check_settings_repr_hides_secrets,
     check_scrub_redacts_every_secret,
     check_scrub_redacts_encoded_tokens,
+    check_standalone_sweep_logs_are_scrubbed,
     check_result_streams_are_scrubbed,
     check_transcript_never_holds_output,
     check_cleanup_never_deletes_unmarked_items,

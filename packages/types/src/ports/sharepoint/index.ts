@@ -11,6 +11,7 @@ export type {
   SharePointSdkSaveOptions,
   SharePointSdkSaveResult,
   SharePointSdkSnapshotManifest,
+  SharePointSdkSnapshotItem,
   SharePointSdkSnapshotSummary,
   SharePointSdkFileVersion,
   SharePointSdkPermissionListing,

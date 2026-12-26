@@ -70,3 +70,19 @@ export const SHAREPOINT_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for(
 export const CONTACTS_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for('ContactsSnapshotPruneUseCase');
 export const CALENDAR_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for('CalendarSnapshotPruneUseCase');
 export const TEAMS_SNAPSHOT_PRUNE_USE_CASE_TOKEN = Symbol.for('TeamsSnapshotPruneUseCase');
+export const OUTLOOK_REFERENCED_CONTENT_USE_CASE_TOKEN = Symbol.for(
+  'OutlookReferencedContentUseCase',
+);
+export const ONEDRIVE_REFERENCED_CONTENT_USE_CASE_TOKEN = Symbol.for(
+  'OneDriveReferencedContentUseCase',
+);
+export const SHAREPOINT_REFERENCED_CONTENT_USE_CASE_TOKEN = Symbol.for(
+  'SharePointReferencedContentUseCase',
+);
+export const CONTACTS_REFERENCED_CONTENT_USE_CASE_TOKEN = Symbol.for(
+  'ContactsReferencedContentUseCase',
+);
+export const CALENDAR_REFERENCED_CONTENT_USE_CASE_TOKEN = Symbol.for(
+  'CalendarReferencedContentUseCase',
+);
+export const TEAMS_REFERENCED_CONTENT_USE_CASE_TOKEN = Symbol.for('TeamsReferencedContentUseCase');

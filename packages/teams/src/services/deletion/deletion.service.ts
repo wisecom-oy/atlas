@@ -51,7 +51,7 @@ export class TeamsDeletionService implements TeamsDeletionUseCase {
     // before data blobs, so an interrupted run leaves orphaned blobs rather than manifests that
     // point at nothing.
     return run_owner_erasure(this._ports, tenant_id, owner, (storage, lease) =>
-      erase_leased_owner_scopes(storage, lease, [
+      erase_leased_owner_scopes(storage, lease, owner, [
         teams_meta_prefix_for(normalized_team_id),
         TEAMS_KEYS.manifest_prefix_for(normalized_team_id),
         teams_shard_prefix_for(normalized_team_id),

@@ -32,8 +32,9 @@ import {
 import {
   with_conflict,
   with_restore_permissions,
+  with_allow_incomplete,
   with_file_filter,
-  with_object_lock,
+  with_backup_object_lock,
   with_output,
   with_overwrite_yes,
   with_required_snapshot,
@@ -130,7 +131,7 @@ function register_sharepoint_backup(group: Command, get_container: ContainerFact
       '--include-subsites',
       'also back up every subsite beneath the site (one snapshot per subsite)',
     );
-  with_object_lock(command, 'lock the backup data this run writes for N days');
+  with_backup_object_lock(command, 'lock the backup data this run writes for N days');
   with_tenant(command).action((options: SharePointBackupOptions) =>
     execute_sharepoint_backup(get_container(), options),
   );
@@ -150,6 +151,7 @@ function register_sharepoint_restore(group: Command, get_container: ContainerFac
     .option('--name <filename>', 'rename the restored file; requires a single-file restore');
   with_required_snapshot(command, 'snapshot identifier');
   with_file_filter(command, 'restore');
+  with_allow_incomplete(command, 'restore');
   with_conflict(command);
   with_restore_permissions(command);
   with_target_profile(command);
@@ -166,6 +168,7 @@ function register_sharepoint_save(group: Command, get_container: ContainerFactor
     .option('--skip-verify', 'skip SHA-256 integrity checks');
   with_required_snapshot(command, 'snapshot identifier');
   with_file_filter(command, 'save');
+  with_allow_incomplete(command, 'save');
   with_output(command, 'output zip file path');
   with_overwrite_yes(command);
   with_tenant(command).action((options: SharePointSaveCommandOptions) =>

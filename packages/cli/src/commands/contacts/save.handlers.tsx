@@ -18,6 +18,7 @@ export interface ContactsSaveCommandOptions extends ContactsTenantOptions {
   mailbox: string;
   snapshot: string;
   output?: string;
+  outputMode?: number;
   yes?: boolean;
 }
 
@@ -36,6 +37,7 @@ export async function execute_contacts_save(
     result = await save.save_snapshot(tenant_id, mailbox.object_id, {
       snapshot_id: options.snapshot,
       ...(options.output ? { output_path: options.output } : {}),
+      ...(options.outputMode === undefined ? {} : { output_mode: options.outputMode }),
       should_interrupt: gate.should_interrupt,
       abort_signal: gate.abort_signal,
     });

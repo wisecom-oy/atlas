@@ -2,6 +2,7 @@ import type { SnapshotSummary } from '@wisecom/atlas-types';
 import { is_json_record } from '@/services/shared/stored-objects/stored-json-reader';
 import {
   stored_count,
+  summary_link,
   type SnapshotSummaryLayout,
 } from '@/services/shared/snapshot-summary/snapshot-summary-layout';
 
@@ -96,6 +97,7 @@ function parse_row<TManifest, TSummary extends SnapshotSummary>(
     manifest_key,
     entry_count,
     total_size_bytes,
+    ...summary_link(row.builds_on),
   };
   return layout.parse_details(row, common);
 }

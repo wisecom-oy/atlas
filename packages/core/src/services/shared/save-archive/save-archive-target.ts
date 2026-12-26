@@ -9,7 +9,11 @@ import {
 export interface SaveTargetOptions {
   readonly output?: Writable;
   readonly output_path?: string;
+  readonly output_mode?: number;
 }
+
+/** The highest POSIX permission mode; set-user-ID, set-group-ID, and sticky bits are refused. */
+const MAX_FILE_MODE = 0o777;
 
 export interface ResolvedSaveTarget {
   readonly target: ArchiveTarget;
@@ -23,6 +27,7 @@ export interface ResolvedSaveTarget {
  * Shared by every workload so one rule governs all of them. Passing both a stream and a path is
  * refused rather than resolved by precedence: whichever one lost would be somewhere an operator
  * expected the export to be, and a silently ignored `output_path` is how an export goes missing.
+ * An `output_mode` is refused for a stream for the same reason: there is no file to apply it to.
  */
 export function resolve_save_target(
   options: SaveTargetOptions,
@@ -33,9 +38,24 @@ export function resolve_save_target(
       'Specify either output (a stream) or outputPath (a file), not both. Atlas writes one archive.',
     );
   }
+  refuse_invalid_output_mode(options);
   if (options.output) return { target: options.output, output_path: '' };
   const output_path = options.output_path ?? default_path();
   return { target: output_path, output_path };
+}
+
+/** Refuses a mode that is no permission mode, such as decimal `640` where octal `0o640` was meant. */
+function refuse_invalid_output_mode(options: SaveTargetOptions): void {
+  const { output, output_mode } = options;
+  if (output_mode === undefined) return;
+  if (output) {
+    throw new ConfigError('outputMode applies to a file. Atlas cannot set a mode on a stream.');
+  }
+  if (!Number.isInteger(output_mode) || output_mode < 0 || output_mode > MAX_FILE_MODE) {
+    throw new ConfigError(
+      `Invalid outputMode ${output_mode}. Pass a POSIX permission mode from 0 to 0o777, such as 0o640.`,
+    );
+  }
 }
 
 /** Destroys a failed stream export while leaving path targets untouched. */

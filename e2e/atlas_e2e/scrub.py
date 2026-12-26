@@ -21,7 +21,10 @@ value we hold, so only its shape can catch it.
 
 from __future__ import annotations
 
+import logging
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from atlas_e2e.config import Settings
 
@@ -64,6 +67,32 @@ def scrub(text: str, settings: Settings) -> str:
     text = _DRIVE_ID.sub("<drive-id>", text)
     text = _EMAIL.sub("<upn>", text)
     return _GUID.sub("<guid>", text)
+
+
+@contextmanager
+def scrubbed_logging(settings: Settings) -> Iterator[None]:
+    """Routes every log record through the scrubber, whoever emitted it.
+
+    Our own log lines are easy to keep clean; third-party ones are not. `httpx` logs each request
+    URL at INFO, and a SharePoint download URL contains a signed `tempauth` token, the tenant host
+    and the owner's personal-site path. Those reached a public Actions log before this existed.
+
+    Every entry point that talks to Graph has to run inside this: pytest and the standalone sweep.
+
+    Patching `LogRecord.getMessage` catches them all at the one point every handler and formatter
+    goes through -- a filter would have to be attached to each handler, including the ones pytest
+    creates for `log_cli` after its session fixture runs.
+    """
+    original = logging.LogRecord.getMessage
+
+    def scrubbed(record: logging.LogRecord) -> str:
+        return scrub(original(record), settings)
+
+    logging.LogRecord.getMessage = scrubbed  # type: ignore[assignment]
+    try:
+        yield
+    finally:
+        logging.LogRecord.getMessage = original  # type: ignore[method-assign]
 
 
 # Short values would match half the log: a two-character id would redact every "id".

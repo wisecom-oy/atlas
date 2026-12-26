@@ -1,3 +1,4 @@
+import { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { create_restore_root } from '@/services/restore/folder-restore-planner';
@@ -97,6 +98,7 @@ describe('an attachment that fails to authenticate (issue #341)', () => {
         target_mailbox: 'user@test.com',
         dashboard: make_dashboard(),
         control: {},
+        refusals: new RestoreWriteRefusals(),
       },
       'target-folder',
       [make_entry()],
@@ -128,9 +130,10 @@ describe('an attachment that fails to authenticate (issue #341)', () => {
         target_mailbox: 'user@test.com',
         snapshot_id: 'snap-1',
         entry: make_entry(),
-        manifests: [],
+        recorded_folders: [],
       },
       {
+        created: true,
         folder: await create_restore_root({
           restore_connector: connector,
           tenant_id: 'tenant-1',

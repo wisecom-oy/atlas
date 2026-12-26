@@ -1,5 +1,6 @@
 import type { OutlookSnapshotSummary } from '@wisecom/atlas-types';
-import { apply_id_sets, inline_id_sets, oldest_first } from '@/services/catalog/chain-counts';
+import { inline_id_sets, oldest_first } from '@/services/catalog/chain-counts';
+import { LiveMessageIndex } from '@/services/catalog/live-message-index';
 
 /**
  * Counts the live objects of one mailbox's snapshots, given newest first: the number of entries
@@ -29,10 +30,10 @@ export function count_objects_by_snapshot(
     for (const summary of summaries) counts.set(summary.snapshot_id, summary.chain_object_count!);
     return counts;
   }
-  const live = new Set<string>();
+  const live = new LiveMessageIndex();
   for (const summary of oldest_first(summaries)) {
     const sets = inline_id_sets(summary);
-    if (sets !== undefined) apply_id_sets(live, sets);
+    if (sets !== undefined) live.apply(sets);
     counts.set(summary.snapshot_id, summary.chain_object_count ?? live.size);
   }
   return counts;

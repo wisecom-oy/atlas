@@ -85,7 +85,8 @@ describe('batched tenant purge and owner delete', () => {
       lease.storage_key,
     ]);
 
-    const result = await erase_leased_owner_scopes(bucket.storage, lease, [
+    const owner = { workload: 'onedrive', owner_id: 'u' } as const;
+    const result = await erase_leased_owner_scopes(bucket.storage, lease, owner, [
       'onedrive/manifests/u/',
       'onedrive/data/u/',
       'onedrive/_meta/u/',

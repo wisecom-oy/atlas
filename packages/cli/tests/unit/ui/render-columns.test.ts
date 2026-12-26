@@ -39,6 +39,15 @@ describe('render column override', () => {
     expect(process.stdout.columns).toBe(4096);
   });
 
+  // Issue #804: without a width, Ink took one from stderr or the controlling terminal.
+  it('assumes 80 columns when stdout is piped and COLUMNS is unset', async () => {
+    set_stdout(undefined, false);
+
+    await load_render_module();
+
+    expect(process.stdout.columns).toBe(80);
+  });
+
   it('leaves a real terminal alone', async () => {
     set_stdout(120, true);
     process.env['COLUMNS'] = '4096';
@@ -54,7 +63,7 @@ describe('render column override', () => {
 
     await load_render_module();
 
-    expect(process.stdout.columns).toBeUndefined();
+    expect(process.stdout.columns).toBe(80);
   });
 
   it('ignores a zero or negative COLUMNS', async () => {
@@ -63,6 +72,6 @@ describe('render column override', () => {
 
     await load_render_module();
 
-    expect(process.stdout.columns).toBeUndefined();
+    expect(process.stdout.columns).toBe(80);
   });
 });

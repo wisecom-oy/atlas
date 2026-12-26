@@ -6,7 +6,9 @@ import {
   type PermissionDigestTracking,
 } from '@/backup/metadata-capture/sharing-capture';
 import {
+  EMPTY_PREVIOUS_ENTRIES,
   NO_PREVIOUS_ENTRIES,
+  type PreviousEntriesLoader,
   type PreviousEntryLookup,
 } from '@/backup/metadata-capture/previous-entry-lookup';
 
@@ -22,6 +24,8 @@ export class DriveItemMetadataCapture {
   constructor(
     readonly sharing: DriveSharingCapture,
     readonly folder_colors: DriveFolderColorCapture,
+    /** The newest earlier entry of every file, for the files a folder move re-paths. */
+    readonly load_previous_entries: PreviousEntriesLoader = EMPTY_PREVIOUS_ENTRIES,
   ) {}
 
   /**
@@ -42,9 +46,11 @@ export class DriveItemMetadataCapture {
 export function create_item_metadata_capture(
   connector: ItemMetadataConnector,
   find_previous: PreviousEntryLookup = NO_PREVIOUS_ENTRIES,
+  load_previous_entries: PreviousEntriesLoader = EMPTY_PREVIOUS_ENTRIES,
 ): DriveItemMetadataCapture {
   return new DriveItemMetadataCapture(
     new DriveSharingCapture(connector, find_previous),
     new DriveFolderColorCapture(connector),
+    load_previous_entries,
   );
 }

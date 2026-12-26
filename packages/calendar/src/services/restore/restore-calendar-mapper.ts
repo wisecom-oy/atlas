@@ -8,6 +8,7 @@ import type {
 
 import { error_message } from '@/services/shared/error-message';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
+import { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 
 /** Source-to-target calendar mapping produced before any event is written. */
 export interface CalendarMapping {
@@ -61,6 +62,7 @@ export async function map_source_calendars(
   const by_name = writable_by_name(existing);
   const target_by_source = new Map<string, string>();
   const errors: string[] = [];
+  const refusals = new RestoreWriteRefusals();
   let calendars_created = 0;
 
   for (const calendar of source_calendars) {
@@ -78,9 +80,13 @@ export async function map_source_calendars(
       by_name.set(name_key(calendar.display_name), created.id);
       target_by_source.set(calendar.calendar_id, created.id);
       calendars_created += 1;
+      refusals.record_accepted_write();
     } catch (err) {
-      if (is_full_snapshot_run_fatal(err)) throw err;
-      errors.push(`Calendar ${calendar.display_name} could not be created: ${error_message(err)}`);
+      const failure = refusals.attribute_container(err);
+      if (is_full_snapshot_run_fatal(failure)) throw failure;
+      errors.push(
+        `Calendar ${calendar.display_name} could not be created: ${error_message(failure)}`,
+      );
     }
   }
 

@@ -24,6 +24,7 @@ import {
 const OWNER = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
 
 type PurgeStorage = DeletionStorage & {
+  put: ReturnType<typeof vi.fn>;
   abort_incomplete_uploads: ReturnType<typeof vi.fn>;
 };
 
@@ -33,6 +34,7 @@ function make_storage(): PurgeStorage {
     delete_version: vi.fn().mockResolvedValue(undefined),
     list: vi.fn().mockResolvedValue([]),
     list_versions: vi.fn().mockResolvedValue([]),
+    put: vi.fn().mockResolvedValue(undefined),
     abort_incomplete_uploads: vi.fn().mockResolvedValue(0),
   };
 }
@@ -85,9 +87,10 @@ describe('workload deletion', () => {
 
   describe('OneDriveDeletionService', () => {
     it('erases versions rather than hiding them behind a delete marker', async () => {
-      vi.mocked(storage.list_versions).mockResolvedValueOnce([
-        { key: `onedrive/manifests/${OWNER}/snap.json`, version_id: 'v1', is_delete_marker: false },
-      ]);
+      const key = `onedrive/manifests/${OWNER}/snap.json`;
+      vi.mocked(storage.list_versions).mockImplementation(async (prefix) =>
+        key.startsWith(prefix) ? [{ key, version_id: 'v1', is_delete_marker: false }] : [],
+      );
 
       const result = await onedrive.delete_owner_data('t', OWNER);
 
@@ -104,6 +107,8 @@ describe('workload deletion', () => {
 
       const scopes = vi.mocked(storage.list_versions).mock.calls.map(([scope]) => scope);
       expect(scopes).toEqual([
+        // Read once to record the snapshots this erasure covers (#1154).
+        `onedrive/manifests/${OWNER}/`,
         `onedrive/manifests/${OWNER}/`,
         `onedrive/manifest-parts/${OWNER}/`,
         `onedrive/data/${OWNER}/`,
@@ -112,6 +117,7 @@ describe('workload deletion', () => {
         `onedrive/staging/${OWNER}/`,
         `_quarantine/onedrive/manifests/${OWNER}/`,
         `_quarantine/onedrive/index/${OWNER}/`,
+        `onedrive/_meta/${OWNER}/erasure.json`,
         // The owner's lease goes last, so no backup starts while the rest is erased (#623).
         `stub-lease/onedrive/${OWNER}.json`,
       ]);

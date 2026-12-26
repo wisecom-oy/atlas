@@ -11,8 +11,8 @@ export interface IndexReferenceSource {
 
 /**
  * Records the blob of every version row in the owner's index objects, per-run and legacy per-file
- * alike, one object at a time. `excluded_keys` are run indexes the prune removed. Reports
- * `unreadable` when any object fails to read: its rows may name blobs nothing else does.
+ * alike, one object at a time. `excluded_keys` are run indexes the prune removed. Names the first
+ * object that fails to read: its rows may name blobs nothing else does.
  */
 export async function add_index_references(
   source: IndexReferenceSource,
@@ -26,7 +26,7 @@ export async function add_index_references(
     try {
       indexes = await source.read_index_object(key);
     } catch (err) {
-      if (err instanceof UnreadableContentError) return 'unreadable';
+      if (err instanceof UnreadableContentError) return { unreadable_keys: [key] };
       throw err;
     }
     for (const index of indexes ?? []) {

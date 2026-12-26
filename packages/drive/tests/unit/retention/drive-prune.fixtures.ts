@@ -15,10 +15,8 @@ import {
 import { in_memory_snapshot_store } from '@wisecom/atlas-types/testing/snapshot-manifests/in-memory-snapshot-store';
 import { stub_held_owner_lease } from '@wisecom/atlas-types/testing/stub-owner-leases';
 import { prune_owner_snapshots } from '@wisecom/atlas-core/services/retention/snapshot-prune-run';
-import {
-  fold_drive_snapshot_chain,
-  select_drive_manifest_chain,
-} from '@/shared/snapshot-chain/snapshot-chain-fold';
+import { select_older_snapshots } from '@wisecom/atlas-core/services/shared/snapshot-manifests/chain-manifest-reads';
+import { fold_drive_snapshot_chain } from '@/shared/snapshot-chain/snapshot-chain-fold';
 import type { DriveFileVersionIndexView, DriveFileVersionRecord } from '@/drive-ports';
 import { drive_prune_target, type DrivePruneOwner } from '@/retention/drive-prune-target';
 import { records_file_content } from '@/shared/manifest-entries/entry-kind';
@@ -283,7 +281,7 @@ export async function restored_view(storage: ObjectStorage, workload: Workload, 
   for (const summary of listing.summaries)
     manifests.push((await owner.read_manifest(summary.manifest_key))!);
   const target = manifests.find((m) => m.snapshot_id === snapshot)!;
-  const folded = fold_drive_snapshot_chain(select_drive_manifest_chain(manifests, target));
+  const folded = fold_drive_snapshot_chain([target, ...select_older_snapshots(manifests, target)]);
   const indexes = await owner.list_indexes();
   const view = [];
   for (const { snapshot_id: source, entry: e } of folded) {

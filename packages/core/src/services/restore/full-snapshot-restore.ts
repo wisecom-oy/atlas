@@ -81,7 +81,7 @@ async function run_restore<M extends EntryManifest<E>, E, C, X, O extends Restor
     target.names,
     target.build_entry_steps({ ctx, tenant_id, target_mailbox_id: target_id, manifest }),
     selection.entries,
-    mapping.target_by_source,
+    mapping,
     options,
   );
   const interrupted = finish_operation_progress(

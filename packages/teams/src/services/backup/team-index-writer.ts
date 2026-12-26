@@ -73,6 +73,10 @@ export async function persist_team_index(
         start.unlisted.present_ids,
       ),
       previous: start.baseline.previous,
+      force_snapshot:
+        run.options.force_full === true &&
+        !content.state.interrupted &&
+        content.state.errors.length === 0,
       saves: content.saves,
       object_lock: settings.object_lock,
     },

@@ -32,7 +32,7 @@ export async function save_entries_to_archive(
   groups: Map<string, ManifestEntry[]>,
   is_interrupted: () => boolean,
 ): Promise<ArchiveWriteResult> {
-  const save_archive = create_save_archive(run.target);
+  const save_archive = create_save_archive(run.target, run.output_mode);
   const { abort } = save_archive;
 
   try {

@@ -3,6 +3,7 @@ import { NotFoundError } from '@wisecom/atlas-types';
 import {
   in_memory_versioned_storage,
   type InMemoryVersionedStorage,
+  type InMemoryVersionedStorageOptions,
 } from '@wisecom/atlas-types/testing/object-storage/in-memory-versioned-storage';
 import { EnvelopeKeyService } from '@/adapters/keystore/envelope-key-service.adapter';
 import { StorageOwnerLeases } from '@/services/lease/storage-owner-leases';
@@ -33,10 +34,13 @@ export interface KeySetRig {
  * Seeds each tenant with one wrapper under `passphrase` (`null` seeds a bucket with no key).
  * A tenant not listed has no bucket: the factory rejects it with NotFoundError, as S3 does.
  */
-export async function key_set_rig(seeds: Record<string, string | null>): Promise<KeySetRig> {
+export async function key_set_rig(
+  seeds: Record<string, string | null>,
+  options: InMemoryVersionedStorageOptions = {},
+): Promise<KeySetRig> {
   const tenants = new Map<string, RigTenant>();
   for (const [tenant_id, passphrase] of Object.entries(seeds)) {
-    const bucket = in_memory_versioned_storage();
+    const bucket = in_memory_versioned_storage(options);
     const keys = new EnvelopeKeyService(passphrase ?? OLD_PASSPHRASE);
     const dek = keys.generate_dek();
     if (passphrase !== null) await bucket.storage.put(DEK_KEY, await keys.wrap_dek(dek, tenant_id));

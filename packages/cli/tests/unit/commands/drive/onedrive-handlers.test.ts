@@ -158,6 +158,27 @@ describe('execute_onedrive_verify', () => {
     expect(verify).toHaveBeenCalledWith('tenant-2', 'owner-1', 'snap-1', { fast: true });
   });
 
+  it('shows the three reasons apart (issue #1215)', async () => {
+    run_verify({
+      total_checked: 12,
+      failed_file_ids: ['item-1', 'item-2', 'item-3'],
+      failures: [
+        { id: 'item-1', reason: 'absent' },
+        { id: 'item-2', reason: 'damaged' },
+        { id: 'item-3', reason: 'unreadable' },
+      ],
+      index_issues: [],
+    });
+
+    await execute_onedrive_verify(container, { owner: 'owner-1', snapshot: 'snap-1' });
+
+    expect(stdout.text()).toContain('missing: item-1');
+    expect(stdout.text()).toContain('blob mismatch: item-2');
+    expect(stdout.text()).toContain('could not be read: item-3');
+    expect(logged()).toContain('1 object(s) could not be read');
+    expect(process.exitCode).toBe(1);
+  });
+
   it('lists each blob mismatch and index issue and exits 1', async () => {
     run_verify({
       total_checked: 12,

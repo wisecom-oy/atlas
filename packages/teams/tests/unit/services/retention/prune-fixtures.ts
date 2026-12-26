@@ -112,3 +112,33 @@ export async function save_snapshot(
   await rig.indexes.save(rig.ctx, index);
   return stored.storage_key;
 }
+
+/** An interrupted read of the channel that stored a message and a hosted image no index names. */
+export async function unfinished_read(rig: TeamsPruneRig) {
+  const pending = await message_blob(rig.ctx, 'pending');
+  const journaled = await message_blob(rig.ctx, 'journaled');
+  await rig.checkpoints.save_segment(rig.ctx, TEAM, CHANNEL, 'seg-0', {
+    threads: { r9: { root: pending, replies: {} } },
+    seen: ['r9'],
+  });
+  await rig.checkpoints.save_hosted_entry(rig.ctx, TEAM, CHANNEL, 'h-0', {
+    key: 'r9//h1',
+    ref: journaled,
+  });
+  await rig.checkpoints.save_head(rig.ctx, {
+    format_version: 1,
+    team_id: TEAM,
+    channel_id: CHANNEL,
+    baseline_shard_key: undefined,
+    start_link: undefined,
+    mode: 'full',
+    phase: 'list',
+    next_page: 'https://graph.example/next',
+    pending_delta_link: undefined,
+    segments: ['seg-0'],
+    failed_roots: {},
+    hosted_recheck: {},
+    updated_at: '2026-01-03T00:00:00.000Z',
+  });
+  return { pending, journaled };
+}
