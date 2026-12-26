@@ -1,10 +1,6 @@
 import type { Container } from 'inversify';
 import { Box } from 'ink';
-import {
-  is_missing_snapshots,
-  note_unverified_chain,
-  report_missing_snapshots,
-} from '@/command-chain-gap';
+import { is_missing_snapshots, report_missing_snapshots } from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
@@ -41,6 +37,7 @@ import {
   target_profile_items,
   validate_restore_target,
 } from '@/commands/shared/restore-target-container';
+import { report_drive_verification } from '@/commands/drive/verification-presenter';
 import { run_interruptible } from '@/adapters/interruptible-run';
 import { resolve_under_gate } from '@/adapters/gated-resolution';
 import {
@@ -303,20 +300,5 @@ export async function execute_onedrive_verify(
   );
 
   await render_static_view(<Banner title={banner_title('onedrive', 'Verify')} />);
-  report_unreadable_keys(result.unreadable_keys);
-  note_unverified_chain(result);
-  if (result.failed_file_ids.length === 0 && result.index_issues.length === 0) {
-    logger.success(`All ${result.total_checked} entries passed verification`);
-    return;
-  }
-
-  logger.error(
-    `Failures: files=${result.failed_file_ids.length}, index=${result.index_issues.length}`,
-  );
-  const failures = [
-    ...result.failed_file_ids.map((fid) => `blob mismatch: ${fid}`),
-    ...result.index_issues.map((issue) => `index: ${issue}`),
-  ];
-  await render_static_view(<ErrorList errors={failures} max={failures.length} />);
-  process.exitCode = 1;
+  await report_drive_verification(result);
 }

@@ -40,11 +40,11 @@ atlas contacts save -m <object-id> -s ct-snap-1735689600000-a1b2c3 --output cont
 
 ## What is backed up
 
-| Item             | Coverage                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| Contact folders  | The default Contacts folder and every folder beneath it, by display-name path           |
-| Contacts         | Every property Microsoft Graph returns, stored as JSON                                  |
-| Contact photos   | Stored as separate objects. Identical photos are stored once per mailbox                |
+| Item            | Coverage                                                                      |
+| --------------- | ----------------------------------------------------------------------------- |
+| Contact folders | The default Contacts folder and every folder beneath it, by display-name path |
+| Contacts        | Every property Microsoft Graph returns, stored as JSON                        |
+| Contact photos  | Stored as separate objects. Identical photos are stored once per mailbox      |
 
 Exchange stores a contact photo as an attachment, so a backup downloads photos only for contacts that carry one. A single listing per changed folder, filtered on the server by the store-computed `PidTagHasAttachments` property, finds those contacts. A folder whose contacts have no photos costs one request rather than one per contact.
 
@@ -71,10 +71,10 @@ Passing a mailbox as an email address looks it up to an Entra object ID first, w
 
 The mailbox must hold an Exchange Online license. Microsoft Graph does not serve contacts for an unlicensed mailbox.
 
-| Problem              | Error                                                          | Exit |
-| -------------------- | -------------------------------------------------------------- | ---- |
-| Missing permission   | `ATLAS_AUTH_DENIED`, naming the permission to add              | `4`  |
-| Unlicensed mailbox   | `MailboxNotLicensedError` (`ATLAS_MAILBOX_NOT_LICENSED`)       | `4`  |
+| Problem            | Error                                                    | Exit |
+| ------------------ | -------------------------------------------------------- | ---- |
+| Missing permission | `ATLAS_AUTH_DENIED`, naming the permission to add        | `4`  |
+| Unlicensed mailbox | `MailboxNotLicensedError` (`ATLAS_MAILBOX_NOT_LICENSED`) | `4`  |
 
 Both end a backup, restore, or status at once, because no further request can succeed.
 
@@ -88,13 +88,13 @@ Every command accepts `-t, --tenant <id>` to override the tenant from config. Th
 
 ### backup
 
-| Flag                          | Description                                                     | Default        |
-| ----------------------------- | --------------------------------------------------------------- | -------------- |
-| `-m, --mailbox <email or id>` | Mailbox                                                         | Required       |
+| Flag                          | Description                                                                                                 | Default        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                                                                                     | Required       |
 | `--full`                      | Ignore the saved sync checkpoints, read every contact again, and write a snapshot even when nothing changed | `false`        |
-| `--retention-days <n>`        | Lock this run's backup data for `n` days with Object Lock       | Off            |
-| `--lock-mode <mode>`          | `governance` or `compliance`; requires `--retention-days`       | `governance`   |
-| `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
+| `--retention-days <n>`        | Lock this run's backup data for `n` days with Object Lock                                                   | Off            |
+| `--lock-mode <mode>`          | `governance` or `compliance`; requires `--retention-days`                                                   | `governance`   |
+| `-t, --tenant <id>`           | Tenant identifier                                                                                           | Config default |
 
 ```bash
 atlas contacts backup -m user@example.com
@@ -111,14 +111,14 @@ Contacts traffic counts against the Outlook throttling pool. Atlas stores four c
 
 Restores a snapshot into the source mailbox, or with `-T` into another mailbox. Restore only adds: it never overwrites or deletes a contact.
 
-| Flag                          | Description                                                     | Default        |
-| ----------------------------- | --------------------------------------------------------------- | -------------- |
-| `-m, --mailbox <email or id>` | Source mailbox                                                  | Required       |
-| `-s, --snapshot <id>`         | Snapshot to restore                                             | Required       |
-| `-T, --target <email or id>`  | Mailbox to restore into                                         | Source mailbox |
-| `--target-profile <name>`     | Tenant profile whose credentials perform a cross-tenant restore. Requires `-T` | None |
-| `--contact <id>`              | Restore only this contact, by its contact ID in the snapshot. Repeatable | Every contact |
-| `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
+| Flag                          | Description                                                                    | Default        |
+| ----------------------------- | ------------------------------------------------------------------------------ | -------------- |
+| `-m, --mailbox <email or id>` | Source mailbox                                                                 | Required       |
+| `-s, --snapshot <id>`         | Snapshot to restore                                                            | Required       |
+| `-T, --target <email or id>`  | Mailbox to restore into                                                        | Source mailbox |
+| `--target-profile <name>`     | Tenant profile whose credentials perform a cross-tenant restore. Requires `-T` | None           |
+| `--contact <id>`              | Restore only this contact, by its contact ID in the snapshot. Repeatable       | Every contact  |
+| `-t, --tenant <id>`           | Tenant identifier                                                              | Config default |
 
 ```bash
 atlas contacts restore -m user@example.com -s ct-snap-1735689600000-a1b2c3
@@ -163,13 +163,13 @@ atlas contacts list -m user@example.com -s ct-snap-123 -N
   Contacts      Other Contact
 ```
 
-| Flag                          | Description                                                   | Default        |
-| ----------------------------- | ------------------------------------------------------------- | -------------- |
-| `-m, --mailbox <email or id>` | Mailbox                                                       | Required       |
-| `-s, --snapshot <id>`         | List this snapshot's contacts instead of the snapshots        | None           |
-| `--all`                       | With `-s`, show every contact                                 | First 50       |
-| `-N, --names`                 | With `-s`, show names and folder paths. Both are hidden for data protection | Hidden |
-| `-t, --tenant <id>`           | Tenant identifier                                             | Config default |
+| Flag                          | Description                                                                 | Default        |
+| ----------------------------- | --------------------------------------------------------------------------- | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                                                     | Required       |
+| `-s, --snapshot <id>`         | List this snapshot's contacts instead of the snapshots                      | None           |
+| `--all`                       | With `-s`, show every contact                                               | First 50       |
+| `-N, --names`                 | With `-s`, show names and folder paths. Both are hidden for data protection | Hidden         |
+| `-t, --tenant <id>`           | Tenant identifier                                                           | Config default |
 
 Each contact prints its ID whole on its own line, the ID `restore --contact` and `read --contact` take, and below it whether a photo is stored, and with `-N` its folder path (`Contacts` for the default folder) and name. `-s` reads only that snapshot's manifest from storage. It makes no Microsoft Graph call beyond the mailbox lookup, which an object ID for `-m` skips.
 
@@ -182,13 +182,13 @@ atlas contacts read -m user@example.com -s ct-snap-123 --contact <contact-id>
 atlas contacts read -m user@example.com -s ct-snap-123 --contact <contact-id> --json > contact.json
 ```
 
-| Flag                          | Description                                                     | Default        |
-| ----------------------------- | --------------------------------------------------------------- | -------------- |
-| `-m, --mailbox <email or id>` | Mailbox                                                         | Required       |
-| `-s, --snapshot <id>`         | Snapshot holding the contact                                    | Required       |
-| `--contact <id>`              | Contact ID from `list -s`                                       | Required       |
-| `--json`                      | Print the stored record, with the contact as Graph returned it  | `false`        |
-| `-t, --tenant <id>`           | Tenant identifier                                               | Config default |
+| Flag                          | Description                                                    | Default        |
+| ----------------------------- | -------------------------------------------------------------- | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                                        | Required       |
+| `-s, --snapshot <id>`         | Snapshot holding the contact                                   | Required       |
+| `--contact <id>`              | Contact ID from `list -s`                                      | Required       |
+| `--json`                      | Print the stored record, with the contact as Graph returned it | `false`        |
+| `-t, --tenant <id>`           | Tenant identifier                                              | Config default |
 
 `read` decrypts only that contact and checks it against its recorded SHA-256. It makes no Microsoft Graph call beyond the mailbox lookup and writes nothing; the photo is in a `save` archive. A contact the snapshot does not hold exits `7`, and a damaged one exits `9`.
 
@@ -208,7 +208,7 @@ atlas contacts verify -m user@example.com -s ct-snap-123
 atlas contacts verify -m user@example.com -s ct-snap-123 --fast
 ```
 
-A full check lists each damaged object: one the bucket reports as absent, ciphertext that fails authentication, or a checksum mismatch. It exits `1` when a check fails and `2` when interrupted. Any other storage error stops the run.
+A check lists each failed object with its reason: `missing`, `blob mismatch` (it fails authentication or its checksum), or `could not be read` (storage keeps refusing that one object). It exits `1` when a check fails and `2` when interrupted. A storage that is down or refuses everything stops the run with the storage error. See [`atlas outlook verify`](/reference/cli#atlas-outlook-verify).
 
 ### save
 
@@ -281,12 +281,12 @@ atlas stats -m user@example.com --service contacts --json
 
 ### delete
 
-| Flag                          | Description                                     | Default        |
-| ----------------------------- | ----------------------------------------------- | -------------- |
-| `-m, --mailbox <email or id>` | Mailbox                                         | Required       |
-| `-s, --snapshot <id>`         | Delete one snapshot instead of every backup     | All data       |
-| `-y, --yes`                   | Skip the confirmation prompt                    | `false`        |
-| `-t, --tenant <id>`           | Tenant identifier                               | Config default |
+| Flag                          | Description                                 | Default        |
+| ----------------------------- | ------------------------------------------- | -------------- |
+| `-m, --mailbox <email or id>` | Mailbox                                     | Required       |
+| `-s, --snapshot <id>`         | Delete one snapshot instead of every backup | All data       |
+| `-y, --yes`                   | Skip the confirmation prompt                | `false`        |
+| `-t, --tenant <id>`           | Tenant identifier                           | Config default |
 
 ```bash
 atlas contacts delete -m user@example.com
@@ -329,40 +329,40 @@ Only the quarantined snapshot is lost, because every other snapshot is complete.
 
 A backup prints `Snapshot <id> created` with `changed`, `stored`, and, when above zero, `removed` counts, then `Status: HEALTHY` or `Status: UNHEALTHY`. When no snapshot is written it prints one of:
 
-| Output                                                                | Meaning                                                        |
-| --------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `No contact changes detected. Snapshot skipped.`                      | Nothing changed since the last run. An earlier snapshot covers it |
-| `No contacts found. Nothing was backed up and no snapshot exists.`    | The mailbox holds no contacts                                  |
-| `No snapshot created: the run was interrupted or every change failed.` | Check the errors above it                                      |
+| Output                                                                 | Meaning                                                           |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `No contact changes detected. Snapshot skipped.`                       | Nothing changed since the last run. An earlier snapshot covers it |
+| `No contacts found. Nothing was backed up and no snapshot exists.`     | The mailbox holds no contacts                                     |
+| `No snapshot created: the run was interrupted or every change failed.` | Check the errors above it                                         |
 
 A restore prints `Contacts restored`, `Contacts skipped (already present)`, and `Folders created`.
 
-| Exit | Meaning                                                                       |
-| ---- | ----------------------------------------------------------------------------- |
-| `0`  | Complete                                                                      |
-| `2`  | Partial: a contact failed, a `--contact` ID is not in the snapshot, or the run was interrupted |
+| Exit | Meaning                                                                                                                 |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Complete                                                                                                                |
+| `2`  | Partial: a contact failed, a `--contact` ID is not in the snapshot, or the run was interrupted                          |
 | `3`  | Microsoft Graph kept failing, or the folder listing kept answering `4xx` for a mailbox that exists. Nothing was written |
-| `4`  | Missing permission or unlicensed mailbox                                      |
-| `7`  | The mailbox's user does not exist in the tenant                               |
-| `9`  | A damaged snapshot manifest was found. Run the printed `atlas contacts quarantine` command |
+| `4`  | Missing permission or unlicensed mailbox                                                                                |
+| `7`  | The mailbox's user does not exist in the tenant                                                                         |
+| `9`  | A damaged snapshot manifest was found. Run the printed `atlas contacts quarantine` command                              |
 
 See [Exit codes](/reference/cli#exit-codes) for the full list.
 
 ## When a contact cannot be backed up or restored
 
-| Situation                                      | What Atlas does                                                                                                 | What you do                                     |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| A contact fails to store                       | Keeps its entry from the previous snapshot, names it in the errors, stores the rest of the folder. Exits `2`     | Nothing. The next run fetches it again          |
-| A contact's photo request answers `404`        | Stores the contact with its previous photo, logs a warning, requests the photo again next run. Records no photo once the `404` repeats on 3 runs spanning 24 hours. The checkpoint moves on | Nothing                                         |
-| Microsoft Graph rejects a saved sync checkpoint | Reads that folder from the start                                                                                | Nothing                                         |
-| The run is interrupted (Ctrl+C, crash)          | Saves no snapshot and no sync checkpoint. Objects already uploaded stay in storage, under Object Lock if requested, and the next run reuses them | Run the backup again                            |
-| A newer snapshot manifest cannot be read        | Reads every folder in full, writes a fresh snapshot, names the key, exits `9`                                    | Quarantine the key                              |
-| A stored object fails its SHA-256 on restore    | Reports an error naming the contact, continues. Exits `2`                                                        | Run `verify` on the snapshot                    |
-| A photo upload fails on restore                 | Counts the contact as restored, reports the photo failure separately, and keeps the photo pending on the contact. Every restore reports a photo that is still missing | Rerun the restore. It uploads the photo to the same contact |
-| A restore cannot list the contacts of a target folder after retries, or the listing ends early | Reports each of that folder's contacts as failed, naming the listing error, and does not list it again. Other folders restore. Exits `2` | Rerun the restore once Exchange answers |
-| Ctrl+C during a restore                         | A contact, folder, or photo write already sent finishes and the contact is counted. The run then stops and exits `2`. A second Ctrl+C exits `130` at once | Rerun the restore. Contacts already restored are skipped |
-| Storage fails during a restore                  | The restore stops before it creates the contact it was reading, and logs how many it restored. Exits `3`, or `4` when storage refuses the read | Rerun the restore once storage answers. Contacts already restored are skipped, and a pending photo is finished |
-| Missing permission or unlicensed mailbox        | Ends the backup or restore. Exits `4`                                                                            | Fix consent or licensing                        |
+| Situation                                                                                      | What Atlas does                                                                                                                                                                             | What you do                                                                                                    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| A contact fails to store                                                                       | Keeps its entry from the previous snapshot, names it in the errors, stores the rest of the folder. Exits `2`                                                                                | Nothing. The next run fetches it again                                                                         |
+| A contact's photo request answers `404`                                                        | Stores the contact with its previous photo, logs a warning, requests the photo again next run. Records no photo once the `404` repeats on 3 runs spanning 24 hours. The checkpoint moves on | Nothing                                                                                                        |
+| Microsoft Graph rejects a saved sync checkpoint                                                | Reads that folder from the start                                                                                                                                                            | Nothing                                                                                                        |
+| The run is interrupted (Ctrl+C, crash)                                                         | Saves no snapshot and no sync checkpoint. Objects already uploaded stay in storage, under Object Lock if requested, and the next run reuses them                                            | Run the backup again                                                                                           |
+| A newer snapshot manifest cannot be read                                                       | Reads every folder in full, writes a fresh snapshot, names the key, exits `9`                                                                                                               | Quarantine the key                                                                                             |
+| A stored object fails its SHA-256 on restore                                                   | Reports an error naming the contact, continues. Exits `2`                                                                                                                                   | Run `verify` on the snapshot                                                                                   |
+| A photo upload fails on restore                                                                | Counts the contact as restored, reports the photo failure separately, and keeps the photo pending on the contact. Every restore reports a photo that is still missing                       | Rerun the restore. It uploads the photo to the same contact                                                    |
+| A restore cannot list the contacts of a target folder after retries, or the listing ends early | Reports each of that folder's contacts as failed, naming the listing error, and does not list it again. Other folders restore. Exits `2`                                                    | Rerun the restore once Exchange answers                                                                        |
+| Ctrl+C during a restore                                                                        | A contact, folder, or photo write already sent finishes and the contact is counted. The run then stops and exits `2`. A second Ctrl+C exits `130` at once                                   | Rerun the restore. Contacts already restored are skipped                                                       |
+| Storage fails during a restore                                                                 | The restore stops before it creates the contact it was reading, and logs how many it restored. Exits `3`, or `4` when storage refuses the read                                              | Rerun the restore once storage answers. Contacts already restored are skipped, and a pending photo is finished |
+| Missing permission or unlicensed mailbox                                                       | Ends the backup or restore. Exits `4`                                                                                                                                                       | Fix consent or licensing                                                                                       |
 
 The failed contact's folder keeps its old sync checkpoint, or none if Microsoft Graph rejected the old one, which is why the next run delivers that contact again.
 
@@ -411,11 +411,11 @@ if (run.snapshot) {
 }
 ```
 
-| Result             | Fields                                                                                                                       |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Result             | Fields                                                                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `backup().summary` | `foldersScanned`, `contactsChanged`, `contactsRemoved`, `objectsStored`, `snapshotCreated`, `noSnapshotReason`, `errors`, `healthy`, `unreadableKeys` |
-| `restore()`        | `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, `unmatchedContactIds`         |
-| `save()`           | `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors`, `outputPath`, `totalBytes`, `interrupted`             |
+| `restore()`        | `snapshotId`, `contactsRestored`, `contactsSkipped`, `foldersCreated`, `errors`, `interrupted`, `unmatchedContactIds`                                 |
+| `save()`           | `snapshotId`, `foldersSaved`, `contactsSaved`, `photosSaved`, `errors`, `outputPath`, `totalBytes`, `interrupted`                                     |
 
 `getSnapshot` returns one snapshot with its entries, reading only that manifest. `readContact` and `readContactPhoto` return one stored contact or its photo from a snapshot, reading storage only. `atlas contacts list -s` and `atlas contacts read` make the same reads from a shell. See [Reading stored items](/reference/sdk#reading-stored-items). `checkStatus` returns the [status result](/reference/sdk#status-results) with one row per folder under `folders`. `getStats` returns the statistics `atlas stats -m --service contacts` prints. Other methods: `verify`, `listSnapshots`, `listSnapshotSummaries`, `deleteMailboxData`, `deleteSnapshot`, and `quarantine`. See the [SDK reference](/reference/sdk).
 

@@ -306,7 +306,7 @@ The endpoint accepted the connection and then sent nothing for the idle timeout,
 [x]   Atlas code: ATLAS_STORAGE_UNAVAILABLE
 ```
 
-A message without the number of attempts comes from a OneDrive or SharePoint file that was read as a stream, which is [not retried](/self-hosting/storage#retries).
+A message without the number of attempts comes from a OneDrive or SharePoint file that was read as a stream, which is [not retried like other reads](/self-hosting/storage#retries).
 
 1. Check the storage service's health and load, and the network path to it.
 2. Rerun later. A scheduler that retries exit `3` handles this case.

@@ -1,12 +1,13 @@
 import type {
   TenantContext,
   TenantContextFactory,
+  VerificationFailure,
   VerificationOptions,
   VerificationResult,
 } from '@wisecom/atlas-types';
 import { NotFoundError } from '@wisecom/atlas-types';
-import { is_absent_object_error } from '@/services/shared/error-classification/absent-object';
 import { compute_content_digests } from '@/services/shared/stored-objects/content-digests';
+import { read_decrypted_content } from '@/services/shared/stored-objects/verified-content-read';
 import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
 import { normalize_owner_id } from '@/services/shared/identifier-normalization';
 import {
@@ -15,6 +16,10 @@ import {
   finish_operation_progress,
 } from '@/services/shared/run-lifecycle/operation-progress';
 import type { FullSnapshotWorkload } from '@/services/shared/full-snapshot/full-snapshot-manifest-store';
+import {
+  StoredObjectChecker,
+  type StoredObjectStatus,
+} from '@/services/verification/stored-object-checker';
 
 /** One stored object a manifest entry references, with the checksum recorded at backup. */
 export interface StoredObjectCheck {
@@ -44,12 +49,13 @@ const VERIFY_OBJECT_CONCURRENCY = 4;
 
 interface CheckedObject {
   readonly key: string;
-  readonly intact: boolean;
+  readonly status: StoredObjectStatus;
 }
 
 /**
  * Verifies a full snapshot's stored objects against the checksums in its manifest. Fast mode
- * confirms each object exists; full mode decrypts it and recomputes the plaintext SHA-256.
+ * confirms each object exists; full mode decrypts it and recomputes the plaintext SHA-256. An object
+ * storage cannot return fails alone; a storage that is down ends the verification with its error.
  */
 export async function verify_full_snapshot<E>(
   tenant_factory: TenantContextFactory,
@@ -88,6 +94,7 @@ async function check_all_objects<E>(
   options: VerificationOptions,
 ): Promise<VerificationResult> {
   const semaphore = new ConcurrencySemaphore(VERIFY_OBJECT_CONCURRENCY);
+  const checker = new StoredObjectChecker(ctx);
   let processed = 0;
   let interrupted = false;
 
@@ -99,7 +106,9 @@ async function check_all_objects<E>(
           interrupted = true;
           return undefined;
         }
-        const intact = await object_intact(ctx, check, options.fast === true);
+        const status = await checker.check(check.key, () =>
+          object_status(ctx, check, options.fast === true),
+        );
         processed += 1;
         emit_operation_progress(options, {
           operation: 'verify',
@@ -108,7 +117,7 @@ async function check_all_objects<E>(
           processed,
           total: checks.length,
         });
-        return { key: check.key, intact };
+        return { key: check.key, status };
       } finally {
         semaphore.release();
       }
@@ -132,60 +141,32 @@ function verification_result(
   checked: readonly CheckedObject[],
   interrupted: boolean,
 ): VerificationResult {
-  const failed = checked.filter((outcome) => !outcome.intact).map((outcome) => outcome.key);
+  const failures = checked.flatMap(({ key, status }): VerificationFailure[] =>
+    status === 'intact' ? [] : [{ id: key, reason: status }],
+  );
   return {
     snapshot_id,
     total_checked: checked.length,
-    passed: checked.length - failed.length,
-    failed,
+    passed: checked.length - failures.length,
+    failed: failures.map((failure) => failure.id),
+    failures,
     interrupted,
     unverifiable: [],
     manifests_in_chain: 1,
   };
 }
 
-/** The stored ciphertext, or undefined when the bucket reports the key absent. Other storage errors propagate. */
-async function read_stored_object(ctx: TenantContext, key: string): Promise<Buffer | undefined> {
-  try {
-    return await ctx.storage.get(key);
-  } catch (err) {
-    if (is_absent_object_error(err)) return undefined;
-    throw err;
-  }
-}
-
-/**
- * Whether the ciphertext decrypts and hashes to the recorded checksum. A failed GCM tag or a
- * truncated payload is a damaged object, not a run error: decryption is local, so its failure
- * describes this object alone. A wrong passphrase never reaches here, it fails the DEK unwrap
- * when the tenant context is created.
- */
-function decrypts_to_checksum(
-  ctx: TenantContext,
-  ciphertext: Buffer,
-  check: StoredObjectCheck,
-): boolean {
-  let plaintext: Buffer;
-  try {
-    plaintext = ctx.decrypt(ciphertext, check.key);
-  } catch {
-    return false;
-  }
-  return compute_content_digests(ctx, plaintext).checksum === check.checksum;
-}
-
 /**
  * Fast mode confirms the object exists. Full mode decrypts it and recomputes the plaintext
- * SHA-256. An absent, undecryptable, or mismatched object is a failed check; other storage
- * errors propagate.
+ * SHA-256. A failed read throws, and the checker decides what it says about the object.
  */
-async function object_intact(
+async function object_status(
   ctx: TenantContext,
   check: StoredObjectCheck,
   fast: boolean,
-): Promise<boolean> {
-  if (fast) return ctx.storage.exists(check.key);
-  const ciphertext = await read_stored_object(ctx, check.key);
-  if (ciphertext === undefined) return false;
-  return decrypts_to_checksum(ctx, ciphertext, check);
+): Promise<StoredObjectStatus> {
+  if (fast) return (await ctx.storage.exists(check.key)) ? 'intact' : 'absent';
+  const plaintext = await read_decrypted_content(ctx, check.key);
+  const matches = compute_content_digests(ctx, plaintext).checksum === check.checksum;
+  return matches ? 'intact' : 'damaged';
 }

@@ -4,6 +4,7 @@ import type { TenantContextFactory, TenantContext } from '@wisecom/atlas-types';
 import type { ManifestRepository } from '@wisecom/atlas-types';
 import type { ManifestEntry } from '@wisecom/atlas-types';
 import type {
+  VerificationFailure,
   VerificationOptions,
   VerificationResult,
   VerificationUseCase,
@@ -12,7 +13,11 @@ import { TENANT_CONTEXT_FACTORY_TOKEN, MANIFEST_REPOSITORY_TOKEN } from '@wiseco
 import { fold_snapshot_chain } from '@/services/shared/manifest-chain';
 import { attachment_content_state } from '@/services/shared/attachment-content-state';
 import { ConcurrencySemaphore } from '@wisecom/atlas-core/services/shared/concurrency-semaphore';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
+import { read_decrypted_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
+import {
+  StoredObjectChecker,
+  type StoredObjectStatus,
+} from '@wisecom/atlas-core/services/verification/stored-object-checker';
 import {
   begin_operation_progress,
   emit_operation_progress,
@@ -46,7 +51,8 @@ export class VerificationService implements VerificationUseCase {
    * Full mode downloads, decrypts, and re-hashes each object; fast mode only
    * checks existence. Entries whose content was not stored (a message with
    * no storage_key, or an attachment whose content is missing) are reported
-   * as unverifiable; an empty attachment passes.
+   * as unverifiable; an empty attachment passes. An object storage cannot return
+   * fails alone; a storage that is down ends the verification with its error.
    */
   async verify_snapshot_integrity(
     tenant_id: string,
@@ -60,6 +66,7 @@ export class VerificationService implements VerificationUseCase {
         total_checked: 0,
         passed: 0,
         failed: [],
+        failures: [],
         unverifiable: [],
         interrupted: true,
         manifests_in_chain: 0,
@@ -80,7 +87,7 @@ export class VerificationService implements VerificationUseCase {
         processed: 0,
         total: items.length,
       });
-      const { failed, checked } = await this.check_all_items(ctx, items, options);
+      const { failures, checked } = await this.check_all_items(ctx, items, options);
       const interrupted = finish_operation_progress(
         options,
         'verify',
@@ -92,8 +99,9 @@ export class VerificationService implements VerificationUseCase {
       return {
         snapshot_id,
         total_checked: checked,
-        passed: checked - failed.length,
-        failed,
+        passed: checked - failures.length,
+        failed: failures.map((failure) => failure.id),
+        failures,
         unverifiable,
         interrupted,
         manifests_in_chain: manifest_count,
@@ -105,7 +113,7 @@ export class VerificationService implements VerificationUseCase {
   }
 
   /**
-   * Checks every item with bounded concurrency and returns the identifiers
+   * Checks every item with bounded concurrency and returns the ones
    * that failed verification, in manifest order. Verification is
    * embarrassingly parallel S3 reads; serial awaits would leave the process
    * idle most of the run (measured 49% idle against localhost MinIO --
@@ -115,21 +123,18 @@ export class VerificationService implements VerificationUseCase {
     ctx: TenantContext,
     items: CheckItem[],
     options: VerificationOptions,
-  ): Promise<{ failed: string[]; checked: number }> {
+  ): Promise<{ failures: VerificationFailure[]; checked: number }> {
     const semaphore = new ConcurrencySemaphore(VERIFY_CONCURRENCY);
+    const checker = new StoredObjectChecker(ctx);
     let checked = 0;
-    // Set by the first storage failure, so the queued checks stop instead of each meeting the
-    // same 403 or outage after the run has already failed.
-    let halted = false;
-    const corrupt = await Promise.all(
+    const statuses = await Promise.all(
       items.map(async (item) => {
         await semaphore.acquire();
         try {
-          if (halted || options.should_interrupt?.() === true) return undefined;
-          const failed =
-            options.fast === true
-              ? !(await ctx.storage.exists(item.storage_key))
-              : await this.is_item_corrupt(ctx, item);
+          if (options.should_interrupt?.() === true) return undefined;
+          const status = await checker.check(item.id, () =>
+            this.item_status(ctx, item, options.fast === true),
+          );
           checked++;
           emit_operation_progress(options, {
             operation: 'verify',
@@ -139,41 +144,33 @@ export class VerificationService implements VerificationUseCase {
             total: items.length,
             current: item.id,
           });
-          return failed;
-        } catch (err) {
-          halted = true;
-          throw err;
+          return status;
         } finally {
           semaphore.release();
         }
       }),
     );
     return {
-      failed: items.filter((_, i) => corrupt[i] === true).map((item) => item.id),
+      failures: items.flatMap((item, i): VerificationFailure[] => {
+        const status = statuses[i];
+        return status === undefined || status === 'intact' ? [] : [{ id: item.id, reason: status }];
+      }),
       checked,
     };
   }
 
   /**
-   * Downloads, decrypts, and hashes a single object. True when the object is absent, fails to
-   * decrypt (tampered or truncated), or mismatches its checksum. Any other storage failure, such
-   * as a 403 or a 503, propagates: it says nothing about the backup, and counting it as damage
-   * sent operators to investigate intact data (issue #439).
+   * Confirms that one object exists, or in full mode downloads, decrypts, and hashes it. A failed
+   * read throws, and the checker decides what it says about the object.
    */
-  private async is_item_corrupt(ctx: TenantContext, item: CheckItem): Promise<boolean> {
-    let ciphertext: Buffer;
-    try {
-      ciphertext = await ctx.storage.get(item.storage_key);
-    } catch (err) {
-      if (is_absent_object_error(err)) return true;
-      throw err;
-    }
-    try {
-      const plaintext = ctx.decrypt(ciphertext, item.storage_key);
-      return is_checksum_mismatch(compute_sha256(plaintext), item.checksum);
-    } catch {
-      return true;
-    }
+  private async item_status(
+    ctx: TenantContext,
+    item: CheckItem,
+    fast: boolean,
+  ): Promise<StoredObjectStatus> {
+    if (fast) return (await ctx.storage.exists(item.storage_key)) ? 'intact' : 'absent';
+    const plaintext = await read_decrypted_content(ctx, item.storage_key);
+    return is_checksum_mismatch(compute_sha256(plaintext), item.checksum) ? 'damaged' : 'intact';
   }
 }
 

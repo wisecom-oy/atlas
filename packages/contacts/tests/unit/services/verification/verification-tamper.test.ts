@@ -99,4 +99,34 @@ describe('ContactsVerificationService with tampered ciphertext', () => {
 
     await expect(verify_full(harness, entries)).rejects.toBe(outage);
   });
+
+  it.each([
+    ['AccessDenied', 403],
+    ['InternalError', 500],
+  ])(
+    'names the one object that answers %s and checks the rest (issue #1215)',
+    async (name, status) => {
+      const harness = in_memory_tenant_context();
+      harness.set_raw('_meta/dek.enc', Buffer.from('wrapped key'));
+      const entries = ['1', '2', '3', '4'].map((id) => encrypted_entry(harness, id));
+      const [refused = '', absent = '', damaged = ''] = entries.map((entry) => entry.storage_key);
+      harness.remove(absent);
+      flip_last_byte(harness, damaged);
+      const get = harness.ctx.storage.get.bind(harness.ctx.storage);
+      harness.ctx.storage.get = async (key) => {
+        if (key !== refused) return get(key);
+        throw Object.assign(new Error(name), { name, $metadata: { httpStatusCode: status } });
+      };
+
+      const result = await verify_full(harness, entries);
+
+      expect(result).toMatchObject({ total_checked: 4, passed: 1, interrupted: false });
+      expect(result.failed).toEqual([refused, absent, damaged]);
+      expect(result.failures).toEqual([
+        { id: refused, reason: 'unreadable' },
+        { id: absent, reason: 'absent' },
+        { id: damaged, reason: 'damaged' },
+      ]);
+    },
+  );
 });

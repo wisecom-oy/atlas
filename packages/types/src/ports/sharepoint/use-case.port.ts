@@ -9,7 +9,7 @@ import type { SharePointSnapshotSummary } from '@/domain/shared/snapshot-summary
 import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
 import type { NoSnapshotReason, ObjectLockRequest } from '@/ports/backup/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
-import type { VerificationOptions } from '@/ports/verification/use-case.port';
+import type { VerificationFailure, VerificationOptions } from '@/ports/verification/use-case.port';
 import type {
   DriveVersionRestoreOptions,
   DriveVersionRestoreResult,
@@ -105,6 +105,8 @@ export interface SharePointVerificationResult extends Pick<ChainReadReport, 'cha
   readonly total_checked: number;
   readonly passed: number;
   readonly failed_file_ids: string[];
+  /** The files in `failed_file_ids` with the reason for each. Atlas always sets it. */
+  readonly failures?: VerificationFailure[] | undefined;
   readonly interrupted: boolean;
   readonly index_issues: string[];
   /** Damaged manifests outside the snapshot's chain, and damaged version indexes, by key (issue #631). */
