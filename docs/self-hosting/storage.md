@@ -178,6 +178,7 @@ Atlas creates each tenant's bucket on the first backup, named `atlas-{tenant_id}
 | `lock-capable` | Supports `--retention-days` immutability | Nothing |
 | `versioned-only (legacy)` | Created by Atlas before 2.1.0, with versioning but without Object Lock | [Migrate it](#migrating-a-legacy-bucket) if you need immutability |
 | `unversioned (legacy)` | Created before versioning was enabled, or on a backend without Object Lock | [Migrate it](#migrating-a-legacy-bucket) if you need immutability |
+| `missing` | The bucket does not exist | Run a first backup, which creates it. Create a [bucket override](/configuration#bucket-override) yourself |
 
 It also probes conditional writes, reports the writer-exclusion mode in effect, and reports any bucket default retention. It exits `1` and prints `not-ready` unless the bucket is reachable, versioned, lock-capable, supports the requested lock mode, and enforces conditional writes. In an [opt-in mode](#backends-without-conditional-writes) the conditional-write result is reported but does not make the bucket `not-ready`.
 
@@ -219,6 +220,10 @@ MinIO drops `AbortIncompleteMultipartUpload` from the lifecycle configuration. I
 A backend that refuses the full set gets the two whole-bucket rules only, and Atlas logs a warning. A backend that stores a one-day rule without its prefix would expire every noncurrent version after one day, `_meta/dek.enc` included, so Atlas reads the rules back after writing them and falls back to the two whole-bucket rules when a prefix is missing or the read fails.
 
 Atlas never reads noncurrent versions. Its own version history is stored as separate objects, so the expiry removes only superseded sync checkpoints, indexes, [owner leases](#owner-leases-and-conditional-writes), and the [staging copies](/operations/storage-usage#what-the-staging-prefix-costs) that Atlas 7.0.1 and earlier left behind. A version under [Object Lock](/operations/immutability) stays until its lock expires, whatever the rule says.
+
+::: warning Do not expire current objects by age
+A rule with `Expiration` days on current versions deletes manifests that newer Outlook, OneDrive, and SharePoint snapshots are built on, and content they still reference. Atlas then refuses to restore those snapshots, see [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing). Use [`atlas prune`](/operations/retention) to remove old snapshots.
+:::
 
 ### Version caps of hosted providers
 
@@ -303,7 +308,7 @@ AWS cannot disable Object Lock once it is on. Atlas never makes this call itself
 Everywhere else, move the tenant to a new lock-capable bucket. Atlas names the bucket `atlas-<tenant_id>` on whichever endpoint it uses, and bucket names are unique per endpoint (across all of AWS S3), so the new bucket must be on a different endpoint. Migrate one tenant at a time:
 
 1. **Create a lock-capable bucket** named `atlas-<tenant_id>` on the new endpoint: `aws s3api create-bucket --bucket atlas-<tenant_id> --object-lock-enabled-for-bucket`, or `mc mb --with-lock` for MinIO.
-2. **Copy into it.** Stop scheduled backups, then run `rclone copy legacy:atlas-<tenant_id> new:atlas-<tenant_id> --checksum` or `mc mirror legacy/atlas-<tenant_id> new/atlas-<tenant_id>`. Every object must keep its path, including `_meta/dek.enc`, because each object is encrypted with its location as associated data. See [Replica setup](/self-hosting/replication#rclone-or-mc-mirror).
+2. **Copy into it.** Stop scheduled backups, then run `rclone copy legacy:atlas-<tenant_id> new:atlas-<tenant_id> --checksum` or `mc mirror legacy/atlas-<tenant_id> new/atlas-<tenant_id>`. Every object must keep its path, including `_meta/dek.enc`, because each object is encrypted with its location as associated data. Atlas refuses a backup into a copy that has data but not yet the key. See [Replica setup](/self-hosting/replication#rclone-or-mc-mirror).
 3. **Point Atlas at the new endpoint.** Atlas finds the bucket from the tenant ID alone, so cutover changes the endpoint and keys, not the bucket name: `atlas config set s3.endpoint <new-endpoint>`, `s3.access-key`, and `s3.secret-key`. Atlas no longer reads the old bucket.
 4. **Verify.** `atlas storage-check -t <id>` should report `lock-capable`. Then run the verify command for each workload, such as `atlas outlook verify -m <mailbox> -s <snapshot-id>`.
 5. **Retire the old bucket** after one full backup cycle has succeeded against the new one.
@@ -313,6 +318,8 @@ Until a tenant is migrated, its legacy bucket keeps working for backups. Only `-
 ## Protecting the tenant data key
 
 Each tenant bucket stores its wrapped data key at `_meta/dek.enc`. Overwriting it would make every object encrypted with it permanently unreadable, so Atlas writes it once, create-only (`If-None-Match: *`). If two processes set up the same tenant at once, the second write fails with `412 Precondition Failed` and that process uses the key already stored.
+
+Atlas creates a key only in a bucket that holds no backups. If the key object is lost, every backup into the bucket stops with exit `7` until you put it back or start with an empty bucket. See [Missing data key](/troubleshooting#missing-data-key).
 
 Add a bucket policy that blocks overwrites, so a buggy or outdated client cannot replace the key. This example is for AWS S3, using the [`s3:if-none-match` condition key](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes-enforce.html):
 
@@ -582,16 +589,20 @@ A backend that accepts a connection and never answers would otherwise hold a run
 | Setting | Variable / SDK option | Default | What it measures |
 | --- | --- | --- | --- |
 | Connection timeout | `ATLAS_S3_CONNECTION_TIMEOUT_MS` / `s3ConnectionTimeoutMs` | 10 s | Time for the TCP connection to open. Covers a firewall that drops packets or a host that is down |
-| Idle timeout | `ATLAS_S3_IDLE_TIMEOUT_MS` / `s3IdleTimeoutMs` | 5 min | Time the request's socket may stay silent, no byte sent and none received. Restarts with every byte |
+| Idle timeout | `ATLAS_S3_IDLE_TIMEOUT_MS` / `s3IdleTimeoutMs` | 5 min | Time the request's socket may stay silent, no byte sent and none received, until the last byte of the answer. Restarts with every byte |
 | Attempts | `ATLAS_S3_MAX_ATTEMPTS` / `s3MaxAttempts` | 3 | Attempts per request, the first one included |
 
 The idle timeout is not a limit on how long a request takes. A part upload or a large download on a slow link keeps moving bytes and never reaches it, however long it runs. It ends only an attempt where nothing crosses the socket for the whole interval: a backend that stopped answering, or a server-side operation that sends nothing until it finishes. The 5-minute default lets a 5 GB `CopyObject` complete at 17 MB/s on a backend that sends no progress bytes while it copies. AWS S3 sends keep-alive whitespace during long copies and multipart completions, so it never sits silent that long. Raise the timeout for a slower backend that does not.
+
+While Atlas downloads an object, only the time it waits for the backend counts. When Atlas itself reads slowly, for example because Microsoft Graph takes the restored file slower than the backend sends it, the clock stops.
 
 Atlas sets no wall-clock request timeout. The AWS SDK's `requestTimeout` runs from the start of the request until the response headers arrive, which includes sending the whole body, so it would fail a part upload on a slow link.
 
 ### Retries
 
 Each request retries timeouts, connection errors, `429`, `500`, `502`, `503`, and `504` up to its attempt limit, with exponential backoff and full jitter: a random wait up to 100 ms doubling per retry (500 ms after throttling), capped at 20 s, and stretched toward a `Retry-After` hint by at most 5 s. Other `4xx` answers are not retried.
+
+An answer that stalls or breaks off in its body is retried the same way and counts against the same attempts. Every attempt reads the object from its first byte, so an object replaced in between comes back whole in its newer version. The exception is an object Atlas reads as a stream: a OneDrive or SharePoint file above 4 MiB in a restore or save, and every OneDrive or SharePoint file in a full verification. In a restore or save, part of it is already in use when the body fails, so Atlas does not repeat that read. The command fails with `ATLAS_STORAGE_UNAVAILABLE` after one idle timeout, or at once when the connection breaks. A verification keeps nothing from the first read, so it reads the object once more from its start.
 
 Every request has its own attempts. The AWS SDK's default shares one retry budget across the whole process (500 tokens, 10 per timeout or connection retry, refilled by one per success), so a burst of about 50 retried failures early in a run left later requests with no retry until hundreds of requests had succeeded. Atlas never shares retries between requests. Its own concurrency settings bound the extra load, at most the attempt limit per request.
 
@@ -602,11 +613,14 @@ Every request has its own attempts. The AWS SDK's default shares one retry budge
 | Connection refused | Immediately on each attempt, under 1 s in total |
 | Host unreachable, packets dropped | 3 × 10 s plus backoff, about 30 s |
 | Accepts the connection, never answers | 3 × 5 min plus backoff, about 15 min |
+| Sends the headers at once, then stalls in the body | 3 × 5 min plus backoff, about 15 min. 5 min for an object read as a stream |
+
+The longest silent wait for one request is `attempts × (connection timeout + 2 × idle timeout)` plus at most 0.3 s of backoff, about 30 min with the defaults. That takes a backend that uses up nearly the whole connection timeout, then nearly the whole idle timeout before its headers, and then stalls in the body, on every attempt. Time in which bytes keep arriving comes on top and has no limit.
 
 A request that ends this way is reported with its last cause, such as `TimeoutError` or `ECONNREFUSED`. An HTTP answer, even a `503` after every attempt, is reported as that answer instead. See [Exit codes](/reference/cli#exit-codes).
 
-::: warning Limits of the idle timeout
-The timeout watches each request until its response starts. With an idle timeout of 6 s or more, the AWS SDK arms the socket timer 3 s into the request, so a download whose response headers arrive sooner is not watched while its body streams. A backend that sends headers and then stalls the body is not cut off by this setting. Setting either timeout to `0` turns it off and restores the old unbounded wait.
+::: warning Turning a timeout off
+Setting either timeout to `0` turns it off, for the headers and the body alike. A backend that stops answering then holds the run until someone kills the process.
 :::
 
 ## Measuring a storage backend

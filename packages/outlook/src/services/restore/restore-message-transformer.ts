@@ -1,3 +1,4 @@
+import { read_content_to_restore } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 import type { TenantContext } from '@wisecom/atlas-types';
 import type { ExtendedProperty, ManifestEntry } from '@wisecom/atlas-types';
 import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
@@ -72,19 +73,20 @@ export async function decrypt_and_parse_message(
 
 /**
  * Decrypts a `payload_format: 'mime'` manifest entry and parses the RFC 5322
- * bytes stored during backup.
+ * bytes stored during backup. The body keeps its `cid:` links, because restore uploads the images
+ * they name as inline attachments. Exchange Online drops a `data:` image source of 1 MiB or
+ * more and still answers `201`, so an embedded picture was lost without an error (issue #1163).
  */
 export async function decrypt_and_parse_mime(
   ctx: TenantContext,
   entry: ManifestEntry,
 ): Promise<ParsedMimeMessage> {
-  return parse_mime_message(await decrypt_verified_entry(ctx, entry));
+  return parse_mime_message(await decrypt_verified_entry(ctx, entry), { keep_cid_links: true });
 }
 
 /** Fetches, decrypts and checksum-verifies one entry's stored payload. */
 async function decrypt_verified_entry(ctx: TenantContext, entry: ManifestEntry): Promise<Buffer> {
-  const ciphertext = await ctx.storage.get(entry.storage_key);
-  const plaintext = ctx.decrypt(ciphertext, entry.storage_key);
+  const plaintext = await read_content_to_restore(ctx, entry.storage_key);
   assert_restored_content_matches(`message ${entry.object_id}`, plaintext, entry.checksum);
   return plaintext;
 }

@@ -95,7 +95,7 @@ export function item_rig(manifest: ItemManifest | undefined): ItemRig {
         : [],
   };
   const target: ItemTarget = {
-    names: { workload: 'calendar', items: 'items', container: 'box' },
+    names: { workload: 'calendar', item: 'item', items: 'items', container: 'box' },
     selector: { id_of: (entry) => entry.item_id, noun: 'item' },
     find_manifest,
     containers_of: (found) => found.boxes,

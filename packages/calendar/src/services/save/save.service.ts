@@ -108,6 +108,7 @@ export class CalendarSaveService implements CalendarSaveUseCase {
       workload: 'calendar',
       target,
       output_path,
+      output_mode: options.output_mode,
       control: options,
       items: entries_in_calendar_order(manifest),
       describe: (entry) => event_label(entry),

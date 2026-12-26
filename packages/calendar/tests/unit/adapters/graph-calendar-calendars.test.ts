@@ -54,7 +54,7 @@ describe('list_calendars', () => {
       call.url === next
         ? { value: [{ id: 'cal-2', name: 'Two', canEdit: true }], '@odata.count': 2 }
         : {
-            value: [{ id: 'cal-1', name: 'One', canEdit: true }],
+            value: [{ id: 'cal-1', name: 'One', isDefaultCalendar: true, canEdit: true }],
             '@odata.count': 2,
             '@odata.nextLink': next,
           },
@@ -84,7 +84,9 @@ describe('list_calendars', () => {
   });
 
   it('accepts a listing whose pages carry no count, since it cannot be checked', async () => {
-    const { client } = client_for(() => ({ value: [{ id: 'cal-1', name: 'One', canEdit: true }] }));
+    const { client } = client_for(() => ({
+      value: [{ id: 'cal-1', name: 'One', isDefaultCalendar: true, canEdit: true }],
+    }));
 
     await expect(list_calendars(client, MAILBOX)).resolves.toHaveLength(1);
   });

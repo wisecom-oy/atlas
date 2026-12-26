@@ -32,6 +32,8 @@ export type {
   StorageKeyClass,
 } from '@wisecom/atlas-types';
 
+export type { SnapshotItemPageOptions } from '@wisecom/atlas-types';
+
 export type {
   OutlookApi,
   OutlookBackupOptions,
@@ -43,6 +45,7 @@ export type {
   OutlookSaveOptions,
   OutlookSaveResult,
   OutlookMailboxSummary,
+  OutlookSnapshotItem,
   OutlookSnapshotManifest,
   OutlookSdkSnapshotSummary,
   OutlookReadMessageResult,
@@ -66,6 +69,7 @@ export type {
   OneDriveSdkSaveOptions,
   OneDriveSdkSaveResult,
   OneDriveSdkSnapshotManifest,
+  OneDriveSdkSnapshotItem,
   OneDriveSdkSnapshotSummary,
   OneDriveSdkFileVersion,
   OneDriveSdkPermissionListing,
@@ -125,6 +129,7 @@ export type {
   SharePointSdkSaveOptions,
   SharePointSdkSaveResult,
   SharePointSdkSnapshotManifest,
+  SharePointSdkSnapshotItem,
   SharePointSdkSnapshotSummary,
   SharePointSdkFileVersion,
   SharePointSdkPermissionListing,
@@ -155,6 +160,7 @@ export type {
 export type { KeysApi, KeysRewrapOptions, KeysPurgeOptions } from '@wisecom/atlas-types';
 
 export type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@wisecom/atlas-types';
+export type { ReferencedContentSdkOptions, ReferencedContentSdkResult } from '@wisecom/atlas-types';
 
 export type {
   SdkOperationOptions,
@@ -163,6 +169,7 @@ export type {
   OperationProgressCallback,
 } from '@wisecom/atlas-types';
 
+export type { VerificationFailure, VerificationFailureReason } from '@wisecom/atlas-types';
 export type { ObjectLockMode, BackupSyncMode } from '@wisecom/atlas-types';
 export type { GraphServicePool, ThrottleCoordinator, ThrottleScope } from '@wisecom/atlas-types';
 export type {
@@ -186,6 +193,7 @@ export type {
   ServicePoolCost,
   GraphServiceLimits,
   ObjectLockRequest,
+  RetentionExtensionReport,
   StorageUsage,
   StorageUsageTotals,
   StorageOwnerUsage,
@@ -203,12 +211,14 @@ export {
   AuthError,
   MailboxNotLicensedError,
   NotFoundError,
+  DataKeyMissingError,
   ThrottledError,
   WrongPassphraseError,
   ObjectLockRetainedError,
   StorageError,
   ConfigError,
   UnreadableObjectsError,
+  SnapshotChainGapError,
   UnreadableStateError,
   SnapshotNotNewestError,
   StoredObjectConflictError,

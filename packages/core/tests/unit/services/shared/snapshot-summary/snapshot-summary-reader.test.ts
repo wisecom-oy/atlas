@@ -150,6 +150,30 @@ describe('list_snapshot_summaries (#625)', () => {
   });
 });
 
+describe('list_snapshot_summaries, links between snapshots (#1217)', () => {
+  it('keeps the link of a rebuilt row only when the snapshot it names is listed', async () => {
+    const { harness } = counting_harness();
+    await store_manifest_only(harness, { ...fixture_manifest(1000), builds_on: 'snap-500' });
+    await store_manifest_only(harness, { ...fixture_manifest(2000), builds_on: 'snap-1000' });
+    await store_manifest_only(harness, { ...fixture_manifest(3000), builds_on: null });
+
+    const listing = await list_snapshot_summaries(harness.ctx, LAYOUT, OWNER);
+
+    expect(listing.summaries.map((s) => s.builds_on)).toEqual([null, 'snap-1000', undefined]);
+  });
+
+  it('keeps a recorded link to a snapshot that is gone, which is how a gap shows', async () => {
+    const { harness } = counting_harness();
+    await back_up(harness, fixture_manifest(1000));
+    await back_up(harness, { ...fixture_manifest(2000), builds_on: 'snap-1000' });
+    harness.remove(manifest_key(OWNER, 'snap-1000'));
+
+    const listing = await list_snapshot_summaries(harness.ctx, LAYOUT, OWNER);
+
+    expect(listing.summaries.map((s) => s.builds_on)).toEqual(['snap-1000']);
+  });
+});
+
 describe('find_latest_readable_by_summary (#625)', () => {
   it('decrypts only the newest manifest', async () => {
     const { harness, manifest_reads } = counting_harness();

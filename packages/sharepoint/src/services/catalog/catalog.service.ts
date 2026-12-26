@@ -4,6 +4,7 @@ import type {
   SharePointCatalogUseCase,
   SharePointFileVersionIndexRepository,
   SharePointFileVersionRecord,
+  SharePointManifestEntry,
   SharePointManifestRepository,
   SharePointSnapshotManifest,
   SharePointSnapshotSummary,
@@ -21,6 +22,7 @@ import {
   type DriveCatalogDeps,
 } from '@wisecom/atlas-drive/catalog/catalog-queries';
 import { list_drive_permissions } from '@wisecom/atlas-drive/catalog/permission-listing';
+import { list_drive_snapshot_items } from '@wisecom/atlas-drive/catalog/snapshot-item-pages';
 import { sharepoint_manifest_lookup } from '@/services/shared/manifest-lookup';
 
 /** Lists SharePoint snapshots and per-file version history from manifest and index repositories. */
@@ -52,6 +54,25 @@ export class SharePointCatalogService implements SharePointCatalogUseCase {
       (ctx, id) => this._manifests.list_snapshot_summaries(ctx, id),
       tenant_id,
       site_id,
+    );
+  }
+
+  /** Yields the live items a snapshot's folded chain holds, `page_size` at a time. */
+  list_sharepoint_snapshot_items(
+    tenant_id: string,
+    site_id: string,
+    snapshot_id: string,
+    page_size: number,
+  ): AsyncGenerator<SharePointManifestEntry[]> {
+    return list_drive_snapshot_items(
+      {
+        tenant_factory: this._tenant_factory,
+        manifests: sharepoint_manifest_lookup(this._manifests),
+      },
+      tenant_id,
+      site_id,
+      snapshot_id,
+      page_size,
     );
   }
 

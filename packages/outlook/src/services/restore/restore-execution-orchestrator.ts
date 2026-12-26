@@ -1,4 +1,6 @@
-import type { TenantContext } from '@wisecom/atlas-types';
+import { read_decrypted_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
+import { UnreadableContentError, type TenantContext } from '@wisecom/atlas-types';
+import { assert_restored_content_matches } from '@/services/restore/restored-content-verifier';
 import type { ManifestEntry } from '@wisecom/atlas-types';
 import type { RestoreResult, RestoredMessageReport } from '@wisecom/atlas-types';
 import {
@@ -25,9 +27,11 @@ import {
   attachment_shortfall_warning,
   count_attachment_kinds,
 } from '@/services/restore/restored-message-report';
+import { read_entry_attachments } from '@/services/restore/stored-attachment-read';
 import { ensure_subfolder } from '@/services/restore/folder-restore-planner';
 import { resolve_folder_paths } from '@/services/shared/recorded-folder-catalog';
 import type { RunFatalError } from '@wisecom/atlas-core/services/shared/error-classification/run-fatal-error';
+import { refused_item } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import type { RestoreRoot } from '@/services/restore/restore-destination';
 import {
@@ -95,7 +99,10 @@ function entry_outcome(
   };
 }
 
-/** Restores a legacy Graph JSON entry, pulling attachments back from storage. */
+/**
+ * Restores a Graph JSON entry. Its attachments are read from storage first, so a message is only
+ * created once nothing but Graph can keep them from it (issue #1230).
+ */
 async function restore_json_entry(
   scope: RestoreWriteScope,
   target_folder_id: string,
@@ -103,16 +110,17 @@ async function restore_json_entry(
 ): Promise<EntryRestoreOutcome> {
   const json = await decrypt_and_parse_message(scope.ctx, entry);
   const sanitized = sanitize_message_for_restore(json, entry);
+  const expected = entry.attachments ?? [];
+  const reads = await read_entry_attachments(scope.ctx, expected);
   const new_msg_id = await scope.restore_connector.create_message(
     target_mailbox_ref(scope),
     target_folder_id,
     sanitized,
   );
 
-  const expected = entry.attachments ?? [];
   if (expected.length === 0)
     return entry_outcome(entry.object_id, new_msg_id, target_folder_id, expected);
-  const result = await restore_entry_attachments(scope, new_msg_id, expected);
+  const result = await restore_entry_attachments(scope, new_msg_id, reads);
   return entry_outcome(entry.object_id, new_msg_id, target_folder_id, expected, result);
 }
 
@@ -144,7 +152,7 @@ async function restore_mime_entry(
 /**
  * Restores a single message with its attachments under an opened restore root. No dashboard
  * needed. Writes go through `root.connector`, so a chosen destination also reuses the source
- * folder levels beneath it. `run.manifests` name the source folder as the backup recorded it.
+ * folder levels beneath it. `run.recorded_folders` name the source folder as the backup recorded it.
  */
 export async function restore_single_message(
   run: SingleMessageRestore,
@@ -159,7 +167,7 @@ export async function restore_single_message(
       connector: run.connector,
       tenant_id: run.tenant_id,
       owner_id: run.source_mailbox,
-      manifests: run.manifests,
+      recorded_folders: run.recorded_folders,
     },
     named,
   );
@@ -181,7 +189,8 @@ export async function restore_single_message(
     // A create that may have committed is reported on the result, not thrown (issue #893).
     const line = `${entry.object_id}: ${err instanceof Error ? err.message : String(err)}`;
     const unknown = unknown_message_create(entry.object_id, target_fid, line, err);
-    if (unknown === undefined) throw err;
+    // A mailbox that just accepted the restore folder refused this message alone (issue #1161).
+    if (unknown === undefined) throw root.created ? refused_item(err) : err;
     return unknown_single_message_result(snapshot_id, root.folder.display_name, unknown);
   }
   const att_count = outcome.att;
@@ -229,6 +238,9 @@ async function resolve_source_folder_id(ctx: TenantContext, entry: ManifestEntry
  * the whole restore or export with it (issue #205). RFC 822 records no folder, so there is nothing
  * cheap to recover: they stay unresolved, and `filter_entries_by_folder_name` already drops entries
  * without a `folder_id`.
+ *
+ * A damaged entry stays unresolved the same way. A storage failure propagates: swallowed, it left
+ * the entries out of a filtered run as if they were in another folder (issue #1209).
  */
 export async function backfill_missing_folder_ids(
   ctx: TenantContext,
@@ -253,15 +265,33 @@ export async function backfill_missing_folder_ids(
     // needs a mutable view of that one field.
     const writable: { folder_id?: string } = entry;
     try {
-      const json = await decrypt_and_parse_message(ctx, entry);
-      writable.folder_id = extract_folder_id_from_json(json);
+      writable.folder_id = await recover_folder_id(ctx, entry);
     } catch (err) {
       // One unreadable payload must not abort a run that can still handle every other entry.
+      if (!(err instanceof UnreadableContentError)) throw err;
       logger.warn(
         `Could not recover folder_id for ${entry.object_id}, excluding it from the folder ` +
-          `filter: ${err instanceof Error ? err.message : String(err)}`,
+          `filter: ${err.message}`,
       );
     }
+  }
+}
+
+/**
+ * Reads the source folder from an entry's stored Graph JSON. Damage to the entry throws an
+ * `UnreadableContentError`; any other storage error propagates.
+ */
+async function recover_folder_id(ctx: TenantContext, entry: ManifestEntry): Promise<string> {
+  const plaintext = await read_decrypted_content(ctx, entry.storage_key);
+  try {
+    assert_restored_content_matches(`message ${entry.object_id}`, plaintext, entry.checksum);
+    return extract_folder_id_from_json(
+      JSON.parse(plaintext.toString('utf-8')) as Record<string, unknown>,
+    );
+  } catch (err) {
+    throw new UnreadableContentError(err instanceof Error ? err.message : String(err), {
+      cause: err,
+    });
   }
 }
 

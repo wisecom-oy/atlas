@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import type { ManifestEntry, TenantContext } from '@wisecom/atlas-types';
+import {
+  StorageUnavailableError,
+  type ManifestEntry,
+  type TenantContext,
+} from '@wisecom/atlas-types';
 import { backfill_missing_folder_ids } from '@/services/restore/restore-execution-orchestrator';
 import { filter_entries_by_folder_name } from '@/services/restore/folder-restore-planner';
 
@@ -137,5 +141,27 @@ describe('backfill_missing_folder_ids', () => {
 
     expect(broken.folder_id).toBeUndefined();
     expect(good.folder_id).toBe(INBOX_ID);
+  });
+
+  it('leaves an entry whose object is missing unresolved', async () => {
+    const lost = entry({ object_id: 'json-lost', storage_key: 'k-lost' });
+    const ctx = make_ctx({});
+    const no_such_key = Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
+    vi.mocked(ctx.storage.get).mockRejectedValue(no_such_key);
+
+    await expect(backfill_missing_folder_ids(ctx, [lost])).resolves.toBeUndefined();
+
+    expect(lost.folder_id).toBeUndefined();
+  });
+
+  it('rejects when storage stops answering, instead of dropping the entries (issue #1209)', async () => {
+    const outage = new StorageUnavailableError('S3 GetObject got no answer', 3);
+    const ctx = make_ctx({});
+    vi.mocked(ctx.storage.get).mockRejectedValue(outage);
+    const entries = [entry({ object_id: 'json-1' }), entry({ object_id: 'json-2' })];
+
+    await expect(backfill_missing_folder_ids(ctx, entries)).rejects.toBe(outage);
+
+    expect(ctx.storage.get).toHaveBeenCalledTimes(1);
   });
 });

@@ -9,6 +9,10 @@ import {
   type TeamsSnapshotIndex,
   type TenantContext,
 } from '@wisecom/atlas-types';
+import {
+  NO_ERASURE,
+  type OwnerErasure,
+} from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
 import type { HostedRecheck } from '@/services/backup/hosted-recheck';
 import { reopen_refused_roots } from '@/services/backup/refused-root-reopen';
 
@@ -51,12 +55,17 @@ export interface TeamsBaseline {
  * Loads the latest readable index and each channel's cursor. An index written by a newer format
  * throws before any write, so an older Atlas never overwrites it. An unreadable index or cursor is
  * reported rather than silently treated as absent.
+ *
+ * An index from before an erasure of the team is no baseline: the shards and messages it points at
+ * may be gone. Nothing of it or of the cursors is carried over, so the run reads every channel as
+ * if the team had never been backed up (issue #1154).
  */
 export async function load_team_baseline(
   ctx: TenantContext,
   ports: BaselinePorts,
   team_id: string,
   channel_ids: readonly string[],
+  erasure: OwnerErasure = NO_ERASURE,
 ): Promise<TeamsBaseline> {
   const warnings: string[] = [];
   const latest = await ports.indexes.find_latest_readable(ctx, team_id);
@@ -71,6 +80,18 @@ export async function load_team_baseline(
         ? 'No readable snapshot exists; every channel is read in full'
         : 'The baseline is an older snapshot because a newer one could not be read',
     );
+  }
+  const unreadable_keys = [...latest.unreadable_keys];
+  if (latest.index !== undefined && erasure.covers(latest.index.snapshot_id)) {
+    warnings.push(
+      'The newest snapshot dates from before a deletion that did not remove every snapshot; every channel is read in full',
+    );
+    return {
+      previous: undefined,
+      channels: fresh_channels(channel_ids),
+      unreadable_keys,
+      warnings,
+    };
   }
   const channels = new Map<string, ChannelBaseline>();
   for (const channel_id of channel_ids) {
@@ -87,9 +108,20 @@ export async function load_team_baseline(
   return {
     previous: latest.index,
     channels,
-    unreadable_keys: [...latest.unreadable_keys],
+    unreadable_keys,
     warnings,
   };
+}
+
+/** The baseline of channels nothing was ever backed up from. */
+function fresh_channels(channel_ids: readonly string[]): ReadonlyMap<string, ChannelBaseline> {
+  const fresh: ChannelBaseline = {
+    previous_entry: undefined,
+    delta_link: undefined,
+    failed_roots: {},
+    hosted_recheck: {},
+  };
+  return new Map(channel_ids.map((channel_id) => [channel_id, fresh]));
 }
 
 async function load_cursor(

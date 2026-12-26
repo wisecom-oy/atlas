@@ -9,16 +9,20 @@ import {
   MailboxNotLicensedError,
   MissingGraphPermissionsError,
 } from '@wisecom/atlas-types';
+import { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 import { graph_error } from '@wisecom/atlas-types/testing/graph-traffic/stub-graph-client';
+import { is_restore_run_refusal, restore_write_failure } from '@/restore/restore-run-refusal';
 import {
-  is_restore_run_refusal,
-  rethrow_if_restore_run_refusal,
-} from '@/restore/restore-run-refusal';
-import { ensure_drive_folder_path, type DriveFolderCreator } from '@/restore/folder-path';
+  ensure_drive_folder_path,
+  folder_creator_noting_accepted,
+  type DriveFolderCreator,
+} from '@/restore/folder-path';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
+
+const ACCESS_DENIED = graph_error(403, 'accessDenied');
 
 describe('is_restore_run_refusal', () => {
   it.each([
@@ -45,16 +49,18 @@ describe('is_restore_run_refusal', () => {
   });
 });
 
-describe('rethrow_if_restore_run_refusal', () => {
-  it('rethrows an AuthError unchanged', () => {
+describe('restore_write_failure', () => {
+  it('throws an AuthError unchanged, also once a write was accepted', () => {
     const refusal = new AuthError('refused credentials');
 
-    expect(() => rethrow_if_restore_run_refusal('onedrive', refusal)).toThrow(refusal);
+    expect(() =>
+      restore_write_failure('onedrive', new RestoreWriteRefusals(true), 'file', refusal),
+    ).toThrow(refusal);
   });
 
   it('names the OneDrive write permission for a missing grant', () => {
     const thrown = capture(() =>
-      rethrow_if_restore_run_refusal('onedrive', graph_error(403, 'accessDenied')),
+      restore_write_failure('onedrive', new RestoreWriteRefusals(), 'folder', ACCESS_DENIED),
     );
 
     expect(thrown).toBeInstanceOf(MissingGraphPermissionsError);
@@ -63,17 +69,54 @@ describe('rethrow_if_restore_run_refusal', () => {
 
   it('names the SharePoint write permission and the per-site grant for a missing grant', () => {
     const thrown = capture(() =>
-      rethrow_if_restore_run_refusal('sharepoint', graph_error(403, 'accessDenied')),
+      restore_write_failure('sharepoint', new RestoreWriteRefusals(), 'folder', ACCESS_DENIED),
     );
 
     expect(thrown).toMatchObject({ permissions: ['Sites.ReadWrite.All'] });
     expect((thrown as Error).message).toContain('Sites.Selected');
   });
 
-  it('returns for a failure of one file', () => {
-    expect(() =>
-      rethrow_if_restore_run_refusal('sharepoint', graph_error(403, 'notAllowed')),
-    ).not.toThrow();
+  it.each(['file', 'folder'] as const)(
+    'gives a %s its own refusal once a write was accepted (issue #1161)',
+    (write) => {
+      const failure = restore_write_failure(
+        'sharepoint',
+        new RestoreWriteRefusals(true),
+        write,
+        ACCESS_DENIED,
+      );
+
+      expect(failure).toMatchObject({ code: 'ATLAS_ACCESS_REFUSED', graph_code: 'accessDenied' });
+    },
+  );
+
+  it('returns a failure of one file unchanged', () => {
+    const failure = graph_error(403, 'notAllowed');
+
+    expect(restore_write_failure('sharepoint', new RestoreWriteRefusals(), 'file', failure)).toBe(
+      failure,
+    );
+  });
+});
+
+describe('folder_creator_noting_accepted', () => {
+  it('notes a created folder as an accepted write', async () => {
+    const refusals = new RestoreWriteRefusals();
+    const creator = folder_creator_noting_accepted(
+      { create_folder: vi.fn().mockResolvedValue('folder-1') },
+      refusals,
+    );
+
+    await ensure_drive_folder_path(
+      creator,
+      { tenant_id: 't', owner_id: 'o', drive_id: 'd' },
+      '/A',
+      new Map(),
+    );
+
+    expect(restore_write_failure('onedrive', refusals, 'file', ACCESS_DENIED)).toMatchObject({
+      code: 'ATLAS_ACCESS_REFUSED',
+    });
   });
 });
 

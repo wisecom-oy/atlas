@@ -3,6 +3,7 @@
 // SharePoint walks a site tree, then libraries within it, and has no folder scope. Unifying
 // them means a parameter per branch, which is the shape that made the copies hard to change.
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import { begin_operation_progress } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import { inject, injectable } from 'inversify';
@@ -36,6 +37,7 @@ import {
 } from '@/services/backup/backup-run-start';
 import { scan_backup_run } from '@/services/backup/backup-run-scan';
 import { commit_backup_run, resolve_run_cursor } from '@/services/backup/backup-run-commit';
+import { extend_run_retention } from '@/services/backup/backup-run-retention';
 import { report_backup_outcome, summarize_run_figures } from '@/services/backup/backup-run-report';
 
 @injectable()
@@ -76,6 +78,7 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
       options,
       () => this.run_backup(tenant_id, owner_id, options),
       cancelled,
+      availability_probe_of(this._connector, { tenant_id, owner_id }),
     );
   }
 
@@ -100,22 +103,25 @@ export class OneDriveBackupService implements OneDriveBackupUseCase {
         operation: 'backup',
       });
       const ports = this.backup_ports();
-      const start = await resolve_backup_resume(ports, tenant_ctx, owner_id, options);
+      const start = await resolve_backup_resume(ports, tenant_ctx, lease, owner_id, options);
       const drives = await list_scan_targets(ports.connector, tenant_id, owner_id);
       progress = options.create_progress?.(
         drives.map((drive) => ({ name: drive.drive_name, total_items: 0 })),
       );
       const request = { tenant_id, owner_id, options, progress };
       const opened = await open_backup_run(ports, request, start);
-      const scan = await scan_backup_run(ports.manifests, opened.run, drives);
+      const scan = await scan_backup_run(ports.manifests, opened.run, drives, start);
       const cursor = await resolve_run_cursor(opened, scan.result, start);
       const figures = summarize_run_figures(
         scan.result,
         opened.run.version_stats,
         start.resume.outlived_warning,
+        scan.linked.warning,
       );
-      const commit = { opened, start, scan: scan.result, cursor, figures };
-      const result = await commit_backup_run(ports, lease, commit, options);
+      const { link } = scan.linked;
+      const commit = { opened, start, scan: scan.result, link, cursor, figures };
+      const committed = await commit_backup_run(ports, lease, commit, options);
+      const result = await extend_run_retention(ports, lease, start, options, committed);
       return report_backup_outcome(options, start, scan, result);
     } finally {
       progress?.finish();

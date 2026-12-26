@@ -10,13 +10,20 @@ import type {
 } from '@/ports/onedrive/use-case.port';
 import type { OneDriveRestoreOptions, OneDriveRestoreResult } from '@/ports/onedrive/restore.port';
 import type {
-  OneDriveSnapshotManifest,
   OneDriveFileVersionRecord,
+  OneDriveManifestEntry,
+  OneDriveSnapshotManifest,
 } from '@/domain/onedrive/manifest';
 import type { OneDriveSnapshotSummary } from '@/domain/shared/snapshot-summary';
+import type { SnapshotItemPageOptions } from '@/ports/catalog/snapshot-item-page.port';
 import type { FileSaveOptions, FileSaveResult } from '@/ports/save/file-save.port';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
-import type { SnapshotPruneSdkOptions, SnapshotPruneSdkResult } from '@/ports/retention/api.port';
+import type {
+  ReferencedContentSdkOptions,
+  ReferencedContentSdkResult,
+  SnapshotPruneSdkOptions,
+  SnapshotPruneSdkResult,
+} from '@/ports/retention/api.port';
 import type { OneDriveStatusResult } from '@/ports/onedrive/status.port';
 import type { DriveStats } from '@/domain/stats/stats';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';
@@ -53,6 +60,7 @@ export type OneDriveSdkRestoreResult = Camelize<OneDriveRestoreResult>;
 export type OneDriveSdkVersionRestoreResult = Camelize<DriveVersionRestoreResult>;
 export type OneDriveSdkSaveResult = Camelize<FileSaveResult>;
 export type OneDriveSdkSnapshotManifest = Camelize<OneDriveSnapshotManifest>;
+export type OneDriveSdkSnapshotItem = Camelize<OneDriveManifestEntry>;
 export type OneDriveSdkSnapshotSummary = Camelize<OneDriveSnapshotSummary>;
 export type OneDriveSdkPermissionListing = Camelize<DrivePermissionListing>;
 export type OneDriveSdkFileVersion = Camelize<OneDriveFileVersionRecord>;
@@ -77,6 +85,16 @@ export interface OneDriveApi {
   listSnapshots(ownerId: string): Promise<OneDriveSdkSnapshotManifest[]>;
   /** Snapshots from the owner's summary index, newest first, without decrypting each manifest. */
   listSnapshotSummaries(ownerId: string): Promise<OneDriveSdkSnapshotSummary[]>;
+  /**
+   * The live files and folders a snapshot holds, in pages: the newest entry of each, merged from
+   * the snapshot and every older one. Needs far less memory than `listSnapshots`; see
+   * `OutlookApi.listSnapshotItems`.
+   */
+  listSnapshotItems(
+    ownerId: string,
+    snapshotId: string,
+    options?: SnapshotItemPageOptions,
+  ): AsyncIterable<OneDriveSdkSnapshotItem[]>;
   listFileVersions(ownerId: string, fileRef: string): Promise<OneDriveSdkFileVersion[]>;
   /** Captured non-inherited permissions per item at a snapshot, the newest when snapshotId is absent. */
   listPermissions(ownerId: string, snapshotId?: string): Promise<OneDriveSdkPermissionListing>;
@@ -87,6 +105,11 @@ export interface OneDriveApi {
     ownerId: string,
     options: SnapshotPruneSdkOptions,
   ): Promise<SnapshotPruneSdkResult>;
+  /** Reports which of the owner's content objects are still referenced; see `OutlookApi.findReferencedContent`. */
+  findReferencedContent(
+    ownerId: string,
+    options: ReferencedContentSdkOptions,
+  ): Promise<ReferencedContentSdkResult>;
   checkStatus(ownerId: string): Promise<OneDriveSdkStatusResult>;
   /** Aggregates OneDrive backup statistics; without ownerId, tenant-wide across drives. */
   getStats(ownerId?: string): Promise<OneDriveSdkStats>;

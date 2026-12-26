@@ -7,6 +7,7 @@ import type {
   OneDriveVersionRestoreUseCase,
   OneDriveSaveUseCase,
   OneDriveDeletionUseCase,
+  ReferencedContentUseCase,
   SnapshotPruneUseCase,
   OneDriveStatusUseCase,
   UserIdentityResolver,
@@ -20,6 +21,7 @@ import {
   ONEDRIVE_VERSION_RESTORE_USE_CASE_TOKEN,
   ONEDRIVE_SAVE_USE_CASE_TOKEN,
   ONEDRIVE_DELETION_USE_CASE_TOKEN,
+  ONEDRIVE_REFERENCED_CONTENT_USE_CASE_TOKEN,
   ONEDRIVE_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   ONEDRIVE_STATUS_USE_CASE_TOKEN,
   USER_IDENTITY_RESOLVER_TOKEN,
@@ -40,6 +42,7 @@ export interface OneDriveApiScope {
   readonly save: OneDriveSaveUseCase;
   readonly deletion: OneDriveDeletionUseCase;
   readonly prune: SnapshotPruneUseCase;
+  readonly referenced_content: ReferencedContentUseCase;
   readonly status: OneDriveStatusUseCase;
   readonly stats: StatsUseCase;
   readonly identity: UserIdentityResolver;
@@ -66,6 +69,9 @@ export function resolve_onedrive_api_scope(
   const save = container.get<OneDriveSaveUseCase>(ONEDRIVE_SAVE_USE_CASE_TOKEN);
   const deletion = container.get<OneDriveDeletionUseCase>(ONEDRIVE_DELETION_USE_CASE_TOKEN);
   const prune = container.get<SnapshotPruneUseCase>(ONEDRIVE_SNAPSHOT_PRUNE_USE_CASE_TOKEN);
+  const referenced_content = container.get<ReferencedContentUseCase>(
+    ONEDRIVE_REFERENCED_CONTENT_USE_CASE_TOKEN,
+  );
   const status = container.get<OneDriveStatusUseCase>(ONEDRIVE_STATUS_USE_CASE_TOKEN);
   const stats = container.get<StatsUseCase>(STATS_USE_CASE_TOKEN);
 
@@ -82,6 +88,7 @@ export function resolve_onedrive_api_scope(
     save,
     deletion,
     prune,
+    referenced_content,
     status,
     stats,
     identity,

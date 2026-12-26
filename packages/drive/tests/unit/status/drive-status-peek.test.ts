@@ -6,10 +6,11 @@ import {
   MissingGraphPermissionsError,
 } from '@wisecom/atlas-types';
 import type { FailedItemLedger, FailedItemRecord } from '@wisecom/atlas-types';
-import type { DriveDeltaItem } from '@/drive-ports';
+import type { DriveDeltaItem, DriveStatus } from '@/drive-ports';
 import {
   peek_drive_statuses,
   summarize_drive_statuses,
+  type DriveStatusDelta,
   type DriveStatusPeekInput,
 } from '@/status/drive-status-peek';
 
@@ -158,5 +159,53 @@ describe('peek_drive_statuses', () => {
 
     expect(rows[0]).toMatchObject({ has_backup: false, is_up_to_date: false });
     expect(fetch_delta).not.toHaveBeenCalled();
+  });
+});
+
+describe('peek of a drive whose saved link cannot be resumed (issue #1224)', () => {
+  const DELTA = 'https://graph.example/drives/drive-1/root/delta';
+  const CURRENT = `${DELTA}?$select=id,package,shared&token=1`;
+  const PRE_SHARING = `${DELTA}?$select=id,package&token=1`;
+  const PRE_PACKAGE = `${DELTA}?token=1`;
+
+  const peek_after = async (
+    link: string,
+    delta: Partial<DriveStatusDelta>,
+  ): Promise<DriveStatus | undefined> => {
+    const fetch_delta = vi.fn().mockResolvedValue({ items: [], reset_detected: false, ...delta });
+    const delta_link_by_drive = { [DRIVE.drive_id]: link };
+    return (await peek_drive_statuses(input({ delta_link_by_drive, fetch_delta })))[0];
+  };
+
+  it.each([
+    ['Graph rejected the link', CURRENT, { reset_detected: true }, true],
+    ['the link predates the package facet', PRE_PACKAGE, { reset_detected: true }, false],
+    ['the link predates sharing capture', PRE_SHARING, { full_enumeration: true }, false],
+  ])('is not up to date when %s and the drive is empty', async (_why, link, delta, expired) => {
+    expect(await peek_after(link, delta)).toMatchObject({
+      has_backup: true,
+      pending_changes: 0,
+      full_read_pending: true,
+      checkpoint_expired: expired,
+      is_up_to_date: false,
+    });
+  });
+
+  it('counts the files the drive holds now', async () => {
+    const items = [delta_item('root', 'folder'), delta_item('a', 'file'), delta_item('b', 'file')];
+
+    expect(await peek_after(CURRENT, { items, reset_detected: true })).toMatchObject({
+      pending_changes: 2,
+      checkpoint_expired: true,
+      is_up_to_date: false,
+    });
+  });
+
+  it('leaves a drive with a valid link and no changes up to date', async () => {
+    expect(await peek_after(CURRENT, {})).toMatchObject({
+      full_read_pending: false,
+      checkpoint_expired: false,
+      is_up_to_date: true,
+    });
   });
 });

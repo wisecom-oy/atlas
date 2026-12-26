@@ -1,7 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
 import { stream_sha256_from_storage } from '@wisecom/atlas-core/services/shared/object-streaming/stream-decrypt';
-import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
-import { is_gcm_auth_failure } from '@wisecom/atlas-core/utils/gcm-auth';
+import {
+  restart_broken_stream,
+  StoredObjectChecker,
+  type StoredObjectStatus,
+} from '@wisecom/atlas-core/services/verification/stored-object-checker';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import {
   begin_operation_progress,
@@ -9,9 +12,11 @@ import {
   finish_operation_progress,
 } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import type {
+  ChainReadReport,
   ReadableVersionIndexListing,
   TenantContext,
   TenantContextFactory,
+  VerificationFailure,
   VerificationOptions,
 } from '@wisecom/atlas-types';
 import { with_unreadable_keys } from '@wisecom/atlas-core/services/shared/stored-objects/unreadable-object-report';
@@ -25,11 +30,13 @@ import {
 } from '@/shared/snapshot-chain/manifest-chain';
 
 /** Both providers declare this shape; the shared flow builds it once. */
-export interface DriveVerificationResult {
+export interface DriveVerificationResult extends Pick<ChainReadReport, 'chain_unverified'> {
   readonly snapshot_id: string;
   readonly total_checked: number;
   readonly passed: number;
   readonly failed_file_ids: string[];
+  /** The files in `failed_file_ids` with the reason for each. */
+  readonly failures?: VerificationFailure[] | undefined;
   readonly index_issues: string[];
   readonly interrupted: boolean;
   /** Damaged manifests outside the chain and damaged version index objects, by key (issue #631). */
@@ -53,15 +60,16 @@ export interface DriveVerifyDeps<TManifest extends DriveChainManifest> {
 
 /** Running totals of one verification pass over a snapshot chain's entries. */
 interface ChainVerificationTally {
-  readonly failed_file_ids: string[];
+  readonly failures: VerificationFailure[];
   readonly index_issues: string[];
   total_checked: number;
   processed: number;
 }
 
-/** What a verification pass reads besides the entries: the tenant, the workload and the options. */
+/** What a verification pass reads besides the entries: the tenant, its checker, the workload and the options. */
 interface ChainVerificationScope {
   readonly ctx: TenantContext;
+  readonly checker: StoredObjectChecker;
   readonly workload: DriveWorkload;
   readonly options: VerificationOptions;
 }
@@ -85,16 +93,16 @@ export async function verify_drive_snapshot<TManifest extends DriveChainManifest
     // The chain, not the single manifest: a snapshot inherits every file that last changed in an
     // earlier run, and verifying only the target would report those as checked when they were
     // never looked at (issue #173).
-    const { manifest, entries, unreadable_keys } = await load_drive_chain_entries(
-      deps.manifests,
-      ctx,
-      owner_id,
-      snapshot_id,
-    );
+    const chain = await load_drive_chain_entries(deps.manifests, ctx, owner_id, snapshot_id);
+    const { manifest, entries, unreadable_keys } = chain;
     // One read of the owning segment's merged version index instead of one lookup per entry: the
     // index is a handful of per-run objects since issue #161.
     const index_listing = await deps.list_indexes(ctx, manifest);
-    const tally = await verify_chain_entries({ ctx, workload, options }, entries, index_listing);
+    const tally = await verify_chain_entries(
+      { ctx, checker: new StoredObjectChecker(ctx), workload, options },
+      entries,
+      index_listing,
+    );
     const interrupted = finish_operation_progress(
       options,
       'verify',
@@ -103,10 +111,11 @@ export async function verify_drive_snapshot<TManifest extends DriveChainManifest
       entries.length,
       tally.processed < entries.length,
     );
-    return with_unreadable_keys(build_verification_result(snapshot_id, tally, interrupted), [
-      ...unreadable_keys,
-      ...index_listing.unreadable_keys,
-    ]);
+    const result = {
+      ...build_verification_result(snapshot_id, tally, interrupted),
+      ...chain.chain_report,
+    };
+    return with_unreadable_keys(result, [...unreadable_keys, ...index_listing.unreadable_keys]);
   } finally {
     ctx.destroy();
   }
@@ -119,6 +128,7 @@ function build_interrupted_before_start_result(snapshot_id: string): DriveVerifi
     total_checked: 0,
     passed: 0,
     failed_file_ids: [],
+    failures: [],
     index_issues: [],
     interrupted: true,
   };
@@ -133,8 +143,9 @@ function build_verification_result(
   return {
     snapshot_id,
     total_checked: tally.total_checked,
-    passed: tally.total_checked - tally.failed_file_ids.length,
-    failed_file_ids: tally.failed_file_ids,
+    passed: tally.total_checked - tally.failures.length,
+    failed_file_ids: tally.failures.map((failure) => failure.id),
+    failures: tally.failures,
     index_issues: tally.index_issues,
     interrupted,
   };
@@ -151,7 +162,7 @@ async function verify_chain_entries(
 ): Promise<ChainVerificationTally> {
   const { workload, options } = scope;
   const tally: ChainVerificationTally = {
-    failed_file_ids: [],
+    failures: [],
     index_issues: [],
     total_checked: 0,
     processed: 0,
@@ -204,15 +215,16 @@ function record_missing_index_version(
 
 /** Counts an entry that claims a blob as checked, and as failed when its blob fails the check. */
 async function check_entry_blob(
-  { ctx, options }: ChainVerificationScope,
+  { ctx, checker, options }: ChainVerificationScope,
   entry: DriveManifestEntry,
   tally: ChainVerificationTally,
 ): Promise<void> {
   if (!entry_claims_blob(entry)) return;
   tally.total_checked++;
-  if (await is_blob_failed(ctx, entry, options.fast === true)) {
-    tally.failed_file_ids.push(entry.file_id);
-  }
+  const status = await checker.check(entry.file_id, () =>
+    blob_status(ctx, entry, options.fast === true),
+  );
+  if (status !== 'intact') tally.failures.push({ id: entry.file_id, reason: status });
 }
 
 /**
@@ -232,41 +244,20 @@ function entry_claims_blob(entry: DriveManifestEntry): boolean {
 }
 
 /**
- * True when the entry records no checksum or its blob fails the check. Fast mode only asks storage
- * whether the blob exists; full mode reads, decrypts and hashes it. A missing checksum fails in
- * both modes because it is a manifest defect that needs no read to detect (issue #341).
+ * What the entry's blob turned out to be. Fast mode only asks storage whether it exists; full mode
+ * reads, decrypts and hashes it. A missing checksum counts as damage in both modes because it is a
+ * manifest defect that needs no read to detect (issue #341). A failed read throws, and the checker
+ * decides what it says about the blob.
  */
-async function is_blob_failed(
+async function blob_status(
   ctx: TenantContext,
-  entry: DriveManifestEntry,
+  { storage_key, checksum }: DriveManifestEntry,
   fast: boolean,
-): Promise<boolean> {
-  const storage_key = entry.storage_key;
-  const expected = entry.checksum;
-  if (!storage_key || !expected) return true;
-  if (fast) return !(await ctx.storage.exists(storage_key));
-  return is_blob_corrupt(ctx, storage_key, expected);
-}
-
-/**
- * True when the blob is absent, fails its AES-GCM tag, or mismatches its checksum. Any other
- * failure propagates: a 403 or a 503 says nothing about the backup, and counting it as damage
- * sent operators to investigate intact data (issue #439).
- */
-async function is_blob_corrupt(
-  ctx: TenantContext,
-  storage_key: string,
-  expected: string,
-): Promise<boolean> {
-  try {
-    const actual = await stream_sha256_from_storage(ctx, storage_key);
-    return is_checksum_mismatch(actual, expected);
-  } catch (err) {
-    // The stream mixes storage reads with decryption, so the error itself has to say which. An
-    // absent key surfaces here as `NoSuchKey` from the read, so no separate HEAD is needed.
-    if (is_absent_object_error(err) || is_gcm_auth_failure(err)) return true;
-    throw err;
-  }
+): Promise<StoredObjectStatus> {
+  if (!storage_key || !checksum) return 'damaged';
+  if (fast) return (await ctx.storage.exists(storage_key)) ? 'intact' : 'absent';
+  const actual = await restart_broken_stream(() => stream_sha256_from_storage(ctx, storage_key));
+  return is_checksum_mismatch(actual, checksum) ? 'damaged' : 'intact';
 }
 
 function is_checksum_mismatch(actual_checksum: string, expected_checksum: string): boolean {

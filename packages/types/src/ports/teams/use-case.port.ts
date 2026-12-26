@@ -7,7 +7,11 @@ import type {
 } from '@/domain/teams/manifest';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { TeamsSnapshotListing } from '@/ports/teams/index-repository.port';
-import type { NoSnapshotReason, ObjectLockRequest } from '@/ports/backup/use-case.port';
+import type {
+  NoSnapshotReason,
+  ObjectLockRequest,
+  RetentionExtensionReport,
+} from '@/ports/backup/use-case.port';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';
 import type {
   TeamsChannelPage,
@@ -40,8 +44,8 @@ export interface TeamsBackupSummary {
   readonly unreadable_keys?: string[] | undefined;
   /**
    * Channel shards that could not be read and that a `--full` run rewrote at the same key, because
-   * the rebuilt content was identical. The index already names them, so they need no new snapshot;
-   * present only when at least one was repaired (#708).
+   * the rebuilt content was identical, so older snapshots that name them read again; present only
+   * when at least one was repaired (#708).
    */
   readonly repaired_shard_keys?: string[] | undefined;
   /** Wall-clock time the run took, from the start of the team backup to its return. */
@@ -93,11 +97,14 @@ export interface TeamsBackupResult {
    * Absent when the run requested none, and when it was cancelled before it started (#987).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: TeamsBackupSummary;
 }
 
 export interface TeamsBackupOptions extends OperationControlOptions {
+  /** Ignore stored delta links, read every channel and write a snapshot even when nothing changed. */
   readonly force_full?: boolean | undefined;
   readonly team_display_name?: string | undefined;
   /** Back up only this channel. Other channels carry forward from the previous manifest. */
@@ -130,8 +137,16 @@ export interface TeamsVerificationResult {
   readonly snapshot_id: string;
   readonly total_checked: number;
   readonly passed: number;
-  /** Objects that exist but fail their checksum or cannot be decrypted. */
+  /**
+   * Objects that fail their checksum or cannot be decrypted, and those in
+   * `unreadable_storage_keys`.
+   */
   readonly failed_storage_keys: string[];
+  /**
+   * The keys in `failed_storage_keys` that storage kept refusing or failing while it still
+   * answered other reads. The stored copy may be intact. Atlas always sets it.
+   */
+  readonly unreadable_storage_keys?: string[] | undefined;
   /** Objects the snapshot references that are absent from storage. */
   readonly missing_storage_keys: string[];
   /**

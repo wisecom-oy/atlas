@@ -1,5 +1,10 @@
 import type { LatestReadableManifest, TenantContext } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import {
+  state_since_erasure,
+  type OwnerErasure,
+} from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
+import { describe_missing_links } from '@wisecom/atlas-core/services/shared/snapshot-manifests/snapshot-chain-link';
 import type { DriveStorageKeys } from '@/shared/storage-keys';
 
 /**
@@ -82,6 +87,43 @@ export async function resolve_saved_cursor_binding(
   return (await find_latest_snapshot()).manifest?.snapshot_id ?? null;
 }
 
+/** What an erasure of the owner left for a run or a status peek to start from. */
+export interface DriveStateSinceErasure<M> {
+  /** The newest readable manifest, with none when the erasure covered it. */
+  readonly head: LatestReadableManifest<M>;
+  /** Why the stored cursor and version index must not be resumed; undefined when they may be. */
+  readonly erased_reason: string | undefined;
+}
+
+/**
+ * Drops a head an erasure covered, and says why the cursor goes with it. The older manifests, the
+ * version index and the blobs behind them are partly gone, so what is left records too little to
+ * resume from (issue #1154).
+ */
+export function drive_state_since_erasure<M extends { readonly snapshot_id: string }>(
+  erasure: OwnerErasure,
+  head: LatestReadableManifest<M>,
+  cursor: SnapshotBoundCursor | undefined,
+): DriveStateSinceErasure<M> {
+  const since = state_since_erasure(erasure, head, cursor);
+  const cursor_dropped = cursor !== undefined && since.cursor === undefined;
+  const erased = since.starts_over || cursor_dropped;
+  return {
+    head: since.latest,
+    erased_reason: erased
+      ? 'they date from before a deletion that did not remove every snapshot'
+      : undefined,
+  };
+}
+
+/**
+ * Says why a cursor must not be resumed on a chain with a missing snapshot: only a full read finds
+ * what that snapshot recorded (issue #1217). Undefined when none is missing.
+ */
+export function explain_chain_gap(missing: readonly string[] | undefined): string | undefined {
+  return missing?.length ? describe_missing_links(missing) : undefined;
+}
+
 /** The warning a backup reports when it reads in full because its cursor outlived its snapshot. */
 export function outlived_cursor_warning(reason: string, unit: 'drive' | 'library'): string {
   return (
@@ -105,6 +147,11 @@ export interface ResumableCursor<C> {
    * behind its watermarks survived, so the run seeds them from the version index again.
    */
   readonly watermark_cursor: C | undefined;
+  /**
+   * The owner was erased and its version index may be partly gone, so the run trusts no watermark
+   * and captures every file's older versions again (issue #1154).
+   */
+  readonly recapture_history: boolean;
   /** Why the run reads in full although the operator did not ask it to; undefined otherwise. */
   readonly outlived_warning: string | undefined;
 }
@@ -117,11 +164,16 @@ export interface FullReadRequest {
   readonly force_full: boolean;
   /** The run's folder scope differs from the one the cursor was advanced under. */
   readonly scope_changed?: boolean;
+  /** Why nothing from before an erasure is resumed; see `drive_state_since_erasure`. */
+  readonly erased_reason?: string | undefined;
+  /** Snapshots the newest ones build on that are gone, as `find_latest_readable` reports them. */
+  readonly missing_snapshot_ids?: readonly string[] | undefined;
 }
 
 /**
  * Decides whether a backup run resumes the stored cursor or reads every drive in full, and logs
- * the warning when the reason is a cursor that outlived its snapshot (issue #725).
+ * the warning when the reason is a cursor that outlived its snapshot (issue #725) or a missing
+ * snapshot that newer ones build on (issue #1217).
  */
 export async function select_resumable_cursor<C extends SnapshotBoundCursor>(
   ctx: TenantContext,
@@ -130,7 +182,10 @@ export async function select_resumable_cursor<C extends SnapshotBoundCursor>(
   stored_cursor: C | undefined,
   request: FullReadRequest,
 ): Promise<ResumableCursor<C>> {
-  const outlived = await explain_outlived_cursor(ctx, keys, owner_id, stored_cursor);
+  const outlived =
+    request.erased_reason ??
+    (await explain_outlived_cursor(ctx, keys, owner_id, stored_cursor)) ??
+    explain_chain_gap(request.missing_snapshot_ids);
   const outlived_warning =
     outlived === undefined || request.force_full
       ? undefined
@@ -141,6 +196,7 @@ export async function select_resumable_cursor<C extends SnapshotBoundCursor>(
   return {
     previous_cursor: read_in_full ? undefined : stored_cursor,
     watermark_cursor: outlived === undefined ? stored_cursor : undefined,
+    recapture_history: request.erased_reason !== undefined,
     outlived_warning,
   };
 }

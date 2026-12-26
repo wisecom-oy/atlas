@@ -11,6 +11,7 @@ import type {
   UserLookupPurpose,
 } from '@wisecom/atlas-types';
 import {
+  DataKeyMissingError,
   NotFoundError,
   IDENTITY_REGISTRY_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
@@ -108,6 +109,8 @@ export class CachingIdentityResolver implements UserIdentityResolver {
     // Only a 404 says the user is absent. A 403, throttling or an outage says Graph could not
     // answer, and reporting that as not found would send the operator after a typo.
     if ((graph.error as Record<string, unknown> | null)?.statusCode !== 404) throw graph.error;
+    // The registry may well know the user, but its key is lost: that is what to fix, not a typo.
+    if (index.missing_key) throw index.missing_key;
     throw new NotFoundError(
       `Cannot resolve "${email}": user not found in Microsoft Graph and no cached identity exists. ` +
         'The user may have never been backed up.',
@@ -223,7 +226,7 @@ export class CachingIdentityResolver implements UserIdentityResolver {
     try {
       ctx = await this._ctx_factory.create_readonly(tenant_id);
     } catch (err) {
-      if (err instanceof NotFoundError) return undefined;
+      if (err instanceof NotFoundError && !(err instanceof DataKeyMissingError)) return undefined;
       throw err;
     }
     try {
@@ -251,9 +254,16 @@ export class CachingIdentityResolver implements UserIdentityResolver {
   }
 
   private async load_and_index(tenant_id: string): Promise<TenantIdentityIndex> {
-    const index = build_tenant_identity_index(await this.load_registry(tenant_id));
-    this._indexes.set(tenant_id, index);
-    return index;
+    try {
+      const index = build_tenant_identity_index(await this.load_registry(tenant_id));
+      this._indexes.set(tenant_id, index);
+      return index;
+    } catch (err) {
+      if (!(err instanceof DataKeyMissingError)) throw err;
+      // Not kept, so the registry is read again once the key is back. Graph can still answer, and
+      // erasing an owner needs no key, so the lookup goes on without the registry.
+      return { ...build_tenant_identity_index(undefined), missing_key: err };
+    }
   }
 }
 

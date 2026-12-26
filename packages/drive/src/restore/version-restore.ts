@@ -1,4 +1,5 @@
 import { run_with_owner_lease_when_writable } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
+import { throw_if_storage_read_failed } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
 import {
   begin_operation_progress,
@@ -29,9 +30,19 @@ import type {
   DriveFileVersionRecord,
   DriveWorkload,
 } from '@/drive-ports';
-import { select_versions_to_restore, type SelectedVersion } from '@/versioning/version-selection';
+import { select_versions_to_restore } from '@/versioning/version-selection';
 import { build_restored_file_name, split_parent_path } from '@/versioning/version-placement';
+import { keep_one_version_per_path } from '@/restore/one-write-per-path';
 import type { RestoreContentRead } from '@/restore/restore-content-read';
+import {
+  conflict_behavior_of,
+  describe_version_failure,
+  route_to_recorded_drives,
+  type RoutedVersion,
+  type VersionRouter,
+} from '@/restore/version-routing';
+import { stop_failed_restore } from '@/restore/storage-read-failure';
+import { format_bytes } from '@/shared/format-bytes';
 
 /** The upload surface of a drive connector; both provider connectors satisfy it structurally. */
 export interface DriveUploadConnector {
@@ -69,6 +80,8 @@ export interface DriveVersionRestoreDeps {
     parent_path: string,
     folder_ids: Map<string, string>,
   ) => Promise<string | undefined>;
+  /** Picks each version's drive. Left out, every version goes to the drive its row records. */
+  readonly route_versions?: VersionRouter | undefined;
 }
 
 /**
@@ -160,28 +173,36 @@ async function restore_versions_leased(
   const { workload } = deps;
   const indexes = readable_indexes_or_raise(await deps.list_indexes(ctx, owner_id));
   const selection = select_versions_to_restore(indexes, options);
+  // The version row records the drive it came from, so an owning segment with several drives needs
+  // no guess like "the first drive". A provider's router only moves versions off a drive that is
+  // gone.
+  const destinations = deps.route_versions
+    ? await deps.route_versions(ctx, { tenant_id, owner_id }, selection.selected, options)
+    : route_to_recorded_drives(selection.selected);
+  const routing = keep_one_version_per_path(destinations, indexes, options);
 
-  // The version row records the drive it came from, so a version restore needs no drive lookup
-  // and stays correct for an owning segment with several drives, where "the first drive" would
-  // be a guess. One memo for all of them: `ensure_folder_path` keys it by `drive_id:path`, so
-  // two drives holding the same path cannot collide in it (issue #316).
+  // One memo for all drives: `ensure_folder_path` keys it by `drive_id:path`, so two drives
+  // holding the same path cannot collide in it (issue #316).
   const folder_ids = new Map<string, string>();
   const run: VersionRestoreRun = { deps, ctx, tenant_id, owner_id, folder_ids, placement };
   const restored: DriveRestoredVersion[] = [];
-  const errors: string[] = [...selection.skipped];
-  let files_skipped = selection.skipped.length;
+  const errors: string[] = [...selection.skipped, ...routing.errors];
+  let files_skipped = selection.skipped.length + routing.files_skipped;
+  const total_files = selection.skipped.length + selection.selected.length;
 
   emit_operation_progress(options, {
     operation: 'restore',
     workload,
     phase: 'processing',
     processed: 0,
-    total: selection.selected.length,
+    total: routing.routed.length,
   });
 
-  for (const [index, candidate] of selection.selected.entries()) {
+  for (const [index, candidate] of routing.routed.entries()) {
     if (options.should_interrupt?.() === true || options.abort_signal?.aborted === true) break;
-    const outcome = await restore_one_version(run, candidate);
+    const outcome = await restore_one_version(run, candidate).catch((err: unknown) =>
+      stop_failed_restore(workload, restored.length, err),
+    );
     // Cut short by Ctrl+C: neither restored nor skipped, so the count reads as interrupted. A
     // version whose final chunk may have landed is still named (issue #892).
     if (outcome.cancelled === true) {
@@ -198,7 +219,7 @@ async function restore_versions_leased(
       workload,
       phase: 'processing',
       processed: index + 1,
-      total: selection.selected.length,
+      total: routing.routed.length,
       current: candidate.version.file_name,
     });
   }
@@ -208,10 +229,10 @@ async function restore_versions_leased(
     'restore',
     workload,
     restored.length + files_skipped,
-    selection.selected.length + selection.skipped.length,
+    total_files,
     // Against the same total reported above: `files_skipped` starts at the pre-skipped count,
-    // so comparing it with `selected.length` alone under-reports an early stop.
-    restored.length + files_skipped < selection.selected.length + selection.skipped.length,
+    // so comparing it with `routed.length` alone under-reports an early stop.
+    restored.length + files_skipped < total_files,
   );
 
   return {
@@ -242,14 +263,17 @@ function readable_indexes_or_raise(
   );
 }
 
-/** Fetches one stored version and uploads it, honouring the placement choice. */
+/**
+ * Fetches one stored version and uploads it, honouring the placement choice. Throws a failure of
+ * storage, which every later version would meet too.
+ */
 async function restore_one_version(
   run: VersionRestoreRun,
-  candidate: SelectedVersion,
+  candidate: RoutedVersion,
 ): Promise<{ restored?: DriveRestoredVersion; error?: string; cancelled?: true }> {
   const { deps, ctx, tenant_id, owner_id, folder_ids, placement } = run;
-  const { version, original_path } = candidate;
-  const drive: DriveRef = { tenant_id, owner_id, drive_id: version.drive_id };
+  const { version, original_path, drive_id } = candidate;
+  const drive: DriveRef = { tenant_id, owner_id, drive_id };
   try {
     const read = await deps.download_blob(ctx, version);
     if (read.kind === 'unrestorable') return { error: `${original_path}: ${read.reason}` };
@@ -262,10 +286,6 @@ async function restore_one_version(
     }
 
     const file_name = build_restored_file_name(version, placement);
-    // 'replace' on the original path becomes a new service version and leaves the old current one
-    // in history; 'fail' guarantees a sibling copy never silently overwrites something already
-    // there.
-    const conflict = placement === 'in-place' ? 'replace' : 'fail';
     // Issue #242: without this the service stamps the restore time, and the rolled-back file
     // looks like it was authored during the incident.
     const file_system_info = version.last_modified_at
@@ -274,7 +294,10 @@ async function restore_one_version(
     // The blob reader decides buffered or streamed by the recorded size, so the shape it returns
     // is also the upload to use: a stream is only produced for a file past the small-file limit.
     const target: DriveUploadTarget = { ...drive, parent_id, file_name };
-    const upload_options: DriveUploadOptions = { conflict_behavior: conflict, file_system_info };
+    const upload_options: DriveUploadOptions = {
+      conflict_behavior: conflict_behavior_of(candidate, placement),
+      file_system_info,
+    };
     if (Buffer.isBuffer(content)) {
       await deps.connector.upload_small_file(target, content, upload_options);
     } else {
@@ -282,8 +305,9 @@ async function restore_one_version(
     }
 
     const restored_to = parent_path === '/' ? `/${file_name}` : `${parent_path}/${file_name}`;
-    logger.info(
-      `Restored version ${version.version_id ?? '(current-state row)'} to ${restored_to}`,
+    logger.info(`Restored a file version (${format_bytes(version.size_bytes)})`);
+    logger.debug(
+      `Restored version ${version.version_id ?? '(current-state row)'} of ${candidate.file_id}`,
     );
     return {
       restored: {
@@ -299,7 +323,8 @@ async function restore_one_version(
     // its final chunk was sent and may have created the file, which is named either way (#892).
     const may_exist = err instanceof UploadCommitUnknownError;
     if (is_active_run_cancelled() && !may_exist) return { cancelled: true };
-    const msg = `${original_path}: ${err instanceof Error ? err.message : String(err)}`;
+    throw_if_storage_read_failed(err);
+    const msg = describe_version_failure(candidate, err);
     logger.warn(`Skipped ${msg}`);
     return is_active_run_cancelled() ? { error: msg, cancelled: true } : { error: msg };
   }

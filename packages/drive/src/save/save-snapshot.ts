@@ -8,22 +8,22 @@ import {
 } from '@wisecom/atlas-core/services/shared/run-lifecycle/operation-progress';
 import {
   add_file_to_archive,
-  ArchiveDestinationError,
   create_file_archive,
   finalize_file_archive,
 } from '@wisecom/atlas-core/services/shared/save-archive/file-save-zip-writer';
-import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/save-archive/archive-stream-entry';
 import {
   resolve_save_target,
   settle_empty_save_target,
   settle_failed_save_target,
 } from '@wisecom/atlas-core/services/shared/save-archive/save-archive-target';
+import { read_decrypted_content } from '@wisecom/atlas-core/services/shared/stored-objects/verified-content-read';
 import { mark_downloaded_from_internet } from '@wisecom/atlas-core/utils/zone-identifier';
-import type {
-  FileSaveOptions,
-  FileSaveResult,
-  TenantContext,
-  TenantContextFactory,
+import {
+  UnreadableContentError,
+  type FileSaveOptions,
+  type FileSaveResult,
+  type TenantContext,
+  type TenantContextFactory,
 } from '@wisecom/atlas-types';
 import type { DriveManifestEntry, DriveWorkload } from '@/drive-ports';
 import {
@@ -39,6 +39,7 @@ import {
 } from '@/shared/snapshot-chain/manifest-chain';
 import { should_stream_restore } from '@/restore/streaming-restore';
 import { save_streamed_entry } from '@/save/streamed-entry-save';
+import { format_bytes } from '@/shared/format-bytes';
 
 /** What a provider supplies to the shared save flow: its workload name and its manifest lookup. */
 export interface DriveSaveDeps<TManifest extends DriveChainManifest> {
@@ -81,6 +82,7 @@ export async function save_drive_snapshot<TManifest extends DriveChainManifest>(
         ctx,
         owner_id,
         options.snapshot_id,
+        options,
       );
       const selection = select_drive_entries(
         restorable_entries(chain.entries),
@@ -90,22 +92,25 @@ export async function save_drive_snapshot<TManifest extends DriveChainManifest>(
       if (selection.entries.length === 0) {
         const interrupted = finish_operation_progress(options, 'save', workload, 0, 0);
         await settle_empty_save_target(target, interrupted);
-        return with_unreadable_keys(
-          empty_save_result(options.snapshot_id, options.output_path ?? '', interrupted),
-          chain.unreadable_keys,
+        const empty = empty_save_result(
+          options.snapshot_id,
+          options.output_path ?? '',
+          interrupted,
         );
+        return with_unreadable_keys({ ...empty, ...chain.chain_report }, chain.unreadable_keys);
       }
 
+      const saved = await write_drive_snapshot_to_archive(
+        workload,
+        ctx,
+        target,
+        resolved_output_path,
+        selection.entries,
+        options,
+      );
       return with_unreadable_keys(
         with_unmatched_file_filters(
-          await write_drive_snapshot_to_archive(
-            workload,
-            ctx,
-            target,
-            resolved_output_path,
-            selection.entries,
-            options,
-          ),
+          { ...saved, ...chain.chain_report },
           selection.unmatched_filters,
         ),
         chain.unreadable_keys,
@@ -129,7 +134,7 @@ async function write_drive_snapshot_to_archive(
   options: FileSaveOptions,
 ): Promise<FileSaveResult> {
   const skip_integrity = options.skip_integrity_check ?? false;
-  const file_archive = create_file_archive(target);
+  const file_archive = create_file_archive(target, { file_mode: options.output_mode });
   const { archive, promise, publish, abort } = file_archive;
 
   try {
@@ -211,7 +216,10 @@ interface ArchiveEntryWriter {
   readonly integrity_failures: string[];
 }
 
-/** Saves sequential entries until cancellation, reporting partial counts. */
+/**
+ * Saves sequential entries until cancellation, reporting partial counts. A damaged object is
+ * recorded for its file; any other error propagates, and the caller publishes no archive.
+ */
 async function save_entries_to_archive(
   workload: DriveWorkload,
   writer: ArchiveEntryWriter,
@@ -242,22 +250,19 @@ async function save_entries_to_archive(
       );
       if (saved) {
         files_saved++;
-        logger.info(`Saved: ${entry.parent_path}/${entry.file_name}`);
+        log_saved_file(entry, files_saved + files_skipped, entries.length);
       } else {
         files_skipped++;
       }
     } catch (err) {
-      // A destination that is gone is not a bad file: every entry left would be downloaded,
-      // decrypted and dropped on the floor, so the run stops here and the caller reports the
-      // failure (issue #344). An entry abandoned half written leaves an archive that cannot be
-      // finished, so it stops the run the same way (issue #617).
-      if (err instanceof ArchiveDestinationError || err instanceof ArchiveEntryAbortedError) {
-        throw err;
-      }
-      // A read or decrypt that threw is a damaged file, not a deliberate skip. It counts in both
-      // places: `errors` so the run cannot exit clean, and `integrity_failures` so it is not
-      // confused with an entry that had nothing to save (issue #341).
-      errors.push(`${entry.file_name}: ${err instanceof Error ? err.message : String(err)}`);
+      // Only a damaged object is this file's own problem. Storage that stopped answering or refused
+      // the read (issue #1209), a destination that is gone (issue #344) and an entry abandoned half
+      // written (issue #617) would each fail every file left, so they end the run.
+      if (!(err instanceof UnreadableContentError)) throw err;
+      // A damaged file is not a deliberate skip. It counts in both places: `errors` so the run
+      // cannot exit clean, and `integrity_failures` so it is not confused with an entry that had
+      // nothing to save (issue #341).
+      errors.push(`${entry.file_name}: ${err.message}`);
       integrity_failures.push(entry.file_id);
       files_skipped++;
     }
@@ -272,6 +277,12 @@ async function save_entries_to_archive(
   }
 
   return { files_saved, files_skipped, errors };
+}
+
+/** Logs a saved file by position and size: a run log carries no names or paths (issue #1145). */
+function log_saved_file(entry: DriveManifestEntry, position: number, total: number): void {
+  logger.info(`Saved file ${position} of ${total} (${format_bytes(entry.size_bytes)})`);
+  logger.debug(`Saved file ${position} is ${entry.file_id}`);
 }
 
 /** Writes one entry into the archive, streaming the large ones, and returns whether it was saved. */
@@ -298,8 +309,7 @@ async function buffered_decrypt(
   skip_integrity: boolean,
   integrity_failures: string[],
 ): Promise<Buffer | undefined> {
-  const ciphertext = await ctx.storage.get(entry.storage_key!);
-  const content = ctx.decrypt(ciphertext, entry.storage_key!);
+  const content = await read_decrypted_content(ctx, entry.storage_key!);
   // A missing checksum is not a pass. The streaming path already refuses it, and an entry nobody
   // can verify is exactly the one a substituted blob hides behind, so it is an integrity failure
   // rather than a file written into the archive unchecked (issues #340, #341).

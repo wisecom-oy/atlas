@@ -105,13 +105,36 @@ export function camelize<T>(value: T): Camelize<T> {
   return convert(value, to_camel_key) as Camelize<T>;
 }
 
+/**
+ * Converts as {@link camelize} does, replacing the elements of every array in place, so that a
+ * listing of large manifests never exists in both forms (issue #1169). The caller gives `value` up:
+ * only the returned value may be used afterwards.
+ */
+export function camelize_in_place<T>(value: T): Camelize<T> {
+  return convert(value, to_camel_key, replace_items) as Camelize<T>;
+}
+
 /** Converts a public camelCase value to its internal snake_case form. */
 export function snakeize<T>(value: T): Snakeize<T> {
   return convert(value, to_snake_key) as Snakeize<T>;
 }
 
-function convert(value: unknown, rename: (key: string) => string): unknown {
-  if (Array.isArray(value)) return value.map((item) => convert(item, rename));
+type ConvertItems = (items: unknown[], convert_item: (item: unknown) => unknown) => unknown[];
+
+const copy_items: ConvertItems = (items, convert_item) => items.map(convert_item);
+
+const replace_items: ConvertItems = (items, convert_item) => {
+  for (let i = 0; i < items.length; i++) items[i] = convert_item(items[i]);
+  return items;
+};
+
+function convert(
+  value: unknown,
+  rename: (key: string) => string,
+  convert_items: ConvertItems = copy_items,
+): unknown {
+  const convert_item = (item: unknown): unknown => convert(item, rename, convert_items);
+  if (Array.isArray(value)) return convert_items(value, convert_item);
   if (!is_convertible_object(value)) return value;
 
   const out: Record<string, unknown> = {};
@@ -120,9 +143,9 @@ function convert(value: unknown, rename: (key: string) => string): unknown {
     if ((OPAQUE_VALUE_KEYS as readonly string[]).includes(key)) {
       out[renamed] = item;
     } else if ((PRESERVED_MAP_KEYS as readonly string[]).includes(key)) {
-      out[renamed] = convert_map_values(item, rename);
+      out[renamed] = convert_map_values(item, convert_item);
     } else {
-      out[renamed] = convert(item, rename);
+      out[renamed] = convert_item(item);
     }
   }
   return out;
@@ -151,9 +174,9 @@ function to_snake_key(key: string): string {
 }
 
 /** Converts the values of a map while leaving its keys exactly as stored. */
-function convert_map_values(value: unknown, rename: (key: string) => string): unknown {
+function convert_map_values(value: unknown, convert_item: (item: unknown) => unknown): unknown {
   if (!is_convertible_object(value)) return value;
   const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value)) out[key] = convert(item, rename);
+  for (const [key, item] of Object.entries(value)) out[key] = convert_item(item);
   return out;
 }

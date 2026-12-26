@@ -88,7 +88,10 @@ export interface Ports {
 export function make_ports(options: PortOptions = {}): Ports {
   const order: string[] = [];
   const leases = stub_owner_leases();
-  const tenant_ctx = { destroy: vi.fn() } as unknown as TenantContext;
+  const tenant_ctx = {
+    storage: { exists: async () => false },
+    destroy: vi.fn(),
+  } as unknown as TenantContext;
   const factory = { create: vi.fn(async () => tenant_ctx) } as unknown as TenantContextFactory;
   const connector = {
     get_team: vi.fn(async () => options.team ?? { id: TEAM_ID, displayName: 'Team' }),

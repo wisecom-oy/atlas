@@ -64,6 +64,14 @@ export function with_object_lock(command: Command, retention_description: string
     );
 }
 
+/** {@link with_object_lock} plus `--extend-retention`, for the commands that write a snapshot. */
+export function with_backup_object_lock(command: Command, retention_description: string): Command {
+  return with_object_lock(command, retention_description).option(
+    '--extend-retention',
+    'also extend the retention of stored objects the snapshot reuses; requires --retention-days',
+  );
+}
+
 /**
  * `--output`: an archive path, with no short flag on any command.
  *
@@ -71,7 +79,22 @@ export function with_object_lock(command: Command, retention_description: string
  * than mean two things. `-O` was the drive spelling and is rejected outright.
  */
 export function with_output(command: Command, description: string): Command {
-  return reject_retired_short(command.option('--output <path>', description), '-O', '--output');
+  command
+    .option('--output <path>', description)
+    .option(
+      '--output-mode <octal>',
+      'permissions of the output file, such as 640 (default: 600, owner only; not on Windows)',
+      parse_octal_mode,
+    );
+  return reject_retired_short(command, '-O', '--output');
+}
+
+/** Reads a `chmod`-style mode such as `640` or `0640`. */
+function parse_octal_mode(value: string): number {
+  if (!/^0?[0-7]{3}$/.test(value)) {
+    throw new InvalidArgumentError('Expected an octal file mode such as 600 or 640.');
+  }
+  return Number.parseInt(value, 8);
 }
 
 /** `-c, --conflict`: the drive restore file conflict policy, defaulting to a non-destructive rename. */
@@ -102,6 +125,17 @@ export function collect_repeated_value(value: string, previous: string[] = []): 
 /** `--file-filter`: restrict a drive operation to specific files, by ID or path. */
 export function with_file_filter(command: Command, verb: string): Command {
   return command.option('--file-filter <paths...>', `only ${verb} specific files (by ID or path)`);
+}
+
+/**
+ * `--allow-incomplete`: go on without older snapshots whose manifests are missing. Off by default,
+ * so a result with items left out is never taken for a complete one (issue #1217).
+ */
+export function with_allow_incomplete(command: Command, verb: string): Command {
+  return command.option(
+    '--allow-incomplete',
+    `${verb} what is left when older snapshots this one builds on are missing (exits 2)`,
+  );
 }
 
 /** `-f, --folder`: one folder name, the arity every Outlook command now shares. */

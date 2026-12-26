@@ -18,6 +18,7 @@ import type {
 import {
   team_document,
   channel_folder_name,
+  incomplete_channel_ids,
   type ExportedChannel,
 } from '@/services/save/archive-layout';
 import { export_channel } from '@/services/save/channel-export';
@@ -42,11 +43,12 @@ export interface ArchiveWriteRequest {
 
 /**
  * Writes the archive channel by channel, then `team.json`, and publishes it. A stopped run keeps
- * what was written: a path target is published as a partial archive, a stream target is aborted.
+ * what was written: a path target is published as a partial archive, a stream target is aborted. An
+ * error that ends the run, such as storage not answering, publishes nothing.
  */
 export async function write_save_archive(request: ArchiveWriteRequest): Promise<TeamsSaveResult> {
   const { options, target, output_path, channels, index } = request;
-  const file_archive = create_file_archive(target);
+  const file_archive = create_file_archive(target, { file_mode: options.output_mode });
   const { archive, promise, publish, abort } = file_archive;
   try {
     const tally = empty_export_tally();
@@ -87,6 +89,7 @@ export async function write_save_archive(request: ArchiveWriteRequest): Promise<
       images_inlined: tally.images_inlined,
       hosted_files: tally.hosted_files,
       hosted_missing: tally.hosted_missing,
+      incomplete_channel_ids: incomplete_channel_ids(saved),
       errors: tally.errors,
       output_path,
       total_bytes,
@@ -115,6 +118,7 @@ async function append_channels(
   tally: ExportTally,
 ): Promise<{ saved: ExportedChannel[]; processed: number }> {
   const { options, channels } = request;
+  const incomplete_ids = new Set(request.index.incomplete_channel_ids ?? []);
   const saved: ExportedChannel[] = [];
   const write: ArchiveEntrySink = (path, content) =>
     append_archive_entry(file_archive, path, content);
@@ -131,6 +135,7 @@ async function append_channels(
     const exported: ExportedChannel = {
       entry,
       folder: channel_folder_name(entry.channel_id, entry.display_name),
+      incomplete: incomplete_ids.has(entry.channel_id),
     };
     const exported_ok = await export_channel(
       request.ctx,

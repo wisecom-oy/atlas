@@ -7,7 +7,8 @@ export type TeamsCheckpointMode = 'delta' | 'full';
 /**
  * The phase a checkpointed read is in. `delta` pages the channel's delta feed, `list` pages
  * `/messages` (full reads only), `retry` re-applies ledger and hosted-recheck roots, and `done`
- * marks a finished read whose checkpoint has not been deleted yet.
+ * marks a finished read whose checkpoint has not been deleted yet. A resumed read follows its pending
+ * delta link once more before `retry`; its head then reads `delta` with `pending_delta_link` set.
  */
 export type TeamsCheckpointPhase = 'delta' | 'list' | 'retry' | 'done';
 

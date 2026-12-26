@@ -29,6 +29,7 @@ export type {
   OutlookMailboxSummary,
   OutlookSnapshotManifest,
   OutlookSdkSnapshotSummary,
+  OutlookSnapshotItem,
   OutlookReadMessageResult,
   OutlookDeletionResult,
   OutlookMailboxStats,

@@ -11,7 +11,12 @@
  * @see https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits
  */
 
-import type { RestoreConnector, AttachmentUpload, UploadSession } from '@wisecom/atlas-types';
+import type {
+  AttachmentBodyLink,
+  AttachmentUpload,
+  RestoreConnector,
+  UploadSession,
+} from '@wisecom/atlas-types';
 import type { MailboxRef, MailFolder, WellKnownMailFolder } from '@wisecom/atlas-types';
 import { run_with_graph_operation } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-request-context';
 
@@ -77,10 +82,11 @@ export class CostTrackingRestoreConnector implements RestoreConnector {
     message_id: string,
     file_name: string,
     file_size: number,
+    body_link?: AttachmentBodyLink,
   ): Promise<UploadSession> {
     return run_with_graph_operation(
       { pool: 'outlook', request_type: 'create_upload_session' },
-      () => this._inner.create_upload_session(mailbox, message_id, file_name, file_size),
+      () => this._inner.create_upload_session(mailbox, message_id, file_name, file_size, body_link),
     );
   }
 

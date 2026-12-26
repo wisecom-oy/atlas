@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createWriteStream } from 'node:fs';
-import { rename, rm } from 'node:fs/promises';
+import { chmod, rename, rm } from 'node:fs/promises';
+import { platform } from 'node:os';
 import type { Writable } from 'node:stream';
 import { ZipArchive, type Archiver } from 'archiver';
 import { logger } from '@/utils/logger';
@@ -31,6 +32,18 @@ export class ArchiveDestinationError extends Error {
  * path to move the bytes onto.
  */
 export type ArchiveTarget = string | Writable;
+
+/**
+ * Mode of an export file nobody asked to share. An archive is decrypted mail, files, and contacts,
+ * so other local accounts must not read it just because the umask allows them to (issue #1144).
+ */
+const OWNER_ONLY_FILE_MODE = 0o600;
+
+export interface FileArchiveOptions {
+  readonly compression_level?: number;
+  /** POSIX mode of the published file, whatever the umask. Owner-only (`0600`) when absent. */
+  readonly file_mode?: number | undefined;
+}
 
 export interface FileArchive {
   readonly archive: FileArchiveWriter;
@@ -71,17 +84,23 @@ export interface FileArchive {
  * the reason an operator ran a save is that they need the bytes (issue #307), and a save that
  * fails must not destroy a file that was already sitting at the path it was pointed at.
  *
+ * The temporary file is created owner-only and stays so until it is published, also when the caller
+ * asked for a wider mode, so a run that is killed never leaves a readable partial export. A file
+ * that already sits at the output path is replaced, so its mode is not carried over.
+ *
  * A stream target cannot stage: its consumer receives bytes as they are produced, which is the
  * point of streaming an export. `abort()` therefore destroys it instead.
  */
 export function create_file_archive(
   target: ArchiveTarget,
-  options: { readonly compression_level?: number } = {},
+  options: FileArchiveOptions = {},
 ): FileArchive {
   const staging_path =
     typeof target === 'string' ? `${target}.part-${randomBytes(6).toString('hex')}` : undefined;
   const output =
-    staging_path === undefined ? (target as Writable) : createWriteStream(staging_path);
+    staging_path === undefined
+      ? (target as Writable)
+      : createWriteStream(staging_path, { flags: 'wx', mode: OWNER_ONLY_FILE_MODE });
   const archive = new ZipArchive({ zlib: { level: options.compression_level ?? 6 } });
 
   const promise = new Promise<number>((resolve, reject) => {
@@ -123,10 +142,21 @@ export function create_file_archive(
     promise,
     drain: () => wait_for_drain(output),
     publish: async (): Promise<void> => {
-      if (staging_path !== undefined) await rename(staging_path, target as string);
+      if (staging_path === undefined) return;
+      await apply_requested_mode(staging_path, options.file_mode);
+      await rename(staging_path, target as string);
     },
     abort: () => abort_archive(archive, output, staging_path),
   };
+}
+
+/**
+ * Sets the mode the caller asked for. A mode given at creation would be masked by the umask, so it
+ * takes a `chmod`. Windows has no such bits, and `chmod` there only toggles the read-only flag.
+ */
+async function apply_requested_mode(path: string, file_mode: number | undefined): Promise<void> {
+  if (file_mode === undefined || platform() === 'win32') return;
+  await chmod(path, file_mode);
 }
 
 /**
@@ -160,6 +190,17 @@ async function wait_for_drain(output: Writable): Promise<void> {
   await promise;
 }
 
+/**
+ * Waits until a destroyed staged file is closed. A run can fail while the file is still being
+ * opened, and that open would create the file again after it was removed (issue #1209).
+ */
+async function wait_for_close(output: Writable): Promise<void> {
+  if (output.closed) return;
+  await new Promise<void>((resolve) => {
+    output.once('close', () => resolve());
+  });
+}
+
 async function abort_archive(
   archive: FileArchiveWriter,
   output: Writable,
@@ -172,6 +213,7 @@ async function abort_archive(
   }
   output.destroy();
   if (staging_path === undefined) return;
+  await wait_for_close(output);
   try {
     await rm(staging_path, { force: true });
   } catch (err) {

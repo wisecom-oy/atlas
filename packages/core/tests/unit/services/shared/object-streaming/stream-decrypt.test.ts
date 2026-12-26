@@ -5,6 +5,7 @@ import type { TenantContext } from '@wisecom/atlas-types';
 import {
   stream_decrypt_from_storage,
   stream_sha256_from_storage,
+  stream_verified_plaintext,
 } from '@/services/shared/object-streaming/stream-decrypt';
 
 const KEY = randomBytes(32);
@@ -124,5 +125,62 @@ describe('stream_sha256_from_storage', () => {
     await expect(
       stream_sha256_from_storage(make_ctx(stored, 64 * 1024), 'data/owner/tampered'),
     ).rejects.toThrow();
+  });
+});
+
+describe('stream_verified_plaintext with a read failure translator (issue #1225)', () => {
+  const translated = new Error('translated');
+  const translate = (): Error => translated;
+
+  /** Drains the stream, giving each chunk to `consume`. */
+  async function drain(
+    ctx: TenantContext,
+    checksum: string,
+    consume: () => void = (): void => undefined,
+  ): Promise<void> {
+    const chunks = stream_verified_plaintext(ctx, 'data/key', checksum, 'file.bin', translate);
+    for await (const chunk of chunks) {
+      expect(chunk.length).toBeGreaterThan(0);
+      consume();
+    }
+  }
+
+  it('translates a storage read that fails before and after the first byte', async () => {
+    const stored = encrypt(randomBytes(4096));
+    const refused = {
+      ...make_ctx(stored, 1024),
+      storage: { get_stream: async () => Promise.reject(new Error('refused')) },
+    } as unknown as TenantContext;
+    const broken = {
+      ...make_ctx(stored, 1024),
+      storage: {
+        get_stream: async () =>
+          Readable.from(
+            (function* serve(): Generator<Buffer> {
+              yield stored.subarray(0, 1024);
+              throw new Error('broken');
+            })(),
+          ),
+      },
+    } as unknown as TenantContext;
+
+    await expect(drain(refused, '')).rejects.toBe(translated);
+    await expect(drain(broken, '')).rejects.toBe(translated);
+  });
+
+  it('leaves decryption, checksum and consumer errors alone', async () => {
+    const plaintext = randomBytes(4096);
+    const stored = encrypt(plaintext);
+    const tampered = Buffer.from(stored);
+    tampered[tampered.length - 1] ^= 0xff;
+    const consumer_error = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+
+    await expect(drain(make_ctx(tampered, 1024), '')).rejects.toThrow(/unable to authenticate/);
+    await expect(drain(make_ctx(stored, 1024), '')).rejects.toThrow(/Checksum mismatch/);
+    await expect(
+      drain(make_ctx(stored, 1024), sha256(plaintext), () => {
+        throw consumer_error;
+      }),
+    ).rejects.toBe(consumer_error);
   });
 });

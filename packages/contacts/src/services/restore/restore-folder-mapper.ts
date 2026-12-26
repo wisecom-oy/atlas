@@ -7,6 +7,7 @@ import type {
 
 import { error_message } from '@/services/shared/error-message';
 import { is_full_snapshot_run_fatal } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-run-fatal';
+import { RestoreWriteRefusals } from '@wisecom/atlas-core/services/shared/restore-target/restore-write-refusals';
 
 /** Source-to-target folder mapping produced before any contact is written. */
 export interface FolderMapping {
@@ -61,6 +62,7 @@ export async function map_source_folders(
   );
   const target_by_source = new Map<string, string>();
   const errors: string[] = [];
+  const refusals = new RestoreWriteRefusals();
   let folders_created = 0;
 
   const ordered = [...source_folders].sort((a, b) => a.path.length - b.path.length);
@@ -80,10 +82,12 @@ export async function map_source_folders(
       path_ids.set(path_key(folder.path), created.id);
       target_by_source.set(folder.folder_id, created.id);
       folders_created += 1;
+      refusals.record_accepted_write();
     } catch (err) {
-      if (is_full_snapshot_run_fatal(err)) throw err;
+      const failure = refusals.attribute_container(err);
+      if (is_full_snapshot_run_fatal(failure)) throw failure;
       errors.push(
-        `Contacts folder ${folder.display_name} could not be created: ${error_message(err)}`,
+        `Contacts folder ${folder.display_name} could not be created: ${error_message(failure)}`,
       );
     }
   }

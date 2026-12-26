@@ -38,15 +38,34 @@ Atlas falls back to a full backup of a folder, drive, or library whenever its ch
 
 | Situation | What Atlas does |
 | --- | --- |
-| You pass `--full` | Ignores every saved checkpoint. Use it for a periodic audit, or when you suspect a checkpoint is damaged |
+| You pass `--full` | Ignores every saved checkpoint and writes a new snapshot, also when nothing changed. Use it for a periodic audit, or when you suspect a checkpoint is damaged |
+| The owner was deleted, but some snapshots are still there | Object Lock kept them, or the deletion was interrupted. Atlas builds on none of them and reads everything. See [After deleting an owner](#after-an-owner-delete) |
 | The checkpoint expired or was rejected | Microsoft Graph returns `syncStateNotFound`, `resyncRequired`, or `syncStateInvalid`. Atlas reads the folder in full and logs a warning |
 | The previous run stored nothing (stale-delta safeguard) | A saved Outlook checkpoint returns no items, but the previous manifest has no entries, so the earlier run was interrupted before it stored anything. Atlas discards the checkpoint and reads the folder in full |
 | The snapshot the checkpoint belongs to is gone | The snapshot was deleted or quarantined, or the whole backup of the owner was removed. Resuming would skip every change it held, so Atlas reads every folder, drive, or library in full |
+| An older snapshot that newer ones were built on is gone | A lifecycle rule, a delete outside Atlas, or `quarantine` removed it. Atlas warns and reads everything in full, and the new snapshot needs no older one. See [An older snapshot is missing](/troubleshooting#an-older-snapshot-is-missing) |
+| First OneDrive or SharePoint backup by a release that tracks folders | The checkpoint was saved without a [folder index](#renamed-and-moved-folders). Atlas lists each drive or library in full once and downloads only what changed |
 | First backup of a mailbox whose snapshots use mutable message IDs | Mixing ID formats breaks correlation, so this one run is full and records `id_format: immutable` in its manifest. It happens once per mailbox. See [Immutable message IDs](#immutable-message-ids) |
 
 Checkpoints expire after a period of inactivity, which breaks the incremental chain. When Outlook rejects a checkpoint after some of its pages were already stored, the full read skips those messages and keeps the removals they carried.
 
 A full read is scoped to the folder, drive, or library that triggered it. Checkpoints are kept per drive, so a site with several libraries, or a user with several drives, keeps working checkpoints for the rest. Files in the drive read in full are recorded again as `created`. Files elsewhere keep their history, and an edit there is still reported as `updated`.
+
+### Deleted libraries (SharePoint) {#deleted-libraries}
+
+Microsoft Graph reports no deletions for a library that is gone. A SharePoint backup therefore compares the site's library list with the libraries it has backed up, and records a deletion for each file of a library that no longer exists. Older snapshots keep the files, and [a restore can bring them back](/sharepoint-backup#restoring-a-deleted-library).
+
+A library missing from the list is not enough, because Microsoft Graph leaves some existing libraries out. Atlas reads each missing library by its own ID:
+
+| Answer                                    | What the backup does                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| `404 itemNotFound`                        | Records its files as deleted                                              |
+| The library exists                        | Records nothing and logs a warning, because its changes are not backed up |
+| Any other failure, such as `403` or `503` | Records nothing, reports an error, and exits `2`. The next run asks again |
+
+When the list itself fails, the backup fails and records nothing. When a deleted library returns under the same ID, for example from the recycle bin, the next backup reads it in full and records its files again.
+
+Atlas 7.6.1 and earlier did not record these deletions. The first backup after the upgrade also records them for libraries deleted before it. If you ran a `--full` backup between the deletion and the upgrade, run one more `--full` backup, because the earlier one dropped the library from the sync checkpoint.
 
 ### Deletions found by a full read (OneDrive and SharePoint) {#drive-full-read-deletions}
 
@@ -60,6 +79,26 @@ The comparison is only sound when the listing is complete. Microsoft Graph marks
 
 The same rule covers an interrupted run: a drive whose listing or processing did not finish records no deletions.
 
+### Files that return after a deletion (OneDrive and SharePoint) {#returned-files}
+
+A deleted file can come back with the same ID, for example from the recycle bin. The next backup that sees it records it again as `created`, whether or not its eTag changed, so a restore of the newest snapshot includes it. A deletion that Microsoft 365 reports more than once is recorded once.
+
+Atlas 7.6.1 and earlier could take a returned file with an unchanged eTag for an unchanged file, and left it recorded as deleted. This can still happen once for a deletion that one of those versions recorded. Run one `--full` backup if such a file is missing from the newest snapshot.
+
+### Renamed and moved folders (OneDrive and SharePoint) {#renamed-and-moved-folders}
+
+When a folder is renamed or moved, Microsoft Graph reports the folder and not the files below it. Atlas keeps the ID, name, and parent of every folder in the delta cursor, works out which backed-up files the change affects, and records each of them as `moved` in the next snapshot. The new entry points at the content already stored, so nothing is downloaded again.
+
+- A folder renamed several times between two runs is recorded once, under its last name. A new folder that takes the old name is kept apart, because folders are matched by ID.
+- A file edited in the same window is downloaded as usual and recorded at its new path. A deleted file stays deleted.
+- `atlas onedrive list-versions` and `atlas sharepoint list-versions` list a moved file's new location as a row with unchanged content.
+- When an earlier snapshot the run needs cannot be read, Atlas logs a warning, and the next run lists the drive in full and downloads the affected files again.
+- In a OneDrive backup with `--folder`, a folder that enters or leaves the scope is handled as described in [One folder instead of the whole drive](/onedrive-backup#folder-scope).
+
+A cursor saved by an earlier Atlas has no folder index, and its snapshots can already hold old paths. The first run after upgrading therefore lists each drive or library in full once and corrects those paths. Unchanged files are not downloaded again. The cost is the listing requests of a first backup, plus the permissions of shared items and the colours of folders, read 20 per request. If an earlier 7.x release writes the cursor in between, the next run by a newer one repeats the listing.
+
+The index adds about 120 bytes per folder to the cursor.
+
 ::: details How a checkpoint is matched to its snapshot
 **Outlook, Contacts, and Calendar** cursors record the snapshot that was newest when they were saved. When that snapshot is no longer the newest readable manifest, Atlas ignores the checkpoints and reads every folder in full.
 
@@ -72,9 +111,9 @@ Cursors written before 7.0 record no snapshot. They are trusted while any manife
 
 A full run, whether you asked for it with `--full` or Atlas fell back to one, costs what a first backup costs in Microsoft 365 requests and time. For Outlook, Microsoft Graph lists every message again at one delta page per 10 messages by default (`--page-size`), and Atlas fetches each message's MIME with one `/$value` request plus one reaction `$batch` per page. The content must be read before it can be hashed.
 
-Storage barely grows. Each unique message or file is stored once, so content already in the bucket costs one `HEAD` request and no upload. The run always writes a snapshot, and for Outlook that manifest lists every message of the selected folders, so it is as large as the first backup's.
+Storage barely grows. Each unique message or file is stored once, so content already in the bucket costs one `HEAD` request and no upload. A `--full` run that finishes without errors always writes a snapshot, unless the owner holds nothing to back up, and for Outlook that manifest lists every message of the selected folders, so it is as large as the first backup's.
 
-A full read records no deletions for Outlook, because Microsoft 365 reports what exists, not what was deleted. See [Deleted and moved messages](#deleted-and-moved-messages-outlook).
+For Outlook, a full read also shows which messages are gone. See [Deletions found by a full read (Outlook)](#outlook-full-read-deletions).
 
 ### After a snapshot delete
 
@@ -86,7 +125,17 @@ A full read records no deletions for Outlook, because Microsoft 365 reports what
 | Outlook | Resumes from the checkpoints in the remaining newest snapshot, so it reads only the changes since that snapshot, including those the deleted one held. Only the newest snapshot can be deleted, so those checkpoints are always the right base |
 | OneDrive, SharePoint | Reads every drive or library in full. Only the newest snapshot can be deleted, because newer ones are built on it. Every existing file gets an entry in the new snapshot, stored content is not uploaded again, and files the remaining snapshots list that are gone are recorded as deleted. See [`delete -s`](/reference/cli#drive-snapshot-delete) |
 
-`delete -m`, and `delete` without `-s` on OneDrive and SharePoint, remove the cursor with the rest of the owner's data, so the next backup is a full backup on every workload.
+### After deleting an owner {#after-an-owner-delete}
+
+`delete -m`, `delete --team`, and `delete` without `-s` on OneDrive and SharePoint remove the cursor with the rest of the owner's data, so the next backup is a full backup on every workload.
+
+That also holds when the deletion left snapshots behind, because [Object Lock](/operations/immutability) kept them or because the command was interrupted. Such a snapshot still lists items, but the older snapshots and part of the content behind it are gone, so a backup that resumed from it would skip every item only the deleted snapshots recorded.
+
+Atlas therefore writes an [erasure record](/operations/storage-layout#erasure-records) before it deletes the first object. The record names the snapshots that existed at that moment. A later backup treats them as if they did not exist: it resumes no checkpoint, carries over no entry, captures the version history of OneDrive and SharePoint files again, and writes a snapshot that restores every item the owner holds. The run after that is incremental again.
+
+::: warning Owners deleted with Atlas 7.6.1 or earlier
+Those deletions wrote no erasure record. If one reported retained objects or was interrupted, and backups of the owner continued, run one `backup --full` for that owner.
+:::
 
 ## Deleted and moved messages (Outlook)
 
@@ -97,23 +146,34 @@ atlas outlook restore -s <snapshot-id> -T user@example.com
 
 An Outlook snapshot holds only the messages its run stored. `restore -s`, `save -s`, and `verify -s` therefore read the snapshot together with every older snapshot of the mailbox.
 
-Microsoft 365 also reports messages deleted from, or moved out of, each folder. Atlas records them in the manifest as `removed_object_ids`, and a removal hides that message in every older snapshot of the chain. A message deleted before a snapshot is therefore not restored, saved, or verified from it. A run whose only change is a deletion still writes a snapshot, because the removal exists nowhere else once the checkpoint moves past it.
+Microsoft 365 also reports messages deleted from, or moved out of, each folder. Atlas records them in the manifest as `removed_object_ids`, with the folder that reported each one in `removed_object_runs`. A removal hides the message in every older snapshot of the chain, as long as the newest copy is in that folder. A message deleted before a snapshot is therefore not restored, saved, or verified from it. A run whose only change is a deletion still writes a snapshot, because the removal exists nowhere else once the checkpoint moves past it.
 
 A moved message keeps its ID, because Atlas uses [immutable message IDs](#immutable-message-ids). Microsoft 365 reports the move as a removal from the old folder and a new message in the new one. A manifest's own entries win over its own removals, so the message stays restorable at its new location.
 
+The two halves of a move can land in different snapshots. When a run does not finish every folder, it stores the message in the new folder and [withholds the removal](#when-removals-are-recorded), and the next complete run records the removal alone. That removal names the old folder, so it does not hide the copy in the new one.
+
+::: details Snapshots written by 7.6.1 and earlier
+Those manifests name no folder for their removals. Atlas works it out from the folder checkpoints that each manifest holds: a removal belongs to a folder the message had left and that was read on in that run. A message that an interrupted run stored in its new folder is therefore listed, restored, saved, and verified again, with no new backup needed.
+
+When the checkpoints do not prove which folder reported the removal, the message stays hidden, so a deleted message is not brought back. A `--folder` or `--exclude-junk` run in between can cause that. If a message you expect is missing, restore from an earlier snapshot.
+
+The message counts in `atlas outlook list` and `stats` are stored, so they are corrected by the first backup, prune, or `delete -s` that rewrites them. That run reads each older manifest of the mailbox once.
+:::
+
 ### Messages listed more than once
 
-Microsoft 365 can report the same message more than once while Atlas reads a folder's changes, on one page or across pages. Atlas keeps the last report for each message ID, in the order Microsoft Graph sent them, and downloads and records each message once per run. A repeat costs no second MIME download, manifest entry, or stored count, so the run's figures match a read without repeats.
+Microsoft 365 can report the same message more than once while Atlas reads a folder's changes, on one page or across pages. Atlas keeps the last report for each message ID, in the order Microsoft Graph sent them, and records each message once per run. An identical repeat costs no second MIME download, manifest entry, or stored count, so the run's figures match a read without repeats.
 
 | Reports for one message in one read | Result |
 | --- | --- |
-| Listed twice or more | Stored once, from the first listing |
+| Listed twice or more, unchanged | Downloaded and stored once |
+| Listed again after it changed, such as a new flag | Downloaded again when the first copy was on an earlier page. The entry holds the copy with the later `lastModifiedDateTime`, or the last one listed when the times are equal or missing |
 | Removed, then listed again | Stored, and no removal recorded |
 | Listed, then removed | No entry in the snapshot, and the removal recorded. A copy stored before the removal arrived is not referenced by the snapshot |
 
 When Microsoft Graph rejects an expired checkpoint partway through, the same rules span both reads: a message stored before the rejection is not downloaded again by the full read.
 
-Calendar and Contacts keep the last report for each event or contact ID in the same way. A mail folder, calendar, contact folder, or Teams channel that Microsoft Graph lists twice is read once per run, so its items are not stored twice either. See [Unit listings that end early](/operations/reliability#unit-listings).
+Calendar and Contacts keep the last report for each event or contact ID, and OneDrive and SharePoint the last report for each file or folder ID, so a file renamed or restored while its drive is listed is recorded in its final state. A mail folder, calendar, contact folder, or Teams channel that Microsoft Graph lists twice is read once per run, so its items are not stored twice either. See [Unit listings that end early](/operations/reliability#unit-listings).
 
 ### When removals are recorded
 
@@ -135,6 +195,20 @@ A message moved into Junk Email during a run that records no removals therefore 
 A folder that fails on every run holds back the checkpoints of every folder with pending removals until it succeeds. Removals stay unrecorded until then, so fix a persistent folder error rather than leaving it.
 :::
 
+### Deletions found by a full read (Outlook) {#outlook-full-read-deletions}
+
+Microsoft 365 reports what exists in a full read, not what was deleted before it. Atlas compares the folders it read in full with the earlier snapshots. A message they hold in such a folder, and that the run listed in no folder, is recorded as removed. After a complete `--full` run, the newest snapshot holds exactly the messages in the mailbox. That includes messages of a folder that no longer exists, which an incremental run keeps.
+
+The comparison follows the same rule as other removals, because a missing message may have moved to a folder the run did not read:
+
+| Run | Result |
+| --- | --- |
+| Every selected folder finished, no `--folder`, no folder that can receive mail excluded | Compared, and missing messages recorded as removed |
+| Any other run | Nothing recorded. The cursor keeps the names of the folders it read in full, and the next complete run compares them |
+| `--full` without `--include-recoverable-items` | Messages stored from Recoverable Items are left alone |
+
+The comparison reads the mailbox's older manifests one at a time. An incremental run with no such folder reads none of them.
+
 ### Deletions that are never recorded
 
 These deleted messages still come back from the chain:
@@ -142,8 +216,10 @@ These deleted messages still come back from the chain:
 | Case | Why |
 | --- | --- |
 | A filtered or excluded run | `--folder` or `--exclude-junk`. Checkpoints advance, so the removals it saw are not reported again |
-| A full read | `--full`, an expired checkpoint, or the stale-delta safeguard reads the folder again. Microsoft 365 reports what exists, not what was deleted. Removals read before Microsoft Graph rejected an expired checkpoint are still recorded |
-| Snapshots written before Atlas recorded removals | The field is absent, so nothing is hidden |
+| A message stored by a run that did not finish its folder, and deleted before the next run | The folder's saved checkpoint is older than the message, so Microsoft 365 never reports it as removed |
+| Snapshots written before Atlas recorded removals, and full reads by 7.6.1 or earlier | Nothing was recorded, so nothing is hidden |
+
+One complete `--full` run removes all of them from the newest snapshot. Older snapshots stay as they were.
 
 ## Commit order for OneDrive and SharePoint
 
@@ -161,7 +237,13 @@ A run covering several drives or libraries commits all their checkpoints togethe
 
 ## File version capture (OneDrive and SharePoint)
 
-OneDrive and SharePoint backups keep earlier versions of each file as well as the current copy. For every file reported as changed whose content was not already stored, and for every file whose earlier version capture did not finish, Atlas lists its versions with `GET /drives/{drive-id}/items/{item-id}/versions` and stores each version it has not captured yet. The current version is skipped, because the snapshot entry already holds it.
+OneDrive and SharePoint backups keep earlier versions of each file as well as the current copy. Atlas lists a file's versions with `GET /drives/{drive-id}/items/{item-id}/versions` and stores each version it has not captured yet. The current version is skipped, because the snapshot entry already holds it. A run lists the versions of a file it processes in these cases:
+
+- The file's content was not already stored.
+- An earlier version capture of the file did not finish.
+- No run has read the file's versions at its current eTag, which changes with every edit. The content can be stored without this record when a process was killed between the two, because a killed run saves no cursor.
+
+Atlas records the eTag in the cursor once every version was read, also for a file that has no earlier versions. A repeated `--full` run therefore sends no version request for files that did not change.
 
 Atlas keeps a watermark per file in the cursor, so it knows which versions it already holds without downloading them. Versions are processed oldest first, and the watermark stops at the first version the run could not capture:
 
@@ -169,10 +251,16 @@ Atlas keeps a watermark per file in the cursor, so it knows which versions it al
 | --- | --- | --- |
 | Stored, or already stored as a deduplicated object | Advances past it | Skips it |
 | `404` or `410`, and the version has left the file's version list | Advances past it | Skips it. The library's version policy removed it and it can never be retrieved |
-| `404` or `410`, and the version is still listed | Stops before it, until the answer repeats on 3 runs in a row spanning at least 24 hours | Retries it and every newer version |
-| Any other error, such as `403` or `500` | Stops before it | Retries it and every newer version |
+| `404` or `410`, and the version is still listed | Stops before it, until the answer repeats on 3 runs in a row spanning at least 24 hours | Retries it and every newer version, whether or not the file changed |
+| Any other error, such as `403` or `500` | Stops before it | Retries it and every newer version, whether or not the file changed |
 
-A file with a failed version, or whose capture was cut short after its content was stored, is kept in the cursor's `pending_versions_by_file_id` map, with the `404` streak of each still-listed version. Content that is already stored does not mean the change was fully processed, so the next run that sees a pending file lists its versions again even when the content deduplicates. A file leaves the map when a capture finishes with no failed version, or when it is deleted.
+A failed version is a run error, so the run exits `2` until the version is captured or confirmed gone.
+
+A file with a failed version, or whose capture was cut short after its content was stored, is kept in the cursor's `pending_versions_by_file_id` map with its drive ID and the `404` streak of each still-listed version. Content that is already stored does not mean the change was fully processed, so a pending file has its versions listed again even when the content deduplicates.
+
+Delta never reports an unchanged file again. After each drive or library's delta pass, Atlas therefore reads every pending file that delta and the failed-item retries did not present, with `GET /drives/{drive-id}/items/{item-id}`, and captures the versions it still owes. A run with no pending file sends no extra request. A file outside the `--folder` scope of a OneDrive run stays pending.
+
+A file leaves the map when a capture finishes with no failed version, or when delta reports it deleted. A read by ID that answers `404` keeps the file pending and the run partial, and drops it only once the answer repeats on 3 runs in a row spanning at least 24 hours, as for the failed-items list. A record written before Atlas stored the drive ID is looked up in each drive or library the run scans until one of them returns the file.
 
 Nothing is dropped silently. A version with a missing or unparseable `lastModifiedDateTime` is never treated as captured: Atlas fetches it again when the file changes, and deduplication prevents a second stored copy.
 
@@ -203,6 +291,15 @@ A watermark stores one timestamp and the IDs at that timestamp, not the full his
 ### `--full`, and cursors without watermarks {#upgrades-and-full}
 
 `--full` does not reset watermarks. It reads every file again, but the version history Atlas already holds stays valid. To fetch the version history again on purpose, delete the version index and the cursor for that owner or site.
+
+A cursor written by 7.6.1 or earlier does not record the eTag each file's versions were read at. After an upgrade, each file costs one version listing the first time a run processes it with its content already stored:
+
+| Run after the upgrade | Extra requests |
+| --- | --- |
+| Incremental | At most one per file reported as renamed, moved, or changed. Other files are not asked about |
+| `--full`, or any other [full read](#when-atlas-performs-a-full-enumeration) | One per file, on the first such run only. For 100,000 files, 100,000 requests |
+
+Versions the watermark covers are not downloaded again. That first full read also captures the history of files whose content was stored by a run that was killed before it read their versions. Those files otherwise wait until they change, so run one `--full` backup if a OneDrive or SharePoint backup on 7.6.1 or earlier was killed.
 
 A cursor written before watermarks existed has no watermark map. The first run that reads it rebuilds the map from the version index, logs `Seeding version dedup watermarks`, and writes exact state to the cursor. A cursor with timestamp-only values upgrades each file when that file next changes, and versions that share the timestamp are captured once more during the conversion.
 
@@ -255,12 +352,12 @@ Folders of a mailbox are still read one after another. Each message being stored
 
 | Situation | What Atlas does |
 | --- | --- |
-| Exchange refuses the conversion for good with `500 ErrorMimeContentConversionFailed` | Sends the request once, without retries. Stores the JSON form, records the error code as `mime_unavailable` in the snapshot entry, reports it as an error of its folder, and exits `2`. This failure alone does not hold the folder's checkpoint back, so the next run does not ask for the MIME again unless the message changes or another failure in the folder withholds the checkpoint |
+| Exchange refuses the conversion for good with `500 ErrorMimeContentConversionFailed`, or answers `500 ErrorCorruptData` for a damaged message | Sends the request once, without retries. Stores the JSON form, records the error code as `mime_unavailable` in the snapshot entry, reports it as an error of its folder, and exits `2`. This failure alone does not hold the folder's checkpoint back, so the next run does not ask for the MIME again unless the message changes or another failure in the folder withholds the checkpoint |
 | The MIME request still fails after [retries](/operations/reliability#microsoft-graph-requests), for example a `503` | Stores the JSON form so the message is kept, reports it as an error of its folder, keeps the folder's previous checkpoint, and exits `2`. The next run fetches the folder's changes again, captures the MIME, and its entry replaces the JSON one |
 | The MIME request answers `400`, `401`, or `404` | Handled as the failed request above. These answers are not retried, and none of them proves that Microsoft 365 has no MIME for the message, so the next run asks again |
 | The message was deleted after its delta page was read, so the MIME request answers `404` | Handled as the failed request above, for one run only. The next run's changes report the message as removed rather than listing it, so its MIME is not requested again and the folder's checkpoint moves on |
-| The MIME request answers `403` with a missing-permission code (`accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`) | Fails the folder with an error naming the Microsoft Graph permissions to grant. The folder keeps its previous checkpoint. A missing permission would fail every message, so it is never stored as JSON one message at a time |
-| The MIME request answers `403` with any other code, or none | Handled as the failed request above, with the code Graph sent in the error. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses) |
+| The MIME request answers `403` with a missing-permission code (`accessDenied`, `ErrorAccessDenied`, or `Authorization_RequestDenied`), and the app cannot read the mailbox | Fails the folder with an error naming the Microsoft Graph permissions to grant. The folder keeps its previous checkpoint. A missing permission would fail every message, so it is never stored as JSON one message at a time |
+| The MIME request answers `403` with any other code, or none, or with a missing-permission code while the app can read the mailbox | Handled as the failed request above, with the code Graph sent in the error. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses) |
 | The MIME request answers `200` with an empty body on all 3 attempts | Handled as the failed request above. Zero bytes are never stored as MIME, so the empty answer cannot replace the message's content in the snapshot |
 | A JSON entry's attachments could not be fetched or stored | Handled the same way: the next run fetches the message and its attachments again |
 

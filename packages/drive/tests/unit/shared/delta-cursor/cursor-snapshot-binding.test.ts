@@ -162,18 +162,20 @@ describe('select_resumable_cursor', () => {
   }
   const select = (
     ctx: ReturnType<typeof bucket_with>,
-    request: { force_full?: boolean; scope_changed?: boolean } = {},
+    request: { force_full?: boolean; scope_changed?: boolean; erased_reason?: string } = {},
   ) =>
     select_resumable_cursor(ctx, KEYS, OWNER, cursor, {
       unit: 'drive',
       force_full: request.force_full === true,
       ...(request.scope_changed !== undefined ? { scope_changed: request.scope_changed } : {}),
+      erased_reason: request.erased_reason,
     });
 
   it('resumes everything from a cursor whose snapshot exists', async () => {
     expect(await select(bucket_with('snap-2'))).toEqual({
       previous_cursor: cursor,
       watermark_cursor: cursor,
+      recapture_history: false,
       outlived_warning: undefined,
     });
   });
@@ -195,6 +197,21 @@ describe('select_resumable_cursor', () => {
       expect(resume.watermark_cursor).toBe(cursor);
       expect(resume.outlived_warning).toBeUndefined();
     }
+  });
+
+  it('resumes nothing from before an erasure and captures the history again', async () => {
+    const erased_reason = 'they date from before a deletion';
+    const ctx = bucket_with('snap-2');
+
+    const resume = await select(ctx, { erased_reason });
+    expect(resume.previous_cursor).toBeUndefined();
+    expect(resume.watermark_cursor).toBeUndefined();
+    expect(resume.recapture_history).toBe(true);
+    expect(resume.outlived_warning).toContain(erased_reason);
+
+    const forced = await select(ctx, { erased_reason, force_full: true });
+    expect(forced.recapture_history).toBe(true);
+    expect(forced.outlived_warning).toBeUndefined();
   });
 
   it('drops the watermarks of an outlived cursor under --full too, without the warning', async () => {

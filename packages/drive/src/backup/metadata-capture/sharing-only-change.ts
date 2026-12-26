@@ -39,7 +39,8 @@ export async function plan_sharing_only_change(
   };
 }
 
-function is_reusable_content(
+/** Whether the entry is a live file's and references stored content a new entry may reuse. */
+export function is_reusable_content(
   entry: DriveManifestEntry | undefined,
 ): entry is DriveManifestEntry & { storage_key: string } {
   return (

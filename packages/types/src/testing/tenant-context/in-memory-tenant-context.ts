@@ -1,9 +1,17 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, type Hmac } from 'node:crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHmac,
+  randomBytes,
+  type DecipherGCM,
+  type Hmac,
+} from 'node:crypto';
 import { Readable } from 'node:stream';
 import type {
   ObjectStorage,
   ObjectStorageEtagResult,
   StorageObjectLockPolicy,
+  StorageObjectRetention,
   TenantContext,
 } from '@/index';
 
@@ -18,6 +26,8 @@ export interface InMemoryTenantContext {
   readonly set_raw: (key: string, data: Buffer) => void;
   /** Removes an object, to simulate a missing shard or index. */
   readonly remove: (key: string) => void;
+  /** The Object Lock retention the object carries, or undefined when it has none. */
+  readonly retention_of: (key: string) => StorageObjectRetention | undefined;
   /** Number of `destroy` calls on `ctx`. */
   readonly destroyed: () => number;
 }
@@ -27,11 +37,37 @@ interface StoredObject {
   readonly body: Buffer;
   readonly etag: string;
   readonly last_modified: Date;
+  readonly retention: StorageObjectRetention | undefined;
 }
 
 /** Stores the bytes under the key, stamped with the current time as S3 would. */
-function store(bucket: Bucket, key: string, data: Buffer): void {
-  bucket.data.set(key, { body: Buffer.from(data), etag: etag_of(data), last_modified: new Date() });
+function store(
+  bucket: Bucket,
+  key: string,
+  data: Buffer,
+  { mode, retain_until }: StorageObjectLockPolicy = {},
+): void {
+  bucket.data.set(key, {
+    body: Buffer.from(data),
+    etag: etag_of(data),
+    last_modified: new Date(),
+    retention: mode && retain_until ? { mode, retain_until: new Date(retain_until) } : undefined,
+  });
+}
+
+/** Changes a lock as S3 does without a governance bypass: one in force only gets longer. */
+function relock(bucket: Bucket, key: string, retention: StorageObjectRetention): void {
+  const stored = bucket.data.get(key);
+  if (!stored) throw no_such_key(key);
+  const current = stored.retention;
+  const in_force = current !== undefined && current.retain_until.getTime() > Date.now();
+  if (
+    in_force &&
+    (retention.mode !== current.mode || retention.retain_until < current.retain_until)
+  ) {
+    throw new Error(`Object is WORM protected and cannot be overwritten: ${key}`);
+  }
+  bucket.data.set(key, { ...stored, retention });
 }
 
 /** Stored-object key-value map with ETags, shared by every method of one harness. */
@@ -69,14 +105,14 @@ function build_storage(bucket: Bucket): ObjectStorage {
       key: string,
       data: Buffer,
       _metadata?: Record<string, string>,
-      _object_lock_policy?: StorageObjectLockPolicy,
+      object_lock_policy?: StorageObjectLockPolicy,
       if_match?: string,
       if_none_match?: boolean,
     ): Promise<void> {
       const current = bucket.data.get(key);
       if (if_none_match && current) throw precondition_failed(key);
       if (if_match !== undefined && current?.etag !== if_match) throw precondition_failed(key);
-      store(bucket, key, data);
+      store(bucket, key, data, object_lock_policy);
     },
     async get(key: string): Promise<Buffer> {
       return Buffer.from(read(key).body);
@@ -105,12 +141,27 @@ function build_storage(bucket: Bucket): ObjectStorage {
         .map(([key]) => key)
         .sort();
     },
-    async copy(source_key: string, dest_key: string): Promise<void> {
-      store(bucket, dest_key, read(source_key).body);
+    async copy(
+      source_key: string,
+      dest_key: string,
+      _metadata?: Record<string, string>,
+      object_lock_policy?: StorageObjectLockPolicy,
+    ): Promise<void> {
+      store(bucket, dest_key, read(source_key).body, object_lock_policy);
+    },
+    async read_retention(key: string): Promise<StorageObjectRetention | undefined> {
+      return read(key).retention;
+    },
+    async set_retention(key: string, retention: StorageObjectRetention): Promise<void> {
+      relock(bucket, key, retention);
     },
     /** An unversioned bucket lists no versions, so a version sweep falls back to the keys. */
     async list_versions(): Promise<[]> {
       return [];
+    },
+    /** Multipart uploads are not supported, so none is ever left incomplete. */
+    async abort_incomplete_uploads(): Promise<number> {
+      return 0;
     },
     /** Accepts every policy, as a lock-capable bucket would, so a run can attach retention. */
     async validate_object_lock_policy(): Promise<void> {},
@@ -137,12 +188,19 @@ export function in_memory_tenant_context(tenant_id = 'tenant-test'): InMemoryTen
     return Buffer.concat([iv, cipher.getAuthTag(), body]);
   };
 
-  const decrypt = (payload: Buffer, storage_key: string): Buffer => {
-    const decipher = createDecipheriv('aes-256-gcm', key, payload.subarray(0, 12), {
-      authTagLength: 16,
-    });
+  const create_decipher = (iv: Buffer, auth_tag: Buffer, storage_key: string): DecipherGCM => {
+    const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
     decipher.setAAD(Buffer.from(storage_key, 'utf-8'));
-    decipher.setAuthTag(payload.subarray(12, 28));
+    decipher.setAuthTag(auth_tag);
+    return decipher;
+  };
+
+  const decrypt = (payload: Buffer, storage_key: string): Buffer => {
+    const decipher = create_decipher(
+      payload.subarray(0, 12),
+      payload.subarray(12, 28),
+      storage_key,
+    );
     return Buffer.concat([decipher.update(payload.subarray(28)), decipher.final()]);
   };
 
@@ -154,9 +212,7 @@ export function in_memory_tenant_context(tenant_id = 'tenant-test'): InMemoryTen
     create_cipher: () => {
       throw new Error('in_memory_tenant_context: streaming cipher is not supported');
     },
-    create_decipher: () => {
-      throw new Error('in_memory_tenant_context: streaming decipher is not supported');
-    },
+    create_decipher,
     create_content_hmac: (): Hmac => createHmac('sha256', hmac_key),
     destroy: () => {
       destroyed++;
@@ -173,6 +229,8 @@ export function in_memory_tenant_context(tenant_id = 'tenant-test'): InMemoryTen
     remove: (key: string): void => {
       bucket.data.delete(key);
     },
+    retention_of: (key: string): StorageObjectRetention | undefined =>
+      bucket.data.get(key)?.retention,
     destroyed: () => destroyed,
   };
 }

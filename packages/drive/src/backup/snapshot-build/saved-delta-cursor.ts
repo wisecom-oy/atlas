@@ -1,6 +1,7 @@
 import type {
   DriveEntryKind,
   DriveFolderColor,
+  DriveFolderRecord,
   FailedItemLedger,
   PendingVersionCapture,
 } from '@wisecom/atlas-types';
@@ -9,9 +10,10 @@ import type { DriveOwnerSegment } from '@/backup/snapshot-build/owner-segment';
 import type { RunVersionCollector } from '@/versioning/run-version-collector';
 
 /**
- * The change-tracking maps a cursor carries from one run to the next. The two sharing maps are
- * optional here because SharePoint's tracking type declares them so; a provider that guarantees
- * them takes `Required<DriveCursorTracking>`, which leaves no way to pass either map as undefined.
+ * The change-tracking maps a cursor carries from one run to the next. The metadata and
+ * folder maps are optional here because SharePoint's tracking type declares them so; a provider
+ * that guarantees them takes `Required<DriveCursorTracking>`, which leaves no way to pass one as
+ * undefined.
  */
 export interface DriveCursorTracking {
   readonly previous_path_by_file_id: Record<string, string>;
@@ -20,12 +22,13 @@ export interface DriveCursorTracking {
   readonly previous_kind_by_file_id: Record<string, DriveEntryKind>;
   readonly permission_digest_by_item_id?: Record<string, string>;
   readonly folder_color_by_item_id?: Record<string, DriveFolderColor>;
+  readonly folder_by_item_id?: Record<string, DriveFolderRecord>;
 }
 
 /** What the run advanced that its cursor records: the delta links and the version bookkeeping. */
 export interface DriveCursorProgress {
   readonly delta_link_by_drive: Record<string, string>;
-  readonly versions: Pick<RunVersionCollector, 'watermarks' | 'pending'>;
+  readonly versions: Pick<RunVersionCollector, 'watermarks' | 'pending' | 'read_etags'>;
 }
 
 /**
@@ -43,6 +46,7 @@ export interface DriveSavedCursorBody {
   readonly delta_link_by_drive: Record<string, string>;
   readonly version_watermark_by_file_id: Record<string, DriveVersionWatermark | string>;
   readonly pending_versions_by_file_id: Record<string, PendingVersionCapture>;
+  readonly versions_read_etag_by_file_id?: Record<string, string>;
   readonly failed_items: FailedItemLedger;
   readonly updated_at: string;
   readonly snapshot_id: string | null;
@@ -68,6 +72,7 @@ export function build_drive_delta_cursor<TOwner extends object, TScope extends o
     ...tracking,
     version_watermark_by_file_id: versions.watermarks,
     pending_versions_by_file_id: versions.pending,
+    ...(versions.read_etags && { versions_read_etag_by_file_id: versions.read_etags }),
     failed_items,
     ...ownership.scope,
     updated_at: new Date().toISOString(),

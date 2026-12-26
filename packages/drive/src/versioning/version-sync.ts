@@ -14,6 +14,7 @@ import {
   VersionDownloadError,
   type StoredVersionContent,
 } from '@/versioning/version-content-store';
+import { read_version_list } from '@/versioning/version-list-read';
 import {
   by_version_age,
   is_version_already_captured,
@@ -30,6 +31,8 @@ export interface VersionSyncResult {
   versions_deduplicated: number;
   versions_unavailable: number;
   versions_failed: number;
+  /** Failures reported by name rather than only counted, such as an unreadable version list. */
+  named_failures?: readonly string[];
 }
 
 export interface VersionSyncOutcome extends VersionSyncResult {
@@ -76,6 +79,9 @@ function empty_outcome(): VersionSyncOutcome {
  * - failed for any other reason: the watermark stops there, so the next run retries that version
  *   and everything after it
  *
+ * A version list Graph does not return counts as one failed version, named in the outcome, so the
+ * file stays owed (issue #1161).
+ *
  * Captured rows are returned to the caller rather than written here: the whole run shares one
  * index object, persisted at finalize time.
  */
@@ -84,14 +90,17 @@ export async function sync_file_versions(
   item: DriveDeltaItem,
   history: VersionHistoryState,
 ): Promise<VersionSyncOutcome> {
-  const versions = await scope.connector.list_file_versions(item.drive_id, item.item_id);
+  const listed = await read_version_list(scope, item);
+  if ('failure' in listed) {
+    return { ...empty_outcome(), versions_failed: 1, named_failures: [listed.failure] };
+  }
+  const { versions } = listed;
   if (versions.length === 0) return empty_outcome();
 
   const outcome = await capture_new_versions(scope, item, versions, history);
   if (outcome.new_versions_stored > 0) {
-    logger.info(
-      `Stored ${outcome.new_versions_stored} historical version(s) for ${item.file_name}`,
-    );
+    logger.info(`Stored ${outcome.new_versions_stored} historical version(s) of a file`);
+    logger.debug(`Stored historical versions of item ${item.item_id}`);
   }
   return outcome;
 }

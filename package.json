@@ -9,6 +9,7 @@
     "test": "turbo run test",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage && node tools/test-coverage/package-summary.mjs",
+    "test:scale": "pnpm --filter @wisecom/atlas-sdk run test:scale",
     "lint": "turbo run lint && eslint --max-warnings 0 tools/",
     "release:version": "pnpm -r --filter './packages/*' exec npm version --no-git-tag-version",
     "link-cli": "pnpm --filter @wisecom/atlas-cli run build && pnpm --filter @wisecom/atlas-cli run link-cli",

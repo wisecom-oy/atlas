@@ -18,7 +18,7 @@ import {
 import { execute_teams_save, type TeamsSaveCommandOptions } from '@/commands/teams/save.handlers';
 import { execute_teams_read, type TeamsReadOptions } from '@/commands/teams/read.handlers';
 import {
-  with_object_lock,
+  with_backup_object_lock,
   with_output,
   with_overwrite_yes,
   with_required_snapshot,
@@ -95,7 +95,7 @@ function register_teams_backup(group: Command, get_container: ContainerFactory):
     .option('--channel <id>', 'back up only this channel; other channels carry forward')
     .option('--full', 'force full crawl ignoring saved delta state')
     .option('--concurrency <n>', 'channels backed up at once, 1 to 16 (default 4)');
-  with_object_lock(command, 'lock the backup data this run writes for N days');
+  with_backup_object_lock(command, 'lock the backup data this run writes for N days');
   with_tenant(command).action((options: TeamsBackupCommandOptions) =>
     execute_teams_backup(get_container(), options),
   );

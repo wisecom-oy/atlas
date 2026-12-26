@@ -25,9 +25,13 @@ function holds_process(): boolean {
 /** Starts an acquire and reports whether it has resolved. */
 function track(acquire: Promise<unknown>): { done: boolean } {
   const state = { done: false };
-  void acquire.then(() => {
-    state.done = true;
-  });
+  // A caller still parked when the teardown shuts the limiter down is rejected (issue #1136).
+  void acquire.then(
+    () => {
+      state.done = true;
+    },
+    () => undefined,
+  );
   return state;
 }
 

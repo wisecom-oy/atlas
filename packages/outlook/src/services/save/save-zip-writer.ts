@@ -27,11 +27,12 @@ export type ArchiveWriter = Archiver;
 /**
  * Creates a zip archive with maximum compression for the given target.
  *
- * For a path target, streams to a sibling temporary file and publishes it via rename (issue #307).
+ * For a path target, streams to a sibling temporary file and publishes it via rename (issue #307),
+ * with `file_mode` or owner-only when absent.
  * For a stream target, pipes directly to the caller's Writable without staging.
  */
-export function create_save_archive(target: ArchiveTarget): SaveArchive {
-  return create_file_archive(target, { compression_level: 9 });
+export function create_save_archive(target: ArchiveTarget, file_mode?: number): SaveArchive {
+  return create_file_archive(target, { compression_level: 9, file_mode });
 }
 
 /**

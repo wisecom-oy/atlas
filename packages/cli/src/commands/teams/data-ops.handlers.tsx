@@ -24,6 +24,7 @@ import {
   print_delete_result,
   render_delete_banner,
 } from '@/commands/shared/deletion-presenter';
+import { note_unreadable_objects } from '@/commands/shared/verification-failure-lines';
 import { resolve_tenant_id } from '@/commands/sharepoint/command.handlers';
 import type { TeamsTenantOptions } from '@/commands/teams/command.handlers';
 
@@ -71,19 +72,26 @@ export async function execute_teams_verify(
   await render_static_view(<Banner title={banner_title('teams', 'Verify')} />);
   const missing = result.missing_storage_keys.length;
   const failed = result.failed_storage_keys.length;
+  const unreadable_keys = new Set(result.unreadable_storage_keys);
   const unsupported = result.unsupported_storage_keys.length;
   if (missing === 0 && failed === 0 && unsupported === 0) {
     logger.success(`All ${result.total_checked} entries passed verification`);
     return;
   }
 
-  logger.error(`Failures: missing=${missing}, blobs=${failed}, unsupported=${unsupported}`);
+  logger.error(
+    `Failures: missing=${missing}, blobs=${failed - unreadable_keys.size}, unsupported=${unsupported}` +
+      (unreadable_keys.size > 0 ? `, unreadable=${unreadable_keys.size}` : ''),
+  );
   const failures = [
     ...result.missing_storage_keys.map((key) => `missing: ${key}`),
-    ...result.failed_storage_keys.map((key) => `blob mismatch: ${key}`),
+    ...result.failed_storage_keys.map((key) =>
+      unreadable_keys.has(key) ? `could not be read: ${key}` : `blob mismatch: ${key}`,
+    ),
     ...result.unsupported_storage_keys.map((key) => `unsupported format: ${key}`),
   ];
   await render_static_view(<ErrorList errors={failures} max={failures.length} />);
+  note_unreadable_objects(unreadable_keys.size);
   process.exitCode = 1;
 }
 

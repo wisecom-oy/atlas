@@ -14,6 +14,10 @@ export interface MailboxSyncTally {
   readonly entries: ManifestEntry[];
   /** The delta link of each folder that finished in full, by folder id. */
   readonly new_delta_links: Record<string, string>;
+  /** The synced folders, finished or not, whose read was to list everything they hold. */
+  readonly folders_read_in_full: Set<string>;
+  /** The synced folders whose read reached the end of the delta round. */
+  readonly folders_listed_to_end: Set<string>;
   readonly removed_ids: string[];
   /** How many removals each synced folder reported, by folder id. */
   readonly removal_counts: Record<string, number>;
@@ -32,6 +36,8 @@ export function create_mailbox_sync_tally(selector_errors: readonly string[]): M
   return {
     entries: [],
     new_delta_links: {},
+    folders_read_in_full: new Set(),
+    folders_listed_to_end: new Set(),
     removed_ids: [],
     removal_counts: {},
     processed: 0,
@@ -115,6 +121,8 @@ function record_synced_folder(
   if (outcome.delta_link && outcome.complete) {
     tally.new_delta_links[folder.folder_id] = outcome.delta_link;
   }
+  if (outcome.read_in_full) tally.folders_read_in_full.add(folder.folder_id);
+  if (outcome.listed_to_end) tally.folders_listed_to_end.add(folder.folder_id);
   tally.stored += outcome.stored;
   tally.deduplicated += outcome.deduplicated;
   tally.attachments_stored += outcome.attachments_stored;

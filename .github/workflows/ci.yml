@@ -94,6 +94,11 @@ jobs:
       - name: Test with coverage
         run: pnpm run test:coverage
 
+      # Lists, saves and restores chains of 500,000 entries in a heap of a fixed size, which needs
+      # a process of its own (issue #1169).
+      - name: Test large snapshot chains
+        run: pnpm run test:scale
+
       - name: Upload coverage artifact
         if: always()
         uses: actions/upload-artifact@v7

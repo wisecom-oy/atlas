@@ -1,13 +1,19 @@
+import type { ChainReadReport } from '@/ports/shared/chain-read.port';
 import type { DrivePermissionListing } from '@/ports/drive/permission-listing.port';
 import type {
   SharePointFileVersionRecord,
+  SharePointManifestEntry,
   SharePointSnapshotManifest,
 } from '@/domain/sharepoint/manifest';
 import type { SharePointSnapshotSummary } from '@/domain/shared/snapshot-summary';
 import type { ManifestObjectLockPolicy } from '@/domain/outlook/manifest';
-import type { NoSnapshotReason, ObjectLockRequest } from '@/ports/backup/use-case.port';
+import type {
+  NoSnapshotReason,
+  ObjectLockRequest,
+  RetentionExtensionReport,
+} from '@/ports/backup/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
-import type { VerificationOptions } from '@/ports/verification/use-case.port';
+import type { VerificationFailure, VerificationOptions } from '@/ports/verification/use-case.port';
 import type {
   DriveVersionRestoreOptions,
   DriveVersionRestoreResult,
@@ -49,6 +55,8 @@ export interface SharePointBackupResult {
    * Absent when the run requested none, and when it was cancelled before its scan started (#975).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: SharePointBackupSummary;
 }
@@ -98,11 +106,13 @@ export interface SharePointSiteTreeBackupUseCase {
   ): Promise<SharePointBackupResult[]>;
 }
 
-export interface SharePointVerificationResult {
+export interface SharePointVerificationResult extends Pick<ChainReadReport, 'chain_unverified'> {
   readonly snapshot_id: string;
   readonly total_checked: number;
   readonly passed: number;
   readonly failed_file_ids: string[];
+  /** The files in `failed_file_ids` with the reason for each. Atlas always sets it. */
+  readonly failures?: VerificationFailure[] | undefined;
   readonly interrupted: boolean;
   readonly index_issues: string[];
   /** Damaged manifests outside the snapshot's chain, and damaged version indexes, by key (issue #631). */
@@ -131,6 +141,19 @@ export interface SharePointCatalogUseCase {
     tenant_id: string,
     site_id: string,
   ): Promise<SharePointSnapshotSummary[]>;
+
+  /**
+   * Yields the live items a snapshot holds, `page_size` at a time: the newest entry of each file
+   * and folder, merged from the snapshot and every older one of the site.
+   *
+   * @throws NotFoundError when the site has no such snapshot.
+   */
+  list_sharepoint_snapshot_items(
+    tenant_id: string,
+    site_id: string,
+    snapshot_id: string,
+    page_size: number,
+  ): AsyncGenerator<SharePointManifestEntry[]>;
 
   /** Lists all version records for a specific file. */
   list_sharepoint_file_versions(

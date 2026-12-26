@@ -1,5 +1,7 @@
+import { find_missing_chain_links } from '@wisecom/atlas-core/services/shared/snapshot-manifests/snapshot-chain-check';
 import { assert_mailbox_exists } from '@/services/shared/mailbox-assertions';
 import type {
+  HeldOwnerLease,
   MailboxConnector,
   MailboxPurpose,
   OutlookSnapshotSummary,
@@ -40,15 +42,18 @@ export interface MailboxSyncPlan {
   readonly chain_rows: ReadableSnapshotSummaries<OutlookSnapshotSummary>;
   /** Damaged manifest keys the resume read and the chain listing reported, each once. */
   readonly unreadable_keys: string[];
+  /** Snapshots the newest ones build on that are gone; the run then reads in full (issue #1217). */
+  readonly missing_snapshot_ids: string[];
 }
 
 /**
  * Resolves a backup's starting state in the order the run has always read it: the mailbox, its
- * purpose, the selected folders, then the resume state and the snapshot chain.
+ * purpose, the selected folders, then the snapshot chain and the resume state.
  */
 export async function resolve_mailbox_sync_plan(
   sources: MailboxSyncSources,
   ctx: TenantContext,
+  lease: HeldOwnerLease,
   mailbox: BackupMailbox,
   options: SyncOptions,
 ): Promise<MailboxSyncPlan> {
@@ -74,14 +79,19 @@ export async function resolve_mailbox_sync_plan(
   );
   const sync_start = Date.now();
 
+  // Read even on a full run: the snapshot it writes still heads the whole chain (issue #711).
+  const chain_rows = await sources.manifests.list_snapshot_summaries(ctx, owner_id);
+  const missing_snapshot_ids = await find_missing_chain_links(chain_rows, (key) =>
+    sources.manifests.read_manifest_at(ctx, key),
+  );
   const resume = await resolve_resume_state(
     { manifests: sources.manifests, cursors: sources.cursors },
     ctx,
+    lease,
     owner_id,
     options.force_full === true,
+    missing_snapshot_ids,
   );
-  // Read even on a full run: the snapshot it writes still heads the whole chain (issue #711).
-  const chain_rows = await sources.manifests.list_snapshot_summaries(ctx, owner_id);
   const unreadable_keys = distinct_unreadable_keys(
     resume.unreadable_keys,
     chain_rows.unreadable_keys,
@@ -94,5 +104,6 @@ export async function resolve_mailbox_sync_plan(
     resume,
     chain_rows,
     unreadable_keys,
+    missing_snapshot_ids: resume.starts_over === true ? [] : missing_snapshot_ids,
   };
 }

@@ -42,8 +42,9 @@ export class NotFoundError extends AtlasError {
 }
 
 /**
- * Sets `partial_result`, the result of a backup an outage stopped (issue #869). Not enumerable, so
- * logging the error does not print a whole backup result, manifest entries included.
+ * Sets `partial_result`: the result of a backup an outage stopped (issue #869), or the rows a
+ * listing could read. Not enumerable, so logging the error does not print a whole backup result,
+ * manifest entries included.
  */
 function define_partial_result(error: Error, partial_result: unknown): void {
   if (partial_result === undefined) return;
@@ -235,8 +236,12 @@ export class UnreadableContentError extends AtlasError {
  */
 export class UnreadableObjectsError<T = unknown> extends UnreadableContentError {
   readonly unreadable_keys: readonly string[];
-  /** What the operation could read, for a listing that skipped the damaged objects. */
-  readonly partial_result: T | undefined;
+  /**
+   * What the operation could read, for a listing that skipped the damaged objects. Not enumerable,
+   * so logging the error does not print every row, a site's display name or a Teams thread included
+   * (issue #1146).
+   */
+  declare readonly partial_result: T | undefined;
 
   constructor(
     message: string,
@@ -245,7 +250,7 @@ export class UnreadableObjectsError<T = unknown> extends UnreadableContentError 
   ) {
     super(`${message}: ${unreadable_keys.join(', ')}`, options);
     this.unreadable_keys = unreadable_keys;
-    this.partial_result = options?.partial_result;
+    define_partial_result(this, options?.partial_result);
   }
 }
 
@@ -296,9 +301,12 @@ export class MissingGraphPermissionsError extends AuthError {
 /**
  * Why Graph refused one resource. `file_storage_container`: the site's web URL is under
  * `/contentstorage/`, a SharePoint Embedded container, which needs `FileStorageContainer.Selected`.
- * `access_refused`: any other refusal, including a container addressed only by its site ID.
+ * `locked_or_archived`: Graph answered `423` for a whole site or drive. An administrator locked or
+ * archived it, and has to unlock or reactivate it first. `access_refused`: any other refusal,
+ * including a container addressed only by its site ID.
  */
-export type GraphAccessRefusalReason = 'file_storage_container' | 'access_refused';
+export type GraphAccessRefusalReason =
+  'file_storage_container' | 'locked_or_archived' | 'access_refused';
 
 /** What a refused call addressed. Fields the call did not address are undefined. */
 export interface RefusedGraphResource {
@@ -309,9 +317,10 @@ export interface RefusedGraphResource {
 
 /**
  * Graph refused one resource with a 403 Atlas does not attribute to a missing grant: its code does
- * not name a missing permission, or, for SharePoint, the same app can read the tenant's root site
- * (issue #772). A SharePoint Embedded container site is the known case: Graph answers 403
- * `accessDenied` to an app holding `Sites.Read.All`.
+ * not name a missing permission, or the app holds the grant. For SharePoint the same app can then
+ * read the tenant's root site (issue #772); for a mailbox or OneDrive its token carries the
+ * permission (issue #1168). Known cases are a SharePoint Embedded container site and a mailbox an
+ * Exchange application access policy leaves out. Also a 423 for a whole site or drive.
  *
  * Retrying returns the same answer until something changes. A container (`reason`
  * `file_storage_container`) is unsupported; any other resource may need a per-site grant, such as
@@ -390,9 +399,11 @@ export class GraphUnavailableError extends AtlasError {
 /**
  * A Graph listing of a run's units (calendars, contact folders, mail folders, teams) ended with
  * fewer items than the `@odata.count` Graph reported for the collection, or carried no count at all
- * (issue #853). The listing cannot be shown complete, so a unit missing from it may still exist. The
+ * (issue #853), or left out a unit every owner has, such as the mailbox's default calendar (issue
+ * #1075). The listing cannot be shown complete, so a unit missing from it may still exist. The
  * run stops before it reads or writes anything: a unit left off the listing must never be recorded
- * as deleted, and every unit keeps its previous checkpoint.
+ * as deleted, and every unit keeps its previous checkpoint. A Calendar or Contacts restore meets it
+ * when the listing of a target container falls short, and creates nothing there (issue #1142).
  */
 export class ListingIncompleteError extends AtlasError {
   /** What was listed, e.g. `calendars`. */
@@ -401,29 +412,51 @@ export class ListingIncompleteError extends AtlasError {
   readonly listed_count: number;
   /** The collection size Graph reported, or undefined when no page carried `@odata.count`. */
   readonly reported_count: number | undefined;
+  /** The unit every owner has that the listing left out, or undefined when the count fell short. */
+  readonly missing: string | undefined;
 
-  constructor(listing: string, listed_count: number, reported_count: number | undefined) {
+  constructor(
+    listing: string,
+    listed_count: number,
+    reported_count: number | undefined,
+    missing?: string,
+  ) {
     super(
       'ATLAS_LISTING_INCOMPLETE',
-      reported_count === undefined
-        ? `Microsoft Graph listed ${listed_count} ${listing} without reporting how many exist, so the listing cannot be shown complete`
-        : `Microsoft Graph listed ${listed_count} of ${reported_count} ${listing}: the listing ended before its last page`,
+      listing_incomplete_message(listing, listed_count, reported_count, missing),
     );
     this.listing = listing;
     this.listed_count = listed_count;
     this.reported_count = reported_count;
+    this.missing = missing;
   }
+}
+
+/** The message for a listing that fell short of its count, carried none, or left out `missing`. */
+function listing_incomplete_message(
+  listing: string,
+  listed_count: number,
+  reported_count: number | undefined,
+  missing: string | undefined,
+): string {
+  if (missing !== undefined) {
+    return `Microsoft Graph listed ${listed_count} ${listing} without ${missing}, so the listing cannot be shown complete`;
+  }
+  return reported_count === undefined
+    ? `Microsoft Graph listed ${listed_count} ${listing} without reporting how many exist, so the listing cannot be shown complete`
+    : `Microsoft Graph listed ${listed_count} of ${reported_count} ${listing}: the listing ended before its last page`;
 }
 
 /**
  * The storage backend never answered: the connection did not open, the socket went idle past its
- * timeout, or the connection broke, on every attempt the S3 client made (issue #924).
+ * timeout, or the connection broke, on every attempt the S3 client made (issue #924). Also raised
+ * when that happens in the middle of a response body (issue #1236).
  *
  * The backend, not the request, is at fault, so a later run can succeed: the same transient
  * category as `GraphUnavailableError`. An HTTP answer, even a 5xx, is not this error.
  */
 export class StorageUnavailableError extends AtlasError {
-  /** Attempts the S3 client made before giving up, the first one included. */
+  /** Attempts made before giving up, the first one included. 1 for a streamed body, never retried. */
   readonly attempts: number;
 
   constructor(message: string, attempts: number, options?: { cause?: unknown }) {

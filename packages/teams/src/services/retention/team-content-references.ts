@@ -1,9 +1,12 @@
 import type { ReferencedKeySet } from '@wisecom/atlas-core/services/retention/referenced-key-set';
+import { unreadable_keys_of } from '@wisecom/atlas-core/services/retention/remaining-references';
 import type { ReferenceScanOutcome } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
 import {
   UnreadableContentError,
+  UnreadableObjectsError,
   UnsupportedFormatVersionError,
   type TeamsChannelCheckpointRepository,
+  type TeamsChannelShard,
   type TeamsChannelShardRepository,
   type TeamsSnapshotIndex,
   type TeamsThread,
@@ -27,7 +30,7 @@ export interface TeamReferenceSources {
  * its checkpoint, which no index names yet, and a resumed backup builds its shard from them.
  *
  * Any object whose references are unknown, because it is damaged or written by a newer format,
- * makes the scan report `unreadable`, and the sweep then deletes nothing.
+ * ends the scan as unreadable, and the sweep then deletes nothing.
  */
 export class TeamContentReferenceScan {
   private readonly _shard_keys = new Set<string>();
@@ -48,17 +51,27 @@ export class TeamContentReferenceScan {
       await this.add_checkpoint_blobs(references);
       return 'complete';
     } catch (err) {
-      if (err instanceof UnreadableContentError || err instanceof UnsupportedFormatVersionError) {
-        return 'unreadable';
-      }
-      throw err;
+      if (!holds_unknown_references(err)) throw err;
+      return { unreadable_keys: unreadable_keys_of(err) };
     }
   }
 
   private async add_shard_blobs(references: ReferencedKeySet): Promise<void> {
-    const { ctx, shards } = this._sources;
     for (const key of this._shard_keys) {
-      add_thread_blobs(Object.values((await shards.load(ctx, key)).threads), references);
+      add_thread_blobs(Object.values((await this.load_shard(key)).threads), references);
+    }
+  }
+
+  /** Loads one shard; a failure that leaves its references unknown names the shard's key. */
+  private async load_shard(key: string): Promise<TeamsChannelShard> {
+    const { ctx, shards } = this._sources;
+    try {
+      return await shards.load(ctx, key);
+    } catch (err) {
+      if (!holds_unknown_references(err)) throw err;
+      throw new UnreadableObjectsError('A Teams channel shard could not be read', [key], {
+        cause: err,
+      });
     }
   }
 
@@ -100,6 +113,11 @@ export class TeamContentReferenceScan {
     }
     return channels;
   }
+}
+
+/** Whether a read failed because the object is damaged, missing, or of a newer format. */
+function holds_unknown_references(err: unknown): boolean {
+  return err instanceof UnreadableContentError || err instanceof UnsupportedFormatVersionError;
 }
 
 /** Adds every blob of the threads; a `null` thread left the working set and holds none. */

@@ -41,12 +41,19 @@ function describe_entry(entry: ContactManifestEntry): string {
   return `Contact ${label}`;
 }
 
-/** The photo a restored contact left out, as one line; none for a skipped or complete contact. */
+/** What went wrong with a contact's photo, as one line; none for a contact that is complete. */
 function photo_error_lines(entry: ContactManifestEntry, outcome: EntryOutcome): string[] {
-  if (outcome.status !== 'restored' || outcome.photo_error === undefined) return [];
-  return [
-    `${describe_entry(entry)} restored without its photo: ${error_message(outcome.photo_error)}`,
-  ];
+  const { photo_error, unmarked_photo_error } = outcome;
+  if (photo_error !== undefined) {
+    const state =
+      outcome.status === 'restored'
+        ? 'restored without its photo'
+        : 'is already restored, but its photo is still missing';
+    return [`${describe_entry(entry)} ${state}: ${error_message(photo_error)}`];
+  }
+  if (unmarked_photo_error === undefined) return [];
+  const reason = error_message(unmarked_photo_error);
+  return [`${describe_entry(entry)} has its photo, but it was not marked as complete: ${reason}`];
 }
 
 /**
@@ -105,7 +112,7 @@ export function contacts_restore_target(
   manifests: ContactsManifestRepository,
 ): ContactsRestoreTarget {
   return {
-    names: { workload: 'contacts', items: 'contacts', container: 'folder' },
+    names: { workload: 'contacts', item: 'contact', items: 'contacts', container: 'folder' },
     selector: { id_of: (entry) => entry.contact_id, noun: 'contact' },
     find_manifest: (ctx, mailbox_id, snapshot_id) =>
       manifests.find_by_snapshot(ctx, mailbox_id, snapshot_id),

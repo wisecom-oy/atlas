@@ -79,10 +79,12 @@ Byte length is a floor, not an entropy guarantee. For production, use at least f
 There is no recovery path. Without the passphrase the DEK cannot be unwrapped, and every backup for that tenant is permanently unreadable. Changing `ATLAS_ENCRYPTION_PASSPHRASE` without re-wrapping the stored keys causes authentication failures on the next run. Change it with `atlas keys rewrap --new-passphrase`, which re-wraps every profile first (see [Rotation procedure](#rotation-procedure)). Store the passphrase in a password manager or a secrets vault, with a second copy kept offline.
 :::
 
-To check a passphrase without writing anything, use the SDK's `validate()` method. It checks S3 `HeadBucket` access on the tenant bucket, unwraps the existing `_meta/dek.enc` when one exists, and acquires a Graph token. A wrong passphrase fails with `WrongPassphraseError`. A tenant with no key yet passes that step. `validate()` does not confirm that writes are permitted or that Graph consent is in place.
+To check a passphrase without writing anything, use the SDK's `validate()` method. It checks S3 `HeadBucket` access on the tenant bucket, unwraps the existing `_meta/dek.enc` when one exists, and acquires a Graph token. A wrong passphrase fails with `WrongPassphraseError`. A tenant with no key yet passes that step, unless its bucket already holds backups, which fails with `DataKeyMissingError`. `validate()` does not confirm that writes are permitted or that Graph consent is in place.
 
 ::: details Derivation cost and memory
 Derivation runs on Node's libuv threadpool, so it does not block the host process's event loop. Each derivation uses roughly 64 MiB and takes about 90 to 110 ms. With Node's default pool of 4 threads, peak scrypt memory is about 256 MiB. Raising `UV_THREADPOOL_SIZE` raises that ceiling. The derived key is zeroed as soon as the wrap or unwrap completes.
+
+Opening a tenant copies the passphrase into a buffer that is zeroed when the tenant context is destroyed. When the open fails, for example on a wrong passphrase or a failed key write, that copy is zeroed before the error is returned, so an SDK host that retries a failing open does not accumulate copies. The configured passphrase string itself stays in memory for the life of the process, because JavaScript strings cannot be zeroed.
 :::
 
 ## Rewrapping the passphrase
@@ -95,7 +97,7 @@ atlas keys rewrap --new-passphrase
 
 The command rotates the wrapper, not the key. It defeats a leaked passphrase, because the old one no longer opens the current wrapper. It does not help against someone who already has the DEK or plaintext decrypted with it. For that, see [Rotating the data key](#rotating-the-data-key).
 
-Every profile is re-wrapped because the passphrase is a shared setting: every tenant's key is wrapped under it, each with its own salt. Re-wrapping one tenant and then changing the configured passphrase would leave every other tenant failing with `ATLAS_WRONG_PASSPHRASE` and still dependent on the old passphrase. So the command switches the configured passphrase only when every tenant is re-wrapped or has no key yet. A run that leaves any tenant behind exits `2`, changes no configuration, and names those tenants. Rerunning finishes the job: a tenant already under the new passphrase is detected by unwrapping and skipped. `--tenant` narrows a passphrase change to one tenant only together with `--allow-partial`.
+Every profile is re-wrapped because the passphrase is a shared setting: every tenant's key is wrapped under it, each with its own salt. Re-wrapping one tenant and then changing the configured passphrase would leave every other tenant failing with `ATLAS_WRONG_PASSPHRASE` and still dependent on the old passphrase. So the command switches the configured passphrase only when every tenant is re-wrapped or never had a key. A tenant that [lost its key](#lost-data-key) counts as left behind, because the recovered key still needs the old passphrase. A run that leaves any tenant behind exits `2`, changes no configuration, and names those tenants. Rerunning finishes the job: a tenant already under the new passphrase is detected by unwrapping and skipped. `--tenant` narrows a passphrase change to one tenant only together with `--allow-partial`.
 
 Atlas checks which passphrase opens the stored key before writing anything, then reads the new blob back and unwraps it with the new passphrase to confirm it.
 
@@ -116,7 +118,7 @@ A read-back request that fails is reported as a storage error, without a restore
 3. **Prove the new passphrase.** Run a backup or a restore of each tenant with the new configuration.
 4. **Remove the old wrappers.** Run `atlas keys purge-old-wrappers --old-passphrase`. See [Old wrapper versions](#old-wrapper-versions).
 5. **Cover copies Atlas does not manage.** A provider replica, an export of `_meta/dek.enc`, or a backup of the bucket each holds its own copy. See [Copies outside the bucket](#copies-outside-the-bucket).
-6. **Retire the old passphrase** from password managers and vaults only after the steps above, and after checking what else it protected.
+6. **Retire the old passphrase** from password managers and vaults only after the steps above, and after checking what else it protected. A wrapper you may still need to recover, on a replica or in a bucket that lost its key, opens only with the passphrase it was wrapped under.
 
 ### Old wrapper versions
 
@@ -135,7 +137,7 @@ What the purge deletes and keeps:
 | Opened by no supplied passphrase | Kept and reported |
 | Current version | Never deleted |
 
-The purge refuses a tenant unless the configured passphrase opens its current wrapper, so it cannot run before the configuration is switched. A backend whose version listing does not name exactly one current version gets nothing deleted. A bucket whose `_meta/dek.enc` has no current version, for example behind a delete marker, has nothing to compare against, so its old versions are reported as left and kept.
+The purge refuses a tenant unless the configured passphrase opens its current wrapper, so it cannot run before the configuration is switched. A backend whose version listing does not name exactly one current version gets nothing deleted. A bucket whose `_meta/dek.enc` has no current version, for example behind a delete marker, has nothing to compare against, so its old versions are reported as left and kept. One of them may be the only way to [recover the key](/troubleshooting#missing-data-key).
 
 Deleting the old versions removes the way back to the old passphrase. Run the purge only after a backup or restore succeeded with the new one.
 
@@ -176,6 +178,19 @@ Earlier snapshots stay in the old bucket under the old DEK. Restore them with th
 ::: warning Rotation protects new data only
 Data already written under the old key stays readable with that key for as long as the old bucket exists, including noncurrent versions and objects Object Lock retains. Atlas has no in-place re-key, because that would leave a bucket split between two keys while it was rewritten.
 :::
+
+## Lost data key
+
+Whoever can delete `_meta/dek.enc` can make every backup in the bucket unreadable without touching the backups. If Atlas answered that with a new key, the next backup would succeed and the loss would show only at a restore, after the old key version had expired.
+
+Atlas therefore creates a data key only in a bucket that holds nothing encrypted. When the key is absent, it asks for one object under each prefix that holds backup data, across all workloads, under `_quarantine/`, and for the identity registry. If it finds any, it looks for the key once more, in case another run just created it, then stops with `DataKeyMissingError` (`ATLAS_NOT_FOUND`, exit `7`) before it writes a lease, a record, or any data.
+
+- Unencrypted or rebuildable objects do not block a first backup: owner leases, erasure records, delta cursors, probe objects, unfinished uploads, and files Atlas did not write.
+- If storage refuses or fails one of those listings, the run fails. An unanswered listing never counts as an empty bucket.
+- `atlas keys rewrap` and `keys purge-old-wrappers` run the same check, and also look for older versions of `_meta/dek.enc`. A tenant that lost its key never counts as complete, so the passphrase its recovered key needs is not retired.
+- This detects a lost key. It does not prevent the loss: anyone who can delete objects can also delete the backups. Deny `s3:DeleteObject` and `s3:DeleteObjectVersion` on `_meta/dek.enc`, and lift that only for `delete --purge` or `keys purge-old-wrappers`. Keep a replica that holds the key.
+
+The recovery steps are in [Missing data key](/troubleshooting#missing-data-key).
 
 ## Content encryption
 
@@ -261,7 +276,7 @@ An entry with no recorded checksum is refused rather than restored unverified. A
 
 Two limits remain. Neither check stops replay of an older valid ciphertext for the same object, which Object Lock and versioning handle. A checksum recorded wrongly at backup time also goes undetected.
 
-An attacker with write access to the bucket can still make a manifest unreadable, and `quarantine` then removes its run from later points in time for OneDrive, SharePoint, and Outlook. That needs the same access as deleting the manifest outright, and the damage is reported by path on every run until an operator acts. Quarantine never deletes the bytes, and Object Lock keeps a retained version in place. Check bucket versioning for an intact earlier version before quarantining.
+An attacker with write access to the bucket can still make a manifest unreadable, and `quarantine` then removes its run from later points in time for OneDrive, SharePoint, and Outlook. That needs the same access as deleting the manifest outright, and the damage is reported by path on every run until an operator acts. A deleted manifest does not go unnoticed either: each Outlook, OneDrive, and SharePoint manifest records, inside its ciphertext, the snapshot it was built on. Restore, save, and verification of a snapshot whose older ones are missing are refused, and the next backup reads everything in full. See [Missing snapshots](/troubleshooting#an-older-snapshot-is-missing). Deleting the newest snapshots leaves nothing that names them, so only Object Lock and versioning protect those. Snapshots written by 7.6.1 or earlier record no link. Quarantine never deletes the bytes, and Object Lock keeps a retained version in place. Check bucket versioning for an intact earlier version before quarantining.
 
 ### Metadata is checked before and after it is stored
 
@@ -400,11 +415,11 @@ Read and write storage access are separate, so an operator who only browses neve
 | Read-only: `outlook list`, `outlook read`, `outlook status`, `outlook verify`, `onedrive list`, `onedrive status`, `contacts list`, `contacts read`, `contacts status`, `calendar list`, `calendar read`, `calendar status`, `sharepoint list`, `sharepoint status`, `teams list-snapshots`, `teams read`, `teams verify`, `teams status`, `stats`, `list-users` | `s3:GetObject`, `s3:ListBucket` | None |
 | Storage usage: `stats storage` | Read-only actions plus `s3:ListBucketVersions`, `s3:ListBucketMultipartUploads`, `s3:ListMultipartUploadParts` | None |
 | Restore and save: `restore`, `restore-version`, `save` | Read-only actions. The writes go to Microsoft 365 or a local file, not to the bucket | None |
-| Delete: `delete`, `keys rewrap` | Read-only actions plus `s3:PutObject`, `s3:DeleteObject`, `s3:DeleteObjectVersion` | None |
+| Delete: `delete`, `keys rewrap` | Read-only actions plus `s3:PutObject`, `s3:DeleteObject`, `s3:DeleteObjectVersion`. `keys rewrap` also needs `s3:ListBucketVersions` for a tenant without a key, to tell a lost key from none | None |
 | Old key wrappers: `keys purge-old-wrappers` | Delete actions plus `s3:ListBucketVersions`, `s3:GetObjectVersion` | None |
 | Provisioning: `backup`, `teams backup` | All of the above plus `s3:CreateBucket` and lifecycle or lock configuration | Yes |
 
-Only the provisioning row creates a bucket or a new data key, and only a derived `atlas-<tenant-id>` bucket: a [bucket override](#bucket-override) is never created. `keys rewrap` writes `_meta/dek.enc` only as a new wrapper of the existing data key, never a new key. Every other command fails with `No backups found for tenant <id>` (exit `7`) when the tenant has no bucket, or, for commands that decrypt, no data key. A mistyped tenant ID or profile therefore leaves nothing behind.
+Only the provisioning row creates a bucket or a new data key, and only a derived `atlas-<tenant-id>` bucket: a [bucket override](#bucket-override) is never created. `keys rewrap` writes `_meta/dek.enc` only as a new wrapper of the existing data key, never a new key. Every other command fails with `No backups found for tenant <id>` (exit `7`) when the tenant has no bucket, or, for commands that decrypt, no data key and no backups. A bucket with backups but no key has a [lost data key](#lost-data-key). A mistyped tenant ID or profile therefore leaves nothing behind.
 
 Give monitoring and audit principals the read-only row only. They never need `s3:CreateBucket`; a principal that holds it from Atlas versions before 2.1.0-beta can have it revoked.
 
@@ -431,8 +446,8 @@ The override must name a copy of the same tenant's bucket. Only the name changes
 | Two profiles of different tenants naming the same bucket | Refused with `ATLAS_CONFIG_INVALID` |
 | A top-level `bucket` shared by every profile | Refused at load. A bucket belongs to one tenant |
 
-::: warning A bucket with no data key is treated as new
-If the override names a bucket without `_meta/dek.enc`, the first backup writes this tenant's key there.
+::: warning An empty bucket is treated as new
+If the override names a bucket with neither `_meta/dek.enc` nor any backup, the first backup writes this tenant's key there. A bucket that holds backups but no key is refused. See [Lost data key](#lost-data-key).
 :::
 
 Verify and restore from a copy with read-only credentials scoped to that bucket. Read commands write nothing to it: when they look up an email Atlas has not recorded, the bucket refuses the identity registry write, and Atlas skips it and logs it at debug level. With write credentials the same lookup records the user. A restore may still try to write its owner lease and continues without it, as described under [S3 permissions by command class](#s3-permissions-by-command-class).
@@ -522,7 +537,7 @@ Channel messages hold personal data: what people wrote, who they addressed, and 
 - **Protected API.** Microsoft may require approval before the permission works. See [Microsoft Entra ID setup](/azure-ad-setup#teams-application-permissions).
 - **A compromised client secret.** The passphrase protects stored backups only. Anyone holding the client secret can call Microsoft Graph as the app and read live channel messages, replies, and member lists across the tenant. Rotate the secret on a schedule and limit who holds it.
 - **Deleted messages stay in older snapshots.** Atlas does not remove a message from snapshots taken before it was deleted in Teams, and later snapshots carry the deleted message forward. Its blobs stay until `atlas teams delete --team` removes the team's data, or `atlas delete --purge` removes the tenant's. Deleting one snapshot removes only its manifest.
-- **Reused blobs keep their first retention.** An unchanged thread or file is not uploaded again, so it keeps the Object Lock retention set when it was first written. A later run does not extend it.
+- **Reused blobs keep their first retention.** An unchanged thread or file is not uploaded again, so it keeps the Object Lock retention set when it was first written. A later run extends it only with `--extend-retention`, see [Extending the retention of reused content](/operations/immutability#extending-the-retention-of-reused-content).
 
 ## Reading stored items
 
@@ -532,6 +547,7 @@ The SDK reads `contacts.readContact`, `contacts.readContactPhoto`, `calendar.rea
 - **Other people's data.** Events carry organizers, attendees, and bodies, and channel messages are other people's correspondence. Log the item IDs a host serves, not the payloads.
 - **Integrity first.** Each item is decrypted and checked against its recorded SHA-256 before it is returned. A damaged item rejects with `UnreadableObjectsError` naming its key and never returns partial bytes.
 - **Terminal output.** `list -s` hides event subjects and calendar names unless you pass `-S`, and contact names and folder paths unless you pass `-N`, as `atlas outlook list -s` hides subjects. `atlas teams read` without `--channel` hides channel names unless you pass `-N`, in its `--json` output too. Calendar, folder, and channel names are chosen by users and can be as revealing as a subject. `read` prints the decrypted item, so anything that captures the terminal, such as a scheduler log or a redirected `--json`, holds personal data in clear text.
+- **Run logs.** Progress lines about saved, restored, and large files, and warnings about contact photos and mail attachments, give counts, sizes, and reasons, not names or item IDs. `DEBUG=1` adds the item IDs. A file, folder, or drive that failed is still named in its warning and in the closing error list, because you need the name to act on it, and other lines give the owner, drive, or site ID. Treat a scheduler log of a backup, save, or restore as personal data, and restrict who can read it.
 
 ## Exports leave the encryption boundary
 
@@ -540,6 +556,7 @@ The SDK reads `contacts.readContact`, `contacts.readContactPhoto`, `calendar.rea
 - **Who can export.** `save` needs read access to the bucket and the passphrase, nothing more. Read-only storage credentials are enough, and no Microsoft Graph permission is involved. Treat both as a grant to read every exported workload.
 - **What a Contacts or Calendar archive holds.** Every contact, with phone numbers, addresses, notes, and photos, or every event, with its body, location, organizer, and attendees. Organizers and attendees are other people, so an archive made for one person's data-subject request also carries personal data of third parties. Review it before you hand it over.
 - **Where it lands.** A file target is written under a random temporary name next to `--output` and renamed into place only when complete. On Windows the finished file is marked as downloaded from the internet, so opening an `.ics` or `.vcf` from it gets the usual warning. A stream target is never on local disk, which suits an SDK host that serves the archive directly to an authenticated user.
+- **Who can read the file.** On Linux and macOS the archive has mode `0600` from the first byte, whatever the umask, so other local accounts cannot read it. `--output-mode 640`, or `outputMode: 0o640` in the SDK, publishes it with another mode; the temporary file stays `0600` until then. Overwriting an existing file does not keep that file's mode. Up to 7.6.1 the umask decided, usually `0644` or `0664`, so archives from those versions may be readable by other accounts, and a job that shares its exports with a group must now pass the mode. On Windows the archive inherits the access control list of its directory, and Atlas does not change it.
 - **Lifetime.** Atlas does not track or delete exports. Retention, Object Lock, and `delete` act on the bucket only, so an archive outlives the backup it came from. Delete exports once they have served their purpose.
 
 ## Storage request events
@@ -568,6 +585,12 @@ Object Lock retention is enforced by the storage backend, and Atlas cannot short
 
 Every delete removes each object and its noncurrent versions, addressed by version ID. On a versioned bucket, a `DeleteObject` without a version ID only writes a delete marker: the object disappears from listings, but its plaintext stays reachable through `GetObject?versionId=`. Atlas sweeps delete markers too, but does not count them as erased data, because removing one uncovers versions instead of destroying them.
 
+### Backups after an incomplete erasure
+
+Deleting an owner first writes an [erasure record](/operations/storage-layout#erasure-records), plain JSON that names the owner's snapshot IDs. While a snapshot it names survives, through Object Lock or an interrupted command, no backup resumes from it, so a new snapshot never depends on content the erasure removed. The record reveals to a reader of the bucket that an erasure began and which snapshots it covered. It is removed, with all versions, by the deletion that leaves no manifest behind.
+
+A credential that can write to the bucket can forge or delete the record. A forged one costs a full read. A deleted one brings back the risk it guards against: the next backup can resume from a leftover snapshot and leave out the items only the erased snapshots recorded. Run `backup --full` for the owner if that may have happened.
+
 ### A tenant purge sweeps the bucket
 
 `atlas delete --purge` lists the whole bucket instead of a fixed list of prefixes, so a newly added workload cannot be missed and the purge never erases less than it reports. The encrypted DEK is deleted last, and only after the sweep reports nothing remaining. Deleting the key first would leave ciphertext that could neither be restored nor reported as erased.
@@ -592,7 +615,7 @@ What a prune does not erase:
 - **Content while references are unknown.** While the owner has a damaged or quarantined manifest or version index, or a Teams channel shard or read checkpoint it cannot read, the prune removes old snapshots but deletes no content, and says so.
 - **Legacy per-file version indexes** (`index/{owner}/files/`) and the versions they list.
 
-Content keys are per owner and each ciphertext is bound to its key, so a prune never deletes another owner's data and never needs to read another owner's manifests. A bucket lifecycle rule that expires objects by age is not a substitute: it deletes content that newer snapshots still reference through the chain and through deduplication.
+Content keys are per owner and each ciphertext is bound to its key, so a prune never deletes another owner's data and never needs to read another owner's manifests. A bucket lifecycle rule that expires objects by age is not a substitute: it deletes content that newer snapshots still reference through the chain and through deduplication, and Atlas refuses to restore a snapshot whose older manifests expired.
 
 ### Retained or failed
 
@@ -607,6 +630,8 @@ Atlas classifies uncertain cases as failures. An IAM gap reported as retained wo
 
 Every workload locks only the backup data a run with `--retention-days` writes, by sending `ObjectLockMode` and `ObjectLockRetainUntilDate` on each `PutObject`, `CopyObject`, and `CreateMultipartUpload`. Atlas never sets a bucket default retention: a default would lock every write in the bucket, including runs that did not ask for immutability, so the erasure exposure would exceed what any operator requested.
 
+A run with `--retention-days` alone never touches an object it did not write. The snapshot's manifest is then locked longer than the content it reuses, and once the lock of that content has expired, a credential with delete permission can remove it while the manifest stays. With `--extend-retention`, the run also sends `PutObjectRetention` for every reused object whose date is earlier than its own, so the whole snapshot is locked until the date on its manifest. It never sends the bypass header, never shortens a lock and never changes the mode of one in force. See [Extending the retention of reused content](/operations/immutability#extending-the-retention-of-reused-content).
+
 Within a run, content, manifests, Teams indexes and shards, and run version indexes are locked. Delta cursors, checkpoints, snapshot summary indexes, Outlook pointers, leases, and the staging upload for a large file are not. Each state repository opts out by name, and the opt-out applies to a plain `PutObject` only, so a write that forgets to choose stays locked. See [What Object Lock covers](/operations/immutability#what-object-lock-covers) for why a lock on state protects nothing.
 
 A bucket backed up by OneDrive or SharePoint with `--retention-days` on Atlas before 6.1.0 may still carry a bucket default retention, which keeps locking objects that should not be locked. `atlas storage-check` reports a default when it finds one. Remove it as described in [Removing a bucket default retention](/self-hosting/storage#removing-a-bucket-default-retention). Objects already stamped keep their retain-until date either way.
@@ -614,6 +639,7 @@ A bucket backed up by OneDrive or SharePoint with `--retention-days` on Atlas be
 Per-object stamping also bounds what a compromised S3 credential can do:
 
 - A credential with write access can add new locked objects, which cost storage until they expire, but cannot shorten a lock already written.
+- A credential that holds `s3:PutObjectRetention`, which `--extend-retention` needs, can also lengthen any lock, or set one in `COMPLIANCE` mode on data that has none. That blocks erasure and costs storage until the date passes, and it deletes nothing. Grant the permission only to credentials that run backups with the option.
 - A `GOVERNANCE` lock can be shortened only by a principal that holds both `s3:PutObjectRetention` and `s3:BypassGovernanceRetention` and sends the request with the bypass header. An audit of the bypass permission alone is incomplete.
 - A `COMPLIANCE` lock cannot be shortened by any principal, including the account owner.
 
@@ -655,7 +681,7 @@ On the JSON path, attachments are separate objects, and all three Graph types ar
 | `itemAttachment` | The item's bytes from `/$value`: MIME for a message, iCal for an invite, vCard for a contact |
 | `referenceAttachment` | The link as a one-line `text/uri-list`. Microsoft Graph returns `405` for a fetch, so there are no bytes |
 
-The content type comes from the bytes that arrive, not the attachment's name, so an invite mislabeled as mail does not open as broken mail. A reference attachment points at a file in OneDrive or SharePoint, which those workloads back up separately. Unrecognized attachment types are recorded with their metadata and a warning.
+The content type comes from the bytes that arrive, not the attachment's name, so an invite mislabeled as mail does not open as broken mail. A reference attachment points at a file in OneDrive or SharePoint, which those workloads back up separately. An unrecognized attachment type is recorded with its metadata and marked as missing content, and the backup reports it as an error. See [Attachments without a stored object](/reference/cli#attachments-without-a-stored-object).
 
 ::: warning Older JSON snapshots may lack attachment content
 Before MIME storage, Atlas kept only `fileAttachment` on the JSON path and discarded the other types silently, while still setting `has_attachments`. Snapshots from that period can claim attachments whose content was never captured. Treat them with suspicion.
@@ -675,7 +701,7 @@ Before MIME storage, Atlas kept only `fileAttachment` on the JSON path and disca
 | Reactions | Not in the MIME. Captured separately at backup and written back as the same MAPI properties |
 | Follow-up flag | Not in the MIME, which carries at most `X-Message-Flag`. Status (`flagged` or `complete`) with start, due and completed dates, recorded from the item's `flag` during incremental backup |
 | Pin | Not in the MIME. The renew times `SystemTime 0x0F02` and `0x0F01`, captured with the reactions and written back unchanged |
-| Attachments, inline or regular | The body parts. Inline means `Content-Disposition: inline`, or no disposition with a matching `Content-ID`. The calendar data of a meeting message is not an attachment, see [Meeting messages](#meeting-messages) |
+| Attachments, inline or regular | The body parts. Inline means `Content-Disposition: inline`, or no disposition with a matching `Content-ID`. The body keeps its `cid:` links and each part keeps its `Content-ID`, so inline images show where they did. The calendar data of a meeting message is not an attachment, see [Meeting messages](#meeting-messages) |
 | Meeting response class, time, and location | The `text/calendar` part of a reply. Requests and cancellations restore as ordinary messages, see [Meeting messages](#meeting-messages) |
 | Read state | Always set to read, so a restore does not leave thousands of unread items |
 
@@ -866,7 +892,7 @@ A restore skips events the target already holds (matching iCalUId, or an event A
 
 ## Contacts restore tags what it creates
 
-A contacts restore only creates contacts and folders. It never overwrites or deletes a contact. Each contact it creates carries a single-value extended property, `AtlasSourceContactId`, holding the Exchange id of the source contact, and a rerun skips any entry whose original or tagged copy is already in the target folder.
+A contacts restore only creates contacts and folders. It never overwrites or deletes a contact. Each contact it creates carries a single-value extended property, `AtlasSourceContactId`, holding the Exchange id of the source contact, and a rerun skips any entry whose original or tagged copy is already in the target folder. A second property, `AtlasContactPhotoState`, says whether the contact's photo was written. While it says `pending`, a rerun uploads the photo to that contact, unless it already has one, and changes nothing else on it.
 
 The tag holds an item id, not contact content, but anyone who can read the mailbox through Microsoft Graph or MAPI can see that a contact was restored and which source item it came from. That includes the target mailbox owner in a restore with `-T`. Removing or changing the tag only makes the next restore create that contact again.
 

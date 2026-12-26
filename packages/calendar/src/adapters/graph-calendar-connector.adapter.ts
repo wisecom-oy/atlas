@@ -1,5 +1,5 @@
 import type { Client } from '@microsoft/microsoft-graph-client';
-import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
+import { GRAPH_CLIENT_TOKEN, probe_graph_read } from '@wisecom/atlas-m365-graph';
 import type {
   CalendarConnector,
   CalendarEventDelta,
@@ -16,7 +16,12 @@ import {
   list_event_attachments,
   upload_event_attachment,
 } from '@/adapters/graph-calendar-attachments';
-import { create_calendar, list_calendars } from '@/adapters/graph-calendar-calendars';
+import {
+  create_calendar,
+  find_calendar,
+  list_calendars,
+} from '@/adapters/graph-calendar-calendars';
+import { mailbox_url } from '@/adapters/graph-calendar-requests';
 import { fetch_calendar_delta } from '@/adapters/graph-calendar-delta';
 import {
   create_event,
@@ -32,9 +37,22 @@ import {
 export class GraphCalendarConnector implements CalendarConnector {
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {}
 
+  /** Reads the default calendar's id, which needs the same permission as every event read. */
+  async probe_availability(mailbox: MailboxRef): Promise<void> {
+    await probe_graph_read(this._client, `${mailbox_url(mailbox.mailbox_id)}/calendar?$select=id`);
+  }
+
   /** Lists the mailbox's calendars, default calendar first. */
   async list_calendars(mailbox: MailboxRef): Promise<GraphCalendar[]> {
     return list_calendars(this._client, mailbox.mailbox_id);
+  }
+
+  /** Reads one calendar by id; undefined when Graph confirmed it gone with a 404 on every read. */
+  async find_calendar(
+    mailbox: MailboxRef,
+    calendar_id: string,
+  ): Promise<GraphCalendar | undefined> {
+    return find_calendar(this._client, mailbox.mailbox_id, calendar_id);
   }
 
   /** Reads one calendar's event changes since `delta_link`, or the full calendar when absent. */

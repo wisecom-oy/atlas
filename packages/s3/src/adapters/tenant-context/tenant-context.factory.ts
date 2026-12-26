@@ -12,6 +12,7 @@ import {
   create_dek_exclusively,
   load_stored_dek,
 } from '@/adapters/tenant-context/tenant-dek-bootstrap';
+import { find_data_without_key } from '@wisecom/atlas-core/services/keys/lost-key-evidence';
 import { run_with_owner_lease } from '@wisecom/atlas-core/services/lease/run-with-owner-lease';
 import {
   bucket_exists,
@@ -25,7 +26,12 @@ import {
 import { EnvelopeKeyService, ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
 import { is_absent_object_error } from '@wisecom/atlas-core/services/shared/error-classification/absent-object';
 import type { AtlasConfig } from '@wisecom/atlas-core';
-import { BUCKET_NAME_RESOLVER_TOKEN, NotFoundError, OWNER_LEASE_TOKEN } from '@wisecom/atlas-types';
+import {
+  BUCKET_NAME_RESOLVER_TOKEN,
+  DataKeyMissingError,
+  NotFoundError,
+  OWNER_LEASE_TOKEN,
+} from '@wisecom/atlas-types';
 import type {
   BucketNameResolver,
   OwnerLeasePort,
@@ -66,6 +72,8 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
   /**
    * Initializes a tenant context with bucket, DEK, and crypto bindings. A derived bucket is
    * created when missing; a configured one never is.
+   *
+   * @throws DataKeyMissingError when the bucket holds backups but no DEK. Nothing is written.
    */
   async create(tenant_id: string): Promise<TenantContext> {
     const resolved = this._bucket_names.resolve(tenant_id);
@@ -78,9 +86,14 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
     const storage = new S3ObjectStorage(this._s3, bucket, this._buckets, this._policy);
 
     const key_service = new EnvelopeKeyService(this._config.encryption_passphrase);
-    const dek = await this.load_or_create_dek(storage, key_service, tenant_id);
-
-    return build_context(tenant_id, storage, key_service, dek);
+    return open_context_or_destroy_key_service(key_service, async () =>
+      build_context(
+        tenant_id,
+        storage,
+        key_service,
+        await this.load_or_create_dek(storage, key_service, tenant_id),
+      ),
+    );
   }
 
   /**
@@ -89,34 +102,46 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
    * mistyped `-t`) cannot leave a lifecycle-configured bucket and wrapped key
    * material behind, and read-only credentials need no `s3:CreateBucket` or
    * `_meta/` write permission (issue #93).
+   *
+   * @throws DataKeyMissingError when the bucket holds backups but no DEK.
+   * @throws NotFoundError when it holds neither.
    */
   async create_readonly(tenant_id: string): Promise<TenantContext> {
     const bucket = this._bucket_names.resolve(tenant_id);
     const storage = new S3ObjectStorage(this._s3, bucket.name, this._buckets, this._policy);
     const key_service = new EnvelopeKeyService(this._config.encryption_passphrase);
+    return open_context_or_destroy_key_service(key_service, async () => {
+      const wrapped = await this.read_wrapped_dek(storage, bucket, tenant_id);
+      return build_context(
+        tenant_id,
+        storage,
+        key_service,
+        await key_service.unwrap_dek(wrapped, tenant_id),
+      );
+    });
+  }
 
-    let wrapped: Buffer;
+  /** Reads `_meta/dek.enc`, explaining a missing one instead of surfacing the storage error. */
+  private async read_wrapped_dek(
+    storage: S3ObjectStorage,
+    bucket: ResolvedBucket,
+    tenant_id: string,
+  ): Promise<Buffer> {
     try {
-      wrapped = await storage.get(DEK_META_KEY);
+      return await storage.get(DEK_META_KEY);
     } catch (err) {
-      key_service.destroy();
-      if (is_absent_object_error(err)) throw await this.describe_absent_key(bucket, tenant_id, err);
-      throw err;
+      if (!is_absent_object_error(err)) throw err;
+      throw await this.describe_absent_key(storage, bucket, tenant_id, err);
     }
-
-    return build_context(
-      tenant_id,
-      storage,
-      key_service,
-      await key_service.unwrap_dek(wrapped, tenant_id),
-    );
   }
 
   /**
    * Explains a missing `_meta/dek.enc`. For a configured bucket a missing bucket is a
-   * configuration error, not an empty tenant, so it costs one HeadBucket to tell them apart.
+   * configuration error, not an empty tenant, so it costs one HeadBucket to tell them apart. A
+   * bucket that holds backups lost its key, which is not the same as holding none (issue #1216).
    */
   private async describe_absent_key(
+    storage: S3ObjectStorage,
     bucket: ResolvedBucket,
     tenant_id: string,
     cause: unknown,
@@ -124,7 +149,14 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
     if (bucket.configured && !(await bucket_exists(this._s3, bucket.name))) {
       return missing_configured_bucket(bucket.name, tenant_id);
     }
-    return new NotFoundError(`No backups found for tenant ${tenant_id}`, { cause });
+    const found_key = await find_data_without_key(storage).catch((err: unknown) => {
+      // A bucket that does not exist holds nothing.
+      if (is_absent_object_error(err)) return undefined;
+      throw err;
+    });
+    return found_key === undefined
+      ? new NotFoundError(`No backups found for tenant ${tenant_id}`, { cause })
+      : new DataKeyMissingError(tenant_id, DEK_META_KEY, found_key, { cause });
   }
 
   /**
@@ -132,6 +164,9 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
    * writer-exclusion mode the creation also holds the tenant scope (issue #974): with no conditional
    * write at the backend, two processes creating the first key of one tenant would otherwise each
    * encrypt with their own, and the one overwritten could never be read again.
+   *
+   * A bucket that already holds backups lost its key, and gets no new one (issue #1216). That is
+   * settled before the tenant scope is taken, since taking it may write a lease.
    */
   private async load_or_create_dek(
     storage: S3ObjectStorage,
@@ -140,6 +175,10 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
   ): Promise<Buffer> {
     if (await storage.exists(DEK_META_KEY)) {
       return load_stored_dek(storage, key_service, tenant_id);
+    }
+    const found_key = await find_data_without_key(storage);
+    if (found_key !== undefined) {
+      throw new DataKeyMissingError(tenant_id, DEK_META_KEY, found_key);
     }
     if (!this._policy.emulates_conditions()) {
       return create_dek_exclusively(storage, key_service, tenant_id);
@@ -178,6 +217,24 @@ export class DefaultTenantContextFactory implements TenantContextFactory {
       throw new Error('An owner exclusion must be bound to create a data key in this mode');
     }
     return this._leases;
+  }
+}
+
+/**
+ * Runs the steps that turn a key service into a tenant context, and zeroes the service's
+ * passphrase copy when they fail, since no context will exist to destroy it later. Every step is
+ * awaited before its rejection arrives, so no key derivation is still reading the passphrase when
+ * it is zeroed (see {@link EnvelopeKeyService.destroy}).
+ */
+async function open_context_or_destroy_key_service(
+  key_service: EnvelopeKeyService,
+  open_context: () => Promise<TenantContext>,
+): Promise<TenantContext> {
+  try {
+    return await open_context();
+  } catch (err) {
+    key_service.destroy();
+    throw err;
   }
 }
 

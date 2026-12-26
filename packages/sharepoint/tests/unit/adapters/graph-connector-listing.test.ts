@@ -184,6 +184,50 @@ describe('GraphSharePointConnector.list_document_libraries', () => {
   });
 });
 
+describe('GraphSharePointConnector.document_library_exists', () => {
+  const LIBRARY = { tenant_id: 'tenant', owner_id: SITE, drive_id: DRIVE };
+
+  it('reads the drive by id and finds it', async () => {
+    const { connector, calls } = connector_over(() => ({ id: DRIVE }));
+
+    expect(await connector.document_library_exists(LIBRARY)).toBe(true);
+    expect(calls.map((call) => call.url)).toEqual([`/drives/${DRIVE}?$select=id`]);
+  });
+
+  it('answers false only when Graph says there is no such item', async () => {
+    const { connector } = connector_over(() => {
+      throw graph_error(404, 'itemNotFound', 'Item not found');
+    });
+
+    expect(await connector.document_library_exists(LIBRARY)).toBe(false);
+  });
+
+  it.each([
+    [404, 'UnknownError'],
+    [400, 'invalidRequest'],
+    [410, 'itemNotFound'],
+  ])('throws on %i %s, which does not say the library is gone', async (status, code) => {
+    const failure = graph_error(status, code, 'No answer');
+    const { connector } = connector_over(() => {
+      throw failure;
+    });
+
+    await expect(connector.document_library_exists(LIBRARY)).rejects.toBe(failure);
+  });
+
+  it('reports a 403 as a refused library when the root site is readable', async () => {
+    const { connector } = connector_over(({ url }) => {
+      if (url === ROOT_SITE_CHECK) return { id: 'root' };
+      throw graph_error(403, 'accessDenied', 'Access denied');
+    });
+
+    await expect(connector.document_library_exists(LIBRARY)).rejects.toMatchObject({
+      name: 'GraphAccessRefusedError',
+      drive_id: DRIVE,
+    });
+  });
+});
+
 describe('GraphSharePointConnector.fetch_item_by_id', () => {
   const ITEM_URL = `/drives/${DRIVE}/items/item-1`;
 

@@ -65,6 +65,7 @@ export function map_drive_delta_item(
     kind,
     file_name,
     parent_path,
+    ...(raw.parentReference?.id ? { parent_id: raw.parentReference.id } : {}),
     size_bytes: raw.size ?? 0,
     deleted: is_deleted,
     ...(raw.malware ? { quarantined: true } : {}),

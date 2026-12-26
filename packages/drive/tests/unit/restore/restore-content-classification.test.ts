@@ -7,6 +7,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 import { describe, expect, it, vi } from 'vitest';
 import type { StoredBlobRef, TenantContext } from '@wisecom/atlas-types';
 import { DAMAGED_OBJECT_REASON, read_restore_content } from '@/restore/restore-content-read';
+import { StorageReadFailure } from '@wisecom/atlas-core/services/shared/stored-objects/storage-read-failure';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -85,15 +86,16 @@ describe('read_restore_content classification', () => {
     );
   });
 
-  it('reports a storage authorization failure as a read failure, not tampering', async () => {
-    const ctx = make_ctx(() =>
-      Promise.reject(new Error('AccessDenied: the request authorization has expired')),
+  it('raises a storage authorization failure instead of blaming the file (issue #1225)', async () => {
+    const refused = new Error('AccessDenied: the request authorization has expired');
+
+    const read = read_restore_content(
+      make_ctx(() => Promise.reject(refused)),
+      ENTRY,
     );
 
-    const reason = await unrestorable_reason(ctx);
-
-    expect(reason).toMatch(/^stored object could not be read: AccessDenied/);
-    expect(reason).not.toBe(DAMAGED_OBJECT_REASON);
+    await expect(read).rejects.toBeInstanceOf(StorageReadFailure);
+    await expect(read).rejects.toMatchObject({ storage_error: refused });
   });
 
   it('does not treat a decrypt-stage error mentioning auth as tampering', async () => {

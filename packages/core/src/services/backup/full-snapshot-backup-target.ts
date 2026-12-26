@@ -2,10 +2,12 @@ import type {
   BackupProgressReporter,
   HeldOwnerLease,
   LatestReadableManifest,
+  MailboxRef,
   ManifestObjectLockPolicy,
   NoSnapshotReason,
   ObjectLockRequest,
   OperationControlOptions,
+  RetentionExtensionReport,
   TenantContext,
 } from '@wisecom/atlas-types';
 import type {
@@ -13,7 +15,9 @@ import type {
   ContainerLoopNames,
   ContainerLoopSteps,
 } from '@/services/backup/full-snapshot-container-loop';
+import type { GraphAvailabilityProbe } from '@/services/shared/graph-traffic/graph-item-attribution';
 import type { EntryChangeRules } from '@/services/backup/full-snapshot-entry-changes';
+import type { FindUnlistedContainer } from '@/services/backup/full-snapshot-unlisted-containers';
 
 /** The manifest fields the shared backup reads. */
 export interface FullSnapshotManifestShape<E> {
@@ -23,7 +27,7 @@ export interface FullSnapshotManifestShape<E> {
 
 /** The options a Contacts or Calendar backup shares. */
 export interface FullSnapshotBackupOptions extends OperationControlOptions {
-  /** Ignore stored delta links and re-read every container. */
+  /** Ignore stored delta links, re-read every container and write a snapshot of the result. */
   readonly force_full?: boolean | undefined;
   readonly object_lock_request?: ObjectLockRequest | undefined;
   /** CLI presenter hook; when absent the run reports progress nowhere. */
@@ -36,6 +40,7 @@ export interface FullSnapshotBackupResult<M, S> {
   readonly mailbox_id: string;
   readonly snapshot: M | undefined;
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: S;
 }
@@ -98,12 +103,23 @@ export interface FullSnapshotManifestInput<E, R> {
 /** How a workload lists its containers and records them in a manifest. */
 export interface FullSnapshotContainers<M, G, R> {
   readonly list: (tenant_id: string, mailbox_id: string) => Promise<readonly G[]>;
-  /** Whether the run reads a listed container. Omitted, every listed container is read. */
-  readonly is_backed_up?: ((container: G) => boolean) | undefined;
+  /**
+   * Reads a container the previous snapshot holds that the listing left out, so its items are
+   * only recorded as removed once Graph confirms it gone. Omitted, the listing is believed.
+   */
+  readonly find_unlisted?: FindUnlistedContainer<G> | undefined;
+  /**
+   * Whether the run reads a listed container. `in_previous_snapshot` tells a container the
+   * previous snapshot records from one the run would back up for the first time. Omitted, every
+   * listed container is read.
+   */
+  readonly is_backed_up?: ((container: G, in_previous_snapshot: boolean) => boolean) | undefined;
   /** The container's name in the progress rows. */
   readonly progress_label: (container: G) => string;
   readonly record_of: (container: G) => R;
   readonly container_records_of: (manifest: M) => readonly R[];
+  /** The container id a manifest record describes. */
+  readonly record_id_of: (record: R) => string;
 }
 
 /** The run-scoped values a workload's container sync needs. */
@@ -128,9 +144,15 @@ export interface FullSnapshotBackupTarget<
   S,
 > {
   readonly names: ContainerLoopNames;
+  /** Tells one item that keeps failing from an outage of the mailbox. Omitted, both end the run. */
+  readonly probe_of?: ((mailbox: MailboxRef) => GraphAvailabilityProbe | undefined) | undefined;
   readonly store: FullSnapshotBackupStore<M, K>;
   readonly containers: FullSnapshotContainers<M, G, R>;
   readonly entry_changes: EntryChangeRules<E>;
+  /** The key a mailbox's snapshot manifest is stored at. */
+  readonly manifest_key: (mailbox_id: string, snapshot_id: string) => string;
+  /** Every content key one entry references: its body and its attachments or photo. */
+  readonly content_keys_of: (entry: E) => readonly (string | undefined)[];
   /** Builds the per-container loop steps for one run. */
   readonly build_loop_steps: (run: FullSnapshotSyncRun) => ContainerLoopSteps<G, E>;
   readonly new_snapshot_id: (now_ms: number) => string;

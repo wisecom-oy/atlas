@@ -39,6 +39,7 @@ const TARGET_METHODS = [
   'list_folder_contacts',
   'create_contact',
   'upload_contact_photo',
+  'update_contact',
 ] as const satisfies readonly (keyof ContactsConnector)[];
 
 /** The reads a backup makes of the source mailbox, which a restore takes from storage instead. */

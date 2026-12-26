@@ -16,6 +16,7 @@ import type {
   StorageImmutabilityProbeRequest,
   StorageImmutabilityProbeResult,
   StorageObjectLockPolicy,
+  StorageObjectRetention,
   StorageObjectVersion,
 } from '@wisecom/atlas-types';
 import { probe_bucket_immutability } from '@/adapters/bucket-management/s3-bucket-manager';
@@ -28,6 +29,10 @@ import {
   ObjectLockUnsupportedError,
   ObjectLockVersioningDisabledError,
 } from '@/adapters/object-lock/object-lock.errors';
+import {
+  read_object_retention,
+  set_object_retention,
+} from '@/adapters/object-lock/s3-object-retention';
 import { is_backend_mode_rejection } from '@/adapters/error-classification/s3-error-classifier';
 import { copy_object_server_side } from '@/adapters/object-mutations/s3-large-copy';
 import { list_object_keys, list_object_key_pages } from '@/adapters/listing/s3-object-key-listing';
@@ -35,6 +40,7 @@ import {
   list_object_version_pages,
   list_object_versions,
 } from '@/adapters/listing/s3-object-version-listing';
+import { read_whole_object } from '@/adapters/response-body/whole-object-read';
 import { S3BatchDeleter } from '@/adapters/object-mutations/s3-batch-delete';
 import { is_conditional_put, send_put_object } from '@/adapters/object-mutations/s3-object-put';
 import { require_conditional_writes } from '@/adapters/conditional-writes/conditional-write-guard';
@@ -119,27 +125,26 @@ export class S3ObjectStorage implements ObjectStorage {
 
   /** Downloads the full object and returns it as a Buffer. */
   async get(key: string): Promise<Buffer> {
-    const response = await this._client.send(
-      new GetObjectCommand({ Bucket: this._bucket, Key: key }),
-    );
-
-    const stream = response.Body;
-    if (!stream) throw new Error(`Empty response body for key ${key}`);
-
-    return Buffer.from(await stream.transformToByteArray());
+    const { data } = await read_whole_object(this._client, { Bucket: this._bucket, Key: key });
+    if (!data) throw new Error(`Empty response body for key ${key}`);
+    return data;
   }
 
   /** Reads one specific version of an object. */
   async get_version(key: string, version_id: string): Promise<Buffer> {
-    const response = await this._client.send(
-      new GetObjectCommand({ Bucket: this._bucket, Key: key, VersionId: version_id }),
-    );
-    const stream = response.Body;
-    if (!stream) throw new Error(`Empty response body for key ${key} version ${version_id}`);
-    return Buffer.from(await stream.transformToByteArray());
+    const { data } = await read_whole_object(this._client, {
+      Bucket: this._bucket,
+      Key: key,
+      VersionId: version_id,
+    });
+    if (!data) throw new Error(`Empty response body for key ${key} version ${version_id}`);
+    return data;
   }
 
-  /** Returns a readable stream for an object. */
+  /**
+   * Returns a readable stream for an object. A body that stalls or breaks off fails the stream with
+   * `StorageUnavailableError`. It is not retried: the consumer already has part of the object.
+   */
   async get_stream(key: string): Promise<NodeJS.ReadableStream> {
     const response = await this._client.send(
       new GetObjectCommand({ Bucket: this._bucket, Key: key }),
@@ -151,15 +156,11 @@ export class S3ObjectStorage implements ObjectStorage {
 
   /** Downloads an object along with its ETag for subsequent conditional writes. */
   async get_with_etag(key: string): Promise<ObjectStorageEtagResult> {
-    const response = await this._client.send(
-      new GetObjectCommand({ Bucket: this._bucket, Key: key }),
-    );
-
-    const stream = response.Body;
-    if (!stream) throw new Error(`Empty response body for key ${key}`);
-
-    const data = Buffer.from(await stream.transformToByteArray());
-    const etag = response.ETag ?? '';
+    const { data, etag = '' } = await read_whole_object(this._client, {
+      Bucket: this._bucket,
+      Key: key,
+    });
+    if (!data) throw new Error(`Empty response body for key ${key}`);
     return { data, etag };
   }
 
@@ -237,6 +238,16 @@ export class S3ObjectStorage implements ObjectStorage {
   /** Yields the versions and delete markers under a prefix one listing page at a time. */
   list_version_pages(prefix: string): AsyncIterable<StorageObjectVersion[]> {
     return list_object_version_pages(this._client, this._bucket, prefix);
+  }
+
+  /** Reads the retention of an object's current version; undefined when it carries none. */
+  read_retention(key: string): Promise<StorageObjectRetention | undefined> {
+    return read_object_retention(this._client, this._bucket, key);
+  }
+
+  /** Sets the retention of an object's current version, without a governance bypass. */
+  set_retention(key: string, retention: StorageObjectRetention): Promise<void> {
+    return set_object_retention(this._client, this._bucket, key, retention);
   }
 
   /** Starts a multipart upload with optional metadata and object lock. */

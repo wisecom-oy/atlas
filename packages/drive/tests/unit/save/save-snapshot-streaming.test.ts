@@ -3,144 +3,22 @@
  * the archive, so a save cost about twice the largest file in memory. It is now streamed into the
  * archive entry, verified first so a bad object is still a per-file skip and never a written entry.
  */
-import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PassThrough, Readable, Writable } from 'node:stream';
+import { PassThrough, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveEntryAbortedError } from '@wisecom/atlas-core/services/shared/save-archive/archive-stream-entry';
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import { read_zip_entries } from '@wisecom/atlas-types/testing/zip-entry-reader';
-import type { TenantContext, TenantContextFactory } from '@wisecom/atlas-types';
-import { stub_encrypted_object_store } from '@wisecom/atlas-types/testing/tenant-context/stub-encrypted-object-store';
-import type { DriveManifestEntry } from '@/drive-ports';
-import type { DriveChainManifest } from '@/shared/snapshot-chain/manifest-chain';
-import { save_drive_snapshot, type DriveSaveDeps } from '@/save/save-snapshot';
-import { readable_summaries } from '@wisecom/atlas-types/testing/snapshot-manifests/readable-listing';
+import { save_drive_snapshot } from '@/save/save-snapshot';
+import { LARGE_BYTES, make_save_harness } from './save-harness';
 
 vi.mock('@wisecom/atlas-core/utils/logger', () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
-
-const CHUNK_BYTES = 64 * 1024;
-/** Above the 4 MiB stream threshold. */
-const LARGE_BYTES = 5 * 1024 * 1024;
-
-/** One stored file: its plaintext and the manifest entry that points at it. */
-interface StoredFile {
-  readonly plaintext: Buffer;
-  readonly entry: DriveManifestEntry;
-}
-
-/** A save harness over an in-memory encrypted store that records every streamed read. */
-interface SaveHarness {
-  readonly deps: DriveSaveDeps<DriveChainManifest>;
-  /** Adds a file with a correct manifest checksum, returning it. */
-  add(file_id: string, size: number): StoredFile;
-  /** Replaces the stored ciphertext of a file. */
-  set_stored(file_id: string, stored: Buffer): void;
-  /** Encrypts plaintext with the harness key, as the store would. */
-  encrypt(plaintext: Buffer): Buffer;
-  /** Ciphertext served from the nth (0-based) streamed read of a file, when it should differ. */
-  override_read(file_id: string, read_index: number, stored: Buffer): void;
-  /** For each streamed read so far: the file, chunks served, and chunks the object holds. */
-  readonly reads: Array<{ file_id: string; pulled: number; total: number }>;
-}
-
-const sha256 = (buf: Buffer): string => createHash('sha256').update(buf).digest('hex');
-
-/** Builds a harness whose snapshot holds whatever files `add` registers. */
-function make_save_harness(): SaveHarness {
-  const store = stub_encrypted_object_store();
-  const stored = new Map<string, Buffer>();
-  const overrides = new Map<string, Buffer>();
-  const entries: DriveManifestEntry[] = [];
-  const reads: SaveHarness['reads'] = [];
-  const key_of = (file_id: string): string => `onedrive/data/owner-1/${file_id}`;
-  const id_of = (key: string): string => key.slice(key.lastIndexOf('/') + 1);
-
-  const ctx = {
-    tenant_id: 'tenant-test',
-    storage: {
-      get: async (key: string) => Buffer.from(stored.get(key)!),
-      get_stream: async (key: string) => {
-        const file_id = id_of(key);
-        const read_index = reads.filter((read) => read.file_id === file_id).length;
-        const body = overrides.get(`${file_id}#${read_index}`) ?? stored.get(key)!;
-        return counted_stream(body, file_id, reads);
-      },
-    },
-    decrypt: (payload: Buffer) => store.decrypt(payload),
-    create_decipher: (iv: Buffer, auth_tag: Buffer) => store.create_decipher(iv, auth_tag),
-    destroy: () => undefined,
-  } as unknown as TenantContext;
-
-  const manifest: DriveChainManifest = {
-    snapshot_id: 'snap-1',
-    created_at: new Date('2026-03-01T00:00:00Z'),
-    entries,
-  };
-  const deps: DriveSaveDeps<DriveChainManifest> = {
-    workload: 'onedrive',
-    tenant_factory: { create_readonly: async () => ctx } as unknown as TenantContextFactory,
-    manifests: {
-      workload: 'OneDrive',
-      find_by_snapshot: async () => manifest,
-      list_snapshot_summaries: async () => readable_summaries([]),
-      read_manifest_at: async () => undefined,
-    },
-  };
-
-  return {
-    deps,
-    reads,
-    encrypt: (plaintext) => store.encrypt(plaintext),
-    add(file_id, size) {
-      const plaintext = randomBytes(size);
-      stored.set(key_of(file_id), store.encrypt(plaintext));
-      const entry = build_entry(file_id, key_of(file_id), size, sha256(plaintext));
-      entries.push(entry);
-      return { plaintext, entry };
-    },
-    set_stored: (file_id, body) => stored.set(key_of(file_id), body),
-    override_read: (file_id, read_index, body) => overrides.set(`${file_id}#${read_index}`, body),
-  };
-}
-
-function build_entry(
-  file_id: string,
-  storage_key: string,
-  size_bytes: number,
-  checksum: string,
-): DriveManifestEntry {
-  return {
-    file_id,
-    drive_id: 'drive-1',
-    file_name: `${file_id}.bin`,
-    parent_path: '/Documents',
-    size_bytes,
-    storage_key,
-    checksum,
-    backup_at: '2026-03-01T00:00:00.000Z',
-    change_type: 'created',
-  } as DriveManifestEntry;
-}
-
-/** Serves `body` in fixed chunks, recording how many have been pulled. */
-function counted_stream(body: Buffer, file_id: string, reads: SaveHarness['reads']): Readable {
-  const total = Math.ceil(body.length / CHUNK_BYTES);
-  const read = { file_id, pulled: 0, total };
-  reads.push(read);
-  async function* chunks(): AsyncGenerator<Buffer> {
-    for (let offset = 0; offset < body.length; offset += CHUNK_BYTES) {
-      read.pulled++;
-      yield body.subarray(offset, offset + CHUNK_BYTES);
-    }
-  }
-  return Readable.from(chunks());
-}
 
 let dir: string;
 
@@ -170,6 +48,48 @@ async function save_to_stream(harness: ReturnType<typeof make_save_harness>) {
   });
   return { result, entries: read_zip_entries(await received) };
 }
+
+describe.skipIf(platform() === 'win32')('save_drive_snapshot file mode (issue #1144)', () => {
+  it('writes an owner-only archive, or the mode the caller asks for', async () => {
+    const harness = make_save_harness();
+    harness.add('small', 2048);
+    const save_with = async (name: string, options: { output_mode?: number }): Promise<number> => {
+      const output_path = join(dir, name);
+      await save_drive_snapshot(harness.deps, 'tenant-test', 'owner-1', {
+        snapshot_id: 'snap-1',
+        output_path,
+        ...options,
+      });
+      return statSync(output_path).mode & 0o777;
+    };
+
+    expect(await save_with('default.zip', {})).toBe(0o600);
+    expect(await save_with('shared.zip', { output_mode: 0o640 })).toBe(0o640);
+  });
+});
+
+describe('save_drive_snapshot run log (issue #1145)', () => {
+  it('counts each saved file and gives its ID at debug level only', async () => {
+    vi.mocked(logger.info).mockClear();
+    vi.mocked(logger.debug).mockClear();
+    const harness = make_save_harness();
+    harness.add('file-a', 2048);
+    harness.add('file-b', 4096);
+
+    await save_to_stream(harness);
+
+    const logged = vi.mocked(logger.info).mock.calls.map((call) => String(call[0]));
+    expect(logged).toContain('Saved file 1 of 2 (2.0 KB)');
+    expect(logged).toContain('Saved file 2 of 2 (4.0 KB)');
+    expect(logged.join('\n')).not.toMatch(/file-a|file-b|Documents/);
+    const debugged = vi
+      .mocked(logger.debug)
+      .mock.calls.map((call) => String(call[0]))
+      .join('\n');
+    expect(debugged).toContain('file-a');
+    expect(debugged).not.toContain('file-a.bin');
+  });
+});
 
 describe('save_drive_snapshot with a file above the stream threshold', () => {
   it('writes the large file and a small one byte for byte', async () => {

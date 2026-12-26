@@ -46,6 +46,7 @@ function make_bucket(initial: string[]): { keys: Set<string>; ctx: TenantContext
   const storage = {
     list: vi.fn(async (prefix: string) => [...keys].filter((k) => k.startsWith(prefix)).sort()),
     list_versions: vi.fn(async () => []),
+    put: vi.fn(async (key: string) => void keys.add(key)),
     delete: vi.fn(async (key: string) => void keys.delete(key)),
     delete_version: vi.fn(),
   };
@@ -67,6 +68,7 @@ describe('Outlook deletion and the delta cursor', () => {
       `_meta/outlook-manifests/owners/${OWNER}/latest.json`,
       `_meta/outlook-manifests/owners/${OWNER}/summary.json`,
       CURSOR_KEY,
+      `_meta/outlook-manifests/owners/${OWNER}/retention.json`,
       `_meta/replication/${OWNER}/snap-2/replica-a.json`,
       // Atlas 6 records. A OneDrive snapshot of the same user shares the tree.
       `_meta/replication/${OWNER}/onedrive-snap/replica-a.json`,
@@ -93,7 +95,7 @@ describe('Outlook deletion and the delta cursor', () => {
     service = container.get(DeletionService);
   });
 
-  it('delete -m removes the cursor and the deleted snapshots legacy replication records only', async () => {
+  it('delete -m removes the cursor, retention record and the deleted snapshots legacy replication records only', async () => {
     await service.delete_mailbox_data('t', OWNER);
 
     expect(bucket.keys.has(CURSOR_KEY)).toBe(false);

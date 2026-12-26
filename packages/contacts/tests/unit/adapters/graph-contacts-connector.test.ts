@@ -180,7 +180,9 @@ describe('GraphContactsConnector folder listing for restore', () => {
     expect(call?.headers?.['Prefer']).toBe('IdType="ImmutableId"');
     expect(decodeURIComponent(call?.url ?? '')).toContain(
       "$expand=singleValueExtendedProperties($filter=id eq 'String " +
-        "{6f1d5a7e-3c2b-4f8e-9a41-0b7c2d9e5f13} Name AtlasSourceContactId')",
+        "{6f1d5a7e-3c2b-4f8e-9a41-0b7c2d9e5f13} Name AtlasSourceContactId' or id eq 'String " +
+        "{6f1d5a7e-3c2b-4f8e-9a41-0b7c2d9e5f13} Name AtlasContactPhotoState' or " +
+        "id eq 'Boolean 0x0E1B')",
     );
   });
 });

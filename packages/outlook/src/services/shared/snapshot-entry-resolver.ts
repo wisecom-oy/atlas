@@ -1,20 +1,25 @@
 import { NotFoundError } from '@wisecom/atlas-types';
 import type {
+  ChainReadOptions,
+  ChainReadReport,
   MailboxConnector,
-  Manifest,
+  MailFolder,
   ManifestEntry,
   ManifestRepository,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { merge_snapshot_entries } from '@/services/shared/manifest-entry-merger';
-import { load_snapshot_chain, resolve_message_ref } from '@/services/shared/manifest-chain';
+import {
+  fold_snapshot_chain,
+  resolve_message_ref,
+  type FoldedSnapshotChain,
+} from '@/services/shared/manifest-chain';
 import { filter_entries_by_folder_name } from '@/services/restore/folder-restore-planner';
 import { apply_recoverable_items_policy } from '@/services/restore/recoverable-items-filter';
 import { list_selectable_folders } from '@/services/shared/recorded-folder-catalog';
 import { backfill_missing_folder_ids } from '@/services/restore/restore-execution-orchestrator';
 
 /** Entry filters shared by `restore -s` and `save -s`. */
-export interface SnapshotEntryFilter {
+export interface SnapshotEntryFilter extends ChainReadOptions {
   readonly message_ref?: string;
   readonly folder_name?: string;
   readonly include_recoverable_items?: boolean;
@@ -30,8 +35,9 @@ export interface SourceSnapshot {
 export interface ResolvedSnapshotEntries {
   readonly owner_id: string;
   readonly entries: ManifestEntry[];
-  /** The snapshot's delta chain, newest first, whose recorded folders name the entries' folders. */
-  readonly manifests: readonly Manifest[];
+  /** The folders the snapshot's chain records, which name the entries' folders. */
+  readonly recorded_folders: readonly MailFolder[];
+  readonly chain_report: ChainReadReport;
 }
 
 /**
@@ -46,18 +52,17 @@ export async function resolve_snapshot_entries(
   filter: SnapshotEntryFilter,
 ): Promise<ResolvedSnapshotEntries> {
   const { tenant_id, snapshot_id } = snapshot;
-  const chain = await load_snapshot_chain(manifests, ctx, snapshot_id);
-  const target = chain[0]!;
-  const merged = merge_snapshot_entries(chain);
+  const chain = await fold_snapshot_chain(manifests, ctx, snapshot_id, filter);
   // The policy runs on the selection, so its skip count names only what was asked for (#701).
-  const selected = await select_requested_entries(ctx, connector, tenant_id, chain, merged, filter);
+  const selected = await select_requested_entries(ctx, connector, tenant_id, chain, filter);
   const entries = apply_recoverable_items_policy(selected, filter.include_recoverable_items);
-  return { owner_id: target.owner_id, entries, manifests: chain };
+  const { target, recorded_folders, chain_report } = chain;
+  return { owner_id: target.owner_id, entries, recorded_folders, chain_report };
 }
 
 /**
- * Narrows the merged chain to the message or folder the filter names, or keeps it whole. `chain`
- * is newest first: its head resolves a message index and its recorded folders name the folders.
+ * Narrows the folded chain to the message or folder the filter names, or keeps it whole. The
+ * chain's target resolves a message index and its recorded folders name the folders.
  * Throws `NotFoundError` when the message reference names no message, so a mistyped `--message`
  * fails before any restore folder or archive is created (issue #735).
  */
@@ -65,11 +70,10 @@ async function select_requested_entries(
   ctx: TenantContext,
   connector: MailboxConnector,
   tenant_id: string,
-  chain: readonly Manifest[],
-  merged: ManifestEntry[],
+  chain: FoldedSnapshotChain,
   filter: SnapshotEntryFilter,
 ): Promise<ManifestEntry[]> {
-  const target = chain[0]!;
+  const { target, entries: merged, recorded_folders } = chain;
   if (filter.message_ref) {
     // Resolved against the unfiltered chain, so `-r 5` names the same message with or without
     // `--include-recoverable-items`.
@@ -84,7 +88,7 @@ async function select_requested_entries(
 
   if (filter.folder_name) {
     await backfill_missing_folder_ids(ctx, merged);
-    const source = { connector, tenant_id, owner_id: target.owner_id, manifests: chain };
+    const source = { connector, tenant_id, owner_id: target.owner_id, recorded_folders };
     const folders = await list_selectable_folders(source, merged, filter.folder_name);
     return filter_entries_by_folder_name(merged, filter.folder_name, folders);
   }

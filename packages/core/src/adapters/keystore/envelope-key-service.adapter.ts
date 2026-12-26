@@ -273,5 +273,9 @@ function aes_gcm_decrypt(blob: Buffer, key: Buffer, aad?: Buffer): Buffer {
   const decipher = createDecipheriv(ALGORITHM, key, iv, { authTagLength: AUTH_TAG_LENGTH });
   decipher.setAuthTag(tag);
   if (aad) decipher.setAAD(aad);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  const plaintext = decipher.update(ciphertext);
+  // Authenticates: it throws before the plaintext is returned when the tag does not match. GCM has
+  // no padding, so it yields no bytes, and the plaintext needs no copy to append them.
+  decipher.final();
+  return plaintext;
 }

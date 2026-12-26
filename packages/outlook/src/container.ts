@@ -3,6 +3,7 @@ import {
   CATALOG_USE_CASE_TOKEN,
   DELETION_USE_CASE_TOKEN,
   OUTLOOK_QUARANTINE_USE_CASE_TOKEN,
+  OUTLOOK_REFERENCED_CONTENT_USE_CASE_TOKEN,
   OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN,
   MAILBOX_CONNECTOR_TOKEN,
   RESTORE_CONNECTOR_TOKEN,
@@ -35,6 +36,7 @@ import { MailboxStatusService } from '@/services/status/mailbox-status.service';
 import { DefaultTenantBackupOrchestrator } from '@/services/backup/tenant-backup-orchestrator';
 import { OutlookQuarantineService } from '@/services/quarantine/quarantine.service';
 import { OutlookSnapshotPruneService } from '@/services/retention/prune.service';
+import { OutlookReferencedContentService } from '@/services/retention/referenced-content.service';
 import { CatalogService } from '@/services/catalog/catalog.service';
 import { VerificationService } from '@/services/verification/verification.service';
 import { DeletionService } from '@/services/deletion/deletion.service';
@@ -52,8 +54,10 @@ export function bind_outlook(container: Container): void {
     );
   }
   container.bind(GraphMailboxConnector).toSelf().inSingletonScope();
+  // Each mailbox it reads runs a request-window timer, so a disposed container must stop them, or
+  // every cross-tenant restore in a long-lived process leaves one behind (issue #1136).
   container
-    .bind(MAILBOX_CONNECTOR_TOKEN)
+    .bind<RateLimitedGraphConnector>(MAILBOX_CONNECTOR_TOKEN)
     .toDynamicValue((ctx) => {
       const inner = ctx.get(GraphMailboxConnector);
       const throttle = ctx.get<ThrottleCoordinator>(THROTTLE_COORDINATOR_TOKEN);
@@ -63,7 +67,8 @@ export function bind_outlook(container: Container): void {
         throttle,
       );
     })
-    .inSingletonScope();
+    .inSingletonScope()
+    .onDeactivation((connector) => connector.shutdown());
 
   container.bind(GraphRestoreConnector).toSelf().inSingletonScope();
   container
@@ -117,4 +122,8 @@ export function bind_outlook(container: Container): void {
   container
     .bind<SnapshotPruneUseCase>(OUTLOOK_SNAPSHOT_PRUNE_USE_CASE_TOKEN)
     .toService(OutlookSnapshotPruneService);
+  container
+    .bind(OUTLOOK_REFERENCED_CONTENT_USE_CASE_TOKEN)
+    .to(OutlookReferencedContentService)
+    .inSingletonScope();
 }

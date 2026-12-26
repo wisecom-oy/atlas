@@ -19,6 +19,7 @@ import { KeyValueList } from '@/ui/components/key-value-list';
 import { ResultSummary, type SummaryEntry } from '@/ui/components/result-summary';
 import { render_static_view } from '@/ui/render';
 import { create_backup_progress } from '@/ui/dashboards/backup-progress-factory';
+import { report_retention_extension } from '@/commands/shared/retention-extension-line';
 import { build_object_lock_request } from '@/command-object-lock';
 import {
   report_backup_verdict,
@@ -35,10 +36,15 @@ import {
   resolve_stored_owner,
 } from '@/commands/shared/owner-resolution';
 import {
-  require_target_for_profile,
   resolve_restore_container,
   target_profile_items,
+  validate_restore_target,
 } from '@/commands/shared/restore-target-container';
+import {
+  count_unreadable,
+  note_unreadable_objects,
+  verification_failure_lines,
+} from '@/commands/shared/verification-failure-lines';
 
 export interface ContactsTenantOptions {
   tenant?: string;
@@ -49,6 +55,7 @@ export interface ContactsBackupCommandOptions extends ContactsTenantOptions {
   full?: boolean;
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
 }
 
 export interface ContactsRestoreCommandOptions extends ContactsTenantOptions {
@@ -128,9 +135,10 @@ export async function execute_contacts_backup(
     logger.warn('No snapshot created: the run was interrupted or every change failed.');
   }
 
+  report_retention_extension(result.retention_extension);
   report_backup_verdict(summary.healthy, (summary.unreadable_keys?.length ?? 0) > 0);
   report_run_outcome(
-    { errors: summary.errors, warnings: [], interrupted: result.interrupted },
+    { errors: summary.errors, warnings: summary.warnings, interrupted: result.interrupted },
     'contact',
   );
   report_unreadable_keys(summary.unreadable_keys);
@@ -141,7 +149,12 @@ export async function execute_contacts_restore(
   container: Container,
   options: ContactsRestoreCommandOptions,
 ): Promise<void> {
-  require_target_for_profile(options.targetProfile, options.target, '-T/--target');
+  validate_restore_target({
+    target_profile: options.targetProfile,
+    target: options.target,
+    flag: '-T/--target',
+    default_destination: 'the source mailbox',
+  });
   const restore_container = resolve_restore_container(container, options.targetProfile);
   const tenant_id = resolve_tenant_id(container, options);
   const mailbox = await resolve_owner(container, tenant_id, options.mailbox);
@@ -213,7 +226,9 @@ export async function execute_contacts_verify(
 
   if (result.failed.length > 0) {
     logger.error(`Failures: ${result.failed.length}`);
-    await render_static_view(<ErrorList errors={result.failed} max={result.failed.length} />);
+    const failures = verification_failure_lines(result.failed, result.failures);
+    await render_static_view(<ErrorList errors={failures} max={failures.length} />);
+    note_unreadable_objects(count_unreadable(result.failures));
     process.exitCode = 1;
   } else if (result.interrupted) {
     logger.warn('Verification interrupted before every entry was checked');

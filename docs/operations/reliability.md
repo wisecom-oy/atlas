@@ -28,6 +28,7 @@ The [exit code table](#exit-codes-and-whether-to-retry) says which codes a rerun
 | Microsoft Graph `401` on an issued token | Requests a new token and repeats the call once. A second `401` exits `4` | [Microsoft Graph requests](#microsoft-graph-requests) |
 | A `404` or other `4xx` on a run's first existence check or listing | Reads it twice more, 2 s and 4 s later, before it decides the owner is gone | [The first read of a run](#first-reads-of-a-run) |
 | Microsoft Graph outage outlasts the retry budget during a backup | Stops the run after one budget, commits what finished, exits `3` | [When retries run out](#when-retries-run-out-on-a-throttle) |
+| Microsoft Graph never answers for one item while it answers for the rest | Names the item, backs up everything else, tries the item again next run, exits `2` | [One item that never answers](#one-failing-item) |
 | A large file transfer stalls or its URL expires | Retries the range, refreshes the URL, resumes at the failed range | [File transfers](#file-transfers-onedrive-and-sharepoint) |
 | The file download hosts are down while Microsoft Graph is up | Gives each file 3 attempts within a bounded wait, lists it for the next run without using an attempt, and moves to the next file | [File transfers](#file-transfers-onedrive-and-sharepoint) |
 | S3 request fails or the backend stops answering | Retries each request up to 3 times, cuts off a connect after 10 s and a silent socket after 5 min, then exits `3`. Writes that must not collide are conditional | [Storage](#storage) |
@@ -176,19 +177,34 @@ Concurrency is fixed, not adaptive. A `429` does not lower it; the shared cooldo
 | A `408`, `500`, `502`, `503`, `504`, a `200` whose JSON body did not parse, or a network error | `GraphUnavailableError` (`ATLAS_GRAPH_UNAVAILABLE`) | The run stops, exit `3` | That item fails and the command continues, exit `2` |
 | A `4xx` on a run's [first read](#first-reads-of-a-run), for an owner that exists, on all 3 reads | `GraphUnavailableError` (`ATLAS_GRAPH_UNAVAILABLE`) | The run stops before it writes anything, exit `3` | The command stops before it writes anything, exit `3` |
 
-A call that spends its whole budget has met an incident at Microsoft or on the network, not a fault of one item, so a backup treats it as an outage of the whole run. From that moment no Graph call of the run sends a request or starts a wait. Each fails at once with the same error, and requests already sent finish. The run then:
+When a call spends its whole budget, a backup sends one small request for the same mailbox, drive, site, or team. If Microsoft Graph answers that request, only [the item](#one-failing-item) failed. If it does not, or the call ended on a throttle, the backup treats the failure as an outage of the whole run. From that moment no Graph call of the run sends a request or starts a wait. Each fails at once with the same error, and requests already sent finish. The run then:
 
 1. Writes the snapshot for every folder, drive, library, calendar, contact folder, or channel it finished before the outage.
 2. Leaves each unit it did not finish at its previous sync checkpoint, so the next run reads those changes again. A Graph call the outage stopped is not recorded as a failed file or thread, so it spends none of their retry attempts.
 3. Releases the owner lease and exits `3` with the error of the first exhausted call, printed with its `Atlas code` line. An SDK caller gets the result of the run up to the outage as the error's `partial_result`, see [Graph failures](/reference/sdk#graph-failures).
 
-One outage therefore holds a backup for about one budget: 1,411 s of backoff for a `503` without `Retry-After` (1 + 2 + 4 + ... + 256 s, then three waits of 300 s), plus the requests in flight.
+One outage therefore holds a backup for about one budget: 1,411 s of backoff for a `503` without `Retry-After` (1 + 2 + 4 + ... + 256 s, then three waits of 300 s), plus the requests in flight and the one small request, which gets a single attempt of at most 30 s.
 
 The scope is one run, meaning one owner under one lease. A host that backs up many owners at once lets each one spend its own budget, because one mailbox's exhausted calls can come from its own Exchange server rather than from all of Microsoft 365, and the shared [cooldowns](#cooldowns-shared-across-requests) already spread a `429` across owners. Within a run the stop covers every pool: a run that cannot read one pool is incomplete and is rerun either way. A command that loops over owners stops at the first one that ends on an outage: `atlas teams backup --all` does not start the next team, and `atlas sharepoint backup --include-subsites` does not start the next subsite.
 
 A call that is not retried to exhaustion stays the item's own failure and the run continues, as described in [Partial runs](#partial-runs).
 
 A Calendar or Contacts restore lists what each target calendar or contact folder already holds once, before its first entry, to skip what an earlier restore created. When that listing spends its budget, every entry of that calendar or folder fails with the listing error, and the calendar or folder is not listed again in the run. The other calendars and folders still restore, and the command exits `2`. A failed listing is never read as an empty target, so it cannot cause duplicates. See [Microsoft Graph unavailable after retries](/troubleshooting#microsoft-graph-unavailable-after-retries) for the message and what to do.
+
+### One item that never answers {#one-failing-item}
+
+Some items fail on every read while everything around them works, for example a damaged message that Exchange answers with `503` each time. A backup then names the item in its errors, backs up the rest, and exits `2`:
+
+| Item | What the next run does |
+| --- | --- |
+| Outlook message, calendar event, or contact | Keeps the previous checkpoint of its folder or calendar, so the next run reads the item again |
+| OneDrive or SharePoint file | Tries the file again from the [list of failed files](/onedrive-backup#failed-files). No attempt is used |
+| Version list of a OneDrive or SharePoint file | The file's current content is in the snapshot. The next run lists its versions again |
+| Teams thread | Tries the thread again. No attempt is used |
+
+Waiting for such items is limited. The first one costs a full retry budget. After it, each later failing call is checked after 4 retries, about 15 s, instead of 12. All waiting on failing items after the first may take 24 minutes in total. The next failure past that limit counts as an outage and stops the run, so failing items never hold a run for longer than about two budgets. The items it did not reach stay for the next run.
+
+A `500 ErrorCorruptData` means that Exchange holds a damaged copy of the item. Atlas sends that request once, without retries.
 
 ### Owner lookup {#owner-lookup}
 
@@ -210,6 +226,8 @@ Commands that work on live data wait for Graph so an address reassigned to a new
 A restore request that creates something (a message, attachment, event, contact, folder, or a drive file under `--conflict rename` or `--conflict fail`) is retried only on a `429`, a `503` carrying `Retry-After`, or a single `401` with the code `InvalidAuthenticationToken`. Microsoft Graph sends those instead of processing the request: it checks the token before the request reaches Exchange or SharePoint. A `401` with any other code is not repeated.
 
 A `408`, `500`, `502`, `504`, `509`, timeout, or dropped connection after a create may arrive after Microsoft 365 committed it, so repeating the request could leave a duplicate. So may a `2xx` whose body did not parse, which means the create succeeded. The item is reported as `outcome unknown, the item may exist`, counted in the run summary, and listed in the SDK result's `outcomeUnknown` for Outlook, OneDrive, and SharePoint, and the restore continues. A refusal such as a `400` is reported as a plain error. See [Restore writes are sent once](/troubleshooting#restore-writes-are-sent-once) for what to check before restoring it again.
+
+A mail folder create is the exception, because Exchange refuses a second folder with the same name under one parent. After an unclear answer Atlas looks the folder up under its parent, uses it when it exists, and creates it once more when it does not, so a restore sends at most two creates for a folder. The lookup is a read with the full retry policy, so it also waits out a short outage.
 
 Once a restore write is on the wire, Ctrl+C lets it finish, up to its timeout, instead of aborting it, and an item it created is counted as restored. An aborted write might exist in the target while Atlas reports it as not written. A write still waiting for its access token when Ctrl+C arrives has not been sent, so it is dropped and reported as not written. A write attempt that times out is closed at its timeout and never sent later. This holds for every workload's restore, including Calendar event updates and deletes and contact photos. Only the waits before a send (backoff, `Retry-After`, cooldowns) end on the first Ctrl+C.
 
@@ -283,7 +301,7 @@ Ctrl+C ends an intermediate chunk and any wait at once, so the file or attachmen
 
 ### Storage
 
-Atlas uses the AWS SDK for JavaScript v3 with a retry strategy of its own: 3 attempts per request for timeouts, connection errors, throttling (`SlowDown`, `429`), and `500`, `502`, `503`, or `504`, with jittered exponential backoff. Unlike the SDK default, no retry budget is shared between requests, so early failures cannot use up the retries of later ones. A connection that does not open within 10 s, or a socket that stays silent for 5 minutes, ends the attempt. A request the backend never answers fails as `ATLAS_STORAGE_UNAVAILABLE`, exit `3`. [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries) lists the settings. [Storage request events](/reference/storage-request-events) reports the time each request spent in retries.
+Atlas uses the AWS SDK for JavaScript v3 with a retry strategy of its own: 3 attempts per request for timeouts, connection errors, throttling (`SlowDown`, `429`), and `500`, `502`, `503`, or `504`, with jittered exponential backoff. Unlike the SDK default, no retry budget is shared between requests, so early failures cannot use up the retries of later ones. A connection that does not open within 10 s, or a socket that stays silent for 5 minutes, ends the attempt, also in the middle of a download. A download that stalls or breaks off is read again from its start. A OneDrive or SharePoint file read as a stream is the [exception](/self-hosting/storage#retries): the command fails, and you run it again. A request the backend never answers fails as `ATLAS_STORAGE_UNAVAILABLE`, exit `3`. [S3 timeouts and retries](/self-hosting/storage#s3-timeouts-and-retries) lists the settings. [Storage request events](/reference/storage-request-events) reports the time each request spent in retries.
 
 | Safeguard | Behaviour |
 | --- | --- |
@@ -368,7 +386,7 @@ A failure that belongs to one item is recorded against that item and the run con
 
 | Scope of the failure | Recorded as |
 | --- | --- |
-| One Outlook message (MIME or attachments) | A message error. The folder keeps its entries but not its new checkpoint, unless Exchange refused the MIME for good, which keeps the checkpoint |
+| One Outlook message (MIME or attachments) | A message error. The folder keeps its entries but not its new checkpoint, unless Exchange refused the MIME for good or an attachment's content cannot be read, which keeps the checkpoint ([attachments without a stored object](/reference/cli#attachments-without-a-stored-object)) |
 | One Outlook folder | A folder error. The other folders run |
 | One OneDrive or SharePoint file | A failed file, retried by the next run up to 5 times |
 | The sharing permissions of one OneDrive or SharePoint file or folder | A failed item. Content that changed is still stored, and the next run reads the permissions again |
@@ -390,6 +408,8 @@ Some failures are not the item's fault. Atlas stops the larger unit instead of f
 | Storage failure while writing a OneDrive or SharePoint file, such as a full disk, a quota, or an S3 `5xx` | That drive or library, recorded as its error with its sync checkpoint kept. Other drives still run and the command exits `2`, or with the storage error's code when the commit then fails too |
 | `AuthError` while capturing an Outlook message | That folder, recorded as a folder error. The next folder runs |
 | `AuthError` before any item is read, such as resolving the owner | The command, with exit `4` |
+| Storage failure while a OneDrive or SharePoint restore reads a file | The command, at that file. The files restored before it stay in the target. See [Backup, restore, and save results](/reference/cli#backup-restore-and-save-results) |
+| Storage failure while an Outlook, Calendar, or Contacts restore reads a message, event, contact, attachment, or photo | The command, before that item is created. The items restored before it stay in the target. See [Backup, restore, and save results](/reference/cli#backup-restore-and-save-results) |
 | Wrong passphrase, unreadable cursor, storage failure while committing | The command, before anything is written past the last commit |
 | A unit listing that ends short of Microsoft Graph's count | The command, before any unit is read, with exit `2`. See [Unit listings that end early](#unit-listings) |
 
@@ -399,22 +419,30 @@ Microsoft Graph answers `403 Forbidden` for a missing permission and for other r
 
 | Graph error code on the `403` | Reported as | Effect |
 | --- | --- | --- |
-| `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied` | `MissingGraphPermissionsError` (`ATLAS_AUTH_DENIED`), naming the code and the permissions to grant | Stops as an `AuthError` in the table above, exit `4` |
+| `accessDenied`, `ErrorAccessDenied`, `Authorization_RequestDenied` on the first call into a mailbox, while the app's token carries the permission | `GraphAccessRefusedError` (`ATLAS_ACCESS_REFUSED`), naming the mailbox | Ends the run for that mailbox, exit `4`. See [One mailbox or OneDrive refused](/troubleshooting#mailbox-or-onedrive-refused) |
+| The same codes otherwise | `MissingGraphPermissionsError` (`ATLAS_AUTH_DENIED`), naming the code and the permissions to grant | Stops as an `AuthError` in the table above, exit `4` |
 | `Forbidden` on a Teams call | The same | The same. Teams uses this code for a missing role permission and for a protected API Microsoft has not approved |
 | Any other code, or no code | A failure of that request, naming the code Graph sent | Fails the item, channel, folder, or team that request belonged to. The rest of the run continues and the command exits `2` |
 
-The codes are compared without regard to case. A `403` with no code, such as one from a proxy with no JSON body, does not name a missing permission and is treated as a failure of the request. A `403` that reaches the command before any item is read still exits `4`, whatever its code, since an unwrapped `403` maps to `ATLAS_AUTH_DENIED`; the message then names the code. OneDrive and SharePoint classify their own `403` responses, described in [Failed files](/onedrive-backup#failed-files). A OneDrive or SharePoint restore write follows the table above: a `403 accessDenied` on a folder create or upload ends the restore with `MissingGraphPermissionsError`, naming `Files.ReadWrite.All` or `Sites.ReadWrite.All`, and any other `403` fails that file.
+A missing-permission code on one item of a backup is checked before it stops the run. If the same app can read the item's mailbox, drive, site, or team at that moment, the permission is there and Microsoft Graph refused that item alone. The item is reported like any other failed item, and the run continues.
+
+Restore applies the same idea to writes. Once Microsoft Graph has accepted one write to the target, such as a created folder, file, message, event, or contact, a later refusal with a missing-permission code fails only its own item. A SharePoint site that blocks `.aspx` uploads is one example. Until a write is accepted, a refused item is recorded and the next one is tried. The restore ends with `ATLAS_AUTH_DENIED`, exit `4`, after 20 refused items, at once when a folder, calendar, or contact folder is refused, or when no write was accepted by the end.
+
+The codes are compared without regard to case. A `403` with no code, such as one from a proxy with no JSON body, does not name a missing permission and is treated as a failure of the request. A `403` that reaches the command before any item is read still exits `4`, whatever its code, since an unwrapped `403` maps to `ATLAS_AUTH_DENIED`; the message then names the code. OneDrive and SharePoint classify their own `403` responses, described in [Failed files](/onedrive-backup#failed-files). A OneDrive or SharePoint restore that ends on a missing permission names `Files.ReadWrite.All` or `Sites.ReadWrite.All`, and any other `403` fails that file.
 
 ### Unit listings that end early {#unit-listings}
 
-Every backup first lists the units it will read: calendars, contact folders, mail folders, Teams channels, and with `atlas teams backup --all` the teams. Microsoft Graph pages a listing with `@odata.nextLink` and ends it with a page that has none. A page that lost its link looks the same as the last page, so a listing that ended early would otherwise be taken as the whole collection, and the units on the pages never read would drop out of the snapshot or be recorded as deleted. Atlas therefore checks every unit listing against a second signal:
+Every backup first lists the units it will read: calendars, contact folders, mail folders, Teams channels, and with `atlas teams backup --all` the teams. Microsoft Graph pages a listing with `@odata.nextLink` and ends it with a page that has none. A page that lost its link looks the same as the last page, so a listing that ended early would otherwise be taken as the whole collection, and the units on the pages never read would drop out of the snapshot or be recorded as deleted. A restore has the same problem when it lists what the target already holds: an entry on a page never read would be created again as a duplicate. Atlas therefore checks each of these listings against a second signal:
 
 | Listing | Check | When the check fails |
 | --- | --- | --- |
 | Calendars, contact folders, mail folders (every level of the tree), teams for `--all` | Requested with `$count=true`. The pages must hold at least as many items as the latest `@odata.count` Graph reported. A listing whose pages carry no count at all is logged as a warning and not checked | `ListingIncompleteError` (`ATLAS_LISTING_INCOMPLETE`), exit `2`. The run stops before it reads any unit, so no snapshot is written, no checkpoint moves, and nothing is recorded as removed |
+| Calendars, beyond the count | The listing must hold the mailbox's default calendar, flagged by `isDefaultCalendar`. When no listed calendar carries the flag, Atlas reads `GET /users/{id}/calendar` and looks for its ID in the listing. A calendar the previous snapshot holds that the listing omits is read by ID | A listing without the default calendar, an empty one included, is `ListingIncompleteError`, exit `2`, with nothing written. An omitted calendar is recorded as deleted only after a `404` on all 3 reads. One Graph still returns is backed up as usual and reported as a warning. When that read fails with any other error, the calendar and its previous events are kept in the snapshot and the run is partial, exit `2`, until a read either finds the calendar or confirms it gone. An authentication or licence failure still ends the run |
+| Contact folders, beyond the count | A folder the previous snapshot holds that the listing omits is read by ID with `GET /users/{id}/contactFolders/{id}`. A folder that still exists has its path rebuilt by reading its parents up to the default Contacts folder, which the listing always reads directly | An omitted folder is recorded as deleted only after a `404` on all 3 reads. One Graph still returns is backed up as usual and reported as a warning. When that read fails with any other error, the folder and its previous contacts are kept in the snapshot and the run is partial, exit `2`. An authentication or licence failure still ends the run |
+| The target calendar or contact folder of a restore | Requested with `$count=true`. Microsoft Graph lists only events or contacts, but counts every item the folder holds, such as a message moved into it. A listing that falls short of the count is therefore checked against a second count of the events (`IPM.Appointment`) or contacts (`IPM.Contact`) alone | `ListingIncompleteError` for that calendar or folder: each of its entries is reported failed and nothing is created in it, exit `2`. The other calendars and folders restore |
 | Channels of a team | Microsoft Graph refuses `$count` on this listing with `400`. A channel the previous snapshot holds as live that the listing omits is read by ID instead | Only a `404` marks the channel deleted. A channel Graph still returns keeps its previous entry, checkpoint, and threads unchanged, and is reported as a channel error, exit `2`. Any other error fails the team |
 
-The count costs no extra request. The channel check costs one request for each channel that disappears, once: a channel already marked deleted is not read again. More items than counted is accepted, since a unit created while the listing paged is still a real unit. A unit deleted while the listing paged can leave one fewer than counted, which fails that run; the next run lists again.
+The count costs no extra request, except the second count of a restore target that holds other items, which costs one per calendar or folder. The default calendar read is sent only when no listed calendar carries the flag. The calendar, contact folder and channel checks cost one request for each calendar, folder or channel that disappears, plus one per parent level and one default-folder read for a contact folder that still exists. Each is paid once: a calendar or folder already dropped from the snapshot, or a channel already marked deleted, is not read again. More items than counted is accepted, since a unit created while the listing paged is still a real unit. A unit deleted while the listing paged can leave one fewer than counted, which fails that run; the next run lists again.
 
 A unit listed more than once, on one page or across pages, is backed up once per run, from the first copy listed:
 
@@ -468,7 +496,7 @@ A restore skips an item whose object is missing or fails its tag, names it, rest
 
 ## Key and configuration safety
 
-- `atlas keys rewrap` replaces `_meta/dek.enc` by compare-and-swap, reads the new wrapper back, and proves it opens the same data key. It writes the new passphrase to the configuration only when every tenant succeeded; otherwise it exits `2` and leaves the configuration unchanged. The previous wrapper stays as a noncurrent version on a versioned bucket until `atlas keys purge-old-wrappers` removes it. See [Rewrapping the passphrase](/security#rewrapping-the-passphrase).
+- `atlas keys rewrap` replaces `_meta/dek.enc` by compare-and-swap, reads the new wrapper back, and proves it opens the same data key. It writes the new passphrase to the configuration only when every tenant succeeded or never had a key; otherwise it exits `2` and leaves the configuration unchanged. The previous wrapper stays as a noncurrent version on a versioned bucket until `atlas keys purge-old-wrappers` removes it. See [Rewrapping the passphrase](/security#rewrapping-the-passphrase).
 - The data key is created with a create-only write. Two runs bootstrapping one tenant agree on one key, and Atlas never generates a key over an existing one. The run that loses logs `another run created the data key first; using it` at info level. A warning that the stored key is not the one the run wrote means the backend accepted a second create-only write; check it with `atlas storage-check`.
 - The encrypted config store (`~/.atlas/config.enc`) is written to a temporary file with mode `0600`, flushed to disk, and renamed into place, so a crash leaves the previous file intact. Updates take `~/.atlas/config.lock`, and a second update waits up to 10 s for it. A stale lock is removed only when its process no longer exists on the same host.
 

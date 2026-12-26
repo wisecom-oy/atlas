@@ -5,6 +5,10 @@ import {
   summarize_delta_peeks,
 } from '@wisecom/atlas-core/services/shared/status-peek/full-snapshot-status-peek';
 import { resumable_container_links } from '@wisecom/atlas-core/services/shared/snapshot-manifests/delta-cursor-binding';
+import {
+  load_owner_erasure,
+  state_since_erasure,
+} from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
 import { inject, injectable } from 'inversify';
 import type {
   CalendarConnector,
@@ -21,7 +25,10 @@ import {
   CALENDAR_MANIFEST_REPOSITORY_TOKEN,
   TENANT_CONTEXT_FACTORY_TOKEN,
 } from '@wisecom/atlas-types';
-import { is_backed_up_calendar } from '@/services/shared/backed-up-calendar';
+import {
+  contain_read_only_refusal,
+  is_backed_up_calendar,
+} from '@/services/shared/backed-up-calendar';
 import { full_snapshot_owner_ref } from '@wisecom/atlas-core/services/shared/full-snapshot/full-snapshot-mailbox-ref';
 
 /**
@@ -57,17 +64,26 @@ export class CalendarStatusService implements CalendarStatusUseCase {
       const cursor = await this._cursors.load(ctx, owner_id);
       // A damaged head manifest is named in the result instead of failing the mailbox (#631).
       const latest = await this._manifests.find_latest_readable(ctx, owner_id);
+      // The next backup builds on nothing from before an erasure, so neither does the peek (#1154).
+      const owner = { workload: 'calendar', owner_id } as const;
+      const erasure = await load_owner_erasure(ctx.storage, owner);
+      const resumed = state_since_erasure(erasure, latest, cursor);
       const listed = await this._connector.list_calendars(mailbox);
-      const calendars = listed.filter(is_backed_up_calendar);
+      const recorded = resumed.latest.manifest?.calendars ?? [];
+      const recorded_ids = new Set(recorded.map((c) => c.calendar_id));
+      const calendars = listed.filter((c) => is_backed_up_calendar(c, recorded_ids.has(c.id)));
+      const by_id = new Map(calendars.map((calendar) => [calendar.id, calendar]));
       const peeks = await peek_delta_containers({
         containers: calendars.map((calendar) => ({ id: calendar.id, name: calendar.display_name })),
         delta_link_by_id: resumable_container_links(
-          cursor?.delta_link_by_calendar,
-          cursor?.snapshot_id,
-          latest,
+          resumed.cursor?.delta_link_by_calendar,
+          resumed.cursor?.snapshot_id,
+          resumed.latest,
         ),
         fetch_delta: (calendar_id, delta_link, limit) =>
-          this._connector.fetch_event_delta(mailbox, calendar_id, delta_link, limit),
+          contain_read_only_refusal(by_id.get(calendar_id), () =>
+            this._connector.fetch_event_delta(mailbox, calendar_id, delta_link, limit),
+          ),
         item_label: 'calendar',
       });
       const previous = latest.manifest;

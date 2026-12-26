@@ -1,4 +1,5 @@
 import type { DeltaPageLimit } from '@/ports/shared/delta-page-limit.port';
+import type { AvailabilityProbeConnector } from '@/ports/shared/availability-probe.port';
 import type { MailboxRef } from '@/ports/shared/mailbox-ref.port';
 
 /** Raw Graph contact JSON. Kept untyped past `id` so a backup preserves every property Graph returns. */
@@ -33,9 +34,18 @@ export interface ContactFolderDelta {
  * {@link MailboxRef}, followed by the folder or contact it reads or writes. A restore builds the ref
  * from its target mailbox, never from the mailbox the snapshot was read from.
  */
-export interface ContactsConnector {
+export interface ContactsConnector extends AvailabilityProbeConnector<MailboxRef> {
   /** Lists the default Contacts folder first, then every descendant folder. */
   list_contact_folders(mailbox: MailboxRef): Promise<GraphContactFolder[]>;
+
+  /**
+   * Reads one folder by id, with its display-name path below the default Contacts folder.
+   * Undefined when Graph confirmed it gone with a 404 on every read.
+   */
+  find_contact_folder(
+    mailbox: MailboxRef,
+    folder_id: string,
+  ): Promise<GraphContactFolder | undefined>;
 
   /** Reads one folder's contact changes since `delta_link`, or the full folder when absent. */
   fetch_contact_delta(
@@ -87,5 +97,13 @@ export interface ContactsConnector {
     folder_id: string,
     contact_id: string,
     photo: Uint8Array,
+  ): Promise<void>;
+
+  /** Changes only the fields and extended properties `patch` names. */
+  update_contact(
+    mailbox: MailboxRef,
+    folder_id: string,
+    contact_id: string,
+    patch: Readonly<Record<string, unknown>>,
   ): Promise<void>;
 }

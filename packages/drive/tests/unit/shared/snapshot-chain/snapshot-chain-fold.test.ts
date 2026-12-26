@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  fold_drive_snapshot_chain,
-  select_drive_manifest_chain,
-} from '@/shared/snapshot-chain/snapshot-chain-fold';
+import { fold_drive_snapshot_chain } from '@/shared/snapshot-chain/snapshot-chain-fold';
 
 interface TestEntry {
   readonly file_id: string;
@@ -97,38 +94,5 @@ describe('fold_drive_snapshot_chain', () => {
 
   it('returns nothing for an empty chain', () => {
     expect(fold_drive_snapshot_chain([])).toEqual([]);
-  });
-});
-
-describe('select_drive_manifest_chain', () => {
-  const snap1 = manifest('snap-1', '2026-01-01', []);
-  const snap2 = manifest('snap-2', '2026-02-01', []);
-  const snap3 = manifest('snap-3', '2026-03-01', []);
-
-  it('puts the target first and every older manifest after it, newest-first', () => {
-    const chain = select_drive_manifest_chain([snap1, snap3, snap2], snap3);
-
-    expect(chain.map((m) => m.snapshot_id)).toEqual(['snap-3', 'snap-2', 'snap-1']);
-  });
-
-  it('excludes manifests newer than the target, so an old snapshot stays a point in time', () => {
-    const chain = select_drive_manifest_chain([snap1, snap2, snap3], snap2);
-
-    expect(chain.map((m) => m.snapshot_id)).toEqual(['snap-2', 'snap-1']);
-  });
-
-  it('never repeats the target when the listing already contains it', () => {
-    const chain = select_drive_manifest_chain([snap1, snap2], snap2);
-
-    expect(chain.filter((m) => m.snapshot_id === 'snap-2')).toHaveLength(1);
-  });
-
-  it('keeps the target ahead of another manifest sharing its timestamp', () => {
-    const tie = manifest('snap-tie', '2026-02-01', []);
-
-    const chain = select_drive_manifest_chain([tie, snap2], snap2);
-
-    expect(chain[0]?.snapshot_id).toBe('snap-2');
-    expect(chain.map((m) => m.snapshot_id)).toContain('snap-tie');
   });
 });

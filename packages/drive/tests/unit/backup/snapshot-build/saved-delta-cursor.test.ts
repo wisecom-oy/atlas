@@ -61,8 +61,24 @@ describe('build_drive_delta_cursor', () => {
 
     expect(cursor.version_watermark_by_file_id).toBe(CURSOR_PROGRESS.versions.watermarks);
     expect(cursor.pending_versions_by_file_id).toBe(CURSOR_PROGRESS.versions.pending);
+    expect(cursor).not.toHaveProperty('versions_read_etag_by_file_id');
     expect(cursor.snapshot_id).toBeNull();
     expect(cursor.updated_at).toBe('2025-03-15T10:00:00.000Z');
+  });
+});
+
+describe("the eTag a file's versions were read at (issue #1158)", () => {
+  it('is saved with the cursor', () => {
+    const read_etags = { 'item-1': 'e1' };
+    const cursor = build_drive_delta_cursor(
+      { owner: SHAREPOINT_SITE, scope: {} },
+      { ...CURSOR_PROGRESS, versions: { ...CURSOR_PROGRESS.versions, read_etags } },
+      one_file_tracking('/'),
+      {},
+      null,
+    );
+
+    expect(cursor.versions_read_etag_by_file_id).toBe(read_etags);
   });
 });
 

@@ -69,8 +69,9 @@ export async function execute_purge_old_wrappers(
   for (const outcome of report.outcomes) log_kept_versions(outcome);
   if (!report.complete) {
     logger.warn(
-      'Some old wrappers are still in storage. Each one still opens with the passphrase it was ' +
-        'wrapped under. See docs/security.md, "Old wrapper versions", for what to do instead.',
+      'Not every covered bucket is confirmed clear of old wrappers. Each one left still opens ' +
+        'with the passphrase it was wrapped under. See docs/security.md, "Old wrapper versions", ' +
+        'for what to do instead.',
     );
     process.exitCode = EXIT_PARTIAL;
     return;
@@ -120,6 +121,8 @@ const VERSION_TEXT: Record<OldWrapperVersionOutcome['status'], string> = {
 };
 
 function kept_reason(version: OldWrapperVersionOutcome): string {
+  // An unverified version with a reason was never tried, so another passphrase would not help.
+  if (version.status === 'unverified' && version.detail !== undefined) return version.detail;
   const reason = VERSION_TEXT[version.status];
   return version.detail === undefined ? reason : `${reason}: ${version.detail}`;
 }

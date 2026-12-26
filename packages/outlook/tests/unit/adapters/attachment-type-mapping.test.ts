@@ -4,6 +4,7 @@ import {
   detect_item_attachment_content_type,
   item_attachment_filename,
   map_attachments,
+  needs_content_download,
   resolve_downloaded_attachment,
 } from '@/adapters/graph-attachment-mapper';
 
@@ -95,6 +96,20 @@ describe('map_attachments with unexpected input', () => {
     expect(warn_spy).toHaveBeenCalled();
     const warned = warn_spy.mock.calls.map((c) => c.join(' ')).join('\n');
     expect(warned).toContain('somethingNew');
+    // Issue #1145: a run log carries no attachment names.
+    expect(warned).not.toContain('mystery');
+  });
+
+  it('marks an unknown type as missing content and keeps the size Graph reported (#1073)', () => {
+    const [mapped] = map_attachments([
+      { '@odata.type': '#microsoft.graph.somethingNew', id: 'att-x', name: 'mystery', size: 500 },
+    ]);
+
+    expect(mapped?.content_missing).toBe(true);
+    expect(mapped?.size_bytes).toBe(500);
+    expect(mapped?.content).toHaveLength(0);
+    // Its /$value format is unknown, so the connector must not try to download it.
+    expect(needs_content_download(mapped!)).toBe(false);
   });
 
   it('skips a record with no type at all, which is not an attachment', () => {
@@ -107,6 +122,7 @@ describe('map_attachments with unexpected input', () => {
 
     expect(mapped).toHaveLength(1);
     expect(warn_spy).toHaveBeenCalled();
+    expect(warn_spy.mock.calls.flat().join('\n')).not.toContain('budget.xlsx');
   });
 });
 
@@ -179,5 +195,31 @@ describe('resolve_downloaded_attachment', () => {
 
     expect(pending?.size_bytes).toBe(4096);
     expect(resolve_downloaded_attachment(pending!, bytes).size_bytes).toBe(bytes.length);
+  });
+});
+
+/** The record as Graph lists an attachment too large to carry its bytes inline. */
+function without_content_bytes(record: GraphAttachmentRecord): GraphAttachmentRecord {
+  const { contentBytes: _omitted, ...rest } = record;
+  return rest;
+}
+
+describe('needs_content_download', () => {
+  it('downloads a file attachment that arrived without its bytes', () => {
+    const [mapped] = map_attachments([without_content_bytes(file_record)]);
+
+    expect(needs_content_download(mapped!)).toBe(true);
+  });
+
+  it('does not download an attachment whose bytes arrived inline', () => {
+    const [mapped] = map_attachments([file_record]);
+
+    expect(needs_content_download(mapped!)).toBe(false);
+  });
+
+  it('does not download a zero-byte file attachment', () => {
+    const [mapped] = map_attachments([{ ...without_content_bytes(file_record), size: 0 }]);
+
+    expect(needs_content_download(mapped!)).toBe(false);
   });
 });

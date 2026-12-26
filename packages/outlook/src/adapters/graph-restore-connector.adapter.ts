@@ -1,22 +1,30 @@
 import { inject, injectable } from 'inversify';
 import type { Client } from '@microsoft/microsoft-graph-client';
 import { GRAPH_CLIENT_TOKEN } from '@wisecom/atlas-m365-graph';
-import type { RestoreConnector, AttachmentUpload, UploadSession } from '@wisecom/atlas-types';
+import type {
+  AttachmentBodyLink,
+  AttachmentUpload,
+  RestoreConnector,
+  UploadSession,
+} from '@wisecom/atlas-types';
 import type { MailboxRef, MailFolder, WellKnownMailFolder } from '@wisecom/atlas-types';
 import {
   rethrow_if_access_denied,
   rethrow_if_mailbox_not_licensed,
+  rethrow_if_mailbox_refused,
   send_upload_chunk,
   upload_confirming_commit,
   with_graph_retry,
 } from '@wisecom/atlas-m365-graph';
 import { logger } from '@wisecom/atlas-core/utils/logger';
 import { create_folder_reader } from '@/adapters/graph-mail-folder-listing';
+import { rethrow_if_create_too_large } from '@/adapters/graph-create-size-refusal';
 import { message_attachment_commit_target } from '@/adapters/graph-message-attachment-count';
 import {
   find_child_folder_by_name,
   find_well_known_role,
 } from '@/adapters/graph-restore-folder-lookup';
+import { create_folder_settling_outcome } from '@/adapters/graph-folder-create-recovery';
 
 const LARGE_ATTACHMENT_THRESHOLD = 3 * 1024 * 1024;
 const UPLOAD_CHUNK_SIZE = 13 * 320 * 1024; // ~4 MiB; Graph API requires multiples of 320 KiB
@@ -50,8 +58,25 @@ interface GraphUploadSessionResponse {
 export class GraphRestoreConnector implements RestoreConnector {
   constructor(@inject(GRAPH_CLIENT_TOKEN) private readonly _client: Client) {}
 
-  /** Creates a mail folder at top-level or under a parent folder. */
+  /**
+   * Creates a mail folder at top-level or under a parent folder. A create that ended without a clear
+   * answer is looked up and sent at most once more, and under a parent a folder that already has
+   * the name is returned instead (issue #1167).
+   */
   async create_mail_folder(
+    mailbox: MailboxRef,
+    display_name: string,
+    parent_folder_id?: string,
+  ): Promise<MailFolder> {
+    return create_folder_settling_outcome({
+      create: () => this.post_mail_folder(mailbox, display_name, parent_folder_id),
+      find: () => this.find_child_mail_folder(mailbox, display_name, parent_folder_id),
+      may_use_existing: parent_folder_id !== undefined,
+    });
+  }
+
+  /** Sends one folder create, repeated only on a throttle response. */
+  private async post_mail_folder(
     mailbox: MailboxRef,
     display_name: string,
     parent_folder_id?: string,
@@ -78,8 +103,7 @@ export class GraphRestoreConnector implements RestoreConnector {
         total_item_count: response.totalItemCount ?? 0,
       };
     } catch (err) {
-      rethrow_if_mailbox_not_licensed(err);
-      rethrow_if_access_denied(err);
+      await this.rethrow_folder_failure(err, mailbox, parent_folder_id);
       throw err;
     }
   }
@@ -98,10 +122,28 @@ export class GraphRestoreConnector implements RestoreConnector {
         parent_folder_id,
       );
     } catch (err) {
-      rethrow_if_mailbox_not_licensed(err);
-      rethrow_if_access_denied(err);
+      await this.rethrow_folder_failure(err, mailbox, parent_folder_id);
       throw err;
     }
+  }
+
+  /**
+   * Rethrows a folder call's failure as a typed error when it has one. A restore starts with a
+   * top-level folder, so a `403` there is where a refused mailbox shows (issue #1168).
+   */
+  private async rethrow_folder_failure(
+    err: unknown,
+    mailbox: MailboxRef,
+    parent_folder_id: string | undefined,
+  ): Promise<void> {
+    rethrow_if_mailbox_not_licensed(err);
+    if (parent_folder_id === undefined) {
+      await rethrow_if_mailbox_refused(this._client, err, {
+        mailbox_id: mailbox.mailbox_id,
+        roles: ['Mail.ReadWrite'],
+      });
+    }
+    rethrow_if_access_denied(err);
   }
 
   /** Returns the well-known role of a folder, or undefined when it is an ordinary folder. */
@@ -132,6 +174,7 @@ export class GraphRestoreConnector implements RestoreConnector {
     } catch (err) {
       rethrow_if_mailbox_not_licensed(err);
       rethrow_if_access_denied(err);
+      rethrow_if_create_too_large(err, message_body);
       throw err;
     }
   }
@@ -168,16 +211,18 @@ export class GraphRestoreConnector implements RestoreConnector {
     } catch (err) {
       rethrow_if_mailbox_not_licensed(err);
       rethrow_if_access_denied(err);
+      rethrow_if_create_too_large(err, payload);
       throw err;
     }
   }
 
-  /** Opens an upload session for a large attachment. */
+  /** Opens an upload session for a large attachment, inline in the body when `body_link` says so. */
   async create_upload_session(
     mailbox: MailboxRef,
     message_id: string,
     file_name: string,
     file_size: number,
+    body_link?: AttachmentBodyLink,
   ): Promise<UploadSession> {
     const url = `/users/${mailbox.mailbox_id}/messages/${message_id}/attachments/createUploadSession`;
     const payload = {
@@ -185,6 +230,8 @@ export class GraphRestoreConnector implements RestoreConnector {
         attachmentType: 'file',
         name: file_name,
         size: file_size,
+        ...(body_link ? { isInline: body_link.is_inline } : {}),
+        ...(body_link?.content_id ? { contentId: body_link.content_id } : {}),
       },
     };
 
@@ -268,6 +315,7 @@ export class GraphRestoreConnector implements RestoreConnector {
       message_id,
       attachment.name,
       attachment.content.length,
+      attachment,
     );
 
     let offset = 0;

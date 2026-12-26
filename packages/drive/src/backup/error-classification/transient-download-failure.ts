@@ -13,6 +13,7 @@
  */
 
 import { is_retryable_error, is_transient_error } from '@wisecom/atlas-m365-graph';
+import { is_item_unavailable } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { CdnHttpError, ChunkDownloadError } from '@/backup/download/cdn-chunk-errors';
 import {
   is_download_url_expired,
@@ -53,6 +54,8 @@ export function is_transient_download_error(err: unknown): err is TransientDownl
 export function is_transient_drive_failure(err: unknown): boolean {
   if (err === null || typeof err !== 'object') return false;
   if (is_retryable_error(err)) return true;
+  // Repeating the call would spend another budget, but a 5xx is still no verdict on the file (#1161).
+  if (is_item_unavailable(err)) return true;
   return error_and_causes(err).some(
     (link) => link instanceof TransferTimeoutError || has_transient_cdn_status(link),
   );

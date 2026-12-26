@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { OperationControlOptions, OperationProgressEvent } from '@wisecom/atlas-types';
-import { AuthError, MailboxNotLicensedError, StorageFullError } from '@wisecom/atlas-types';
+import {
+  AuthError,
+  MailboxNotLicensedError,
+  MissingGraphPermissionsError,
+  StorageFullError,
+} from '@wisecom/atlas-types';
 import { restore_full_snapshot_entries } from '@/services/restore/full-snapshot-restore-entry-loop';
 import { run_with_abort_signal } from '@/services/shared/graph-traffic/graph-request-context';
+import { StorageReadFailure } from '@/services/shared/stored-objects/storage-read-failure';
 import { item, item_rig, type Item } from './full-snapshot-restore-rig';
 
 const TARGETS = new Map([
@@ -10,12 +16,21 @@ const TARGETS = new Map([
   ['box-b', 'target-box-b'],
 ]);
 
+function missing_grant(): MissingGraphPermissionsError {
+  return new MissingGraphPermissionsError('403', {
+    permissions: ['Calendars.ReadWrite'],
+    status_code: 403,
+    graph_code: 'ErrorAccessDenied',
+  });
+}
+
 function run_loop(
   entries: readonly Item[],
   control: OperationControlOptions = {},
   rig = item_rig(undefined),
+  mapping = { target_by_source: TARGETS, created: 0 },
 ): ReturnType<typeof restore_full_snapshot_entries> {
-  return restore_full_snapshot_entries(rig.target.names, rig.steps, entries, TARGETS, control);
+  return restore_full_snapshot_entries(rig.target.names, rig.steps, entries, mapping, control);
 }
 
 describe('restore_full_snapshot_entries', () => {
@@ -82,6 +97,25 @@ describe('restore_full_snapshot_entries', () => {
     expect(rig.restore_entry).toHaveBeenCalledOnce();
   });
 
+  it('ends the run with the storage error once a stored item cannot be read (issue #1230)', async () => {
+    const rig = item_rig(undefined);
+    const refused = Object.assign(new Error('Access Denied'), { name: 'AccessDenied' });
+    rig.restore_entry.mockRejectedValueOnce(new StorageReadFailure(refused));
+
+    await expect(run_loop([item('i1'), item('i2')], {}, rig)).rejects.toBe(refused);
+    expect(rig.restore_entry).toHaveBeenCalledOnce();
+  });
+
+  it('records the same error for its own item when no storage read raised it', async () => {
+    const rig = item_rig(undefined);
+    const reset = Object.assign(new Error('aborted'), { code: 'ECONNRESET' });
+    rig.restore_entry.mockRejectedValueOnce(reset);
+
+    const outcome = await run_loop([item('i1'), item('i2')], {}, rig);
+
+    expect(outcome).toMatchObject({ restored: 1, errors: ['Item i1 failed to restore: aborted'] });
+  });
+
   it('stops before the next entry once an interrupt is requested', async () => {
     let checks = 0;
     const outcome = await run_loop([item('i1'), item('i2'), item('i3')], {
@@ -124,5 +158,48 @@ describe('restore_full_snapshot_entries', () => {
     });
     expect(rig.restore_entry).toHaveBeenCalledOnce();
     expect(events).toEqual([]);
+  });
+
+  it('names an entry refused in a mailbox that accepted another write (issue #1161)', async () => {
+    const rig = item_rig(undefined);
+    rig.restore_entry.mockRejectedValueOnce(missing_grant());
+
+    const outcome = await run_loop([item('i1'), item('i2')], {}, rig);
+
+    expect(outcome.restored).toBe(1);
+    expect(outcome.errors).toEqual([
+      'Item i1 failed to restore: Microsoft Graph refused this write with 403 ErrorAccessDenied',
+    ]);
+  });
+
+  it('names a refused entry when the restore created its container (issue #1161)', async () => {
+    const rig = item_rig(undefined);
+    rig.restore_entry.mockRejectedValue(missing_grant());
+
+    const outcome = await run_loop([item('i1')], {}, rig, {
+      target_by_source: TARGETS,
+      created: 1,
+    });
+
+    expect(outcome.errors).toHaveLength(1);
+  });
+
+  it('ends with the missing grant when every entry was refused (issue #1161)', async () => {
+    const rig = item_rig(undefined);
+    rig.restore_entry.mockRejectedValue(missing_grant());
+
+    await expect(run_loop([item('i1'), item('i2')], {}, rig)).rejects.toMatchObject({
+      code: 'ATLAS_AUTH_DENIED',
+    });
+  });
+
+  it('ends the run on a missing grant met while listing a container', async () => {
+    const rig = item_rig(undefined);
+    rig.list_existing.mockRejectedValue(missing_grant());
+
+    await expect(run_loop([item('i1'), item('i2')], {}, rig)).rejects.toMatchObject({
+      code: 'ATLAS_AUTH_DENIED',
+    });
+    expect(rig.list_existing).toHaveBeenCalledOnce();
   });
 });

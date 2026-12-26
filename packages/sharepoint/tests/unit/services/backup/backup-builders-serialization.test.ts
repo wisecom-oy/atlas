@@ -100,16 +100,17 @@ describe('SharePoint backup builders serialization', () => {
       previous_kind_by_file_id: { 'item-1': 'file' as const },
       permission_digest_by_item_id: { 'item-1': 'd1' },
       folder_color_by_item_id: {},
+      folder_by_item_id: {},
     };
     const versions = { watermarks: { 'item-1': 'w1' }, pending: {}, rows: new Map() };
     const run = { ...RUN, delta_link_by_drive: { 'drive-1': 'link-1' }, versions };
     const bound = build_delta_cursor(run, tracking, {}, 'snap-1');
     const unbound = build_delta_cursor(run, tracking, {}, null);
     expect(JSON.stringify(bound)).toBe(
-      '{"site_id":"site-1","delta_link_by_drive":{"drive-1":"link-1"},"previous_path_by_file_id":{"item-1":"/Shared Documents"},"previous_name_by_file_id":{"item-1":"report.docx"},"previous_etag_by_file_id":{"item-1":"e1"},"previous_kind_by_file_id":{"item-1":"file"},"permission_digest_by_item_id":{"item-1":"d1"},"folder_color_by_item_id":{},"version_watermark_by_file_id":{"item-1":"w1"},"pending_versions_by_file_id":{},"failed_items":{},"updated_at":"2025-03-15T10:00:00.000Z","snapshot_id":"snap-1"}',
+      '{"site_id":"site-1","delta_link_by_drive":{"drive-1":"link-1"},"previous_path_by_file_id":{"item-1":"/Shared Documents"},"previous_name_by_file_id":{"item-1":"report.docx"},"previous_etag_by_file_id":{"item-1":"e1"},"previous_kind_by_file_id":{"item-1":"file"},"permission_digest_by_item_id":{"item-1":"d1"},"folder_color_by_item_id":{},"folder_by_item_id":{},"version_watermark_by_file_id":{"item-1":"w1"},"pending_versions_by_file_id":{},"failed_items":{},"updated_at":"2025-03-15T10:00:00.000Z","snapshot_id":"snap-1"}',
     );
     expect(JSON.stringify(unbound)).toBe(
-      '{"site_id":"site-1","delta_link_by_drive":{"drive-1":"link-1"},"previous_path_by_file_id":{"item-1":"/Shared Documents"},"previous_name_by_file_id":{"item-1":"report.docx"},"previous_etag_by_file_id":{"item-1":"e1"},"previous_kind_by_file_id":{"item-1":"file"},"permission_digest_by_item_id":{"item-1":"d1"},"folder_color_by_item_id":{},"version_watermark_by_file_id":{"item-1":"w1"},"pending_versions_by_file_id":{},"failed_items":{},"updated_at":"2025-03-15T10:00:00.000Z","snapshot_id":null}',
+      '{"site_id":"site-1","delta_link_by_drive":{"drive-1":"link-1"},"previous_path_by_file_id":{"item-1":"/Shared Documents"},"previous_name_by_file_id":{"item-1":"report.docx"},"previous_etag_by_file_id":{"item-1":"e1"},"previous_kind_by_file_id":{"item-1":"file"},"permission_digest_by_item_id":{"item-1":"d1"},"folder_color_by_item_id":{},"folder_by_item_id":{},"version_watermark_by_file_id":{"item-1":"w1"},"pending_versions_by_file_id":{},"failed_items":{},"updated_at":"2025-03-15T10:00:00.000Z","snapshot_id":null}',
     );
   });
 

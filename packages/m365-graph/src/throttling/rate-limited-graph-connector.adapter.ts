@@ -115,6 +115,30 @@ export class RateLimitedGraphConnector implements MailboxConnector {
     );
   }
 
+  /**
+   * Forwards the availability probe without taking one of the mailbox's concurrency slots: the call
+   * that asks for it may hold the last one, and would wait for itself (issue #1161). The request is
+   * still charged to the mailbox's window, and still waits out its cooldown.
+   */
+  async probe_availability(mailbox: MailboxRef): Promise<void> {
+    const inner = this._inner;
+    if (!inner.probe_availability) throw new Error('The mailbox connector has no probe');
+    const owner = normalize_owner_id(mailbox.mailbox_id);
+    const pacing: RequestPacing = {
+      before_attempt: (signal) => this.getLimiter(owner).charge(DEFAULT_REQUEST_COST, signal),
+      on_throttled: () => undefined,
+    };
+    await run_with_throttle_coordinator(
+      this._throttle,
+      'outlook',
+      () =>
+        run_with_graph_operation({ pool: 'outlook', request_type: 'probe_availability' }, () =>
+          run_with_request_pacing(pacing, () => inner.probe_availability!(mailbox)),
+        ),
+      { ownerId: owner },
+    );
+  }
+
   async list_mail_folders(
     mailbox: MailboxRef,
     options?: MailFolderListOptions,
@@ -202,7 +226,10 @@ export class RateLimitedGraphConnector implements MailboxConnector {
     this._factory.release_process_hold();
   }
 
-  /** Shuts down all per-mailbox limiters. */
+  /**
+   * Shuts down every mailbox's request window, for once the instance is disposed. A call still
+   * waiting to be sent, and every later one, is rejected and never sent.
+   */
   shutdown(): void {
     this._factory.shutdown_all();
     this._limiters.clear();

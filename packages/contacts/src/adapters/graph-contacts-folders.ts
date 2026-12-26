@@ -3,6 +3,7 @@ import type { GraphContactFolder } from '@wisecom/atlas-types';
 import {
   create_repeated_listing_filter,
   read_owner_listing,
+  rethrow_if_mailbox_refused,
   type RepeatedListingFilter,
 } from '@wisecom/atlas-m365-graph';
 import {
@@ -31,6 +32,7 @@ interface FolderPayload {
  * @throws ListingIncompleteError when one folder's child listing holds fewer folders than Graph counted.
  * @throws NotFoundError when the listing and the mailbox's user both answered 404 on every read.
  * @throws GraphUnavailableError when a 404 or another 4xx persisted for a mailbox that exists.
+ * @throws GraphAccessRefusedError when Exchange refuses this mailbox to an app that may read it.
  */
 export async function list_contact_folders(
   client: Client,
@@ -38,7 +40,13 @@ export async function list_contact_folders(
 ): Promise<GraphContactFolder[]> {
   return read_owner_listing(client, { owner_id: mailbox_id, listing: 'contact folders' }, () =>
     read_folder_tree(client, mailbox_id),
-  );
+  ).catch(async (err: unknown) => {
+    await rethrow_if_mailbox_refused(client, err, {
+      mailbox_id,
+      roles: [CONTACTS_READ, CONTACTS_READ_WRITE],
+    });
+    throw err;
+  });
 }
 
 /** The state one walk of the folder tree shares across every level. */

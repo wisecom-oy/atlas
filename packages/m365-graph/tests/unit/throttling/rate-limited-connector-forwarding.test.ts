@@ -54,3 +54,36 @@ describe('RateLimitedGraphConnector.fetch_extended_properties', () => {
     connector.shutdown();
   });
 });
+
+/**
+ * Issue #1161. The probe is asked for by a call that still holds a concurrency slot, so with every
+ * slot of the mailbox taken by failing calls it must not wait for one.
+ */
+describe('RateLimitedGraphConnector.probe_availability', () => {
+  it('reaches Graph while every concurrency slot of the mailbox is held', async () => {
+    const probe_availability = vi.fn(async () => undefined);
+    const holding = Promise.withResolvers<Buffer>();
+    const connector = wrap({
+      probe_availability,
+      fetch_mime: () => holding.promise,
+    } as unknown as MailboxConnector);
+    const mailbox = { tenant_id: 't', mailbox_id: 'o' };
+    const held = Array.from({ length: 8 }, (_, i) => connector.fetch_mime(mailbox, `m${i}`));
+
+    await connector.probe_availability(mailbox);
+
+    expect(probe_availability).toHaveBeenCalledWith(mailbox);
+    holding.resolve(Buffer.from('x'));
+    await Promise.all(held);
+    connector.shutdown();
+  });
+
+  it('rejects when the inner connector has no probe, so a spent budget stays an outage', async () => {
+    const connector = wrap({} as MailboxConnector);
+
+    await expect(connector.probe_availability({ tenant_id: 't', mailbox_id: 'o' })).rejects.toThrow(
+      'no probe',
+    );
+    connector.shutdown();
+  });
+});

@@ -31,12 +31,12 @@ const CONTENT = Buffer.from('file-content');
 const CHECKSUM = createHash('sha256').update(CONTENT).digest('hex');
 const FILE_IDS = ['file-1', 'file-2', 'file-3'];
 
-function make_entry(file_id: string): OneDriveManifestEntry {
+function make_entry(file_id: string, parent_path: string): OneDriveManifestEntry {
   return {
     file_id,
     drive_id: 'drive-1',
     file_name: `${file_id}.docx`,
-    parent_path: '/Documents',
+    parent_path,
     size_bytes: CONTENT.length,
     change_type: 'updated',
     backup_at: '2026-08-17T00:00:00.000Z',
@@ -46,8 +46,8 @@ function make_entry(file_id: string): OneDriveManifestEntry {
 }
 
 /** A restore of three files whose upload of `file-2` fails with `upload_failure`. */
-function make_service(upload_failure?: () => unknown) {
-  const entries = FILE_IDS.map(make_entry);
+function make_service(upload_failure?: () => unknown, parent_path = '/Documents') {
+  const entries = FILE_IDS.map((file_id) => make_entry(file_id, parent_path));
   const manifest = {
     snapshot_id: 'snap-1',
     owner_id: 'owner-1',
@@ -94,28 +94,43 @@ beforeEach(() => {
 });
 
 describe('OneDrive restore refused for the whole drive (issue #871)', () => {
-  it('ends with MissingGraphPermissionsError on a 403 accessDenied and sends nothing more', async () => {
+  it('names a file refused with 403 accessDenied in a drive that accepts writes (issue #1161)', async () => {
     const { service, connector } = make_service(() => graph_error(403, 'accessDenied'));
 
-    const run = service.restore_onedrive('tenant-1', 'owner-1', { snapshot_id: 'snap-1' });
+    const result = await service.restore_onedrive('tenant-1', 'owner-1', { snapshot_id: 'snap-1' });
 
-    await expect(run).rejects.toBeInstanceOf(MissingGraphPermissionsError);
-    await expect(run).rejects.toMatchObject({
-      code: 'ATLAS_AUTH_DENIED',
-      permissions: ['Files.ReadWrite.All'],
-      graph_code: 'accessDenied',
+    expect(uploaded_names(connector)).toHaveLength(3);
+    expect(result.files_restored).toBe(2);
+    expect(result.errors).toEqual([
+      'file-2.docx: Microsoft Graph refused this write with 403 accessDenied',
+    ]);
+  });
+
+  it('ends with the missing grant when no write was accepted (issue #1161)', async () => {
+    const { service, connector } = make_service(undefined, '/');
+    vi.mocked(connector.upload_small_file).mockRejectedValue(graph_error(403, 'accessDenied'));
+
+    const run = service.restore_onedrive('tenant-1', 'owner-1', {
+      snapshot_id: 'snap-1',
+      destination: '/',
     });
-    expect(uploaded_names(connector)).toEqual(['file-1.docx', 'file-2.docx']);
+
+    await expect(run).rejects.toMatchObject({ code: 'ATLAS_AUTH_DENIED' });
+    expect(connector.create_folder).not.toHaveBeenCalled();
+    expect(uploaded_names(connector)).toHaveLength(3);
   });
 
   it('reports the files restored before the refusal', async () => {
-    const { service } = make_service(() => graph_error(403, 'accessDenied'));
+    const { service } = make_service(() => new AuthError('refused credentials'));
 
     await service
       .restore_onedrive('tenant-1', 'owner-1', { snapshot_id: 'snap-1' })
       .catch(() => undefined);
 
-    expect(logger.info).toHaveBeenCalledWith(expect.stringMatching(/^Restored: .*file-1\.docx$/));
+    const logged = vi.mocked(logger.info).mock.calls.map((call) => String(call[0]));
+    expect(logged.filter((line) => /^Restored a file \(/.test(line))).toHaveLength(1);
+    // Issue #1145: a run log carries no file names or drive IDs.
+    expect(logged.join('\n')).not.toMatch(/file-1|drive-1/);
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('OneDrive restore stopped after 1 file(s) restored'),
     );
@@ -138,6 +153,11 @@ describe('OneDrive restore refused for the whole drive (issue #871)', () => {
     const run = service.restore_onedrive('tenant-1', 'owner-1', { snapshot_id: 'snap-1' });
 
     await expect(run).rejects.toBeInstanceOf(MissingGraphPermissionsError);
+    await expect(run).rejects.toMatchObject({
+      code: 'ATLAS_AUTH_DENIED',
+      permissions: ['Files.ReadWrite.All'],
+      graph_code: 'accessDenied',
+    });
     expect(connector.create_folder).toHaveBeenCalledTimes(1);
     expect(connector.upload_small_file).not.toHaveBeenCalled();
   });

@@ -15,6 +15,7 @@ import {
 } from '@wisecom/atlas-types';
 import type { BackupRunScope } from '@/services/backup/backup-run-scope';
 import type { HostedRecheck } from '@/services/backup/hosted-recheck';
+import { place_resumed_read } from '@/services/backup/resumed-read-catch-up';
 import type { RootApplyState } from '@/services/backup/root-apply-outcome';
 
 /** What a channel's read starts from: the previous shard's threads and the stored cursor state. */
@@ -32,15 +33,21 @@ export interface ChannelRun {
   readonly channel_id: string;
   readonly start_link: string | undefined;
   readonly baseline_shard_key: string | undefined;
-  /** Random per run, so segment names from an earlier run never collide with this one's. */
-  readonly stamp: string;
+  /** The previous shard's threads, which the checkpoint's segments overlay. */
+  readonly baseline_threads: Readonly<Record<string, TeamsThread>>;
+  /** Random per run and restart, so new segment names never collide with ones a head names. */
+  stamp: string;
   /** True when a valid checkpoint was loaded and this run continues it. */
   readonly resumed: boolean;
+  /** True while a resumed read still has to ask Graph what changed since the earlier run's stop. */
+  catch_up_owed: boolean;
   mode: TeamsCheckpointMode;
   phase: TeamsCheckpointPhase;
   next_page: string | undefined;
   pending_delta_link: string | undefined;
   segments: string[];
+  /** Roots a restart took out of the old segments, for the next flush to write again. */
+  carried: string[];
   /** Every root the read has applied so far, across all phases. */
   readonly seen: Set<string>;
   readonly state: RootApplyState;
@@ -58,7 +65,8 @@ export interface RunStep {
 
 /**
  * Opens a channel's read. Resumes the stored checkpoint when it matches this run's baseline, link,
- * and mode; otherwise starts fresh from the stored state.
+ * and mode; otherwise starts fresh from the stored state. A resumed read also catches up with what
+ * changed since the stop (see `place_resumed_read`).
  */
 export async function open_channel_run(
   scope: BackupRunScope,
@@ -69,19 +77,24 @@ export async function open_channel_run(
 ): Promise<ChannelRun> {
   const loaded = await load_checkpoint(scope, channel_id, start, mode);
   if (loaded !== undefined) {
-    return resumed_run(channel_id, start, loaded);
+    const run = resumed_run(channel_id, start, loaded);
+    place_resumed_read(run);
+    return run;
   }
   return {
     channel_id,
     start_link: start.stored_link,
     baseline_shard_key: start.baseline_shard_key,
+    baseline_threads: start.threads,
     stamp: randomBytes(4).toString('hex'),
     resumed: false,
+    catch_up_owed: false,
     mode,
     phase: has_email ? 'delta' : 'list',
     next_page: undefined,
     pending_delta_link: undefined,
     segments: [],
+    carried: [],
     seen: new Set(),
     state: {
       threads: { ...start.threads },
@@ -105,10 +118,11 @@ export async function flush_channel_run(
   step: RunStep,
 ): Promise<void> {
   scope.lease.assert_held();
-  if (step.threads.length > 0 || step.seen.length > 0) {
+  const threads = new Set([...run.carried, ...step.threads]);
+  if (threads.size > 0 || step.seen.length > 0) {
     const name = `seg-${run.stamp}-${run.segments.length}`;
     const segment: TeamsChannelCheckpointSegment = {
-      threads: Object.fromEntries(step.threads.map((id) => [id, thread_or_null(run, id)])),
+      threads: Object.fromEntries([...threads].map((id) => [id, thread_or_null(run, id)])),
       seen: [...step.seen],
     };
     await scope.checkpoints.save_segment(
@@ -119,6 +133,7 @@ export async function flush_channel_run(
       segment,
     );
     run.segments.push(name);
+    run.carried = [];
   }
   for (const id of step.seen) run.seen.add(id);
   run.head = build_head(scope, run);
@@ -256,14 +271,16 @@ function resumed_run(
     channel_id,
     start_link: head.start_link,
     baseline_shard_key: head.baseline_shard_key,
+    baseline_threads: start.threads,
     stamp: randomBytes(4).toString('hex'),
     resumed: true,
+    catch_up_owed: true,
     mode: head.mode,
-    // A finished read resumes at its retry step, so its roots are not fetched again.
-    phase: head.phase === 'done' ? 'retry' : head.phase,
+    phase: head.phase,
     next_page: head.next_page,
     pending_delta_link: head.pending_delta_link,
     segments: [...head.segments],
+    carried: [],
     seen,
     state: {
       threads,

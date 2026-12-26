@@ -10,6 +10,7 @@ import {
   save_snapshot,
   snapshot_id,
   teams_prune_rig,
+  unfinished_read,
   type TeamsPruneRig,
 } from './prune-fixtures';
 
@@ -26,36 +27,6 @@ async function two_snapshots(rig: TeamsPruneRig) {
   const shard_1 = await save_snapshot(rig, 1, { r1: { root, replies: { p1: reply_1 } } });
   const shard_2 = await save_snapshot(rig, 2, { r1: { root, replies: { p1: reply_2 } } });
   return { root, reply_1, reply_2, shard_1, shard_2 };
-}
-
-/** An interrupted read of the channel that stored a message and a hosted image no index names. */
-async function unfinished_read(rig: TeamsPruneRig) {
-  const pending = await message_blob(rig.ctx, 'pending');
-  const journaled = await message_blob(rig.ctx, 'journaled');
-  await rig.checkpoints.save_segment(rig.ctx, TEAM, CHANNEL, 'seg-0', {
-    threads: { r9: { root: pending, replies: {} } },
-    seen: ['r9'],
-  });
-  await rig.checkpoints.save_hosted_entry(rig.ctx, TEAM, CHANNEL, 'h-0', {
-    key: 'r9//h1',
-    ref: journaled,
-  });
-  await rig.checkpoints.save_head(rig.ctx, {
-    format_version: 1,
-    team_id: TEAM,
-    channel_id: CHANNEL,
-    baseline_shard_key: undefined,
-    start_link: undefined,
-    mode: 'full',
-    phase: 'list',
-    next_page: 'https://graph.example/next',
-    pending_delta_link: undefined,
-    segments: ['seg-0'],
-    failed_roots: {},
-    hosted_recheck: {},
-    updated_at: '2026-01-03T00:00:00.000Z',
-  });
-  return { pending, journaled };
 }
 
 const exists = (rig: TeamsPruneRig, key: string) => rig.ctx.storage.exists(key);

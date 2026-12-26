@@ -26,6 +26,17 @@ export interface DriveRecrawl {
   readonly returned_item_ids: ReadonlySet<string>;
 }
 
+/** Whether a delta listed the whole drive, rather than only the changes since `prev_delta_link`. */
+export function lists_whole_drive(
+  delta: {
+    readonly reset_detected: boolean;
+    readonly full_enumeration?: boolean | undefined;
+  },
+  prev_delta_link: string | undefined,
+): boolean {
+  return prev_delta_link === undefined || delta.reset_detected || delta.full_enumeration === true;
+}
+
 /**
  * The drive's finished full enumeration: every item id it returned. Undefined for an incremental
  * delta, which already reports deletions, and for an interrupted one, whose absences prove nothing.
@@ -47,8 +58,7 @@ export function completed_recrawl(
   interrupted: boolean,
 ): DriveRecrawl | undefined {
   if (interrupted || !delta.delta_link) return undefined;
-  const enumerated_afresh = delta.reset_detected || delta.full_enumeration === true;
-  if (prev_delta_link !== undefined && !enumerated_afresh) return undefined;
+  if (!lists_whole_drive(delta, prev_delta_link)) return undefined;
   return { drive_id, returned_item_ids: new Set(delta.items.map((item) => item.item_id)) };
 }
 
@@ -117,7 +127,7 @@ export async function append_recrawl_tombstones<Entry extends TrackedEntry>(
 }
 
 /** Folds every earlier manifest newest-first into the latest state of each file. */
-function fold_newest_entries<Entry extends TrackedEntry>(
+export function fold_newest_entries<Entry extends TrackedEntry>(
   manifests: readonly ChainManifest<Entry>[],
 ): Entry[] {
   const newest_first = [...manifests].sort(

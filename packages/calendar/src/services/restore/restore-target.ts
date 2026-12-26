@@ -100,7 +100,7 @@ export function calendar_restore_target(
   manifests: CalendarManifestRepository,
 ): CalendarRestoreTarget {
   return {
-    names: { workload: 'calendar', items: 'events', container: 'calendar' },
+    names: { workload: 'calendar', item: 'event', items: 'events', container: 'calendar' },
     selector: { id_of: (entry) => entry.event_id, noun: 'event' },
     find_manifest: (ctx, mailbox_id, snapshot_id) =>
       manifests.find_by_snapshot(ctx, mailbox_id, snapshot_id),

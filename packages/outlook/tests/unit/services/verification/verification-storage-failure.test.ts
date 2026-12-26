@@ -98,4 +98,31 @@ describe('Outlook verify separates damage from storage failures (issue #439)', (
       throttled.verify_snapshot_integrity('t', 'snap-1', { fast: true }),
     ).rejects.toMatchObject({ name: 'SlowDown' });
   });
+
+  it.each([false, true])(
+    'names the one object storage refuses and checks the rest, fast: %s (issue #1215)',
+    async (fast) => {
+      const entries = make_entries(40);
+      const refused = entries[7]!;
+      const answer = async (key: string): Promise<void> => {
+        if (key === refused.storage_key) throw s3_error('AccessDenied', 403);
+      };
+      const service = make_service(entries, {
+        get: vi.fn(async (key: string) => {
+          await answer(key);
+          return PLAINTEXT;
+        }),
+        exists: vi.fn(async (key: string) => {
+          await answer(key);
+          return true;
+        }),
+      });
+
+      const result = await service.verify_snapshot_integrity('t', 'snap-1', { fast });
+
+      expect(result).toMatchObject({ total_checked: 40, passed: 39, interrupted: false });
+      expect(result.failed).toEqual([refused.object_id]);
+      expect(result.failures).toEqual([{ id: refused.object_id, reason: 'unreadable' }]);
+    },
+  );
 });

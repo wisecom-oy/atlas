@@ -6,7 +6,11 @@ import { stub_owner_leases } from '@wisecom/atlas-types/testing/stub-owner-lease
 import 'reflect-metadata';
 
 import { describe, expect, it } from 'vitest';
-import { AuthError, GraphUnavailableError } from '@wisecom/atlas-types';
+import {
+  AuthError,
+  GraphUnavailableError,
+  MissingGraphPermissionsError,
+} from '@wisecom/atlas-types';
 import type { ContactsRestoreOptions } from '@wisecom/atlas-types';
 import {
   contact,
@@ -51,6 +55,14 @@ async function restore_into(
     snapshot_id: CONTACTS_SNAPSHOT,
     contact_ids,
     ...options,
+  });
+}
+
+function missing_grant(permission: string): MissingGraphPermissionsError {
+  return new MissingGraphPermissionsError('403', {
+    permissions: [permission],
+    status_code: 403,
+    graph_code: 'ErrorAccessDenied',
   });
 }
 
@@ -125,5 +137,23 @@ describe('selected-contact restore safety (issue #1011)', () => {
     expect(result.contacts_skipped).toBe(0);
     expect(result.contacts_restored).toBe(1);
     expect(target.created.map((c) => c.folder_id)).toEqual(['f-new-1']);
+  });
+
+  it('names a contact refused as a missing grant and restores the next (issue #1161)', async () => {
+    const target = contacts_target();
+    const create = target.connector.create_contact.bind(target.connector);
+    let sent = 0;
+    target.connector.create_contact = async (...args) => {
+      sent++;
+      if (sent === 1) throw missing_grant('Contacts.ReadWrite');
+      return create(...args);
+    };
+
+    const result = await restore_into(target, ['c1', 'c2', 'c3']);
+
+    expect(result.contacts_restored).toBe(2);
+    expect(result.errors).toEqual([
+      expect.stringContaining('Microsoft Graph refused this write with 403 ErrorAccessDenied'),
+    ]);
   });
 });

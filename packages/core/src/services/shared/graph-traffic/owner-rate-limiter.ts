@@ -7,7 +7,10 @@
  * `acquire`, because that wait counts against the call's retry budget and these do not (issue #884).
  */
 
-import { SlidingWindowLimiter } from '@/services/shared/graph-traffic/sliding-window-limiter';
+import {
+  SlidingWindowLimiter,
+  window_shut_down_error,
+} from '@/services/shared/graph-traffic/sliding-window-limiter';
 import { ConcurrencySemaphore } from '@/services/shared/concurrency-semaphore';
 
 /** Granularity at which the request window slides; a pacing detail, not a service limit. */
@@ -38,6 +41,7 @@ export interface OwnerRateLimiter {
   release(): void;
   /** Stops a caller parked on the request window from keeping the process alive. */
   release_process_hold(): void;
+  /** Stops the window timer. Every caller still waiting, and every later one, is rejected. */
   shutdown(): void;
 }
 
@@ -56,7 +60,8 @@ export class DefaultOwnerRateLimiter implements OwnerRateLimiter {
 
   /**
    * Acquires window tokens, then a concurrency slot; either wait ends when `signal` fires. Tokens
-   * taken before a cancelled slot wait are returned, since that request is never sent.
+   * taken before a cancelled slot wait are returned, since that request is never sent. A caller
+   * that gets its slot after `shutdown()` passes it on and is rejected.
    */
   async acquire(cost = 1, signal?: AbortSignal): Promise<void> {
     const grant = await this._window.acquire(cost, signal);
@@ -65,6 +70,10 @@ export class DefaultOwnerRateLimiter implements OwnerRateLimiter {
     } catch (err) {
       this._window.refund(grant);
       throw err;
+    }
+    if (this._window.is_shut_down) {
+      this._semaphore.release();
+      throw window_shut_down_error();
     }
   }
 
@@ -83,7 +92,7 @@ export class DefaultOwnerRateLimiter implements OwnerRateLimiter {
     this._window.release_process_hold();
   }
 
-  /** Shuts down the sliding window timer. */
+  /** Shuts the request window down; see {@link SlidingWindowLimiter.shutdown}. */
   shutdown(): void {
     this._window.shutdown();
   }
@@ -93,6 +102,7 @@ export interface OwnerRateLimiterFactory {
   create(): OwnerRateLimiter;
   /** Releases the process hold of every limiter, created now or later. */
   release_process_hold(): void;
+  /** Shuts down every limiter, created now or later. */
   shutdown_all(): void;
 }
 
@@ -100,6 +110,7 @@ export class DefaultOwnerRateLimiterFactory implements OwnerRateLimiterFactory {
   private readonly _limits: OwnerRateLimits;
   private readonly _created: OwnerRateLimiter[] = [];
   private _holds_process = true;
+  private _shut_down = false;
 
   constructor(limits: OwnerRateLimits) {
     this._limits = limits;
@@ -108,6 +119,10 @@ export class DefaultOwnerRateLimiterFactory implements OwnerRateLimiterFactory {
   /** Creates a new per-owner rate limiter with the factory's limits. */
   create(): OwnerRateLimiter {
     const limiter = new DefaultOwnerRateLimiter(this._limits);
+    if (this._shut_down) {
+      limiter.shutdown();
+      return limiter;
+    }
     if (!this._holds_process) limiter.release_process_hold();
     this._created.push(limiter);
     return limiter;
@@ -122,8 +137,12 @@ export class DefaultOwnerRateLimiterFactory implements OwnerRateLimiterFactory {
     for (const limiter of this._created) limiter.release_process_hold();
   }
 
-  /** Shuts down all created limiters. */
+  /**
+   * Shuts down every limiter. One created later is shut down at once, so an operation that outlives
+   * its instance cannot start a new window timer (issue #1136).
+   */
   shutdown_all(): void {
+    this._shut_down = true;
     for (const limiter of this._created) {
       limiter.shutdown();
     }

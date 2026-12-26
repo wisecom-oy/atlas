@@ -5,6 +5,7 @@ import { ATLAS_CONFIG_TOKEN } from '@wisecom/atlas-core';
 import type { SaveUseCase, SaveResult, SaveOptions, DeletionUseCase } from '@wisecom/atlas-types';
 import { SAVE_USE_CASE_TOKEN, DELETION_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { logger } from '@wisecom/atlas-core';
+import { is_missing_snapshots, report_missing_snapshots } from '@/command-chain-gap';
 import { report_run_outcome } from '@/command-run-outcome';
 import { run_interruptible } from '@/adapters/interruptible-run';
 import type { InterruptGate } from '@/adapters/interrupt-gate';
@@ -34,8 +35,10 @@ export interface OutlookSaveOptions {
   startDate?: string;
   endDate?: string;
   output?: string;
+  outputMode?: number;
   skipVerify?: boolean;
   includeRecoverableItems?: boolean;
+  allowIncomplete?: boolean;
   yes?: boolean;
 }
 
@@ -135,8 +138,10 @@ function build_save_options(options: OutlookSaveOptions): SaveOptions {
     ...(options.folder && { folder_name: options.folder }),
     ...(options.message && { message_ref: options.message }),
     ...(options.output && { output_path: options.output }),
+    ...(options.outputMode !== undefined && { output_mode: options.outputMode }),
     ...(options.skipVerify && { skip_integrity_check: true }),
     ...(options.includeRecoverableItems && { include_recoverable_items: true }),
+    ...(options.allowIncomplete && { allow_incomplete: true }),
     ...(options.startDate && { start_date: parse_date(options.startDate, '--start-date') }),
     ...(options.endDate && { end_date: parse_date(options.endDate, '--end-date') }),
     create_progress: create_transfer_progress('saved'),
@@ -189,7 +194,12 @@ function with_gate(options: SaveOptions, gate: InterruptGate): SaveOptions {
 async function report_save_result(result: SaveResult): Promise<void> {
   const size_mb = (result.total_bytes / (1024 * 1024)).toFixed(1);
 
-  if (result.error_count === 0 && result.integrity_failures.length === 0 && !result.interrupted) {
+  const clean =
+    result.error_count === 0 &&
+    result.integrity_failures.length === 0 &&
+    !result.interrupted &&
+    !is_missing_snapshots(result);
+  if (clean) {
     const entries: SummaryEntry[] = [
       { label: 'messages saved', value: result.saved_count, color: 'green' },
     ];
@@ -218,4 +228,5 @@ async function report_save_result(result: SaveResult): Promise<void> {
     },
     'message',
   );
+  report_missing_snapshots(result);
 }

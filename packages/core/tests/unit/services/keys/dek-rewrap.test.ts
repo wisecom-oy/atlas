@@ -66,6 +66,8 @@ async function make_harness(
   const etag_of = (body: Buffer): string => `"${createHash('md5').update(body).digest('hex')}"`;
   const storage = {
     exists: vi.fn(async (key: string) => objects.has(key)),
+    list: vi.fn(async (prefix: string) => [...objects.keys()].filter((k) => k.startsWith(prefix))),
+    list_versions: vi.fn(async () => []),
     get: vi.fn(async (key: string) => {
       const found = objects.get(key);
       if (!found) throw new Error(`NoSuchKey: ${key}`);

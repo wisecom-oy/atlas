@@ -13,5 +13,6 @@ export type {
   IdentityRegistryEntry,
   IdentityEntryStatus,
 } from '@/domain/shared/identity-registry';
+export type { SnapshotChainLink } from '@/domain/shared/snapshot-chain';
 export type * from '@/domain/shared/snapshot-summary';
 export { HASHED_OBJECT_ID_LENGTH } from '@/domain/shared/snapshot-summary';

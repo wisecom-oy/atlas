@@ -3,6 +3,7 @@
 // carries a folder scope and a per-drive delta cursor. Unifying them means a parameter per
 // branch, which is the shape that made the copies hard to change.
 import { normalize_owner_id } from '@wisecom/atlas-core/services/shared/identifier-normalization';
+import { availability_probe_of } from '@wisecom/atlas-core/services/shared/graph-traffic/graph-item-attribution';
 import { run_cancellable_backup } from '@wisecom/atlas-core/services/shared/run-lifecycle/cancellable-run';
 import {
   begin_operation_progress,
@@ -38,6 +39,7 @@ import {
 } from '@/services/backup/backup-run-start';
 import { scan_backup_run } from '@/services/backup/backup-run-scan';
 import { commit_backup_run, resolve_run_cursor } from '@/services/backup/backup-run-commit';
+import { extend_run_retention } from '@/services/backup/backup-run-retention';
 import { report_backup_outcome, summarize_run_figures } from '@/services/backup/backup-run-report';
 
 @injectable()
@@ -78,6 +80,7 @@ export class SharePointBackupService implements SharePointBackupUseCase {
       options,
       () => this.run_backup(tenant_id, site_id, options),
       cancelled,
+      availability_probe_of(this._connector, { tenant_id, owner_id: site_id }),
     );
   }
 
@@ -101,7 +104,7 @@ export class SharePointBackupService implements SharePointBackupUseCase {
         operation: 'backup',
       });
       const ports = this.backup_ports();
-      const start = await resolve_backup_resume(ports, tenant_ctx, site_id, options);
+      const start = await resolve_backup_resume(ports, tenant_ctx, lease, site_id, options);
       const libraries = await list_scan_targets(ports.connector, tenant_id, site_id);
       emit_operation_progress(options, {
         operation: 'backup',
@@ -110,11 +113,17 @@ export class SharePointBackupService implements SharePointBackupUseCase {
         processed: 0,
       });
       const opened = await open_backup_run(ports, { tenant_id, site_id, options }, start);
-      const scan = await scan_backup_run(ports.manifests, opened.run, libraries);
+      const scan = await scan_backup_run(ports.manifests, opened.run, libraries, start);
       const cursor = await resolve_run_cursor(opened, scan.result, start);
-      const figures = summarize_run_figures(scan.result, start.resume.outlived_warning);
-      const commit = { opened, start, scan: scan.result, cursor, figures };
-      const result = await commit_backup_run(ports, lease, commit);
+      const figures = summarize_run_figures(
+        scan.result,
+        start.resume.outlived_warning,
+        scan.linked.warning,
+      );
+      const { link } = scan.linked;
+      const commit = { opened, start, scan: scan.result, link, cursor, figures };
+      const committed = await commit_backup_run(ports, lease, commit);
+      const result = await extend_run_retention(ports, lease, start, options, committed);
       return report_backup_outcome(options, start, scan, result);
     } finally {
       await lease?.release();

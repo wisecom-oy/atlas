@@ -170,3 +170,41 @@ describe('atlas storage-check', () => {
     expect(process.exitCode).toBe(1);
   });
 });
+
+describe('atlas storage-check on a missing bucket (issue #1151)', () => {
+  const not_ready = {
+    ...lock_capable_bucket({ support: 'not_probed', detail: 'the bucket does not exist yet' }),
+    versioning_enabled: false,
+    object_lock_enabled: false,
+  };
+
+  afterEach(() => {
+    process.exitCode = undefined;
+    vi.clearAllMocks();
+  });
+
+  it('names the missing bucket instead of calling it a legacy one, and still exits 1', async () => {
+    process.exitCode = undefined;
+    const rows = await rendered_rows({ ...not_ready, bucket_exists: false, mode_supported: false });
+
+    expect(row(rows, 'Bucket class')).toEqual({
+      label: 'Bucket class',
+      value: 'missing',
+      color: 'red',
+    });
+    expect(row(rows, 'Reachable')?.value).toBe('endpoint answered (the bucket does not exist)');
+    expect(row(rows, 'Versioning')?.value).toBe('not checked (the bucket does not exist)');
+    expect(row(rows, 'Object Lock')?.value).toBe('not checked (the bucket does not exist)');
+    expect(row(rows, 'Status')?.value).toBe('not-ready');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('keeps the legacy wording for an existing bucket without versioning', async () => {
+    const rows = await rendered_rows({ ...not_ready, bucket_exists: true });
+
+    expect(row(rows, 'Reachable')?.value).toBe('yes');
+    expect(row(rows, 'Versioning')?.value).toBe('disabled');
+    expect(row(rows, 'Bucket class')?.value).toBe('unversioned (legacy)');
+    expect(process.exitCode).toBe(1);
+  });
+});

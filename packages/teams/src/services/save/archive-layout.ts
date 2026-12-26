@@ -6,10 +6,14 @@ import {
 } from '@wisecom/atlas-types';
 import type { SavedMessage, SavedThread } from '@/services/save/thread-views';
 
-/** A channel selected for export, with the folder its files are written under. */
+/**
+ * A channel selected for export, with the folder its files are written under. `incomplete` is
+ * true when the snapshot index marks it as failed or partly captured.
+ */
 export interface ExportedChannel {
   readonly entry: TeamsChannelIndexEntry;
   readonly folder: string;
+  readonly incomplete: boolean;
 }
 
 const NAME_MAX_LENGTH = 60;
@@ -30,7 +34,15 @@ export function channel_folder_name(channel_id: string, display_name: string | u
   return `${name === '' ? 'channel' : name}-${id_prefix}`;
 }
 
-/** Top-level `team.json`: the snapshot's team and members, and the channels this archive holds. */
+/** The IDs of the exported channels that the snapshot index marks incomplete, in archive order. */
+export function incomplete_channel_ids(channels: readonly ExportedChannel[]): string[] {
+  return channels.filter((channel) => channel.incomplete).map(({ entry }) => entry.channel_id);
+}
+
+/**
+ * Top-level `team.json`: the snapshot's team and members, the channels this archive holds, and
+ * which of them the backup captured incompletely.
+ */
 export function team_document(index: TeamsSnapshotIndex, channels: ExportedChannel[]): string {
   const document = {
     format_version: TEAMS_FORMAT_VERSION,
@@ -38,6 +50,7 @@ export function team_document(index: TeamsSnapshotIndex, channels: ExportedChann
     created_at: index.created_at,
     team: index.team,
     members: index.members,
+    incomplete_channel_ids: incomplete_channel_ids(channels),
     channels: channels.map(({ entry, folder }) => ({
       channel_id: entry.channel_id,
       display_name: entry.display_name,
@@ -53,17 +66,20 @@ export function team_document(index: TeamsSnapshotIndex, channels: ExportedChann
 /**
  * Per-channel `messages.json`: the channel with its members, tabs, files folder and shared-with
  * teams as the shard stored them, then every thread with its messages. `members_from_team` means
- * the members are the team's, listed in `team.json`.
+ * the members are the team's, listed in `team.json`. `incomplete` means the backup failed or only
+ * partly captured the channel, so the threads may be missing messages or be stale.
  */
 export function channel_document(
   team_id: string,
   shard: TeamsChannelShard,
   threads: SavedThread[],
+  incomplete: boolean,
 ): string {
   const document = {
     format_version: TEAMS_FORMAT_VERSION,
     team_id,
     channel_id: shard.channel_id,
+    incomplete,
     channel: shard.channel,
     members_from_team: shard.members_from_team === true,
     members: shard.members,

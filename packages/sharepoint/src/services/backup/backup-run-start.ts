@@ -4,11 +4,14 @@ import {
   type RunRetention,
 } from '@wisecom/atlas-core/services/shared/object-lock/run-object-lock';
 import { logger } from '@wisecom/atlas-core/utils/logger';
+import { open_owner_erasure } from '@wisecom/atlas-core/services/shared/snapshot-manifests/owner-erasure-record';
 import {
+  drive_state_since_erasure,
   select_resumable_cursor,
   type ResumableCursor,
 } from '@wisecom/atlas-drive/shared/delta-cursor/cursor-snapshot-binding';
 import type {
+  HeldOwnerLease,
   LatestReadableManifest,
   SharePointBackupOptions,
   SharePointDeltaCursor,
@@ -39,7 +42,7 @@ export interface SiteBackupPorts {
 export interface SiteBackupResume {
   /** The run's context carrying its Object Lock policy, and that policy as the manifest records it. */
   readonly retention: RunRetention;
-  /** The newest readable manifest before this run writes its own. */
+  /** The newest readable manifest before this run writes its own; none from before an erasure. */
   readonly head: LatestReadableManifest<SharePointSnapshotManifest>;
   readonly resume: ResumableCursor<SharePointDeltaCursor>;
 }
@@ -59,11 +62,12 @@ export interface OpenedSiteBackup {
 
 /**
  * Applies the run's retention, reads the stored cursor and the manifest head, and decides how much
- * of the cursor the run resumes.
+ * of the cursor the run resumes. Nothing from before an erasure of the site is built on (#1154).
  */
 export async function resolve_backup_resume(
   ports: SiteBackupPorts,
   tenant_ctx: TenantContext,
+  lease: HeldOwnerLease,
   site_id: string,
   options: SharePointBackupOptions,
 ): Promise<SiteBackupResume> {
@@ -73,14 +77,22 @@ export async function resolve_backup_resume(
   const ctx = retention.ctx;
   const stored_cursor = await ports.cursors.load(ctx, site_id);
   // Read before this run saves a manifest, which would become the head and hide a damaged one.
-  const head = await ports.manifests.find_latest_readable(ctx, site_id);
+  const latest = await ports.manifests.find_latest_readable(ctx, site_id);
+  const erasure = await open_owner_erasure(
+    ctx.storage,
+    { workload: 'sharepoint', owner_id: site_id },
+    lease,
+  );
+  const since_erasure = drive_state_since_erasure(erasure, latest, stored_cursor);
   // A cursor whose snapshot is gone reads in full, as `--full` does: it would otherwise resume
   // past changes no snapshot holds (issue #725).
   const resume = await select_resumable_cursor(ctx, SHAREPOINT_KEYS, site_id, stored_cursor, {
     unit: 'library',
     force_full: options.force_full === true,
+    erased_reason: since_erasure.erased_reason,
+    missing_snapshot_ids: since_erasure.head.missing_snapshot_ids,
   });
-  return { retention, head, resume };
+  return { retention, head: since_erasure.head, resume };
 }
 
 /** Lists the site's document libraries, warning when there are none. */
@@ -124,12 +136,7 @@ export async function open_backup_run(
   // record which historical versions Graph already handed over, not where
   // the delta stream stopped, and discarding them would re-download every
   // version of every file (issue #161).
-  const versions = await load_run_version_collector(
-    ports.file_indexes,
-    ctx,
-    site_id,
-    start.resume.watermark_cursor,
-  );
+  const versions = await load_run_version_collector(ports.file_indexes, ctx, site_id, start.resume);
   const run: SiteBackupRun = {
     connector: ports.connector,
     tenant_id,

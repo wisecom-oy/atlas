@@ -1,5 +1,6 @@
 import type { Container } from 'inversify';
 import { Box } from 'ink';
+import { is_missing_snapshots, report_missing_snapshots } from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
@@ -22,6 +23,7 @@ import { KeyValueList } from '@/ui/components/key-value-list';
 import { ResultSummary, type SummaryEntry } from '@/ui/components/result-summary';
 import { render_static_view } from '@/ui/render';
 import { create_backup_progress } from '@/ui/dashboards/backup-progress-factory';
+import { report_retention_extension } from '@/commands/shared/retention-extension-line';
 import { build_object_lock_request } from '@/command-object-lock';
 import {
   report_backup_verdict,
@@ -32,10 +34,11 @@ import {
 } from '@/command-run-outcome';
 import { confirm_output_overwrite } from '@/commands/shared/output-overwrite-guard';
 import {
-  require_target_for_profile,
   resolve_restore_container,
   target_profile_items,
+  validate_restore_target,
 } from '@/commands/shared/restore-target-container';
+import { report_drive_verification } from '@/commands/drive/verification-presenter';
 import { run_interruptible } from '@/adapters/interruptible-run';
 import { resolve_under_gate } from '@/adapters/gated-resolution';
 import {
@@ -59,6 +62,7 @@ export interface OneDriveBackupOptions extends OneDriveTenantOptions {
   folder?: string;
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
 }
 
 export interface OneDriveRestoreCommandOptions extends OneDriveTenantOptions {
@@ -72,6 +76,7 @@ export interface OneDriveRestoreCommandOptions extends OneDriveTenantOptions {
   inPlace?: boolean;
   name?: string;
   restorePermissions?: boolean;
+  allowIncomplete?: boolean;
 }
 
 export interface OneDriveVerifyOptions extends OneDriveTenantOptions {
@@ -85,7 +90,9 @@ export interface OneDriveSaveCommandOptions extends OneDriveTenantOptions {
   snapshot: string;
   fileFilter?: string[];
   output?: string;
+  outputMode?: number;
   skipVerify?: boolean;
+  allowIncomplete?: boolean;
   yes?: boolean;
 }
 
@@ -178,6 +185,7 @@ export async function execute_onedrive_backup(
     );
   }
 
+  report_retention_extension(result.retention_extension);
   report_backup_verdict(result.summary.healthy, (result.summary.unreadable_keys?.length ?? 0) > 0);
   report_run_outcome(
     {
@@ -194,7 +202,12 @@ export async function execute_onedrive_restore(
   container: Container,
   options: OneDriveRestoreCommandOptions,
 ): Promise<void> {
-  require_target_for_profile(options.targetProfile, options.targetOwner, '--target-owner');
+  validate_restore_target({
+    target_profile: options.targetProfile,
+    target: options.targetOwner,
+    flag: '--target-owner',
+    default_destination: 'the source OneDrive',
+  });
   const restore_container = resolve_restore_container(container, options.targetProfile);
   const tenant_id = resolve_tenant_id(container, options);
   const owner = await resolve_owner(container, tenant_id, options.owner);
@@ -215,6 +228,7 @@ export async function execute_onedrive_restore(
         ...(options.inPlace === true ? { in_place: true } : {}),
         ...(options.name ? { rename_to: options.name } : {}),
         ...(options.restorePermissions === true ? { restore_permissions: true } : {}),
+        ...(options.allowIncomplete === true ? { allow_incomplete: true } : {}),
         should_interrupt: gate.should_interrupt,
         abort_signal: gate.abort_signal,
       }),
@@ -240,7 +254,9 @@ export async function execute_onedrive_save(
     snapshot_id: options.snapshot,
     ...(options.fileFilter ? { file_filter: options.fileFilter } : {}),
     ...(options.output ? { output_path: options.output } : {}),
+    ...(options.outputMode === undefined ? {} : { output_mode: options.outputMode }),
     ...(options.skipVerify ? { skip_integrity_check: true } : {}),
+    ...(options.allowIncomplete === true ? { allow_incomplete: true } : {}),
   });
 
   await render_static_view(
@@ -257,6 +273,7 @@ export async function execute_onedrive_save(
   report_skipped_items(result.files_skipped, 'File');
   report_unreadable_keys(result.unreadable_keys);
   report_unmatched_file_filters(result.unmatched_file_filters);
+  report_missing_snapshots(result);
   if (result.integrity_failures.length > 0)
     logger.warn(`Integrity failures: ${result.integrity_failures.length}`);
   if (result.errors.length > 0) {
@@ -265,7 +282,9 @@ export async function execute_onedrive_save(
     process.exitCode = EXIT_PARTIAL;
   } else {
     const size_mb = (result.total_bytes / (1024 * 1024)).toFixed(1);
-    logger.success(`Saved to ${result.output_path} (${size_mb} MB)`);
+    const saved = `Saved to ${result.output_path} (${size_mb} MB)`;
+    if (is_missing_snapshots(result)) logger.warn(saved);
+    else logger.success(saved);
   }
 }
 
@@ -284,19 +303,5 @@ export async function execute_onedrive_verify(
   );
 
   await render_static_view(<Banner title={banner_title('onedrive', 'Verify')} />);
-  report_unreadable_keys(result.unreadable_keys);
-  if (result.failed_file_ids.length === 0 && result.index_issues.length === 0) {
-    logger.success(`All ${result.total_checked} entries passed verification`);
-    return;
-  }
-
-  logger.error(
-    `Failures: files=${result.failed_file_ids.length}, index=${result.index_issues.length}`,
-  );
-  const failures = [
-    ...result.failed_file_ids.map((fid) => `blob mismatch: ${fid}`),
-    ...result.index_issues.map((issue) => `index: ${issue}`),
-  ];
-  await render_static_view(<ErrorList errors={failures} max={failures.length} />);
-  process.exitCode = 1;
+  await report_drive_verification(result);
 }

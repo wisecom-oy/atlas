@@ -32,13 +32,21 @@ atlas onedrive restore -o user@example.com -s od-snap-1735689600000-a1b2c3
 | Version history           | Earlier versions Microsoft 365 returns for each file                      |
 | Folder structure          | Paths recorded in the snapshot                                            |
 | OneNote notebooks         | Section files and table of contents, as ordinary files ([details](#onenote-notebooks)) |
-| Moves, renames, deletions | Recorded as changes on the next run                                       |
+| Moves, renames, deletions | Recorded as changes on the next run, including every file below a renamed or moved folder ([details](/operations/delta-sync#renamed-and-moved-folders)) |
 | Sharing                   | Each file's and folder's own permissions, without link URLs ([details](#sharing)) |
 | Folder colours            | Each folder's colour, captured but not restored ([details](#folder-colours)) |
 
 Restores do not recreate file authors or folder colours, and reapply sharing only when asked. See [what a drive restore rebuilds, and what it cannot](/security#what-a-drive-restore-rebuilds-and-what-it-cannot).
 
+### One folder instead of the whole drive {#folder-scope}
+
 To back up one folder tree instead of the whole drive, pass `--folder /Projects` to `backup`. Changing the folder scope forces a full backup.
+
+The scope is a path, compared with upper and lower case, and the snapshot follows what is at that path:
+
+- **A folder moved or renamed into the scope** is backed up with everything in it. Microsoft Graph reports only the folder, so the run lists the whole drive once more to find its files. Files already backed up are not downloaded again.
+- **A file or folder moved out of the scope** is recorded as deleted in the next snapshot. Earlier snapshots keep it.
+- **A scope that matches no folder**, because the folder was renamed, moved, or deleted, or the path is mistyped, is an error. Every run reports it, ends `UNHEALTHY`, and exits `2` until the path matches again. Files of a renamed or moved folder stay in the snapshot as they were last backed up.
 
 ### OneNote notebooks
 
@@ -59,6 +67,8 @@ Add these application permissions to the Atlas app registration in Microsoft Ent
 
 If a permission is missing, the run stops before it touches any files with `MissingGraphPermissionsError` (`ATLAS_AUTH_DENIED`, exit `4`). The message names the HTTP status, the Microsoft Graph error code, and the permissions to grant.
 
+If the app holds the permission and Microsoft 365 refuses this one OneDrive, or the OneDrive is locked or archived, the run fails with `GraphAccessRefusedError` (`ATLAS_ACCESS_REFUSED`, exit `4`) instead, and other owners are unaffected. See [One mailbox or OneDrive refused](/troubleshooting#mailbox-or-onedrive-refused) and [Site or OneDrive locked or archived](/troubleshooting#site-or-onedrive-locked).
+
 An owner who has never opened OneDrive has no drive. Microsoft Graph answers the drive listing with `404 ResourceNotFound` ("User's mysite not found."), and the run ends at once with `NotFoundError` (`ATLAS_NOT_FOUND`, exit `7`), see [no drive is provisioned](/troubleshooting#onedrive-no-drive-is-provisioned). Any other `404` or `400` on the listing is read again, 3 reads in about 6 s. One that persists for an owner who exists ends the run with `GraphUnavailableError` (`ATLAS_GRAPH_UNAVAILABLE`, exit `3`) before anything is written. See [The first read of a run](/operations/reliability#first-reads-of-a-run).
 
 ## Commands
@@ -74,6 +84,7 @@ Every command takes `-o, --owner <id>` (required) and `-t, --tenant <id>` (defau
 | `--folder <path>`      | Back up only this folder and its subfolders               | Whole drive    |
 | `--retention-days <n>` | Lock the backup data this run writes for `n` days         | Off            |
 | `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days` | `governance`   |
+| `--extend-retention` | Also [extend the retention](/operations/immutability#extending-the-retention-of-reused-content) of stored objects the snapshot reuses; requires `--retention-days` | off |
 | `-t, --tenant <id>`    | Tenant identifier                                         | Config default |
 
 ```bash
@@ -123,7 +134,7 @@ atlas onedrive restore -o user@example.com -s od-snap-123 \
 
 Restored files keep their original created and modified timestamps. Each file is decrypted and checked against its SHA-256 checksum before upload. A file whose stored object is missing, fails AES-GCM authentication, or does not match the snapshot is reported as a restore error with the reason and is not created. The rest of the snapshot is restored, and the run exits `2`. A wrong passphrase stops the run with exit `5` before anything is written.
 
-A refusal that every later write would meet stops the restore at once with exit `4`: an `AuthError` such as a revoked credential, or a `403 accessDenied` on a folder create or upload, reported as `MissingGraphPermissionsError` naming `Files.ReadWrite.All`. Files restored before it stay at the destination and are logged with their count. Any other failure, including a `403` with another code, fails only its own file.
+A refusal that every later write would meet stops the restore with exit `4`: an `AuthError` such as a revoked credential, or a `403 accessDenied` while the target has accepted no write yet, reported as `MissingGraphPermissionsError` naming `Files.ReadWrite.All`. Files restored before it stay at the destination and are logged with their count. Any other failure fails only its own file, including a `403 accessDenied` after a folder or file was created. See [Which `403` responses stop a run](/operations/reliability#forbidden-responses).
 
 To stop a restore safely, see [stopping a run](#stopping-a-run).
 
@@ -151,6 +162,7 @@ Writes a snapshot to a local zip archive instead of uploading to Microsoft 365. 
 | `-s, --snapshot <id>`      | Snapshot to save from                    | Required       |
 | `--file-filter <paths...>` | Save only the given files, by ID or path | All files      |
 | `--output <path>`          | Output zip file path                     | Auto-generated |
+| `--output-mode <octal>`    | Permissions of the archive, such as `640` | `600`, owner only |
 | `-y, --yes`                | Overwrite existing output, no prompt     | `false`        |
 | `--skip-verify`            | Skip SHA-256 checks while saving         | `false`        |
 | `-t, --tenant <id>`        | Tenant identifier                        | Config default |
@@ -212,7 +224,7 @@ atlas onedrive list-permissions -o user@example.com -s od-snap-123
 atlas onedrive status -o user@example.com
 ```
 
-Reports, per drive, the file changes waiting for the next backup and the files in the list of failed files. It reads the sync checkpoint without moving it, so the next backup is unaffected. A drive is up to date only when it has no pending file and no failed file. A Microsoft Graph `401` or `403` exits with code `4`. A drive that could not be checked shows `peek failed` and the command exits `3` when Microsoft Graph was throttling or unavailable through the retries, or `2` for any other failure. See the [status columns](/reference/cli#drive-status-columns).
+Reports, per drive, the file changes waiting for the next backup and the files in the list of failed files. It reads the sync checkpoint without moving it, so the next backup is unaffected. A drive is up to date only when it has no pending file and no failed file. A drive whose checkpoint expired shows `checkpoint expired, full re-read pending` and is never up to date, because its deletions since the last backup are unknown. A Microsoft Graph `401` or `403` exits with code `4`. A drive that could not be checked shows `peek failed` and the command exits `3` when Microsoft Graph was throttling or unavailable through the retries, or `2` for any other failure. See the [status columns](/reference/cli#drive-status-columns).
 
 ### delete
 
@@ -230,7 +242,7 @@ atlas onedrive delete -o user@example.com -s od-snap-123
 `-s` accepts only the owner's newest snapshot, because each snapshot builds on the ones before it. For an older snapshot Atlas exits with code `11` and deletes nothing. Deleting the newest snapshot also removes the sync checkpoint, so the next backup reads every drive in full and captures again what that snapshot held. See [what `-s` does](/reference/cli#drive-snapshot-delete).
 
 ::: danger Deletion is permanent
-Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`.
+Deletion erases every version of each object, not just the latest. Objects still protected by Object Lock are reported as retained, separately from failures. See [erasure](/security#erasure). To remove all data for a tenant across every workload, use `atlas delete --purge`. The next backup reads everything again, also when some snapshots were kept, see [After deleting an owner](/operations/delta-sync#after-an-owner-delete).
 :::
 
 ## Where restored files land
@@ -295,7 +307,7 @@ Direct grants use `invite`, by object ID and then by address, with `sendInvitati
 
 ### First backup after upgrading
 
-Sync checkpoints saved before sharing was captured do not mark which items are shared. The first backup after upgrading detects this and lists each drive in full once.
+Sync checkpoints saved before sharing was captured do not mark which items are shared, and those saved before folders were tracked hold no [folder index](/operations/delta-sync#renamed-and-moved-folders). The first backup after upgrading detects either and lists each drive in full once.
 
 - Unchanged files are not downloaded again.
 - Files deleted since the last run are still recorded as deleted. A listing that Microsoft Graph ends early fails the drive and records no deletions. See [Deletions found by a full read](/operations/delta-sync#drive-full-read-deletions).
@@ -324,7 +336,7 @@ Microsoft Graph refuses every write to these columns with `403 accessDenied` (`F
 
 ### Colours after upgrading
 
-The one-time full listing described in [First backup after upgrading](#first-backup-after-upgrading) reads every folder's colour. A drive whose sync checkpoint was already past that listing records a folder's colour the next time the folder comes back in the change listing, which happens when the folder or anything inside it changes. Atlas does not list such drives in full again to pick up colours sooner.
+The one-time full listing described in [First backup after upgrading](#first-backup-after-upgrading) reads every folder's colour. So does the one-time listing that builds the [folder index](/operations/delta-sync#renamed-and-moved-folders), for a drive whose sync checkpoint was already past the first one.
 
 ## Rolling a file back to an earlier version
 
@@ -345,7 +357,33 @@ atlas onedrive restore-version -o user@example.com \
 - Content comes from the verified backup, not from the live file.
 - By default Atlas writes `report (restored <timestamp>).docx` beside the original and leaves the live file untouched. `--in-place` overwrites the original.
 - A file with no version before the cutoff is reported as skipped.
+- `--path` ignores case, so `/projects` and `/Projects` select the same files, also after a rename that only changed case.
 - Version restore works only within the same tenant and drive. To put files into another user's drive, use `restore --target-owner`, which restores snapshot state, not history.
+
+### When two files have had the same path
+
+A file that was deleted and created again has a new file ID, so the version history holds two files for one path. The same happens when a file is moved away and another takes its path. A `--before` rollback with `--in-place` writes only the file that was at the path at the cutoff. Each other file counts as skipped, its error names its file ID, and the command exits `2`.
+
+Atlas decides from the times at which backups recorded each file at the path:
+
+| What the backups recorded                                                                      | File that is written             |
+| ---------------------------------------------------------------------------------------------- | -------------------------------- |
+| A backup up to the cutoff saw a file at the path                                               | The one seen there last          |
+| After that backup and up to the cutoff, the file that the next backup saw there was modified   | The one the next backup saw      |
+| A backup up to the cutoff saw that the earlier file had left, and a later backup saw a new one | The new one                      |
+| No backup is older than the cutoff                                                             | The one seen there first         |
+| The records contradict each other, for example two files at the path at the same time          | None, and every file is reported |
+
+- A new file that kept an old modification time, such as an upload that preserves dates, does not count as present before a backup saw it. Between the last backup before the cutoff and the next one, Atlas then keeps the earlier file. An upload whose preserved date falls inside that gap can be taken for the file that was there. Frequent backups make the gap small.
+- A file that was already deleted at the cutoff is still restored when no other file had taken its path.
+- Paths are compared without case, as OneDrive and SharePoint compare them, and separately for each drive or library.
+- Without `--in-place`, a copy of every file is written. When two copies would get the same name, because both versions were modified in the same second, one is written and the other is reported as skipped.
+
+To restore the skipped file, name it by the ID in the error. This writes a copy beside the current file, and `--in-place` overwrites it:
+
+```bash
+atlas onedrive restore-version -o user@example.com -f <file-id> --before 2026-03-10T00:00:00Z
+```
 
 ## Reading the result
 
@@ -388,6 +426,7 @@ One file that cannot be read never stops the rest of the drive. Atlas keeps the 
 | Malware quarantine                          | Skips the download and reports the file as permanently skipped by service policy | Resolve the file in Microsoft 365 if it should be backed up |
 | `403` with a protection code, listed below  | Records a permanent failure for that file, with the Graph error code | Review the policy on that file |
 | Application permission missing (`403 accessDenied` or `403 ErrorAccessDenied`) | Stops the run                           | Grant the permission, see [Permissions](#permissions) |
+| The same `403` on one file while the app can read the drive | Fails that file and retries it next run, up to 5 attempts | Check who may read the file |
 | Any other `403`, including one with no code | Fails that file for this run and retries it next run, up to 5 attempts | Check the Graph error code in the run output |
 | File changes size during the download       | Reads the file again at its current size                             | Nothing, unless it keeps changing |
 | Earlier version cannot be downloaded        | Marks the run UNHEALTHY, or counts the version as `unavailable`      | See [version failures](#version-failures) |
@@ -428,7 +467,7 @@ Only a failure that belongs to the file uses one of its 5 attempts. A scheduled 
 | File larger than 312.5 GiB, which one S3 multipart upload cannot hold | Permanent at once, never retried, reported as `PERMANENTLY SKIPPED by service policy, not retried` |
 | Storage failure while writing the file, at any size: a full disk or quota, an S3 `5xx` once the retries are spent, or an endpoint that never answers | No. The drive fails instead and the file is not listed, see below |
 
-A file that has failed only for reasons outside it is reported as `will retry (no attempt counted yet)`, and the run stays UNHEALTHY with exit code `2`, so an outage stays visible. Such a file is retried on every run until it backs up. When a Microsoft Graph call spends its whole retry budget, the run also stops there and exits `3`, keeping the file listed with its attempts unchanged. See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
+A file that has failed only for reasons outside it is reported as `will retry (no attempt counted yet)`, and the run stays UNHEALTHY with exit code `2`, so an outage stays visible. Such a file is retried on every run until it backs up. When a Microsoft Graph call spends its whole retry budget and Microsoft Graph answers nothing else either, the run also stops there and exits `3`, keeping the file listed with its attempts unchanged. If it answers, [only that file fails](/operations/reliability#one-failing-item). See [When retries run out](/operations/reliability#when-retries-run-out-on-a-throttle).
 
 A storage failure is the backend's, not the file's. It fails the drive like a missing permission does: the drive keeps its sync checkpoint, so the next run reads the file again from the change listing, and the failure is reported as the drive's error with exit code `2`. When storage stays full or down, the run's own commit fails as well and the command exits with that storage error's code, as listed in [Exit codes](/reference/cli#exit-codes).
 
@@ -479,13 +518,14 @@ For files of 64 MiB and larger, a run can refresh the link any number of times, 
 | `404` or `410`, and the version is no longer in the file's version list (purged by retention policy) | Counted as `unavailable`. Health is unaffected. |
 | `404` or `410`, and the version is still listed | Error. The run is UNHEALTHY. Counted as `unavailable` once the answer repeats on 3 runs in a row spanning at least 24 hours |
 | Download delivers fewer or more bytes than listed | Fails with `DownloadIntegrityError` before anything is stored. The run is UNHEALTHY. |
+| The version list itself fails or is refused, for example with `423` | Error naming the file. Its current content is stored, and the next run lists its versions again. The run is UNHEALTHY. |
 | Version larger than 312.5 GiB | Counted as `unavailable` without being downloaded, and never retried. Health is unaffected. |
 
 Only the HTTP status of the response decides between error and `unavailable`. An error whose message text happens to contain "404" or "Not Found" is an ordinary failure. A `404` is not proof the version is gone: Microsoft Graph returns one during incidents, and the run listed the version moments earlier. Atlas therefore reads the version list once more for that file before counting a version as purged, which costs one extra request per file and only when a `404` or `410` occurs.
 
 A failed version stops the file's [watermark](/operations/delta-sync#file-version-capture-onedrive-and-sharepoint), so it is downloaded again, along with every newer version, by the next backup that picks up the file. Newer versions already stored deduplicate.
 
-The same holds when a run stores a file's content and then stops before capturing its versions: the drive fails, the version listing fails, or Ctrl+C ends the run. The cursor records the file as owing versions, and the next run that sees it captures them even though the content is already stored. A file whose versions were all captured costs no version request when its content deduplicates, for example on a `--full` run.
+The same holds when a run stores a file's content and then stops before capturing its versions: the drive fails, the version listing fails, or Ctrl+C ends the run. The cursor records the file as owing versions, and the next run that sees it captures them even though the content is already stored. A process that is killed saves no cursor. The next run then finds no record that the file's versions were read at its current eTag, and captures them too. A file whose versions were all read costs no version request when its content deduplicates, for example on a repeated `--full` run. The first `--full` run after an upgrade from 7.6.1 or earlier asks [once per file](/operations/delta-sync#upgrades-and-full).
 
 ### Files that change size
 
