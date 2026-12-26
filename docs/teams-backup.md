@@ -95,16 +95,17 @@ atlas teams list-teams
 
 ### backup
 
-| Flag                   | Description                                                                                                                        | Default        |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `--team <id>`          | Team to back up. Repeat for several teams                                                                                          | None           |
-| `--all`                | Back up every team in the tenant                                                                                                   | `false`        |
-| `--channel <id>`       | Back up only this channel. Needs exactly one `--team`, not allowed with `--all`                                                    | All channels   |
-| `--full`               | Ignore saved sync checkpoints and cached files folders, read every channel in full, and write a snapshot even when nothing changed | `false`        |
-| `--concurrency <n>`    | Channels backed up at once within a team, 1 to 16                                                                                  | `4`            |
-| `--retention-days <n>` | Lock the backup data this run writes for `n` days with Object Lock                                                                 | Off            |
-| `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days`                                                                          | `governance`   |
-| `-t, --tenant <id>`    | Tenant GUID                                                                                                                        | Config default |
+| Flag                   | Description                                                                                                                                                        | Default        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| `--team <id>`          | Team to back up. Repeat for several teams                                                                                                                          | None           |
+| `--all`                | Back up every team in the tenant                                                                                                                                   | `false`        |
+| `--channel <id>`       | Back up only this channel. Needs exactly one `--team`, not allowed with `--all`                                                                                    | All channels   |
+| `--full`               | Ignore saved sync checkpoints and cached files folders, read every channel in full, and write a snapshot even when nothing changed                                 | `false`        |
+| `--concurrency <n>`    | Channels backed up at once within a team, 1 to 16                                                                                                                  | `4`            |
+| `--retention-days <n>` | Lock the backup data this run writes for `n` days with Object Lock                                                                                                 | Off            |
+| `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days`                                                                                                          | `governance`   |
+| `--extend-retention`   | Also [extend the retention](/operations/immutability#extending-the-retention-of-reused-content) of stored objects the snapshot reuses; requires `--retention-days` | off            |
+| `-t, --tenant <id>`    | Tenant GUID                                                                                                                                                        | Config default |
 
 ```bash
 atlas teams backup --team <team-id>

@@ -23,6 +23,7 @@ import { DataTable, type TableColumn } from '@/ui/components/data-table';
 import { KeyValueList } from '@/ui/components/key-value-list';
 import { ResultSummary, type SummaryEntry } from '@/ui/components/result-summary';
 import { render_static_view } from '@/ui/render';
+import { report_retention_extension } from '@/commands/shared/retention-extension-line';
 import { build_object_lock_request } from '@/command-object-lock';
 import { report_backup_verdict, report_run_outcome } from '@/command-run-outcome';
 import { run_interruptible } from '@/adapters/interruptible-run';
@@ -49,6 +50,7 @@ export interface SharePointBackupOptions extends SharePointTenantOptions {
   includeSubsites?: boolean;
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
 }
 
 export interface SharePointVerifyOptions extends SharePointTenantOptions {
@@ -219,6 +221,7 @@ async function report_site_backup(result: SharePointBackupResult): Promise<void>
     );
   }
 
+  report_retention_extension(result.retention_extension);
   // Warnings, errors, and the partial-run exit code go through the shared
   // reporter so every site's failures are attributed to that site. The overall
   // HEALTHY/UNHEALTHY verdict is the caller's, once every site has reported.

@@ -19,6 +19,7 @@ import { KeyValueList } from '@/ui/components/key-value-list';
 import { ResultSummary, type SummaryEntry } from '@/ui/components/result-summary';
 import { render_static_view } from '@/ui/render';
 import { create_backup_progress } from '@/ui/dashboards/backup-progress-factory';
+import { report_retention_extension } from '@/commands/shared/retention-extension-line';
 import { build_object_lock_request } from '@/command-object-lock';
 import {
   EXIT_PARTIAL,
@@ -55,6 +56,7 @@ export interface CalendarBackupCommandOptions extends CalendarTenantOptions {
   full?: boolean;
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
 }
 
 export interface CalendarRestoreCommandOptions extends CalendarTenantOptions {
@@ -137,6 +139,7 @@ export async function execute_calendar_backup(
     logger.info(`Skipped ${summary.calendars_skipped} read-only calendar(s)`);
   }
 
+  report_retention_extension(result.retention_extension);
   report_backup_verdict(summary.healthy, (summary.unreadable_keys?.length ?? 0) > 0);
   report_run_outcome(
     { errors: summary.errors, warnings: summary.warnings, interrupted: result.interrupted },

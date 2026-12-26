@@ -5,6 +5,12 @@ export interface StorageObjectLockPolicy {
   readonly retain_until?: string | undefined;
 }
 
+/** The Object Lock retention one stored object carries. */
+export interface StorageObjectRetention {
+  readonly mode: StorageObjectLockMode;
+  readonly retain_until: Date;
+}
+
 export interface StorageImmutabilityProbeRequest {
   readonly mode?: StorageObjectLockMode | undefined;
   readonly retain_until?: string | undefined;
@@ -162,6 +168,21 @@ export interface ObjectStorage {
    * failure ahead of work that would otherwise be thrown away.
    */
   validate_object_lock_policy(policy: StorageObjectLockPolicy): Promise<void>;
+
+  /**
+   * Reads the retention of an object's current version; undefined when it carries none. Rejects
+   * for an absent object, and when the credentials may not read retention. Optional: a storage
+   * without it cannot extend retention, and a run that asks for that is refused.
+   */
+  readonly read_retention?:
+    ((key: string) => Promise<StorageObjectRetention | undefined>) | undefined;
+
+  /**
+   * Sets the retention of an object's current version, without a governance bypass, so the backend
+   * refuses to shorten a lock in force. Optional, together with `read_retention`.
+   */
+  readonly set_retention?:
+    ((key: string, retention: StorageObjectRetention) => Promise<void>) | undefined;
 
   /** Starts a multipart upload, returning a handle for part-level control. */
   begin_multipart_upload(

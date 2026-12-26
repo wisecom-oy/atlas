@@ -19,6 +19,8 @@ import {
   full_snapshot_containers_differ,
   type EntryChangeCounts,
 } from '@/services/backup/full-snapshot-entry-changes';
+import { extend_full_snapshot_retention } from '@/services/backup/full-snapshot-retention';
+import type { RetentionExtension } from '@/services/shared/object-lock/run-object-lock';
 import { finish_operation_progress } from '@/services/shared/run-lifecycle/operation-progress';
 
 /** Everything a finished loop hands to the commit. */
@@ -42,6 +44,8 @@ export interface FullSnapshotCommitInput<M, E, G> {
   readonly options: FullSnapshotBackupOptions;
   /** The retention the run applied, recorded on the manifest it writes. */
   readonly object_lock: ManifestObjectLockPolicy | undefined;
+  /** Present when the run also extends the retention of what its snapshot reuses. */
+  readonly extension: RetentionExtension | undefined;
 }
 
 /** What the commit decided: the snapshot to write, if any, and whether the cursor may move. */
@@ -119,7 +123,8 @@ function no_snapshot_reason<M, E, G>(
 }
 
 /**
- * Writes the snapshot and cursor, then reports how the run ended. An interrupted run writes
+ * Writes the snapshot and cursor, extends the retention of what the snapshot reuses when the run
+ * asked for it, then reports how the run ended. An interrupted run writes
  * neither: a partial run has moved some container links past changes no manifest records, so the
  * next run must replay from the old links.
  *
@@ -160,6 +165,16 @@ export async function commit_full_snapshot<
     });
     await target.store.save_cursor(ctx, cursor);
   }
+  const retention = await extend_full_snapshot_retention(target, {
+    ctx,
+    lease: run.lease,
+    mailbox_id,
+    options: run.options,
+    extension: run.extension,
+    written: snapshot,
+    previous,
+  });
+  const errors = retention?.problem ? [...loop.errors, retention.problem] : loop.errors;
   const interrupted = finish_operation_progress(
     run.options,
     'backup',
@@ -178,9 +193,15 @@ export async function commit_full_snapshot<
     no_snapshot_reason: no_snapshot_reason(run, snapshot),
     warnings: loop.warnings,
     attachments_skipped: loop.attachments_skipped,
-    errors: loop.errors,
-    healthy: loop.errors.length === 0 && loop.attachments_skipped === 0,
+    errors,
+    healthy: errors.length === 0 && loop.attachments_skipped === 0,
     unreadable_keys,
   });
-  return { mailbox_id, snapshot, interrupted, summary };
+  return {
+    mailbox_id,
+    snapshot,
+    ...(retention && { retention_extension: retention.report }),
+    interrupted,
+    summary,
+  };
 }

@@ -193,6 +193,7 @@ export type {
   ServicePoolCost,
   GraphServiceLimits,
   ObjectLockRequest,
+  RetentionExtensionReport,
   StorageUsage,
   StorageUsageTotals,
   StorageOwnerUsage,

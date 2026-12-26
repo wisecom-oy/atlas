@@ -23,6 +23,7 @@ import { KeyValueList } from '@/ui/components/key-value-list';
 import { ResultSummary, type SummaryEntry } from '@/ui/components/result-summary';
 import { render_static_view } from '@/ui/render';
 import { create_backup_progress } from '@/ui/dashboards/backup-progress-factory';
+import { report_retention_extension } from '@/commands/shared/retention-extension-line';
 import { build_object_lock_request } from '@/command-object-lock';
 import {
   report_backup_verdict,
@@ -61,6 +62,7 @@ export interface OneDriveBackupOptions extends OneDriveTenantOptions {
   folder?: string;
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
 }
 
 export interface OneDriveRestoreCommandOptions extends OneDriveTenantOptions {
@@ -183,6 +185,7 @@ export async function execute_onedrive_backup(
     );
   }
 
+  report_retention_extension(result.retention_extension);
   report_backup_verdict(result.summary.healthy, (result.summary.unreadable_keys?.length ?? 0) > 0);
   report_run_outcome(
     {

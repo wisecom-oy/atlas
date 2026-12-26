@@ -32,7 +32,7 @@ import {
   reject_retired_short,
   with_allow_incomplete,
   with_folder,
-  with_object_lock,
+  with_backup_object_lock,
   with_output,
   with_overwrite_yes,
   with_repeatable_folder,
@@ -100,7 +100,7 @@ function register_outlook_backup(group: Command, get_container: ContainerFactory
     command,
     'folder to back up; repeat for more (e.g. -f Inbox -f "Sent Items")',
   );
-  with_object_lock(command, 'apply object lock retention for N days');
+  with_backup_object_lock(command, 'apply object lock retention for N days');
   with_tenant(command).action((options: OutlookBackupOptions) =>
     execute_outlook_backup(get_container(), options),
   );

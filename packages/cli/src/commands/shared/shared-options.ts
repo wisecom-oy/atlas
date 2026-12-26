@@ -64,6 +64,14 @@ export function with_object_lock(command: Command, retention_description: string
     );
 }
 
+/** {@link with_object_lock} plus `--extend-retention`, for the commands that write a snapshot. */
+export function with_backup_object_lock(command: Command, retention_description: string): Command {
+  return with_object_lock(command, retention_description).option(
+    '--extend-retention',
+    'also extend the retention of stored objects the snapshot reuses; requires --retention-days',
+  );
+}
+
 /**
  * `--output`: an archive path, with no short flag on any command.
  *

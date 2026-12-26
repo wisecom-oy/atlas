@@ -19,6 +19,7 @@ import { KeyValueList } from '@/ui/components/key-value-list';
 import { ResultSummary, type SummaryEntry } from '@/ui/components/result-summary';
 import { render_static_view } from '@/ui/render';
 import { create_backup_progress } from '@/ui/dashboards/backup-progress-factory';
+import { report_retention_extension } from '@/commands/shared/retention-extension-line';
 import { build_object_lock_request } from '@/command-object-lock';
 import {
   report_backup_verdict,
@@ -54,6 +55,7 @@ export interface ContactsBackupCommandOptions extends ContactsTenantOptions {
   full?: boolean;
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
 }
 
 export interface ContactsRestoreCommandOptions extends ContactsTenantOptions {
@@ -133,6 +135,7 @@ export async function execute_contacts_backup(
     logger.warn('No snapshot created: the run was interrupted or every change failed.');
   }
 
+  report_retention_extension(result.retention_extension);
   report_backup_verdict(summary.healthy, (summary.unreadable_keys?.length ?? 0) > 0);
   report_run_outcome(
     { errors: summary.errors, warnings: summary.warnings, interrupted: result.interrupted },

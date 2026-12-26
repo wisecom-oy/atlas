@@ -107,6 +107,7 @@ Lists every site the tenant's site search returns, with its ID, name, kind, and 
 | `--include-subsites`   | Also back up every subsite beneath the site, one snapshot each | `false`        |
 | `--retention-days <n>` | Lock the backup data this run writes for `n` days              | Off            |
 | `--lock-mode <mode>`   | `governance` or `compliance`; requires `--retention-days`      | `governance`   |
+| `--extend-retention` | Also [extend the retention](/operations/immutability#extending-the-retention-of-reused-content) of stored objects the snapshot reuses; requires `--retention-days` | off |
 | `-t, --tenant <id>`    | Tenant identifier                                              | Config default |
 
 ```bash

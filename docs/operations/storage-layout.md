@@ -62,6 +62,7 @@ atlas-{tenant_id}/
 │   ├── _meta/{owner_id}/delta.json             # delta cursor
 │   ├── _meta/{owner_id}/snapshots.json         # snapshot summary index
 │   ├── _meta/{owner_id}/erasure.json           # erasure record
+│   ├── _meta/{owner_id}/retention.json         # retention record
 │   └── _meta/{owner_id}/lease.json             # owner lease
 ├── calendar/
 │   ├── data/{owner_id}/{content_name}          # event records, keyed HMAC-SHA256 name
@@ -70,6 +71,7 @@ atlas-{tenant_id}/
 │   ├── _meta/{owner_id}/delta.json             # delta cursors, one per calendar
 │   ├── _meta/{owner_id}/snapshots.json         # snapshot summary index
 │   ├── _meta/{owner_id}/erasure.json           # erasure record
+│   ├── _meta/{owner_id}/retention.json         # retention record
 │   └── _meta/{owner_id}/lease.json             # owner lease
 ├── onedrive/
 │   ├── data/{owner_id}/{content_name}           # file blobs
@@ -82,6 +84,7 @@ atlas-{tenant_id}/
 │   ├── _meta/{owner_id}/delta/                  # large delta cursor: head and parts
 │   ├── _meta/{owner_id}/snapshots.json          # snapshot summary index
 │   ├── _meta/{owner_id}/erasure.json            # erasure record
+│   ├── _meta/{owner_id}/retention.json          # retention record
 │   └── _meta/{owner_id}/lease.json              # owner lease
 ├── sharepoint/
 │   ├── data/{site_id}/{content_name}
@@ -94,6 +97,7 @@ atlas-{tenant_id}/
 │   ├── _meta/{site_id}/delta/
 │   ├── _meta/{site_id}/snapshots.json
 │   ├── _meta/{site_id}/erasure.json
+│   ├── _meta/{site_id}/retention.json
 │   └── _meta/{site_id}/lease.json
 └── teams/
     ├── data/{team_id}/{content_name}
@@ -103,6 +107,7 @@ atlas-{tenant_id}/
     ├── _meta/{team_id}/channels/{channel_id}.json
     ├── _meta/{team_id}/checkpoints/{channel_id}/
     ├── _meta/{team_id}/erasure.json
+    ├── _meta/{team_id}/retention.json
     └── _meta/{team_id}/lease.json
 ```
 
@@ -133,7 +138,7 @@ The CLI's [tenant profiles](/configuration#tenant-profiles) share one S3 access 
 | Prefix | Contents | Notes |
 | --- | --- | --- |
 | `_meta/outlook-cursors/{owner_id}.json` | Delta cursor: one Graph delta link per mail folder, and the folders whose [full read](/operations/delta-sync#outlook-full-read-deletions) is still to be compared | Encrypted, bound to its owner. Overwritten by every run |
-| `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`), snapshot summary index (`summary.json`), and one hashed ID set per snapshot (`id-sets/`) | Lets backups and lists read one object, not the full history |
+| `_meta/outlook-manifests/owners/{owner_id}/` | Latest manifest pointer (`latest.json`), snapshot summary index (`summary.json`), one hashed ID set per snapshot (`id-sets/`), and the [retention record](#retention-records) (`retention.json`) | Lets backups and lists read one object, not the full history |
 | `_meta/outlook-manifests/snapshots/{snapshot}` | Pointer from a snapshot ID to its manifest | Direct lookup by snapshot ID |
 | `_meta/outlook-leases/{owner_id}.json` | Owner lease | See [Owner leases](#owner-leases) |
 | `_meta/outlook-erasures/{owner_id}.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
@@ -175,6 +180,7 @@ Each Outlook manifest records `mailbox_purpose` (Graph's `mailboxSettings.userPu
 | `onedrive/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `onedrive/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
 | `onedrive/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
+| `onedrive/_meta/{owner_id}/retention.json` | Retention record | See [Retention records](#retention-records) |
 | `sharepoint/...` | The same layout, keyed by Graph site ID | Site ID replaces owner ID |
 
 ### Version indexes
@@ -251,6 +257,7 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `teams/_meta/{team_id}/checkpoints/{channel_id}/` | Checkpoints of an unfinished channel read |
 | `teams/_meta/{team_id}/lease.json` | Owner lease |
 | `teams/_meta/{team_id}/erasure.json` | [Erasure record](#erasure-records) |
+| `teams/_meta/{team_id}/retention.json` | [Retention record](#retention-records) |
 
 ## Contacts
 
@@ -263,6 +270,7 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `contacts/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `contacts/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
 | `contacts/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
+| `contacts/_meta/{owner_id}/retention.json` | Retention record | See [Retention records](#retention-records) |
 
 ## Calendar
 
@@ -275,6 +283,7 @@ Teams data sits under `teams/`, keyed by Graph team ID. Teams writes no version 
 | `calendar/_meta/{owner_id}/snapshots.json` | Snapshot summary index | See [Snapshot summary index](#snapshot-summary-index) |
 | `calendar/_meta/{owner_id}/lease.json` | Owner lease | See [Owner leases](#owner-leases) |
 | `calendar/_meta/{owner_id}/erasure.json` | Erasure record, present while snapshots from before a deletion remain | See [Erasure records](#erasure-records) |
+| `calendar/_meta/{owner_id}/retention.json` | Retention record | See [Retention records](#retention-records) |
 
 ## Baseline manifests
 
@@ -445,6 +454,12 @@ Deleting an owner, site, or team writes this object before it deletes anything. 
 | Deletion counts | Not counted as an object or a manifest, like the owner lease |
 
 Releases up to 7.6.1 ignore the record.
+
+## Retention records
+
+A backup with `--extend-retention` writes one when everything its newest snapshot references is locked until the run's date. It names that snapshot and the date. While both still apply, the next run looks only at manifests and new content, not at every object again. See [Extending the retention of reused content](/operations/immutability#extending-the-retention-of-reused-content).
+
+The record is encrypted with the tenant key, names its owner, and is written without a lock. It can be deleted at any time. A missing, damaged, or foreign record costs one full look at the snapshot's objects.
 
 ## Quarantined objects
 

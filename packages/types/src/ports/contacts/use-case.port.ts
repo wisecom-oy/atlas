@@ -5,6 +5,7 @@ import type {
   BackupProgressReporter,
   NoSnapshotReason,
   ObjectLockRequest,
+  RetentionExtensionReport,
 } from '@/ports/backup/use-case.port';
 import type { ContactsStoredContact, ContactsStoredPhoto } from '@/ports/contacts/stored-item.port';
 import type { DeletionResult } from '@/ports/deletion/use-case.port';
@@ -49,6 +50,8 @@ export interface ContactsBackupResult {
    * Absent when the run requested none, and when it was cancelled before it started (#987).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: ContactsBackupSummary;
 }

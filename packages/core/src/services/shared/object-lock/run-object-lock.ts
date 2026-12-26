@@ -6,11 +6,16 @@ import type {
   ObjectStorageEtagResult,
   StorageImmutabilityProbeRequest,
   StorageImmutabilityProbeResult,
+  StorageObjectLockMode,
   StorageObjectLockPolicy,
   StorageObjectVersion,
   TenantContext,
 } from '@wisecom/atlas-types';
-import { compute_retain_until_utc } from '@/services/shared/object-lock/object-lock-policy';
+import { ConfigError } from '@wisecom/atlas-types';
+import {
+  compute_retain_until_utc,
+  compute_stepped_retain_until_utc,
+} from '@/services/shared/object-lock/object-lock-policy';
 import { build_manifest_object_lock_policy } from '@/services/shared/object-lock/manifest-object-lock';
 
 /**
@@ -36,11 +41,20 @@ export const UNLOCKED_STAGING_UPLOAD: StorageObjectLockPolicy = Object.freeze({}
  */
 export const UNLOCKED_STATE_WRITE: StorageObjectLockPolicy = Object.freeze({});
 
+/** What a run that extends retention locks reused objects with, and what needs no look. */
+export interface RetentionExtension {
+  readonly policy: { readonly mode: StorageObjectLockMode; readonly retain_until: string };
+  /** Keys this run itself wrote with that policy. Grows while the run writes. */
+  readonly locked_keys: ReadonlySet<string>;
+}
+
 /** A run's storage context with its Object Lock policy, and that policy as its manifest records it. */
 export interface RunRetention {
   readonly ctx: TenantContext;
   /** Absent when the run requested no retention, so its manifest records no `object_lock`. */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** Present when the run also extends the retention of the objects its snapshot reuses. */
+  readonly extension?: RetentionExtension | undefined;
 }
 
 /**
@@ -67,16 +81,33 @@ export async function apply_run_retention(
   ctx: TenantContext,
   request: ObjectLockRequest | undefined,
 ): Promise<RunRetention> {
+  const extends_retention = request?.extend_retention === true;
+  if (extends_retention) require_retention_extension(ctx.storage, request);
   if (!request?.retention_days) return { ctx };
-  const policy: StorageObjectLockPolicy = {
-    mode: request.mode ?? 'GOVERNANCE',
-    retain_until: compute_retain_until_utc(request.retention_days),
+  const compute_retain_until = extends_retention
+    ? compute_stepped_retain_until_utc
+    : compute_retain_until_utc;
+  const policy = {
+    mode: request.mode ?? ('GOVERNANCE' as const),
+    retain_until: compute_retain_until(request.retention_days),
   };
   await ctx.storage.validate_object_lock_policy(policy);
+  const locked_keys = extends_retention ? new Set<string>() : undefined;
   return {
-    ctx: { ...ctx, storage: new ObjectLockingStorage(ctx.storage, policy) },
+    ctx: { ...ctx, storage: new ObjectLockingStorage(ctx.storage, policy, locked_keys) },
     object_lock: build_manifest_object_lock_policy(request, policy),
+    ...(locked_keys && { extension: { policy, locked_keys } }),
   };
+}
+
+/** Refuses a request to extend retention that could not be carried out, before anything is read. */
+function require_retention_extension(storage: ObjectStorage, request: ObjectLockRequest): void {
+  if (!request.retention_days) {
+    throw new ConfigError('Extending retention needs a retention period (retention_days)');
+  }
+  if (storage.read_retention === undefined || storage.set_retention === undefined) {
+    throw new ConfigError('This storage cannot extend the retention of stored objects');
+  }
 }
 
 /**
@@ -89,10 +120,12 @@ export class ObjectLockingStorage implements ObjectStorage {
   constructor(
     private readonly _inner: ObjectStorage,
     private readonly _policy: StorageObjectLockPolicy,
+    /** Collects the keys written with the run's retention, when the run extends retention. */
+    private readonly _locked_keys?: Set<string>,
   ) {}
 
   /** Writes with the run's policy unless the caller supplied one; the state opt-out locks nothing. */
-  put(
+  async put(
     key: string,
     data: Buffer,
     metadata?: Record<string, string>,
@@ -104,7 +137,8 @@ export class ObjectLockingStorage implements ObjectStorage {
       return this._inner.put(key, data, metadata, undefined, if_match, if_none_match);
     }
     const policy = this.resolvePolicy(object_lock_policy);
-    return this._inner.put(key, data, metadata, policy, if_match, if_none_match);
+    await this._inner.put(key, data, metadata, policy, if_match, if_none_match);
+    this.note_locked(key, policy);
   }
 
   /**
@@ -127,14 +161,19 @@ export class ObjectLockingStorage implements ObjectStorage {
   }
 
   /** Copies with the run's policy unless the caller supplied one. */
-  copy(
+  async copy(
     source_key: string,
     dest_key: string,
     metadata?: Record<string, string>,
     object_lock_policy?: StorageObjectLockPolicy,
   ): Promise<void> {
     const policy = this.resolvePolicy(object_lock_policy);
-    return this._inner.copy(source_key, dest_key, metadata, policy);
+    await this._inner.copy(source_key, dest_key, metadata, policy);
+    this.note_locked(dest_key, policy);
+  }
+
+  private note_locked(key: string, policy: StorageObjectLockPolicy): void {
+    if (policy.retain_until === this._policy.retain_until) this._locked_keys?.add(key);
   }
 
   /** Reads an object. */
@@ -195,6 +234,16 @@ export class ObjectLockingStorage implements ObjectStorage {
   /** Reads one object version, when the wrapped storage can. */
   get get_version(): ObjectStorage['get_version'] {
     return this._inner.get_version?.bind(this._inner);
+  }
+
+  /** Reads an object's retention, when the wrapped storage can. */
+  get read_retention(): ObjectStorage['read_retention'] {
+    return this._inner.read_retention?.bind(this._inner);
+  }
+
+  /** Sets an object's retention, when the wrapped storage can. */
+  get set_retention(): ObjectStorage['set_retention'] {
+    return this._inner.set_retention?.bind(this._inner);
   }
 
   /** Probes bucket immutability readiness. */

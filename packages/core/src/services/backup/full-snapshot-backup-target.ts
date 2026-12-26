@@ -7,6 +7,7 @@ import type {
   NoSnapshotReason,
   ObjectLockRequest,
   OperationControlOptions,
+  RetentionExtensionReport,
   TenantContext,
 } from '@wisecom/atlas-types';
 import type {
@@ -39,6 +40,7 @@ export interface FullSnapshotBackupResult<M, S> {
   readonly mailbox_id: string;
   readonly snapshot: M | undefined;
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: S;
 }
@@ -147,6 +149,10 @@ export interface FullSnapshotBackupTarget<
   readonly store: FullSnapshotBackupStore<M, K>;
   readonly containers: FullSnapshotContainers<M, G, R>;
   readonly entry_changes: EntryChangeRules<E>;
+  /** The key a mailbox's snapshot manifest is stored at. */
+  readonly manifest_key: (mailbox_id: string, snapshot_id: string) => string;
+  /** Every content key one entry references: its body and its attachments or photo. */
+  readonly content_keys_of: (entry: E) => readonly (string | undefined)[];
   /** Builds the per-container loop steps for one run. */
   readonly build_loop_steps: (run: FullSnapshotSyncRun) => ContainerLoopSteps<G, E>;
   readonly new_snapshot_id: (now_ms: number) => string;

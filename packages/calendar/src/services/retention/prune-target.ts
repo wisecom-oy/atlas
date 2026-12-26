@@ -6,6 +6,7 @@ import type {
 import type { PrunableSnapshot } from '@wisecom/atlas-core/services/retention/complete-snapshot-prune-target';
 import { full_snapshot_prune_target } from '@wisecom/atlas-core/services/retention/full-snapshot-prune-target';
 import type { SnapshotPruneTarget } from '@wisecom/atlas-core/services/retention/snapshot-prune-target';
+import { event_content_keys } from '@/services/shared/event-content-keys';
 import {
   calendar_attachment_prefix,
   calendar_data_prefix,
@@ -25,10 +26,6 @@ export function calendar_prune_target(
     manifests,
     manifest_prefix: calendar_manifest_prefix(mailbox),
     content_prefixes: [calendar_data_prefix(mailbox), calendar_attachment_prefix(mailbox)],
-    references_of: (manifest) =>
-      manifest.entries.flatMap((entry) => [
-        entry.storage_key,
-        ...(entry.attachments ?? []).map((attachment) => attachment.storage_key),
-      ]),
+    references_of: (manifest) => manifest.entries.flatMap(event_content_keys),
   });
 }

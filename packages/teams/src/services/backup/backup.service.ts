@@ -49,6 +49,7 @@ import {
   list_team,
   load_starting_point,
 } from '@/services/backup/team-run-preparation';
+import { extend_run_retention } from '@/services/backup/team-run-retention';
 import { save_channel_shards } from '@/services/backup/team-snapshot-persister';
 import { resolve_channel_concurrency } from '@/services/backup/resolve-channel-concurrency';
 import {
@@ -121,6 +122,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
                     // Checkpoints are short-lived and rewritten every page: never put them under the run's lock.
                     checkpoint_ctx: tenant_ctx,
                     object_lock: retention.object_lock,
+                    extension: retention.extension,
                   }),
                 ),
               availability_probe_of(this._connector, { tenant_id, team_id: normalized_team_id }),
@@ -182,7 +184,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
       state.attempted,
       state.interrupted,
     );
-    return build_backup_result(run, {
+    const result = build_backup_result(run, {
       started,
       listing,
       start,
@@ -192,6 +194,7 @@ export class TeamsBackupService implements TeamsBackupUseCase {
       saves,
       persisted,
     });
+    return extend_run_retention(run, settings.extension, start.baseline.previous, result);
   }
 
   /** The injected ports a run reads from and writes through. */

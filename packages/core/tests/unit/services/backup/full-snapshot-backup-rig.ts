@@ -179,6 +179,8 @@ export function item_target(
       record_id_of: (record) => record.box_id,
     },
     entry_changes: ITEM_RULES,
+    manifest_key: (mailbox_id, snapshot_id) => `boxes/${mailbox_id}/${snapshot_id}.json`,
+    content_keys_of: (entry) => [entry.storage_key, entry.side_key],
     build_loop_steps: () => steps,
     new_snapshot_id: (now_ms) => `box-snap-${now_ms}`,
     build_manifest: (input: FullSnapshotManifestInput<Item, BoxRecord>) => ({

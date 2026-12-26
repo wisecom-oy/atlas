@@ -7,7 +7,11 @@ import type {
 } from '@/domain/teams/manifest';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { TeamsSnapshotListing } from '@/ports/teams/index-repository.port';
-import type { NoSnapshotReason, ObjectLockRequest } from '@/ports/backup/use-case.port';
+import type {
+  NoSnapshotReason,
+  ObjectLockRequest,
+  RetentionExtensionReport,
+} from '@/ports/backup/use-case.port';
 import type { VerificationOptions } from '@/ports/verification/use-case.port';
 import type {
   TeamsChannelPage,
@@ -93,6 +97,8 @@ export interface TeamsBackupResult {
    * Absent when the run requested none, and when it was cancelled before it started (#987).
    */
   readonly object_lock?: ManifestObjectLockPolicy | undefined;
+  /** What the run did to reused objects; present when it asked for `extend_retention`. */
+  readonly retention_extension?: RetentionExtensionReport | undefined;
   readonly interrupted: boolean;
   readonly summary: TeamsBackupSummary;
 }

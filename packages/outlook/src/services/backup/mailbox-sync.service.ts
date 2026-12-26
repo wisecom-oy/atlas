@@ -18,6 +18,10 @@ import {
   type MailboxRunCommit,
   type MailboxRunOutcome,
 } from '@/services/backup/mailbox-run-persister';
+import {
+  extend_mailbox_retention,
+  prepare_mailbox_retention,
+} from '@/services/backup/mailbox-run-retention';
 import { count_run_objects, type RunChain } from '@/services/backup/run-object-count';
 import {
   resolve_mailbox_sync_plan,
@@ -91,22 +95,23 @@ export class MailboxSyncService implements BackupUseCase {
 
   /**
    * Runs one mailbox backup under the mailbox's lease: plans it, syncs its folders, builds and
-   * commits the manifest and delta cursor, then reports. The lease is released and the tenant
-   * context destroyed however the run ends.
+   * commits the manifest and delta cursor, extends retention when asked to, then reports. The lease
+   * is released and the tenant context destroyed however the run ends.
    */
   private async run_sync(
     tenant_id: string,
     owner_id: string,
-    options: SyncOptions,
+    requested: SyncOptions,
   ): Promise<SyncResult> {
-    const ctx = await this._tenant_factory.create(tenant_id);
+    const tenant_ctx = await this._tenant_factory.create(tenant_id);
     let lease: HeldOwnerLease | undefined;
     try {
-      lease = await this._leases.acquire(ctx, {
+      lease = await this._leases.acquire(tenant_ctx, {
         workload: 'outlook',
         owner_id,
         operation: 'backup',
       });
+      const { ctx, options, extension } = await prepare_mailbox_retention(tenant_ctx, requested);
       const sources = {
         connector: this._connector,
         manifests: this._manifests,
@@ -143,6 +148,15 @@ export class MailboxSyncService implements BackupUseCase {
         manifest,
         uncompared_full_reads,
       });
+      const retention = await extend_mailbox_retention(lease, run, extension, {
+        ctx,
+        owner_id,
+        manifests: this._manifests,
+        written: persisted.wrote_snapshot ? manifest : undefined,
+        newest_snapshot_id: persisted.snapshot.id,
+        previous_snapshot_id: plan.chain_rows.summaries[0]?.snapshot_id,
+      });
+      if (retention?.problem !== undefined) tally.folder_errors.push(retention.problem);
       const interrupted = announce_mailbox_sync_end(
         run,
         tally.processed,
@@ -152,10 +166,11 @@ export class MailboxSyncService implements BackupUseCase {
         manifest,
         snapshot: persisted.snapshot,
         interrupted,
+        retention_extension: retention?.report,
       });
     } finally {
       await lease?.release();
-      ctx.destroy();
+      tenant_ctx.destroy();
     }
   }
 

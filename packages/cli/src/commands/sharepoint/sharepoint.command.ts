@@ -34,7 +34,7 @@ import {
   with_restore_permissions,
   with_allow_incomplete,
   with_file_filter,
-  with_object_lock,
+  with_backup_object_lock,
   with_output,
   with_overwrite_yes,
   with_required_snapshot,
@@ -131,7 +131,7 @@ function register_sharepoint_backup(group: Command, get_container: ContainerFact
       '--include-subsites',
       'also back up every subsite beneath the site (one snapshot per subsite)',
     );
-  with_object_lock(command, 'lock the backup data this run writes for N days');
+  with_backup_object_lock(command, 'lock the backup data this run writes for N days');
   with_tenant(command).action((options: SharePointBackupOptions) =>
     execute_sharepoint_backup(get_container(), options),
   );

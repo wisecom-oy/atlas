@@ -9,6 +9,7 @@ import type {
 } from '@wisecom/atlas-types';
 import { TEAMS_BACKUP_USE_CASE_TOKEN, TEAMS_CATALOG_USE_CASE_TOKEN } from '@wisecom/atlas-types';
 import { assert_tenant_guid, resolve_channel_concurrency } from '@wisecom/atlas-teams';
+import { report_retention_extension } from '@/commands/shared/retention-extension-line';
 import { build_object_lock_request } from '@/command-object-lock';
 import { EXIT_PARTIAL, report_run_outcome } from '@/command-run-outcome';
 import { report_unreadable_keys, report_unsupported_keys } from '@/command-unreadable-objects';
@@ -39,6 +40,7 @@ export interface TeamsBackupCommandOptions extends TeamsTenantOptions {
   concurrency?: string;
   retentionDays?: string;
   lockMode?: string;
+  extendRetention?: boolean;
 }
 
 export interface TeamsListSnapshotsOptions extends TeamsTenantOptions {
@@ -235,6 +237,7 @@ async function report_team_backup(result: TeamsBackupResult): Promise<void> {
     logger.info('No Teams changes detected. Snapshot skipped.');
   }
 
+  report_retention_extension(result.retention_extension);
   report_run_outcome(
     {
       errors: result.summary.errors,
