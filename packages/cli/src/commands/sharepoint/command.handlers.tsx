@@ -1,6 +1,5 @@
 import type { Container } from 'inversify';
 import { Box } from 'ink';
-import { note_unverified_chain } from '@/command-chain-gap';
 import { report_unreadable_keys } from '@/command-unreadable-objects';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ATLAS_CONFIG_TOKEN, logger } from '@wisecom/atlas-core';
@@ -21,7 +20,6 @@ import {
 import { banner_title } from '@/ui/banner-title';
 import { Banner } from '@/ui/components/banner';
 import { DataTable, type TableColumn } from '@/ui/components/data-table';
-import { ErrorList } from '@/ui/components/error-list';
 import { KeyValueList } from '@/ui/components/key-value-list';
 import { ResultSummary, type SummaryEntry } from '@/ui/components/result-summary';
 import { render_static_view } from '@/ui/render';
@@ -39,6 +37,7 @@ import {
   target_profile_items,
   validate_restore_target,
 } from '@/commands/shared/restore-target-container';
+import { report_drive_verification } from '@/commands/drive/verification-presenter';
 
 export interface SharePointTenantOptions {
   tenant?: string;
@@ -302,20 +301,5 @@ export async function execute_sharepoint_verify(
   });
 
   await render_static_view(<Banner title={banner_title('sharepoint', 'Verify')} />);
-  report_unreadable_keys(result.unreadable_keys);
-  note_unverified_chain(result);
-  if (result.failed_file_ids.length === 0 && result.index_issues.length === 0) {
-    logger.success(`All ${result.total_checked} entries passed verification`);
-    return;
-  }
-
-  logger.error(
-    `Failures: files=${result.failed_file_ids.length}, index=${result.index_issues.length}`,
-  );
-  const failures = [
-    ...result.failed_file_ids.map((fid) => `blob mismatch: ${fid}`),
-    ...result.index_issues.map((issue) => `index: ${issue}`),
-  ];
-  await render_static_view(<ErrorList errors={failures} max={failures.length} />);
-  process.exitCode = 1;
+  await report_drive_verification(result);
 }

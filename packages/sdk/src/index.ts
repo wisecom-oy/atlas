@@ -168,6 +168,7 @@ export type {
   OperationProgressCallback,
 } from '@wisecom/atlas-types';
 
+export type { VerificationFailure, VerificationFailureReason } from '@wisecom/atlas-types';
 export type { ObjectLockMode, BackupSyncMode } from '@wisecom/atlas-types';
 export type { GraphServicePool, ThrottleCoordinator, ThrottleScope } from '@wisecom/atlas-types';
 export type {

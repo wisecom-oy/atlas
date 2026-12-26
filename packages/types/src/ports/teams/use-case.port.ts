@@ -131,8 +131,16 @@ export interface TeamsVerificationResult {
   readonly snapshot_id: string;
   readonly total_checked: number;
   readonly passed: number;
-  /** Objects that exist but fail their checksum or cannot be decrypted. */
+  /**
+   * Objects that fail their checksum or cannot be decrypted, and those in
+   * `unreadable_storage_keys`.
+   */
   readonly failed_storage_keys: string[];
+  /**
+   * The keys in `failed_storage_keys` that storage kept refusing or failing while it still
+   * answered other reads. The stored copy may be intact. Atlas always sets it.
+   */
+  readonly unreadable_storage_keys?: string[] | undefined;
   /** Objects the snapshot references that are absent from storage. */
   readonly missing_storage_keys: string[];
   /**

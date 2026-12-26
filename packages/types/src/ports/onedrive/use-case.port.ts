@@ -13,7 +13,7 @@ import type {
 } from '@/ports/backup/use-case.port';
 import type { OperationControlOptions } from '@/ports/atlas/progress-event.port';
 import type { DrivePermissionListing } from '@/ports/drive/permission-listing.port';
-import type { VerificationOptions } from '@/ports/verification/use-case.port';
+import type { VerificationFailure, VerificationOptions } from '@/ports/verification/use-case.port';
 import type {
   DriveVersionRestoreOptions,
   DriveVersionRestoreResult,
@@ -165,6 +165,8 @@ export interface OneDriveVerificationResult extends Pick<ChainReadReport, 'chain
   readonly total_checked: number;
   readonly passed: number;
   readonly failed_file_ids: string[];
+  /** The files in `failed_file_ids` with the reason for each. Atlas always sets it. */
+  readonly failures?: VerificationFailure[] | undefined;
   readonly index_issues: string[];
   readonly interrupted: boolean;
   /** Damaged manifests outside the snapshot's chain, and damaged version indexes, by key (issue #631). */
