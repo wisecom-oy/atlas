@@ -185,8 +185,8 @@ async function open_attachment_upload_session(
 
 /**
  * Sends the attachment into its session chunk by chunk. The last chunk creates the attachment, so
- * it is sent once except after a throttle response, and one that ended ambiguously throws
- * `UploadCommitUnknownError` (issue #891).
+ * `send_upload_chunk` repeats it only after a refusal that created nothing, and one that ended
+ * ambiguously throws `UploadCommitUnknownError` (issue #891).
  */
 async function put_attachment_chunks(
   client: Client,

@@ -273,15 +273,17 @@ During a restore, a file over 4 MiB is uploaded through an upload session in 10 
 
 ### Upload sessions {#upload-sessions}
 
-A OneDrive or SharePoint file over 4 MiB, and an Outlook or Calendar attachment of 3 MiB or more, is restored through a Microsoft Graph upload session: a series of chunk `PUT`s, each naming its byte range in `Content-Range`. Sending an intermediate chunk again rewrites the same bytes. The final chunk is the request that creates the file or attachment, so it follows the [sent once](#writes-that-are-sent-once) rule.
+A OneDrive or SharePoint file over 4 MiB, and an Outlook or Calendar attachment of 3 MiB or more, is restored through a Microsoft Graph upload session: a series of chunk `PUT`s, each naming its byte range in `Content-Range`. Sending an intermediate chunk again rewrites the same bytes. The final chunk is the request that creates the file or attachment, so it follows the [sent once](#writes-that-are-sent-once) rule. An attachment's final chunk is also sent again after one more refusal, named in the table.
 
 | Parameter | OneDrive and SharePoint files | Outlook and Calendar attachments |
 | --- | --- | --- |
 | Chunk size | 10 MiB | About 4 MiB (13 × 320 KiB) |
 | Per-attempt deadline | `max(60 s, chunk bytes / 128)` ms, about 82 s for a 10 MiB chunk | The same formula, 60 s per chunk |
 | Intermediate chunk | Up to 3 attempts after a `408`, `429`, `500`, `502`, `503`, `504`, `509`, a dropped connection, or the deadline. Waits `Retry-After` or 1 s | The [Graph retry policy](#microsoft-graph-requests): up to 13 attempts within the 24-minute budget |
-| Final chunk | Sent again only after a `429`, or a `503` with `Retry-After`, within the 3 attempts | Sent again only after a `429`, or a `503` with `Retry-After`, within the Graph retry policy |
+| Final chunk | Sent again only after a `429`, or a `503` with `Retry-After`, within the 3 attempts | Sent again only after a `429`, or a `503` with `Retry-After`, within the Graph retry policy, and up to 2 times after a `412 ErrorIrresolvableConflict` |
 | Any other `4xx` | Not sent again | Not sent again |
+
+Exchange can change a new message by itself within about a second of its create, which was seen on messages with a formatted HTML body. A final chunk that is committing at that moment is refused with `412 ErrorIrresolvableConflict`. The refusal creates nothing, so Atlas sends the same chunk again at once.
 
 The deadline covers sending the chunk and reading the answer. A chunk that passes it is aborted before it is sent again, so two copies of one range are never in flight. It assumes at least about 1 Mbit/s of upload bandwidth: on a slower link, a 10 MiB chunk times out on every attempt.
 
@@ -293,7 +295,7 @@ Report.docx: outcome unknown, the file may exist: the final upload chunk (bytes 
 
 An Outlook or Calendar attachment is checked before it is reported this way. Atlas counts the attachments with that name on the restored message or event before it opens the session. After an ambiguous final chunk it reads them again at once and then 5, 10, and 15 s later, about 30 s in all. A higher count means Microsoft 365 committed the chunk, so the attachment counts as restored and the log records the ending it overcame. Atlas adds one attachment at a time to a message or event the restore created, so no other write can raise the count. When no read finds the attachment, or a read fails, it stays an unknown outcome, because Exchange can still finish a commit after the last read. Nothing is sent again either way, and Ctrl+C skips the reads. A OneDrive or SharePoint file is not checked.
 
-A `4xx` on the first send of the final chunk, or any failure of an intermediate chunk, is reported as `Resumable upload failed at range ...`: nothing was created. Either way the restore continues and exits `2`. See [Restore writes are sent once](/troubleshooting#restore-writes-are-sent-once) for what to check.
+Any other `4xx` on the first send of the final chunk, or any failure of an intermediate chunk, is reported as `Resumable upload failed at range ...`: nothing was created. Either way the restore continues and exits `2`. See [Restore writes are sent once](/troubleshooting#restore-writes-are-sent-once) for what to check.
 
 A failed file upload is not resumed. Atlas deletes the session, giving the `DELETE` 10 s, and the next restore starts a new one. After an unknown outcome the delete can fail because the session already completed, and the warning names `a final chunk with an unknown outcome`. When every chunk was accepted but the session never reported a finished file, Atlas asks it which ranges it still expects before deleting it, and that query has the same 10 s. A failed attachment session is left to expire, since it creates nothing on its own.
 

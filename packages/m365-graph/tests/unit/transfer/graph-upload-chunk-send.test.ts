@@ -44,6 +44,11 @@ function scripted_put(answers: Answer[]): {
   return { send, signals };
 }
 
+/** What Exchange answers when it changed the message or event itself during the commit. */
+function item_changed(): Error {
+  return graph_error(412, 'ErrorIrresolvableConflict');
+}
+
 /** Starts `call` and settles it once `ms` of fake time has passed. */
 async function settle_after(call: Promise<unknown>, ms: number): Promise<unknown> {
   const outcome = call.then(
@@ -154,6 +159,64 @@ describe('send_upload_chunk on the final chunk', () => {
     expect(outcome).toMatchObject({ statusCode: 400 });
   });
 
+  it('sends the chunk again when Exchange changed the item while it was committing', async () => {
+    const put = scripted_put([item_changed(), { id: 'att-1' }]);
+
+    const outcome = await settle_after(send_upload_chunk(FINAL, put.send), 1_000);
+
+    expect(outcome).toEqual({ id: 'att-1' });
+    expect(put.signals).toHaveLength(2);
+  });
+
+  it('reports the conflict as a refusal once it has answered three sends', async () => {
+    const put = scripted_put([item_changed(), item_changed(), item_changed(), { id: 'att-1' }]);
+
+    const outcome = await settle_after(send_upload_chunk(FINAL, put.send), 1_000);
+
+    expect(put.signals).toHaveLength(3);
+    expect(outcome).not.toBeInstanceOf(UploadCommitUnknownError);
+    expect(outcome).toMatchObject({ statusCode: 412, code: 'ErrorIrresolvableConflict' });
+  });
+
+  it('does not send the chunk again when the conflict follows a throttled send', async () => {
+    // The throttled send may have landed after all, and its commit changes the item too.
+    const throttled = Object.assign(graph_error(429, 'TooManyRequests'), {
+      headers: { 'retry-after': '1' },
+    });
+    const put = scripted_put([throttled, item_changed(), { id: 'att-1' }]);
+
+    const outcome = await settle_after(send_upload_chunk(FINAL, put.send), 10_000);
+
+    expect(put.signals).toHaveLength(2);
+    expect(outcome).toBeInstanceOf(UploadCommitUnknownError);
+  });
+
+  it.each([
+    [412, 'preconditionFailed'],
+    [400, 'ErrorIrresolvableConflict'],
+  ])('does not send the chunk again after a %i %s', async (status, code) => {
+    const put = scripted_put([graph_error(status, code), { id: 'att-1' }]);
+
+    const outcome = await settle_after(send_upload_chunk(FINAL, put.send), 1_000);
+
+    expect(put.signals).toHaveLength(1);
+    expect(outcome).toMatchObject({ statusCode: status, code });
+  });
+
+  it('does not send the chunk again once the run is cancelled', async () => {
+    const controller = new AbortController();
+    const cancel = new Error('Run interrupted by Ctrl+C');
+    const put = scripted_put([item_changed(), { id: 'att-1' }]);
+    const send = (signal: AbortSignal): Promise<unknown> => {
+      controller.abort(cancel);
+      return put.send(signal);
+    };
+    const call = run_with_abort_signal(controller.signal, () => send_upload_chunk(FINAL, send));
+
+    expect(await settle_after(call, 1_000)).toBe(cancel);
+    expect(put.signals).toHaveLength(1);
+  });
+
   it('keeps a cancellation during a throttle wait a cancellation', async () => {
     const throttled = Object.assign(graph_error(429, 'TooManyRequests'), {
       headers: { 'retry-after': '30' },
@@ -196,6 +259,15 @@ describe('send_upload_chunk on an intermediate chunk', () => {
     expect(outcome).toEqual({});
     expect(put.signals).toHaveLength(2);
     expect(aborted_before_retry).toEqual([true, true]);
+  });
+
+  it('does not send the chunk again after the conflict of a changed item', async () => {
+    const put = scripted_put([item_changed(), {}]);
+
+    const outcome = await settle_after(send_upload_chunk(FIRST, put.send), 1_000);
+
+    expect(put.signals).toHaveLength(1);
+    expect(outcome).toMatchObject({ statusCode: 412 });
   });
 
   it('does not wrap a failure of an intermediate chunk as an unknown outcome', async () => {

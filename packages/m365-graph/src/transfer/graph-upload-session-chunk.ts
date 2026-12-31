@@ -9,7 +9,12 @@
  * processing the request. A committing chunk that ended any other ambiguous way is reported as an
  * unknown outcome rather than as a refused upload, so the operator checks the target before a
  * rerun leaves a second copy beside the first.
+ *
+ * Exchange can also change a new message by itself, within about a second of its create, and then
+ * refuses a chunk it was committing at that moment with `412 ErrorIrresolvableConflict`. That
+ * refusal creates nothing, so the committing chunk is sent again.
  */
+import { logger } from '@wisecom/atlas-core/utils/logger';
 import {
   CreateOutcomeUnknownError,
   ThrottledError,
@@ -39,6 +44,10 @@ export interface UploadChunk {
 
 /** The shortest per-attempt deadline of a chunk PUT. */
 const MIN_CHUNK_TIMEOUT_MS = 60_000;
+/** Exchange's `412` when the message or event changed while the chunk was committing. */
+const ITEM_CHANGED_CODE = 'ErrorIrresolvableConflict';
+/** How often a committing chunk is sent while Exchange refuses it with `ITEM_CHANGED_CODE`. */
+const MAX_ITEM_CHANGED_SENDS = 3;
 /** The slowest upload a chunk deadline allows for: 128 bytes per ms, about 1 Mbit/s. */
 const MIN_UPLOAD_BYTES_PER_MS = 128;
 
@@ -95,13 +104,40 @@ export type UploadChunkRunner = <T>(
 
 /**
  * Sends one chunk through the Graph client under the chunk send policy, and throws
- * `UploadCommitUnknownError` when the committing chunk ended ambiguously. `send` must hand the
- * attempt signal to the request, so a timed-out PUT is aborted before its retry is sent.
+ * `UploadCommitUnknownError` when the committing chunk ended ambiguously. A committing chunk that
+ * Exchange refused because the item changed is sent up to `MAX_ITEM_CHANGED_SENDS` times. `send`
+ * must hand the attempt signal to the request, so a timed-out PUT is aborted before its retry.
  */
 export async function send_upload_chunk<T>(
   chunk: UploadChunk,
   send: (attempt_signal: AbortSignal) => Promise<T>,
   run: UploadChunkRunner = with_graph_retry,
+): Promise<T> {
+  for (let sends = 1; ; sends++) {
+    try {
+      return await send_chunk_under_policy(chunk, send, run);
+    } catch (err) {
+      if (chunk.role !== 'commit' || !is_item_changed_refusal(err)) throw err;
+      if (sends === MAX_ITEM_CHANGED_SENDS) throw err;
+      logger.debug(`Exchange changed the item during the upload; sending ${chunk.range} again`);
+    }
+  }
+}
+
+/**
+ * Whether Exchange refused the chunk because the item changed. Reads `err` and not its causes: an
+ * unknown outcome can carry this refusal, and then an earlier send may have landed.
+ */
+function is_item_changed_refusal(err: unknown): boolean {
+  const refusal = err as { statusCode?: unknown; code?: unknown } | null | undefined;
+  return refusal?.statusCode === 412 && refusal.code === ITEM_CHANGED_CODE;
+}
+
+/** One pass of the chunk send policy, which tells a refused commit from an ambiguous one. */
+async function send_chunk_under_policy<T>(
+  chunk: UploadChunk,
+  send: (attempt_signal: AbortSignal) => Promise<T>,
+  run: UploadChunkRunner,
 ): Promise<T> {
   const attempts = new ChunkAttemptLog();
   try {
