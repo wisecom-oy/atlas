@@ -717,12 +717,13 @@ atlas outlook mailboxes -t <tenant-id>
 
 | Option              | Description                                                                            |
 | ------------------- | -------------------------------------------------------------------------------------- |
-| `--licensed-only`   | Show only mailboxes with an active Exchange Online license (excludes shared mailboxes) |
+| `--licensed-only`   | Show only mailboxes with an active Exchange Online license                             |
 | `-t, --tenant <id>` | Override the tenant ID from config                                                     |
 
 - The output shows each mailbox's Entra object ID (the value to pass to `-m`), email address, display name, Exchange Online license status, account status, mailbox type, and creation date.
+- A mailbox counts as licensed when any of its Exchange plans is `Enabled` or in its grace period (`Warning`). Deleted plans of earlier subscriptions do not change that.
 - Mailbox size requires the `Reports.Read.All` Graph permission. Without it, the Size column is omitted without an error.
-- The `Type` column shows `mailboxSettings.userPurpose` (`user`, `shared`, `room`, `equipment`, and so on). To keep discovery fast, Atlas resolves it only for unlicensed mailboxes, and `--` means it was not resolved. `--licensed-only` excludes shared mailboxes, which are usually unlicensed.
+- The `Type` column shows `mailboxSettings.userPurpose` (`user`, `shared`, `room`, `equipment`, and so on). To keep discovery fast, Atlas resolves it only for unlicensed mailboxes, and `--` means it was not resolved. `--licensed-only` leaves out shared mailboxes, unless they hold a license.
 
 ::: warning An In-Place Archive is not backed up
 The `Archive` column comes from the same `Reports.Read.All` report and shows whether a mailbox has an **In-Place Archive** (Online Archive). Graph cannot read archive mailboxes, so that content is outside backup scope, and the command prints a warning naming each affected mailbox. `--` means **unknown**, not "no archive": the permission is missing or the report left out the column. This is not the `Archive` folder used by Outlook's Archive button, which lives in the primary mailbox and is backed up normally. See [In-Place Archive is out of scope](../security.md#in-place-archive-is-out-of-scope).

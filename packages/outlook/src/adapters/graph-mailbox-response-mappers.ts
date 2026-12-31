@@ -64,22 +64,23 @@ export function parse_mailbox_purpose(value: unknown): MailboxPurpose | undefine
 /* Folder filtering and mapping lives in graph-folder-tree-enumerator.ts, which
    needs the whole hierarchy in hand to resolve each folder's path. */
 
+/** Plan statuses from best to worst; `Warning` is a grace period in which the mailbox still works. */
+const PLAN_STATUSES = ['Enabled', 'Warning', 'Suspended', 'LockedOut', 'Deleted'];
+const LICENSED_STATUSES: readonly string[] = ['Enabled', 'Warning'];
+
 /** Extracts Exchange Online license status from a user's assignedPlans. */
 export function extract_exchange_license_status(plans?: GraphAssignedPlan[]): {
   has_license: boolean;
   status?: string;
 } {
   if (!plans || plans.length === 0) return { has_license: false };
-  const exchange_plan = plans.find(
-    (p) => p.service?.toLowerCase() === 'exchange' && p.capabilityStatus,
-  );
-  if (!exchange_plan) return { has_license: false };
-  const enabled = exchange_plan.capabilityStatus === 'Enabled';
-  const status = exchange_plan.capabilityStatus;
-  return {
-    has_license: enabled,
-    ...(status !== undefined ? { status } : {}),
-  };
+  // Plans of earlier subscriptions stay listed as Deleted, often before the current one.
+  const statuses = plans
+    .filter((p) => p.service?.toLowerCase() === 'exchange' && p.capabilityStatus)
+    .map((p) => p.capabilityStatus!);
+  const status = PLAN_STATUSES.find((known) => statuses.includes(known)) ?? statuses[0];
+  if (status === undefined) return { has_license: false };
+  return { has_license: LICENSED_STATUSES.includes(status), status };
 }
 
 /** Maps Graph user records to TenantMailbox objects with license information. */

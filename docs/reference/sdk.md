@@ -652,7 +652,7 @@ const uncovered = mailboxes.filter((mb) => mb.hasInPlaceArchive === true);
 const unknown = mailboxes.filter((mb) => mb.hasInPlaceArchive === undefined);
 ```
 
-Each `TenantMailbox` has `userId`, `mail`, `displayName`, `hasExchangeLicense`, and, when known, `exchangePlanStatus`, `mailboxPurpose`, `purposeLookupError`, `createdAt`, `mailboxSizeBytes`, `itemCount`, and `hasInPlaceArchive`.
+Each `TenantMailbox` has `userId`, `mail`, `displayName`, `hasExchangeLicense`, and, when known, `exchangePlanStatus`, `mailboxPurpose`, `purposeLookupError`, `createdAt`, `mailboxSizeBytes`, `itemCount`, and `hasInPlaceArchive`. `hasExchangeLicense` is `true` when any of the user's Exchange plans is `Enabled` or in its grace period (`Warning`). `exchangePlanStatus` is the best status among those plans.
 
 #### Shared mailbox identity
 
