@@ -28,7 +28,7 @@ npm add @wisecom/atlas-sdk@beta
 
 ## Quick start
 
-Pass credentials and tenant configuration when you create the instance. The SDK does not read environment variables, `.env`, or config files.
+Pass credentials and tenant configuration when you create the instance. The SDK does not read environment variables, `.env`, or config files. To sign in with a certificate, pass its PEM text, private key included, as `clientCertificate` instead of `clientSecret`.
 
 ```ts
 import { createAtlasInstance } from '@wisecom/atlas-sdk';
@@ -69,6 +69,7 @@ await atlas.teams.backup('<team-id>');
 `createAtlasInstance` checks the configuration synchronously and makes no network requests. It throws `ConfigError` for:
 
 - a missing required field,
+- a certificate without its own RSA private key,
 - a passphrase shorter than 14 UTF-8 bytes,
 - an S3 endpoint that is not an absolute HTTP(S) URL, or that embeds credentials, a query, or a fragment.
 

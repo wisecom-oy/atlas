@@ -5,6 +5,7 @@ import type * as M365Graph from '@wisecom/atlas-m365-graph';
 import type { AtlasConfig } from '@wisecom/atlas-core';
 import { ConfiguredBucketNameResolver } from '@wisecom/atlas-s3';
 import { AuthError, ConfigError } from '@wisecom/atlas-types';
+import { create_self_signed_certificate } from '@wisecom/atlas-types/testing/self-signed-certificate';
 import { create_tenant } from '@/restore-target/target-tenant';
 import { create_outlook_api } from '@/namespaces/outlook/outlook-api.factory';
 import { create_onedrive_api } from '@/namespaces/onedrive/onedrive-api.factory';
@@ -29,6 +30,12 @@ const DESTINATION = {
   tenantId: 'contoso.onmicrosoft.com',
   clientId: '00000000-0000-0000-0000-000000000002',
   clientSecret: 'destination-secret-value',
+};
+const PEM = create_self_signed_certificate();
+const CERTIFICATE_DESTINATION = {
+  tenantId: DESTINATION.tenantId,
+  clientId: DESTINATION.clientId,
+  clientCertificate: PEM.certificate + PEM.private_key,
 };
 const DEST_OBJECT_ID = 'oid-destination-john';
 
@@ -84,10 +91,23 @@ describe('createTenant', () => {
     expect(Object.values({ ...tenant })).not.toContain(DESTINATION.clientSecret);
   });
 
+  it('never exposes the private key of a certificate (#778)', () => {
+    const tenant = create_tenant(CERTIFICATE_DESTINATION);
+
+    expect(JSON.stringify(tenant)).not.toContain('PRIVATE KEY');
+    expect(inspect(tenant, { showHidden: true, depth: 5 })).not.toContain('PRIVATE KEY');
+  });
+
   it('rejects malformed credentials before any network call', () => {
     expect(() => create_tenant({ ...DESTINATION, tenantId: 'not a tenant' })).toThrow(ConfigError);
     expect(() => create_tenant({ ...DESTINATION, clientId: 'contoso' })).toThrow(/clientId/);
     expect(() => create_tenant({ ...DESTINATION, clientSecret: '' })).toThrow(/clientSecret/);
+    expect(() => create_tenant({ ...DESTINATION, clientSecret: 'two words' })).toThrow(
+      /clientSecret/,
+    );
+    expect(() => create_tenant({ ...CERTIFICATE_DESTINATION, clientId: 'contoso' })).toThrow(
+      /clientId/,
+    );
   });
 
   it('validate() throws AuthError when Entra ID refuses the credentials', async () => {
@@ -136,6 +156,26 @@ describe('restore with targetTenant', () => {
     expect(source_identity.resolve_user).not.toHaveBeenCalled();
     expect(source_restore.restore_snapshot).not.toHaveBeenCalled();
     expect(target.disposed).toBe(true);
+  });
+
+  it('signs in with the target certificate alone when the instance has a secret (#778)', async () => {
+    const { target_restore } = source_and_target();
+    const source = fake_container({
+      AtlasConfig: { ...SOURCE_CONFIG, client_secret: 'source-secret-value' },
+    });
+
+    await create_outlook_api('tenant-source', source).restore('snap-1', {
+      targetMailbox: 'john.doe@example.com',
+      targetTenant: create_tenant(CERTIFICATE_DESTINATION),
+    });
+
+    expect(create_container_from_config.mock.calls[0]![0]).toEqual({
+      ...SOURCE_CONFIG,
+      tenant_id: DESTINATION.tenantId,
+      client_id: DESTINATION.clientId,
+      client_certificate: CERTIFICATE_DESTINATION.clientCertificate,
+    });
+    expect(target_restore.restore_snapshot).toHaveBeenCalledOnce();
   });
 
   it("reports the restore's storage requests to the instance's onStorageRequest observer", async () => {

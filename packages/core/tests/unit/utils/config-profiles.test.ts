@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
+import { create_self_signed_certificate } from '@wisecom/atlas-types/testing/self-signed-certificate';
 import { load_config, load_tenant_profile } from '@/utils/config';
 import { find_profile, normalize_stored_config } from '@/utils/tenant-profiles';
 
@@ -16,6 +17,12 @@ const SHARED = {
 };
 const PROD = { tenant_id: 'tid-prod', client_id: 'cid-prod', client_secret: 'secret-prod' };
 const DR = { tenant_id: 'tid-dr', client_id: 'cid-dr', client_secret: 'secret-dr' };
+const PEM = create_self_signed_certificate();
+const CERT = {
+  tenant_id: 'tid-cert',
+  client_id: 'cid-cert',
+  client_certificate: PEM.certificate + PEM.private_key,
+};
 
 /** Serves `contents` as ./atlas.config.json; the encrypted store is absent. */
 function config_file(contents: object): void {
@@ -76,6 +83,23 @@ describe('tenant profiles', () => {
 
       expect(load_config()).toMatchObject({ tenant_id: 'tid-prod', client_secret: 'env-secret' });
     });
+
+    it.each([
+      ['client secret', PROD],
+      ['certificate', CERT],
+    ])('loads a %s profile with that credential alone (#778)', (_kind, profile) => {
+      config_file({ ...SHARED, tenants: { prod: profile }, active_tenant: 'prod' });
+
+      expect(load_config()).toEqual({ ...SHARED, ...profile, s3_region: 'us-east-1' });
+    });
+
+    it('refuses a profile that sets both a client secret and a certificate (#778)', () => {
+      config_file({ ...SHARED, tenants: { cert: { ...CERT, client_secret: 'secret' } } });
+
+      expect(() => load_config({ profile: 'cert' })).toThrow(
+        'client_secret and client_certificate are both set',
+      );
+    });
   });
 
   describe('load_tenant_profile', () => {
@@ -86,11 +110,17 @@ describe('tenant profiles', () => {
       expect(load_tenant_profile('dr')).toEqual(DR);
     });
 
+    it('returns a certificate profile (#778)', () => {
+      config_file({ ...SHARED, tenants: { cert: CERT } });
+
+      expect(load_tenant_profile('cert')).toEqual(CERT);
+    });
+
     it('names the missing fields of an incomplete profile', () => {
       config_file({ ...SHARED, tenants: { dr: { tenant_id: 'tid-dr' } } });
 
       expect(() => load_tenant_profile('dr')).toThrow(
-        'Tenant profile "dr" is missing client_id, client_secret.',
+        'Tenant profile "dr" is missing client_id, client_secret or client_certificate.',
       );
     });
   });
@@ -100,6 +130,27 @@ describe('tenant profiles', () => {
     const secure = { tenants: { prod: { client_secret: 'rotated' } } };
 
     expect(find_profile('prod', file, secure)).toEqual({ ...PROD, client_secret: 'rotated' });
+  });
+
+  it('keeps only the certificate of tenants.default beside a legacy top-level secret (#778)', () => {
+    config_file({ ...SHARED, ...PROD, tenants: { default: CERT } });
+
+    expect(load_config()).toEqual({ ...SHARED, ...CERT, s3_region: 'us-east-1' });
+  });
+
+  it('reads a legacy top-level certificate as the default profile, so a secret can replace it (#778)', () => {
+    config_file({ ...SHARED, ...CERT });
+    process.env['ATLAS_CLIENT_SECRET'] = 'env-secret';
+
+    expect(load_config().client_secret).toBe('env-secret');
+    expect(load_config()).not.toHaveProperty('client_certificate');
+  });
+
+  it('drops the secret in the file when the store holds a certificate (#778)', () => {
+    const file = { tenants: { prod: { ...CERT, client_certificate: '', client_secret: 'old' } } };
+    const secure = { tenants: { prod: { client_certificate: CERT.client_certificate } } };
+
+    expect(find_profile('prod', file, secure)).toEqual(CERT);
   });
 
   it('moves legacy top-level Graph fields into tenants.default when normalizing', () => {

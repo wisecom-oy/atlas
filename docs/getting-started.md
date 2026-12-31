@@ -57,7 +57,7 @@ cp .env.example .env
 | `ATLAS_S3_SECRET_KEY`         | S3 secret key                                        |
 | `ATLAS_ENCRYPTION_PASSPHRASE` | Passphrase that protects the encryption keys         |
 
-All seven are required, from `.env` or from the encrypted store below. The first three come from a Microsoft Entra app registration, described in [Microsoft Entra ID setup](./azure-ad-setup.md). For every other option, and for how `.env`, environment variables, and flags interact, see [Configuration](./configuration.md).
+All seven are required, from `.env` or from the encrypted store below. The first three come from a Microsoft Entra app registration, described in [Microsoft Entra ID setup](./azure-ad-setup.md). To sign in with a certificate, set `ATLAS_CLIENT_CERTIFICATE_PATH` instead of `ATLAS_CLIENT_SECRET`. For every other option, and for how `.env`, environment variables, and flags interact, see [Configuration](./configuration.md).
 
 Instead of `.env`, you can keep values in the CLI's encrypted local store. Shared settings use `atlas config set <key> <value>`, for example `atlas config set s3.endpoint <endpoint>`. Each app registration is a named tenant profile:
 

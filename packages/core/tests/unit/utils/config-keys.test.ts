@@ -8,7 +8,7 @@ function validate(key: string, value: string): string | null {
 }
 
 describe('config-keys', () => {
-  it('covers every AtlasConfig field exactly once across shared and tenant keys', () => {
+  it('covers every AtlasConfig field a user types exactly once across shared and tenant keys', () => {
     const fields = [...CONFIG_KEYS, ...TENANT_KEYS].map((k) => k.field).sort();
     expect(fields).toEqual(
       [

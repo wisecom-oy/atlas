@@ -1,5 +1,6 @@
 import type { GraphConfig, StringConfig } from '@/utils/config';
 import { is_same_tenant } from '@/utils/bucket-override';
+import { merge_graph_sources } from '@/utils/graph-credential';
 
 /**
  * One named tenant: its Microsoft Graph credentials and, optionally, the bucket that replaces the
@@ -9,8 +10,8 @@ export type TenantProfile = GraphConfig & { readonly bucket?: string };
 
 /**
  * Config as a file or the encrypted store holds it: shared S3 and encryption settings plus
- * named tenant profiles. Top-level `tenant_id`, `client_id` and `client_secret` are the layout
- * before profiles existed and are read as the `default` profile.
+ * named tenant profiles. Top-level Graph fields such as `tenant_id` are the layout before profiles
+ * existed and are read as the `default` profile.
  */
 export type StoredConfig = Partial<StringConfig> & {
   readonly tenants?: Readonly<Record<string, Partial<TenantProfile>>>;
@@ -23,7 +24,7 @@ export const DEFAULT_PROFILE = 'default';
 /** Lowercase letters, digits and dashes, so a name is safe in a flag, a file and a log line. */
 export const PROFILE_NAME_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
-const GRAPH_FIELDS = ['tenant_id', 'client_id', 'client_secret'] as const;
+const GRAPH_FIELDS = ['tenant_id', 'client_id', 'client_secret', 'client_certificate'] as const;
 
 /** Every field a profile may hold: the Graph credentials plus the tenant's bucket. */
 const PROFILE_FIELDS = [...GRAPH_FIELDS, 'bucket'] as const;
@@ -33,7 +34,7 @@ export function list_profiles(source: StoredConfig): Record<string, Partial<Tena
   const profiles: Record<string, Partial<TenantProfile>> = { ...read_tenants_map(source) };
   const legacy = pick_graph_fields(source);
   if (Object.keys(legacy).length > 0) {
-    profiles[DEFAULT_PROFILE] = { ...legacy, ...profiles[DEFAULT_PROFILE] };
+    profiles[DEFAULT_PROFILE] = merge_graph_sources(legacy, profiles[DEFAULT_PROFILE] ?? {});
   }
   return profiles;
 }
@@ -46,6 +47,7 @@ export function shared_settings(source: StoredConfig): Partial<StringConfig> {
     tenant_id: _tenant_id,
     client_id: _client_id,
     client_secret: _client_secret,
+    client_certificate: _client_certificate,
     ...shared
   } = source;
   return shared;
@@ -78,8 +80,8 @@ export function select_profile_name(
 }
 
 /**
- * Merges one profile across the file and the store, the store winning field by field.
- * Returns undefined when neither defines it.
+ * Merges one profile across the file and the store, the store winning field by field and its
+ * credential replacing either kind in the file. Returns undefined when neither defines it.
  */
 export function find_profile(
   name: string,
@@ -89,7 +91,7 @@ export function find_profile(
   const from_file = list_profiles(file)[name];
   const from_secure = list_profiles(secure)[name];
   if (from_file === undefined && from_secure === undefined) return undefined;
-  const merged = { ...from_file, ...from_secure };
+  const merged = merge_graph_sources(from_file ?? {}, from_secure ?? {});
   return moves_to_other_tenant(from_file, from_secure) ? without_bucket(merged) : merged;
 }
 

@@ -4,6 +4,7 @@ import {
   assert_override_keeps_one_identity,
   find_graph_env_overrides,
   find_profile,
+  merge_graph_sources,
   profile_names,
   read_env_overrides,
   select_profile_name,
@@ -14,7 +15,11 @@ import {
 import { ConfigError } from '@wisecom/atlas-types';
 import { complete_s3_config, probe_graph } from '@/commands/tenant/config-probes';
 import { probe_bucket, resolve_profile_bucket } from '@/commands/tenant/bucket-probe';
-import { read_graph_env_overrides, read_store } from '@/commands/tenant/tenant-profile-store';
+import {
+  has_graph_env_overrides,
+  read_graph_env_overrides,
+  read_store,
+} from '@/commands/tenant/tenant-profile-store';
 
 export interface ValidateProfilesOptions {
   readonly all?: boolean;
@@ -45,15 +50,15 @@ export async function execute_validate_profiles(
   const stored = read_store();
   const names = profile_names(file, stored);
   const selected = select_profile_name(global_profile, file, stored);
-  const env_graph = read_graph_env_overrides();
   // ATLAS_* Graph variables can stand in for a profile that is not stored (env-only setups).
   const targets = resolve_validate_targets({
     name,
     all: options.all === true,
     names,
     selected,
-    env_only: Object.keys(env_graph).length > 0,
+    env_only: has_graph_env_overrides(),
   });
+  const env_graph = targets.includes(selected) ? read_graph_env_overrides() : {};
   if (targets.includes(selected)) {
     check_selected_profile_overrides(selected, find_profile(selected, file, stored), env_graph);
   }
@@ -62,7 +67,7 @@ export async function execute_validate_profiles(
   for (const target of targets) {
     const profile = find_profile(target, file, stored) ?? {};
     // ATLAS_* Graph variables describe the selected profile only, so they never reach the others.
-    const credentials = target === selected ? { ...profile, ...env_graph } : profile;
+    const credentials = target === selected ? merge_graph_sources(profile, env_graph) : profile;
     if (!(await probe_graph(credentials, target))) ok = false;
   }
 

@@ -1,8 +1,14 @@
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
-import { homedir, platform } from 'node:os';
+import { homedir } from 'node:os';
 import { config as load_dotenv } from 'dotenv';
-import { logger } from '@/utils/logger';
+import { read_env_client_certificate } from '@/utils/client-certificate';
+import { warn_if_world_readable } from '@/utils/file-permissions';
+import {
+  build_graph_credential,
+  has_graph_credential,
+  merge_graph_sources,
+} from '@/utils/graph-credential';
 import { read_secure_config } from '@/utils/secure-config-store';
 import {
   assert_override_keeps_one_identity,
@@ -31,7 +37,9 @@ import type { WriterExclusionMode } from '@wisecom/atlas-types';
 export interface GraphConfig {
   readonly tenant_id: string;
   readonly client_id: string;
-  readonly client_secret: string;
+  readonly client_secret?: string;
+  /** PEM text of a certificate and its private key, used instead of `client_secret`. */
+  readonly client_certificate?: string;
 }
 
 export interface S3Config {
@@ -69,6 +77,8 @@ export type StringConfigField = Exclude<
 export type StringConfig = Pick<AtlasConfig, StringConfigField>;
 
 export const ATLAS_CONFIG_TOKEN = Symbol.for('AtlasConfig');
+
+const MISSING_CREDENTIAL = 'client_secret or client_certificate';
 
 const CONFIG_FILE_NAMES = ['atlas.config.json', join('.atlas', 'config.json')];
 
@@ -117,15 +127,18 @@ export function load_config(options: LoadConfigOptions = {}): AtlasConfig {
   if (profile === undefined && name !== DEFAULT_PROFILE) {
     throw new Error(unknown_profile_message(name, profile_names(file_config, secure_config)));
   }
-  const env = read_env_overrides();
+  const client_certificate = read_env_client_certificate();
+  const env = {
+    ...read_env_overrides(),
+    ...(client_certificate !== undefined ? { client_certificate } : {}),
+  };
   const overridden = find_graph_env_overrides(profile, env);
   assert_override_keeps_one_identity(name, env, overridden);
   warn_graph_env_overrides(name, overridden);
   const config = merge_and_validate({
     ...shared_settings(file_config),
     ...shared_settings(secure_config),
-    ...profile,
-    ...env,
+    ...merge_graph_sources(profile ?? {}, env),
   });
   const s3_bucket = build_bucket_selection({
     run_tenant_id: config.tenant_id,
@@ -158,14 +171,15 @@ export function load_tenant_profile(name: string): GraphConfig {
   if (profile === undefined) {
     throw new Error(unknown_profile_message(name, profile_names(file_config, secure_config)));
   }
-  const missing = (['tenant_id', 'client_id', 'client_secret'] as const).filter((f) => !profile[f]);
+  const missing: string[] = (['tenant_id', 'client_id'] as const).filter((f) => !profile[f]);
+  if (!has_graph_credential(profile)) missing.push(MISSING_CREDENTIAL);
   if (missing.length > 0) {
     throw new Error(`Tenant profile "${name}" is missing ${missing.join(', ')}.`);
   }
   return {
     tenant_id: profile.tenant_id!,
     client_id: profile.client_id!,
-    client_secret: profile.client_secret!,
+    ...build_graph_credential(profile),
   };
 }
 
@@ -195,7 +209,7 @@ export function find_config_file(): string | undefined {
 
 /** Reads and JSON-parses a single config file. */
 function parse_config_file(file_path: string): StoredConfig {
-  warn_if_world_readable(file_path);
+  warn_if_world_readable(file_path, 'Config file');
   const raw = readFileSync(file_path, 'utf-8');
   const parsed: unknown = JSON.parse(raw);
 
@@ -204,24 +218,6 @@ function parse_config_file(file_path: string): StoredConfig {
   }
 
   return parsed;
-}
-
-/** Warns if a config file has group- or world-readable permissions (Unix only). */
-function warn_if_world_readable(file_path: string): void {
-  if (platform() === 'win32') return;
-  try {
-    const stat = statSync(file_path);
-    const other_bits = stat.mode & 0o077;
-    if (other_bits !== 0) {
-      const mode_str = `0${(stat.mode & 0o777).toString(8)}`;
-      logger.warn(
-        `Config file ${file_path} has overly permissive permissions (mode ${mode_str}). ` +
-          `Recommended: chmod 600 ${file_path}`,
-      );
-    }
-  } catch {
-    /* stat failure is non-fatal — config will fail at read anyway */
-  }
 }
 
 /**
@@ -250,13 +246,13 @@ export function merge_and_validate(partial: Partial<StringConfig>): AtlasConfig 
   const required_fields: StringConfigField[] = [
     'tenant_id',
     'client_id',
-    'client_secret',
     's3_endpoint',
     's3_access_key',
     's3_secret_key',
     'encryption_passphrase',
   ];
-  const missing = required_fields.filter((f) => !partial[f]);
+  const missing: string[] = required_fields.filter((f) => !partial[f]);
+  if (!has_graph_credential(partial)) missing.push(MISSING_CREDENTIAL);
 
   if (missing.length > 0) {
     throw new Error(
@@ -269,7 +265,7 @@ export function merge_and_validate(partial: Partial<StringConfig>): AtlasConfig 
   return {
     tenant_id: partial.tenant_id!,
     client_id: partial.client_id!,
-    client_secret: partial.client_secret!,
+    ...build_graph_credential(partial),
     s3_endpoint: partial.s3_endpoint!,
     s3_access_key: partial.s3_access_key!,
     s3_secret_key: partial.s3_secret_key!,

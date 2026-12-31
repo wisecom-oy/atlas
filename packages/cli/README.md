@@ -38,7 +38,7 @@ atlas tenants add contoso --tenant-id <tenant-id> --client-id <client-id> --clie
 atlas tenants validate
 ```
 
-`--client-secret -` reads the secret from stdin. For a single tenant, `ATLAS_TENANT_ID`, `ATLAS_CLIENT_ID`, and `ATLAS_CLIENT_SECRET` in `.env` still work, and they override the selected profile.
+`--client-secret -` reads the secret from stdin. To sign in with a certificate, pass `--client-certificate-path <file>` instead. For a single tenant, `ATLAS_TENANT_ID`, `ATLAS_CLIENT_ID`, and `ATLAS_CLIENT_SECRET` in `.env` still work, and they override the selected profile.
 
 Run your first backup:
 

@@ -33,6 +33,8 @@ When Microsoft Graph answers `401 InvalidAuthenticationToken` to an issued token
 | `AADSTS90002` | Tenant not found | Set the profile's tenant ID to the **Directory (tenant) ID** of a tenant that exists, or its `*.onmicrosoft.com` domain |
 | `AADSTS700016` | Wrong client ID, or app not found | Set the profile's client ID to the **Application (client) ID** from **App registrations**. The app must exist in the profile's tenant |
 | `AADSTS7000215` | Expired or incorrect client secret | Check the expiry date in **Certificates & secrets**. If it expired, follow the [rotation procedure](/azure-ad-setup#client-secret-rotation). If not, confirm you copied the secret **Value**, not the **Secret ID** |
+| `AADSTS700026` | No certificate on the app registration | Upload the public certificate in **Certificates & secrets**, see [Certificates](/azure-ad-setup#certificates) |
+| `AADSTS700027` | Certificate expired, or not on the app registration | Compare the certificate with the ones listed in **Certificates & secrets**. Upload it, or [renew it](/azure-ad-setup#certificates) |
 | `AADSTS65001` | Admin consent not granted | Open **API permissions** for the app registration and select **Grant admin consent for \<tenant\>** |
 
 To fix a stored value:
@@ -41,7 +43,7 @@ To fix a stored value:
    ```bash
    atlas tenants add <name> --tenant-id <id> --client-id <id> --client-secret - --replace
    ```
-2. Check that no environment variable overrides the profile for the run. `ATLAS_TENANT_ID`, `ATLAS_CLIENT_ID`, and `ATLAS_CLIENT_SECRET`, when set, take precedence over the selected profile.
+2. Check that no environment variable overrides the profile for the run. `ATLAS_TENANT_ID`, `ATLAS_CLIENT_ID`, `ATLAS_CLIENT_SECRET`, and `ATLAS_CLIENT_CERTIFICATE_PATH`, when set, take precedence over the selected profile.
 3. Run `atlas tenants validate` to check the profile's Microsoft Graph credentials again.
 
 For any other AADSTS code, look it up in Microsoft's AADSTS error reference, then check **Microsoft Entra ID → Sign-in logs → Service principal sign-ins**, filtered by the application's client ID.

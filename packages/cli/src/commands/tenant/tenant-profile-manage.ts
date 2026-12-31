@@ -1,5 +1,6 @@
-import type { StoredConfig } from '@wisecom/atlas-core';
+import type { StoredConfig, TenantProfile } from '@wisecom/atlas-core';
 import {
+  describe_client_certificate,
   find_profile,
   list_profiles,
   logger,
@@ -16,7 +17,7 @@ import {
   warn_graph_env_vars_set,
 } from '@/commands/tenant/tenant-profile-store';
 
-/** Prints every profile with a masked secret, the selected one marked, and where it is defined. */
+/** Prints every profile with its credential, the selected one marked, and where it is defined. */
 export function execute_list_profiles(global_profile: string | undefined): void {
   const file = try_load_config_file();
   const stored = read_store();
@@ -102,7 +103,7 @@ function assert_removable(
   return is_active;
 }
 
-/** One row per profile: name, tenant, client, masked secret, bucket when set, and its source. */
+/** One row per profile: name, tenant, client, credential, bucket when set, and its source. */
 function print_profile_rows(
   names: readonly string[],
   selected: string,
@@ -114,15 +115,23 @@ function print_profile_rows(
   for (const name of names) {
     const profile = find_profile(name, file, stored) ?? {};
     const marker = name === selected ? '*' : ' ';
-    const secret =
-      profile.client_secret === undefined ? '<unset>' : mask_secret(profile.client_secret);
+    const credential = describe_credential(profile);
     const in_store = stored.tenants?.[name] !== undefined;
     const source =
       in_store && file_names.includes(name) ? 'both' : in_store ? 'secure store' : 'config file';
     const bucket = profile.bucket === undefined ? '' : `  bucket ${profile.bucket}`;
     logger.info(
       `${marker} ${name.padEnd(width)}  tenant ${profile.tenant_id ?? '<unset>'}  ` +
-        `client ${profile.client_id ?? '<unset>'}  secret ${secret}${bucket}  (${source})`,
+        `client ${profile.client_id ?? '<unset>'}  ${credential}${bucket}  (${source})`,
     );
   }
+}
+
+/** Masks a secret and names a certificate; shows both when a profile wrongly sets both. */
+function describe_credential(profile: Partial<TenantProfile>): string {
+  const { client_secret, client_certificate } = profile;
+  const secret = `secret ${client_secret === undefined ? '<unset>' : mask_secret(client_secret)}`;
+  if (client_certificate === undefined) return secret;
+  const certificate = describe_client_certificate(client_certificate);
+  return client_secret === undefined ? certificate : `${secret} and ${certificate}`;
 }

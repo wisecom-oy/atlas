@@ -25,8 +25,8 @@ Atlas encrypts every backup before it leaves the host, checks every object befor
 | The passphrase and read access to a bucket | Read every backup in that bucket, on the primary and on any replica | Change backups without write access |
 | An old passphrase after a re-wrap, plus `s3:GetObjectVersion` | Unwrap the unchanged data key from a noncurrent `_meta/dek.enc` version until it is purged | Open the current wrapper |
 | The data key itself, from memory, a core dump, or a compromised host | Read all data written under it, for as long as that data exists | Be stopped by a re-wrap. [Rotate the data key](#rotating-the-data-key) |
-| The Entra app's client secret | Call Microsoft Graph as the app and read live tenant data that its permissions reach | Read stored backups |
-| Read access to `atlas.config.json` | Read the passphrase, the S3 secret key, and every profile's client secret stored there | |
+| The Entra app's client secret or certificate private key | Call Microsoft Graph as the app and read live tenant data that its permissions reach | Read stored backups |
+| Read access to `atlas.config.json` | Read the passphrase, the S3 secret key, and every profile's client secret or certificate key stored there | |
 | A session as the user who runs Atlas | Unlock the encrypted config store through the OS keyring and read every profile's secrets | |
 | Root on a MinIO server | Bypass `GOVERNANCE` retention and delete every backup not under `COMPLIANCE` retention | Delete a `COMPLIANCE` object before its retain-until date |
 | A network observer on a plain `http://` storage endpoint | See object keys, the access key ID, and request patterns. Forge a success response to an upload | Read content or the S3 secret key |
@@ -476,16 +476,18 @@ Atlas 6 wrote replication status records under `_meta/replication/`, encrypted w
 ## Configuration file security
 
 ::: danger Restrict the config file to its owner
-Run `chmod 600` on any config file that contains a passphrase, an S3 secret key, or a client secret. Anyone who can read the file can read the passphrase, and with it the DEK in the bucket. They can also act as every profile listed under `tenants`.
+Run `chmod 600` on any config file that contains a passphrase, an S3 secret key, a client secret, or a certificate. Anyone who can read the file can read the passphrase, and with it the DEK in the bucket. They can also act as every profile listed under `tenants`.
 :::
 
-`atlas.config.json` can contain `encryption_passphrase`, the S3 secret key, and the `client_secret` of every profile under `tenants`, in plaintext. On Unix, Atlas checks the file mode at load time and logs a warning when any group or world bits (`0o077`) are set:
+`atlas.config.json` can contain `encryption_passphrase`, the S3 secret key, and the `client_secret` or `client_certificate` of every profile under `tenants`, in plaintext. On Unix, Atlas checks the file mode at load time and logs a warning when any group or world bits (`0o077`) are set:
 
 ```
 WARN Config file /home/user/atlas.config.json has overly permissive permissions (mode 0644). Recommended: chmod 600 /home/user/atlas.config.json
 ```
 
 The check is advisory, so existing deployments do not break. It is skipped on Windows.
+
+The same check covers the PEM file that `ATLAS_CLIENT_CERTIFICATE_PATH` names. Anyone who can read that file can sign in as the app, unless its private key is encrypted and `ATLAS_CLIENT_CERTIFICATE_PASSWORD` is kept elsewhere.
 
 Environment variables (`ATLAS_*`) and `.env` files avoid the JSON file, but they are still readable from the process environment and from plaintext dotfiles, which malware checks first.
 
@@ -509,7 +511,7 @@ Every write replaces the store atomically: Atlas writes a temporary file beside 
 
 ## Tenant profiles and cross-tenant restore
 
-Every profile's client secret sits in the same encrypted store, protected by one key. Anyone who can unlock the store as the logged-in user can read all of them, so keep a profile only for a tenant whose backups that operator is trusted to manage.
+Every profile's client secret, or certificate with its private key, sits in the same encrypted store, protected by one key. The private key is stored without its password, because the store already encrypts it and a password kept beside it would add nothing. Anyone who can unlock the store as the logged-in user can read all of them, so keep a profile only for a tenant whose backups that operator is trusted to manage.
 
 A cross-tenant restore uses two identities. The source profile reads the backup and supplies the storage tenant, S3 credentials, and passphrase. The `--target-profile` app performs the writes in the destination tenant.
 

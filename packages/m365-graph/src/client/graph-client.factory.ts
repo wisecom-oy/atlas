@@ -1,4 +1,3 @@
-import { ClientSecretCredential } from '@azure/identity';
 import {
   AuthenticationHandler,
   Client,
@@ -15,7 +14,7 @@ import { GraphTokenRejectionMiddleware } from '@/token/graph-token-rejection-mid
 import { GraphAttemptSignalMiddleware } from '@/attempt/graph-attempt-signal-middleware';
 import { GraphTransportHandler } from '@/client/graph-transport-failure';
 import { register_token_source } from '@/token/graph-token-roles';
-import { token_request_policies } from '@/token/graph-token-request-policies';
+import { create_app_credential } from '@/token/app-credential';
 import type { GraphConfig } from '@wisecom/atlas-core/utils/config';
 
 export const GRAPH_CLIENT_TOKEN = Symbol.for('GraphClient');
@@ -119,13 +118,7 @@ export function create_graph_auth_provider(config: GraphConfig): AuthenticationP
  * aborted once no Graph request waits for them (issues #875, #889).
  */
 function create_credential_provider(config: GraphConfig): AuthenticationProvider {
-  const credential = new ClientSecretCredential(
-    config.tenant_id,
-    config.client_id,
-    config.client_secret,
-    { additionalPolicies: token_request_policies() },
-  );
-  return new TokenCredentialAuthenticationProvider(credential, {
+  return new TokenCredentialAuthenticationProvider(create_app_credential(config), {
     scopes: ['https://graph.microsoft.com/.default'],
   });
 }

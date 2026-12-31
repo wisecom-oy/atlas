@@ -79,7 +79,7 @@ systemd timers log to the journal and show failed runs clearly.
    WantedBy=timers.target
    ```
 
-3. Store the Microsoft Graph credentials as a tenant profile: run `atlas tenants add` once as the service account, with the client secret on stdin. See [Tenant profiles](/configuration#tenant-profiles).
+3. Store the Microsoft Graph credentials as a tenant profile: run `atlas tenants add` once as the service account, with the client secret on stdin or a [certificate](/azure-ad-setup#certificates). See [Tenant profiles](/configuration#tenant-profiles).
 4. Put the rest of the configuration in `/etc/atlas/atlas.env` (variables below) and restrict it to the service account, because it holds credentials:
 
    ```bash
@@ -98,7 +98,9 @@ systemd timers log to the journal and show failed runs clearly.
 | `ATLAS_PROFILE` | Tenant profile to run, if you store several |
 | `ATLAS_TENANT_ID` | Optional. Overrides the selected profile's tenant ID |
 | `ATLAS_CLIENT_ID` | Optional. Overrides the selected profile's client ID |
-| `ATLAS_CLIENT_SECRET` | Optional. Overrides the selected profile's client secret |
+| `ATLAS_CLIENT_SECRET` | Optional. Overrides the selected profile's client secret or certificate |
+| `ATLAS_CLIENT_CERTIFICATE_PATH` | Optional. PEM file that overrides the selected profile's client secret or certificate |
+| `ATLAS_CLIENT_CERTIFICATE_PASSWORD` | Optional. Password of an encrypted private key in that file |
 | `ATLAS_S3_ENDPOINT` | S3 endpoint, such as `https://minio.example.com:9000` |
 | `ATLAS_S3_ACCESS_KEY` | S3 access key |
 | `ATLAS_S3_SECRET_KEY` | S3 secret key |

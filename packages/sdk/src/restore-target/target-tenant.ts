@@ -4,6 +4,7 @@ import {
   ATLAS_CONFIG_TOKEN,
   GRAPH_IDENTITY_RESOLVER_TOKEN,
   TENANT_KEYS,
+  merge_graph_sources,
   type AtlasConfig,
   type GraphConfig,
 } from '@wisecom/atlas-core';
@@ -19,6 +20,7 @@ import {
   type UserIdentityResolver,
 } from '@wisecom/atlas-types';
 import { create_container_from_config } from '@/container';
+import { normalize_app_credential } from '@/instance-lifecycle/app-credential-options';
 import { create_disposer } from '@/instance-lifecycle/instance-disposal';
 import { validate_graph_token } from '@/instance-lifecycle/instance-validation';
 
@@ -43,7 +45,7 @@ const PUBLIC_FIELDS = {
 
 /**
  * A tenant a restore can write into. The credentials sit in a private field: `JSON.stringify`,
- * `console.log` and object spread never reach the secret, and only this module can read it back.
+ * `console.log` and object spread never reach them, and only this module can read them back.
  */
 class SdkTenant implements AtlasTenant {
   readonly #graph: GraphConfig;
@@ -90,10 +92,11 @@ export function create_tenant(config: AtlasTenantConfig): AtlasTenant {
   const graph: GraphConfig = {
     tenant_id: config.tenantId,
     client_id: config.clientId,
-    client_secret: config.clientSecret,
+    ...normalize_app_credential(config),
   };
   for (const spec of TENANT_KEYS) {
-    const field = spec.field as keyof GraphConfig;
+    const field = spec.field as keyof typeof PUBLIC_FIELDS;
+    if (field === 'client_secret' && graph.client_certificate !== undefined) continue;
     const value: unknown = graph[field];
     const problem = typeof value === 'string' ? spec.validate(value) : 'must be a string';
     if (problem !== null) throw new ConfigError(`${PUBLIC_FIELDS[field]} ${problem}.`);
@@ -140,7 +143,7 @@ export async function with_restore_side<T>(
   }
   const graph = SdkTenant.credentials_of(target_tenant);
   const target_container = create_container_from_config(
-    { ...container.get<AtlasConfig>(ATLAS_CONFIG_TOKEN), ...graph },
+    merge_graph_sources(container.get<AtlasConfig>(ATLAS_CONFIG_TOKEN), graph),
     undefined,
     {},
     container.isBound(OWNER_EXCLUSION_TOKEN)

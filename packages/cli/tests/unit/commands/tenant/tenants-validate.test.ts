@@ -89,6 +89,8 @@ function run(args: string[]): Promise<unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('ATLAS_CLIENT_CERTIFICATE_PATH', '');
+  vi.stubEnv('ATLAS_CLIENT_CERTIFICATE_PASSWORD', '');
   output = [];
   const capture = (...parts: unknown[]): void => {
     output.push(parts.map(String).join(' '));
