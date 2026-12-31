@@ -20,8 +20,8 @@ What is planned for Atlas next. Order reflects priority, not dates. Shipped chan
   </li>
   <li data-status="planned">
     <span class="wc-roadmap-status">Planned</span>
-    <h3>Certificate authentication</h3>
-    <p>Sign-in with a certificate instead of a client secret (issue #778). It is the prerequisite for site and library permissions and folder colours, which Microsoft 365 accepts only through the SharePoint REST API. Sharing on files and folders is already covered, see <a href="/onedrive-backup#sharing">Sharing</a>.</p>
+    <h3>Site permissions and folder colours</h3>
+    <p>Backup and restore of site and library permissions, and restore of folder colours, through the SharePoint REST API (issue #778). It needs an app that signs in with a <a href="/azure-ad-setup#certificates">certificate</a>. Sharing on files and folders is already covered, see <a href="/onedrive-backup#sharing">Sharing</a>.</p>
   </li>
   <li data-status="planned">
     <span class="wc-roadmap-status">Planned</span>
@@ -64,7 +64,7 @@ What is planned for Atlas next. Order reflects priority, not dates. Shipped chan
 - Restore is export-only, because Microsoft Graph cannot repost a message with its original author and timestamp.
 - 1:1, group, and meeting chats are out of scope. They hold personal conversations with separate legal and retention obligations, bulk access goes through the metered `getAllMessages` export API, and every user's chats would have to be listed separately.
 
-**Certificate authentication.** Site and library permissions and folder colours can be read but not written with a client secret. The SharePoint REST API that writes them requires certificate authentication, so both wait on it.
+**Site permissions and folder colours.** Neither can be written with a client secret. The SharePoint REST API that writes them accepts only an app that signs in with a certificate, so both will need one.
 
 **Entra ID.** Restore means reapplying configuration, not recovering bytes: a recreated policy or app gets a new object ID, and client secrets cannot be read back. Atlas will never overwrite a live directory silently. Microsoft keeps deleted directory objects for only 30 days and keeps no history of Conditional Access changes, which is the gap Atlas fills.
 

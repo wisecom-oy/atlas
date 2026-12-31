@@ -21,7 +21,12 @@ import type { Camelize } from '@/public/case-convert';
 export interface AtlasInstanceConfig {
   readonly tenantId: string;
   readonly clientId: string;
-  readonly clientSecret: string;
+  /** Client secret of the app registration. Mutually exclusive with `clientCertificate`. */
+  readonly clientSecret?: string;
+  /** PEM text of a certificate and its RSA private key. Mutually exclusive with `clientSecret`. */
+  readonly clientCertificate?: string;
+  /** Decrypts the private key in `clientCertificate`. Omitted means the key is not encrypted. */
+  readonly clientCertificatePassword?: string;
   readonly s3Endpoint: string;
   readonly s3AccessKey: string;
   readonly s3SecretKey: string;

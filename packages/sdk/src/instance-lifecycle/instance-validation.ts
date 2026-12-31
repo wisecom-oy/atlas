@@ -104,8 +104,8 @@ function classify_token_failure(cause: unknown, elapsed_ms: number): AtlasError 
     );
   }
   return new AuthError(
-    'Graph token validation failed. Check the tenant ID, client ID, client secret and ' +
-      'connectivity to Microsoft Entra ID.',
+    'Graph token validation failed. Check the tenant ID, client ID, client secret or certificate ' +
+      'and connectivity to Microsoft Entra ID.',
     { cause },
   );
 }

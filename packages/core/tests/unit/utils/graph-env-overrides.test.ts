@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
+import { create_self_signed_certificate } from '@wisecom/atlas-types/testing/self-signed-certificate';
 import { load_config, load_tenant_profile } from '@/utils/config';
 import { find_overridden_fields } from '@/utils/graph-env-overrides';
 import { logger } from '@/utils/logger';
@@ -31,6 +32,19 @@ function set_graph_env(graph: Partial<typeof PROD>): void {
   if (graph.tenant_id !== undefined) process.env['ATLAS_TENANT_ID'] = graph.tenant_id;
   if (graph.client_id !== undefined) process.env['ATLAS_CLIENT_ID'] = graph.client_id;
   if (graph.client_secret !== undefined) process.env['ATLAS_CLIENT_SECRET'] = graph.client_secret;
+}
+
+const PEM = create_self_signed_certificate();
+const CERTIFICATE = PEM.certificate + PEM.private_key;
+const CERTIFICATE_PATH = '/etc/atlas/app.pem';
+
+/** Serves the certificate at `CERTIFICATE_PATH` beside the config file, and names it in the environment. */
+function set_certificate_env(): void {
+  const config = String(fs.readFileSync('atlas.config.json'));
+  vi.mocked(fs.readFileSync).mockImplementation((p) =>
+    p === CERTIFICATE_PATH ? CERTIFICATE : config,
+  );
+  process.env['ATLAS_CLIENT_CERTIFICATE_PATH'] = CERTIFICATE_PATH;
 }
 
 describe('ATLAS_* Graph variables over the selected profile', () => {
@@ -127,6 +141,50 @@ describe('ATLAS_* Graph variables over the selected profile', () => {
 
     expect(load_config()).toMatchObject({ tenant_id: 'tid-prod', client_secret: 'rotated-secret' });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('ATLAS_CLIENT_SECRET'));
+  });
+
+  it('replaces the profile secret with a certificate from the environment, with a warning (#778)', () => {
+    set_certificate_env();
+
+    const config = load_config();
+
+    expect(config).toMatchObject({ tenant_id: 'tid-prod', client_certificate: CERTIFICATE });
+    expect(config).not.toHaveProperty('client_secret');
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('for this run: ATLAS_CLIENT_CERTIFICATE_PATH.'),
+    );
+  });
+
+  it('replaces a profile certificate with a secret from the environment, with a warning (#778)', () => {
+    const profile = { tenant_id: 'tid', client_id: 'cid', client_certificate: CERTIFICATE };
+    config_file({ ...SHARED, tenants: { prod: profile } });
+    set_graph_env({ client_secret: 'env-secret' });
+
+    const config = load_config({ profile: 'prod' });
+
+    expect(config.client_secret).toBe('env-secret');
+    expect(config).not.toHaveProperty('client_certificate');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ATLAS_CLIENT_SECRET'));
+  });
+
+  it('accepts a whole identity whose credential is a certificate (#778)', () => {
+    set_graph_env({ tenant_id: DR.tenant_id, client_id: DR.client_id });
+    set_certificate_env();
+
+    expect(load_config()).toMatchObject({
+      tenant_id: 'tid-dr',
+      client_id: 'cid-dr',
+      client_certificate: CERTIFICATE,
+    });
+  });
+
+  it('refuses a secret and a certificate in the environment together (#778)', () => {
+    set_graph_env({ client_secret: 'env-secret' });
+    set_certificate_env();
+
+    expect(() => load_config()).toThrow(
+      'ATLAS_CLIENT_SECRET and ATLAS_CLIENT_CERTIFICATE_PATH are both set',
+    );
   });
 
   it('accepts a partial override that repeats the profile tenant ID', () => {

@@ -26,7 +26,7 @@ atlas config validate              # S3 access to the effective bucket
 atlas tenants validate             # Microsoft Graph token for the selected profile
 ```
 
-The tenant ID, client ID, and client secret come from the [Entra ID app registration](/azure-ad-setup). They apply to whichever profile is selected. To keep several tenants side by side, use [tenant profiles](#tenant-profiles).
+The tenant ID, client ID, and client secret come from the [Entra ID app registration](/azure-ad-setup). They apply to whichever profile is selected. To sign in with a certificate, set `ATLAS_CLIENT_CERTIFICATE_PATH` in place of `ATLAS_CLIENT_SECRET`. To keep several tenants side by side, use [tenant profiles](#tenant-profiles).
 
 ::: danger Keep the passphrase safe
 The passphrase is the only way to decrypt your backups. If it is lost, the backups cannot be read. See [Security model](/security#kek-derivation-scrypt).
@@ -74,10 +74,15 @@ Set it only when one Atlas process at a time writes each tenant, and set it on e
 
 ## Tenant profiles
 
-A tenant profile holds one Microsoft Entra app registration: a tenant ID, a client ID, and a client secret. Add a profile, then check that it can sign in:
+A tenant profile holds one Microsoft Entra app registration: a tenant ID, a client ID, and either a client secret or a certificate. Add a profile, then check that it can sign in:
 
 ```bash
+# With a client secret
 pbpaste | atlas tenants add contoso --tenant-id <tenant-id> --client-id <client-id> --client-secret -
+
+# Or with a certificate
+atlas tenants add contoso --tenant-id <tenant-id> --client-id <client-id> --client-certificate-path atlas.pem
+
 atlas tenants validate contoso
 ```
 
@@ -86,13 +91,16 @@ atlas tenants validate contoso
 | `ATLAS_TENANT_ID`     | `tenant_id`     | `--tenant-id`              | Microsoft Entra tenant ID, a GUID or an `*.onmicrosoft.com` domain                              |
 | `ATLAS_CLIENT_ID`     | `client_id`     | `--client-id`              | Application (client) ID of the app registration                                                 |
 | `ATLAS_CLIENT_SECRET` | `client_secret` | `--client-secret`          | Client secret value. Pass `-` to read it from stdin                                             |
+| `ATLAS_CLIENT_CERTIFICATE_PATH` | `client_certificate` | `--client-certificate-path` | PEM file with a certificate and its private key, instead of a client secret. The profile field holds the PEM text, not the path |
+| `ATLAS_CLIENT_CERTIFICATE_PASSWORD` | | `--client-certificate-password` | Optional. Password of an encrypted private key. Used to read the file and never stored. Pass `-` to the option to read it from stdin |
 | `ATLAS_S3_BUCKET`     | `bucket`        | `--bucket`                 | Optional. Bucket to use instead of `atlas-<tenant-id>`. See [Bucket override](#bucket-override) |
 
 - **Names.** Lowercase letters, digits, and dashes, up to 32 characters. The name `default` holds the legacy top-level fields described in [Selecting a profile](#selecting-a-profile).
 - **Bucket.** A profile's tenant ID also names the bucket that commands read and write, `atlas-<tenant-id>`, unless `-t` overrides the tenant or the profile sets a [bucket override](#bucket-override). Switching profiles switches both the Microsoft 365 tenant and the backup bucket.
+- **Certificate.** `atlas tenants add` reads the file once and saves the certificate and its private key in the encrypted store, so you can delete the file afterwards. `ATLAS_CLIENT_CERTIFICATE_PATH` is read on every run, so that file has to stay. A command that runs with a profile setting both a client secret and a certificate is refused with exit code `6`, and `atlas tenants validate` reports it and exits `1`. See [Certificates](/azure-ad-setup#certificates).
 - **Tenant ID.** Keep `tenant_id` immutable after first use. It is part of the salt Atlas uses to derive the key that unwraps the tenant's data key, and it determines the default bucket name. Use the Microsoft Entra tenant GUID as the stable identifier in automation and control planes. Keep display names and editable slugs as separate labels. Atlas has no tenant ID rename operation.
 - **Shared secrets.** The S3 settings and the passphrase are the same for every profile, so one S3 key and one passphrase reach every profile's bucket. To isolate tenants from each other at the storage layer, see [Bucket isolation](/operations/storage-layout#bucket-isolation).
-- **Masking.** The secrets are each profile's client secret, `s3.secret-key`, and `encryption.passphrase`. `atlas config list` and `atlas config get` mask the shared secrets.
+- **Masking.** The secrets are each profile's client secret or certificate, `s3.secret-key`, and `encryption.passphrase`. `atlas config list` and `atlas config get` mask the shared secrets.
 
 ::: warning Change the passphrase with atlas keys rewrap
 Use `atlas keys rewrap --new-passphrase`, not `atlas config set`. It re-wraps every profile's key first, then stores the new value in the encrypted store when the passphrase came from there. See [Rotation procedure](/security#rotation-procedure).
@@ -101,10 +109,10 @@ Use `atlas keys rewrap --new-passphrase`, not `atlas config set`. It re-wraps ev
 ### Environment variables and profiles
 
 ::: warning Environment variables override the selected profile
-`ATLAS_TENANT_ID`, `ATLAS_CLIENT_ID`, and `ATLAS_CLIENT_SECRET` replace the selected profile's values. Do not export them while you use several profiles, or one command can mix credentials from two tenants. They never apply to the `--target-profile` of a cross-tenant restore.
+`ATLAS_TENANT_ID`, `ATLAS_CLIENT_ID`, and `ATLAS_CLIENT_SECRET` replace the selected profile's values, and so does `ATLAS_CLIENT_CERTIFICATE_PATH`. Do not export them while you use several profiles, or one command can mix credentials from two tenants. They never apply to the `--target-profile` of a cross-tenant restore.
 :::
 
-Before a command does any work, Atlas checks the three variables against the selected profile:
+Before a command does any work, Atlas checks the three variables against the selected profile. `ATLAS_CLIENT_CERTIFICATE_PATH` counts as the third one when it is set instead of `ATLAS_CLIENT_SECRET`. Setting both is refused with exit code `6`, also when one of them comes from `.env`:
 
 | Variables set                                         | Result                                                                                                        |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -112,7 +120,7 @@ Before a command does any work, Atlas checks the three variables against the sel
 | Any, with no stored profile selected                  | Runs silently. The variables are the whole identity, as in a CI job that sets all three.                      |
 | Any that fill a field the profile leaves empty        | Runs silently. A profile without a secret can take `ATLAS_CLIENT_SECRET` from the environment.                |
 | All three, replacing profile values                   | Runs, with a warning on stderr that names the variables and the profile.                                      |
-| Some but not all, replacing only the client secret    | Runs, with the same warning. A secret cannot select another tenant or app, so a wrong one fails sign-in.      |
+| Some but not all, replacing only the credential       | Runs, with the same warning. A secret or certificate cannot select another tenant or app, so a wrong one fails sign-in. |
 | Some but not all, changing the tenant ID or client ID | Refused with exit code `6` (`ATLAS_CONFIG_INVALID`) before any Microsoft 365 or S3 call, because it mixes identities. |
 
 The warning names the variables, never their values:
@@ -176,7 +184,7 @@ Each run uses one profile for its Microsoft Entra credentials. The first match w
 4. `active_tenant` in the config file.
 5. `default`.
 
-A profile defined in both the config file and the store merges field by field, and the store wins. Legacy top-level `tenant_id`, `client_id`, and `client_secret` fields in either source are read as the `default` profile. The first `atlas tenants` write moves them into `tenants.default`.
+A profile defined in both the config file and the store merges field by field, and the store wins. A client secret or certificate in the store replaces either one in the file. Legacy top-level `tenant_id`, `client_id`, and `client_secret` fields in either source are read as the `default` profile. The first `atlas tenants` write moves them into `tenants.default`.
 
 ## Config file
 
@@ -203,7 +211,7 @@ A profile defined in both the config file and the store merges field by field, a
 ```
 
 ::: danger Restrict the config file to its owner
-The file holds each profile's client secret, the S3 secret key, and the encryption passphrase in plaintext. Run `chmod 600` on the config file you use (`atlas.config.json` or `.atlas/config.json`) and on `.env`, and keep them out of version control. Atlas logs a warning at startup when the file is readable by group or others, but it does not refuse to run. See [Configuration file security](/security#configuration-file-security).
+The file holds each profile's client secret or certificate key, the S3 secret key, and the encryption passphrase in plaintext. Run `chmod 600` on the config file you use (`atlas.config.json` or `.atlas/config.json`) and on `.env`, and keep them out of version control. Atlas logs a warning at startup when the file is readable by group or others, but it does not refuse to run. See [Configuration file security](/security#configuration-file-security).
 :::
 
 ## Managing values with `atlas config`

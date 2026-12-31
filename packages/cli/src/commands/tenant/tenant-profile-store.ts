@@ -1,8 +1,10 @@
 import type { StoredConfig, TenantProfile } from '@wisecom/atlas-core';
 import {
+  CLIENT_CERTIFICATE_ENV_VAR,
   GRAPH_ENV_VARS,
   logger,
   normalize_stored_config,
+  read_env_client_certificate,
   read_env_overrides,
   read_secure_config,
   update_secure_config,
@@ -35,13 +37,22 @@ export function build_store(
   };
 }
 
+/** Whether any ATLAS_* Graph variable is set, without reading the certificate file one may name. */
+export function has_graph_env_overrides(): boolean {
+  const { tenant_id, client_id, client_secret } = read_env_overrides();
+  const values = [tenant_id, client_id, client_secret, process.env[CLIENT_CERTIFICATE_ENV_VAR]];
+  return values.some(Boolean);
+}
+
 /** Graph credentials supplied through ATLAS_* environment variables. */
 export function read_graph_env_overrides(): Partial<TenantProfile> {
   const env = read_env_overrides();
+  const client_certificate = read_env_client_certificate();
   return {
     ...(env.tenant_id !== undefined ? { tenant_id: env.tenant_id } : {}),
     ...(env.client_id !== undefined ? { client_id: env.client_id } : {}),
     ...(env.client_secret !== undefined ? { client_secret: env.client_secret } : {}),
+    ...(client_certificate !== undefined ? { client_certificate } : {}),
   };
 }
 

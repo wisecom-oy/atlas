@@ -6,6 +6,7 @@ import {
   type LoadConfigOptions,
   load_config,
   load_tenant_profile,
+  merge_graph_sources,
   ATLAS_CONFIG_TOKEN,
   CachingIdentityResolver,
   logger,
@@ -46,7 +47,7 @@ export function compose_target_container(source: AtlasConfig, target_profile: st
   } catch (cause) {
     throw new ConfigError(`Cannot load tenant profile "${target_profile}".`, { cause });
   }
-  return compose_container_from_config({ ...source, ...graph });
+  return compose_container_from_config(merge_graph_sources(source, graph));
 }
 
 /** Builds the Atlas DI container from an explicit config (for tests and tooling). */

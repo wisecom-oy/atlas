@@ -55,6 +55,18 @@ export type {
   RunBucketBinding,
 } from '@/utils/bucket-override';
 export {
+  CLIENT_CERTIFICATE_ENV_VAR,
+  describe_client_certificate,
+  read_certificate_file,
+  read_env_client_certificate,
+} from '@/utils/client-certificate';
+export {
+  build_graph_credential,
+  has_graph_credential,
+  merge_graph_sources,
+} from '@/utils/graph-credential';
+export type { GraphCredential } from '@/utils/graph-credential';
+export {
   GRAPH_ENV_VARS,
   assert_override_keeps_one_identity,
   find_graph_env_overrides,

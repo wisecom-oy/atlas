@@ -1,16 +1,19 @@
 import { logger } from '@/utils/logger';
+import { CLIENT_CERTIFICATE_ENV_VAR } from '@/utils/client-certificate';
 import type { GraphConfig } from '@/utils/config';
+import { has_graph_credential } from '@/utils/graph-credential';
 
 /** The ATLAS_* environment variable that sets each Graph credential field. */
 export const GRAPH_ENV_VARS: Readonly<Record<keyof GraphConfig, string>> = {
   tenant_id: 'ATLAS_TENANT_ID',
   client_id: 'ATLAS_CLIENT_ID',
   client_secret: 'ATLAS_CLIENT_SECRET',
+  client_certificate: CLIENT_CERTIFICATE_ENV_VAR,
 };
 
 const GRAPH_FIELDS = Object.keys(GRAPH_ENV_VARS) as (keyof GraphConfig)[];
 
-/** Fields that decide which tenant and app a run signs in as; the secret only authenticates them. */
+/** Fields that decide which tenant and app a run signs in as; a credential only authenticates them. */
 const IDENTITY_FIELDS: readonly (keyof GraphConfig)[] = ['tenant_id', 'client_id'];
 
 /**
@@ -34,7 +37,12 @@ export function find_graph_env_overrides(
   env: Partial<GraphConfig>,
 ): (keyof GraphConfig)[] {
   if (profile === undefined) return [];
-  return find_overridden_fields(profile, env, GRAPH_FIELDS);
+  const switches_credential = has_graph_credential(profile) && has_graph_credential(env);
+  return GRAPH_FIELDS.filter((field) => {
+    if (env[field] === undefined) return false;
+    if (profile[field] !== undefined) return env[field] !== profile[field];
+    return switches_credential && !IDENTITY_FIELDS.includes(field);
+  });
 }
 
 /**
@@ -46,14 +54,16 @@ export function assert_override_keeps_one_identity(
   env: Partial<GraphConfig>,
   overridden: readonly (keyof GraphConfig)[],
 ): void {
-  const unset = GRAPH_FIELDS.filter((field) => env[field] === undefined);
+  const unset = IDENTITY_FIELDS.filter((field) => env[field] === undefined);
+  if (!has_graph_credential(env)) unset.push('client_secret');
   const changes_identity = overridden.some((field) => IDENTITY_FIELDS.includes(field));
   if (unset.length === 0 || !changes_identity) return;
   throw new Error(
     `Environment variables change tenant profile "${profile_name}" ` +
       `(${env_var_list(overridden)}) while others stay unset (${env_var_list(unset)}), ` +
       'so this run would combine two identities. ' +
-      'Set all three variables, or unset them to use the profile.',
+      'Set all three variables, or unset them to use the profile. ' +
+      `${GRAPH_ENV_VARS.client_certificate} can replace ${GRAPH_ENV_VARS.client_secret}.`,
   );
 }
 

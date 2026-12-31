@@ -3,10 +3,12 @@ import {
   PROFILE_NAME_RE,
   TENANT_KEYS,
   assert_valid_bucket_name,
+  build_graph_credential,
   find_profile,
   list_profiles,
   logger,
   profile_names,
+  read_certificate_file,
   try_load_config_file,
 } from '@wisecom/atlas-core';
 import { probe_graph } from '@/commands/tenant/config-probes';
@@ -16,7 +18,9 @@ import { resolve_secret_option } from '@/utils/secret-option';
 export interface AddProfileOptions {
   readonly tenantId: string;
   readonly clientId: string;
-  readonly clientSecret: string;
+  readonly clientSecret?: string;
+  readonly clientCertificatePath?: string;
+  readonly clientCertificatePassword?: string;
   readonly bucket?: string;
   readonly replace?: boolean;
 }
@@ -63,22 +67,30 @@ export async function execute_add_profile(name: string, options: AddProfileOptio
       `Profile "${name}" was saved despite the failed check. Fix the credentials and ` +
         're-run with --replace.',
     );
+    return;
+  }
+  if (options.clientCertificatePath !== undefined) {
+    logger.info(
+      `The store holds the certificate and its key, so "${options.clientCertificatePath}" is no longer needed`,
+    );
   }
 }
 
 /**
- * Resolves the secret (`-` reads stdin) and validates the credentials and the optional bucket
+ * Resolves the secrets (`-` reads stdin) and validates the credentials and the optional bucket
  * before any write.
  */
 function build_credentials(options: AddProfileOptions): TenantProfile {
-  const client_secret = resolve_secret_option(options.clientSecret, '--client-secret') ?? '';
-  const inputs: Record<string, string> = {
+  assert_one_credential_option(options);
+  const client_secret = resolve_secret_option(options.clientSecret, '--client-secret');
+  const inputs: Record<string, string | undefined> = {
     'tenant-id': options.tenantId,
     'client-id': options.clientId,
     'client-secret': client_secret,
   };
   for (const spec of TENANT_KEYS) {
-    const error = spec.validate(inputs[spec.key] ?? '');
+    const value = inputs[spec.key];
+    const error = value === undefined ? null : spec.validate(value);
     if (error !== null) {
       throw new Error(`Invalid --${spec.key}: ${error}`);
     }
@@ -89,7 +101,32 @@ function build_credentials(options: AddProfileOptions): TenantProfile {
   return {
     tenant_id: options.tenantId.toLowerCase(),
     client_id: options.clientId,
-    client_secret,
+    ...build_graph_credential(
+      {
+        ...(client_secret !== undefined ? { client_secret } : {}),
+        ...(options.clientCertificatePath !== undefined
+          ? {
+              client_certificate: read_certificate_file(
+                options.clientCertificatePath,
+                '--client-certificate-path',
+              ),
+            }
+          : {}),
+      },
+      { client_secret: '--client-secret', client_certificate: '--client-certificate-path' },
+      resolve_secret_option(options.clientCertificatePassword, '--client-certificate-password'),
+    ),
     ...(options.bucket !== undefined ? { bucket: options.bucket } : {}),
   };
+}
+
+/** Checks the flags alone, so a wrong combination never waits for stdin or opens a file. */
+function assert_one_credential_option(options: AddProfileOptions): void {
+  const has_certificate = options.clientCertificatePath !== undefined;
+  if ((options.clientSecret !== undefined) === has_certificate) {
+    throw new Error('Pass either --client-secret or --client-certificate-path.');
+  }
+  if (options.clientCertificatePassword !== undefined && !has_certificate) {
+    throw new Error('--client-certificate-password needs --client-certificate-path.');
+  }
 }

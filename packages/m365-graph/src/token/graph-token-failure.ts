@@ -77,7 +77,7 @@ export function to_token_request_error(err: unknown): GraphTokenRequestError {
   if (is_credential_refusal(entra_status, oauth_code)) {
     const refusal = new AuthError(
       `Microsoft Entra ID refused the Graph token request: ${detail}. Check the tenant ID, ` +
-        'client ID and client secret, and that the secret has not expired.',
+        'client ID and client secret or certificate, and that it has not expired.',
       { cause: err },
     );
     return new GraphTokenRequestError(refusal.message, {

@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import { config as load_dotenv } from 'dotenv';
-import { execute_add_profile } from '@/commands/tenant/tenant-profile-add';
+import { execute_add_profile, type AddProfileOptions } from '@/commands/tenant/tenant-profile-add';
 import {
   execute_list_profiles,
   execute_remove_profile,
@@ -33,36 +33,25 @@ export function register_tenants_command(program: Command): void {
     .argument('<name>', 'profile name (lowercase letters, digits, dashes; max 32)')
     .requiredOption('--tenant-id <id>', 'Entra tenant ID (GUID or *.onmicrosoft.com domain)')
     .requiredOption('--client-id <id>', 'app registration client ID (GUID)')
-    .requiredOption('--client-secret <value>', 'client secret; "-" reads it from stdin')
+    .option('--client-secret <value>', 'client secret; "-" reads it from stdin')
+    .option(
+      '--client-certificate-path <file>',
+      'PEM file with a certificate and its private key, imported instead of a client secret',
+    )
+    .option(
+      '--client-certificate-password <value>',
+      'password of an encrypted private key; "-" reads it from stdin',
+    )
     .option(
       '--bucket <name>',
       "bucket to use instead of atlas-<tenant-id>, e.g. a provider replica (this tenant's only)",
     )
     .option('--replace', 'overwrite the credentials of an existing profile')
-    .action(
-      async (
-        name: string,
-        options: {
-          tenantId: string;
-          clientId: string;
-          clientSecret: string;
-          bucket?: string;
-          replace?: boolean;
-        },
-      ) => {
-        await execute_add_profile(name, {
-          tenantId: options.tenantId,
-          clientId: options.clientId,
-          clientSecret: options.clientSecret,
-          ...(options.bucket !== undefined ? { bucket: options.bucket } : {}),
-          ...(options.replace !== undefined ? { replace: options.replace } : {}),
-        });
-      },
-    );
+    .action((name: string, options: AddProfileOptions) => execute_add_profile(name, options));
 
   group
     .command('list')
-    .description('List tenant profiles with masked secrets and the selected one marked')
+    .description('List tenant profiles with their credential and the selected one marked')
     .action((_options: unknown, command: Command) => {
       execute_list_profiles(selected_profile_flag(command));
     });

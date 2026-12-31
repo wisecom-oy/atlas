@@ -4,12 +4,17 @@ export interface AtlasTenantConfig {
   readonly tenantId: string;
   /** Application (client) ID of the app registration in that tenant. */
   readonly clientId: string;
-  readonly clientSecret: string;
+  /** Client secret of the app registration. Mutually exclusive with `clientCertificate`. */
+  readonly clientSecret?: string;
+  /** PEM text of a certificate and its RSA private key. Mutually exclusive with `clientSecret`. */
+  readonly clientCertificate?: string;
+  /** Decrypts the private key in `clientCertificate`. Omitted means the key is not encrypted. */
+  readonly clientCertificatePassword?: string;
 }
 
 /**
  * A tenant handle returned by `createTenant`, passed to a restore method as `targetTenant` to
- * write the restore into that tenant. The client secret is held by the SDK, not by this object,
+ * write the restore into that tenant. The credential is held by the SDK, not by this object,
  * so logging or serialising the handle never prints it.
  */
 export interface AtlasTenant {

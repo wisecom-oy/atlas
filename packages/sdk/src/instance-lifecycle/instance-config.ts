@@ -15,6 +15,7 @@ import type {
   OwnerExclusion,
   ThrottleCoordinator,
 } from '@wisecom/atlas-types';
+import { normalize_app_credential } from '@/instance-lifecycle/app-credential-options';
 
 /** Validates explicit instance configuration without I/O and maps it to the internal config. */
 export function normalize_config(config: AtlasInstanceConfig): AtlasConfig {
@@ -23,7 +24,7 @@ export function normalize_config(config: AtlasInstanceConfig): AtlasConfig {
   }
   assert_required_field(config.tenantId, 'tenantId');
   assert_required_field(config.clientId, 'clientId');
-  assert_required_field(config.clientSecret, 'clientSecret');
+  const credential = normalize_app_credential(config);
   assert_required_field(config.s3Endpoint, 's3Endpoint');
   assert_required_field(config.s3AccessKey, 's3AccessKey');
   assert_required_field(config.s3SecretKey, 's3SecretKey');
@@ -53,7 +54,7 @@ export function normalize_config(config: AtlasInstanceConfig): AtlasConfig {
   return {
     tenant_id: config.tenantId,
     client_id: config.clientId,
-    client_secret: config.clientSecret,
+    ...credential,
     s3_endpoint: config.s3Endpoint,
     s3_access_key: config.s3AccessKey,
     s3_secret_key: config.s3SecretKey,
