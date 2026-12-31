@@ -105,6 +105,16 @@ describe('upload_event_attachment through an upload session (issue #891)', () =>
     expect(outcome).toBeInstanceOf(UploadCommitUnknownError);
   });
 
+  it('sends the final chunk again when Exchange changed the event meanwhile', async () => {
+    const { client, chunk_puts } = session_with([
+      graph_error(412, 'ErrorIrresolvableConflict'),
+      {},
+    ]);
+
+    expect(await upload(client, 3.5 * MIB, 1_000)).toBe('added');
+    expect(chunk_puts()).toHaveLength(2);
+  });
+
   it('sends the final chunk again after a 429', async () => {
     const throttled = Object.assign(graph_error(429, 'TooManyRequests'), {
       headers: { 'retry-after': '1' },

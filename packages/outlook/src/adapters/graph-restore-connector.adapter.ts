@@ -251,8 +251,8 @@ export class GraphRestoreConnector implements RestoreConnector {
 
   /**
    * Uploads a single chunk to an active upload session via PUT. The chunk that reaches the end of
-   * the attachment creates it, so it is sent once except after a throttle response, and one that
-   * ended ambiguously throws `UploadCommitUnknownError` (issue #891).
+   * the attachment creates it, so `send_upload_chunk` repeats it only after a refusal that created
+   * nothing, and one that ended ambiguously throws `UploadCommitUnknownError` (issue #891).
    */
   async upload_attachment_chunk(
     upload_url: string,

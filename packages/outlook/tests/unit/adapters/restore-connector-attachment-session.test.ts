@@ -142,6 +142,20 @@ describe('GraphRestoreConnector large attachment, final chunk (issue #891)', () 
     expect(chunk_puts()).toHaveLength(2);
   });
 
+  it('sends only the final chunk again when Exchange changed the message meanwhile', async () => {
+    const changed = graph_error(412, 'ErrorIrresolvableConflict');
+    const { connector, chunk_puts, writes } = session_with([{}, changed, {}]);
+
+    expect(await add_attachment(connector, 6 * MIB, 1_000)).toBe('added');
+    const [first, refused, resent] = chunk_puts();
+    expect(first?.headers?.['Content-Range']).toBe('bytes 0-4259839/6291456');
+    expect(refused?.headers?.['Content-Range']).toBe('bytes 4259840-6291455/6291456');
+    expect(resent).toMatchObject({ url: refused?.url, headers: refused?.headers });
+    expect((resent?.body as Buffer).equals(refused?.body as Buffer)).toBe(true);
+    expect(chunk_puts()).toHaveLength(3);
+    expect(writes().filter((call) => call.url.endsWith('createUploadSession'))).toHaveLength(1);
+  });
+
   it('opens the session with the attempt signal', async () => {
     const { connector, writes } = session_with([{}]);
 

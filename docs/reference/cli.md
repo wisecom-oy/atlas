@@ -481,7 +481,7 @@ A folder deleted while the restore lists the source mailbox's folders is skipped
 
 #### What a restored message looks like
 
-- Restored messages keep their original received and sent timestamps, appear as received mail rather than drafts, and include all backed-up attachments. Attachments of 3 MiB or more use Graph upload sessions, whose final chunk creates the attachment and is sent once, see [Upload sessions](/operations/reliability#upload-sessions).
+- Restored messages keep their original received and sent timestamps, appear as received mail rather than drafts, and include all backed-up attachments. Attachments of 3 MiB or more use Graph upload sessions, whose final chunk creates the attachment and is sent again only when Graph certainly refused it, see [Upload sessions](/operations/reliability#upload-sessions).
 - Inline images are uploaded as inline attachments with their content ID, and the body links to them with `cid:`, as in the original message. An image whose upload fails leaves a gap in the body and is reported like any other failed attachment.
 - A message or attachment Microsoft Graph refuses as too large (`413`) fails with an error that names the size of the refused request.
 - Messages archived as RFC 5322 MIME are parsed at restore time and recreated through Graph's JSON message-create path, because Graph's MIME import always marks the created message as a draft. The restored copy does not carry the original `Received:` chain. For the original bytes, use [`atlas outlook save`](#atlas-outlook-save).
@@ -496,7 +496,7 @@ A folder deleted while the restore lists the source mailbox's folders is skipped
 Run incomplete: 1 message error(s) -- exit 2
 ```
 
-A message create, or an attachment upload, is sent once. One that ended with a `500`, `502`, `504`, a `503` without `Retry-After`, a timeout, or a dropped connection may have landed, so its line is marked `outcome unknown` and the `Outcome unknown:` line counts it. A message Graph refused (`400`, `403`, `404`, `409`, `413`) carries no marker and is not counted. The exit code is `2` either way. Check the marked messages in the restore folder before restoring them again: an Outlook restore does not skip messages already in the target, so restoring the whole snapshot again duplicates every message that landed. See [Restore writes are sent once](/troubleshooting#restore-writes-are-sent-once).
+A message create, or an attachment upload, is sent again only after an answer that proves nothing was created. One that ended with a `500`, `502`, `504`, a `503` without `Retry-After`, a timeout, or a dropped connection may have landed, so its line is marked `outcome unknown` and the `Outcome unknown:` line counts it. A message Graph refused (`400`, `403`, `404`, `409`, `413`) carries no marker and is not counted. The exit code is `2` either way. Check the marked messages in the restore folder before restoring them again: an Outlook restore does not skip messages already in the target, so restoring the whole snapshot again duplicates every message that landed. See [Restore writes are sent once](/troubleshooting#restore-writes-are-sent-once).
 
 #### Stopping an Outlook restore
 
