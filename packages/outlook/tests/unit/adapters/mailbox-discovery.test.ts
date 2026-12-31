@@ -38,6 +38,23 @@ describe('extract_exchange_license_status', () => {
     expect(result.status).toBe('Suspended');
   });
 
+  it.each([
+    { listed: ['Deleted', 'Enabled'], has_license: true, status: 'Enabled' },
+    { listed: ['Enabled', 'Deleted'], has_license: true, status: 'Enabled' },
+    { listed: ['Warning', 'Enabled'], has_license: true, status: 'Enabled' },
+    { listed: ['Deleted', 'Warning'], has_license: true, status: 'Warning' },
+    { listed: ['Deleted', 'Suspended'], has_license: false, status: 'Suspended' },
+    { listed: ['LockedOut', 'Deleted'], has_license: false, status: 'LockedOut' },
+    { listed: ['Deleted', 'Deleted'], has_license: false, status: 'Deleted' },
+  ])('decides by the best of the plans $listed', ({ listed, has_license, status }) => {
+    const plans: GraphAssignedPlan[] = listed.map((plan_status, index) => ({
+      service: 'exchange',
+      capabilityStatus: plan_status,
+      servicePlanId: `plan-${index}`,
+    }));
+    expect(extract_exchange_license_status(plans)).toEqual({ has_license, status });
+  });
+
   it('case-insensitive service matching', () => {
     const plans: GraphAssignedPlan[] = [
       { service: 'Exchange', capabilityStatus: 'Enabled', servicePlanId: 'abc' },
